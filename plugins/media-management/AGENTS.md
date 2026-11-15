@@ -36,6 +36,11 @@ Set any of these to override the defaults above:
 - MEDIA_MGMT_CD_READ_OFFSET (optional: the drive's read offset in samples)
 - MEDIA_MGMT_WORK_DIR (optional: temp work, default $TMPDIR/media-management)
 - MEDIA_MGMT_REKORDBOX_MCP_PATH
+- DJ mixes, all optional (only `import-mix` and `publish-mix` read them):
+  MEDIA_MGMT_MIX_RECORDINGS, MEDIA_MGMT_MIX_ARTIST, MEDIA_MGMT_MIX_ALBUM, MEDIA_MGMT_MIX_GENRE,
+  MEDIA_MGMT_MIX_GROUPING, MEDIA_MGMT_MIX_TITLE_PREFIX, MEDIA_MGMT_MIX_POST_TAGS,
+  MEDIA_MGMT_MIX_POST_INTRO, MEDIA_MGMT_SITE_ROOT, MEDIA_MGMT_SITE_ASSETS_FOLDER,
+  MEDIA_MGMT_SITE_CONTENT_FOLDER, MEDIA_MGMT_SITE_DEPLOY_COMMAND
 - MEDIA_MGMT_CONFIG_PATH (path to the config.json fallback file itself; default `~/.config/media-management/config.json`)
 
 ## Safety Rules
@@ -70,6 +75,15 @@ Set any of these to override the defaults above:
 4. **Every disc of a set shares Album, Album Artist and disc total** — numbered among the CDs only; a later disc reuses the release.json on the NAS
 5. **Temporary work goes to the work dir** (`rip-cd/scripts/work-dir.sh`), never Downloads or the home folder
 6. **Scripts run as one call by absolute path, JSON saved with `--out`** — the safety hook auto-approves only that shape
+
+## Mix Rules
+
+1. **Import and publish are two separate steps** — `import-mix` (encode, tag, archive, Apple Music) never touches a website; `publish-mix` runs only after the user has listened and said it is good
+2. **Never import a mix twice** — look the id up in the library, the archive, the site and Apple Music first; a hit stops the run
+3. **Never overwrite** — an existing archive, site or post file stops the run
+4. **The recording is never moved or changed** — it is only read
+5. **The scripts know no particular person, site or site generator** — every path and tag comes from a flag, an env var or config.json
+6. **Never deploy without a yes** — `site_deploy_command` runs only when the user confirms, and if unset publish-mix stops after copying
 
 ## Repair Rules
 

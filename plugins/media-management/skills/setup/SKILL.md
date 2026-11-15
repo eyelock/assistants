@@ -48,6 +48,14 @@ problem:
   still secure but will not match AccurateRip. `rip-cd` says when to set it.
 - `work_dir`: where temporary work (rips, encodes, plans) goes. Unset means
   `$TMPDIR/media-management`; never suggest Downloads or the home folder.
+- The DJ-mix keys, only for `import-mix` and `publish-mix`: `mix_recordings`
+  (the folder the DJ software records to), `mix_artist`, `mix_album`,
+  `mix_genre`, `mix_grouping` (the tags every mix gets), `mix_title_prefix`,
+  `mix_post_tags`, `mix_post_intro` (for the post), `site_root`,
+  `site_assets_folder`, `site_content_folder` (where the MP3 and post go,
+  relative to `site_root`) and `site_deploy_command` (run in `site_root` to
+  upload the site; unset means publish-mix stops after copying). Ask for them
+  only when the user wants those skills; never invent a value.
 
 ## Step 3: If required keys are missing
 
@@ -82,7 +90,13 @@ directory if needed) using the Write tool. Use this shape:
   "processed": "...",
   "rekordbox_mcp_path": "...",
   "cd_read_offset": 6,
-  "work_dir": "..."
+  "work_dir": "...",
+  "mix_recordings": "...",
+  "mix_artist": "...",
+  "mix_album": "...",
+  "site_root": "...",
+  "site_assets_folder": "...",
+  "site_content_folder": "..."
 }
 ```
 

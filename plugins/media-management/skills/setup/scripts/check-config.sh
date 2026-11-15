@@ -8,7 +8,8 @@ if [[ "${1:-}" == "--help" ]]; then
 Usage: check-config.sh
 
 Check each MEDIA_MGMT_* path (downloads, library_import, library_storage,
-archive_workdir, processed, rekordbox_mcp_path, cd_read_offset, work_dir) against its env var, then
+archive_workdir, processed, rekordbox_mcp_path, cd_read_offset, work_dir, and the
+optional DJ-mix keys mix_* and site_*) against its env var, then
 against config.json at $MEDIA_MGMT_CONFIG_PATH (default
 ~/.config/media-management/config.json). Takes no arguments.
 
@@ -36,6 +37,19 @@ KEYS=(
   "rekordbox_mcp_path:MEDIA_MGMT_REKORDBOX_MCP_PATH:false"
   "cd_read_offset:MEDIA_MGMT_CD_READ_OFFSET:false"
   "work_dir:MEDIA_MGMT_WORK_DIR:false"
+  # DJ mixes (import-mix, publish-mix): all optional, only those skills read them
+  "mix_recordings:MEDIA_MGMT_MIX_RECORDINGS:false"
+  "mix_artist:MEDIA_MGMT_MIX_ARTIST:false"
+  "mix_album:MEDIA_MGMT_MIX_ALBUM:false"
+  "mix_genre:MEDIA_MGMT_MIX_GENRE:false"
+  "mix_grouping:MEDIA_MGMT_MIX_GROUPING:false"
+  "mix_title_prefix:MEDIA_MGMT_MIX_TITLE_PREFIX:false"
+  "mix_post_tags:MEDIA_MGMT_MIX_POST_TAGS:false"
+  "mix_post_intro:MEDIA_MGMT_MIX_POST_INTRO:false"
+  "site_root:MEDIA_MGMT_SITE_ROOT:false"
+  "site_assets_folder:MEDIA_MGMT_SITE_ASSETS_FOLDER:false"
+  "site_content_folder:MEDIA_MGMT_SITE_CONTENT_FOLDER:false"
+  "site_deploy_command:MEDIA_MGMT_SITE_DEPLOY_COMMAND:false"
 )
 
 ITEMS="[]"

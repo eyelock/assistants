@@ -121,6 +121,8 @@ Each step of the workflow is also available as a standalone skill:
 | `/media-management:rip-cd` | Rip an audio CD: identify, ask, rip securely, verify, encode MP3 + WAV, import, stage |
 | `/media-management:audit-release` | Check an album in Apple Music and the NAS; repair splits, titles and artwork; replace a bad import |
 | `/media-management:reclaim-space` | Offload cloud-backed Apple Music downloads to free local disk |
+| `/media-management:import-mix` | Import a DJ-software mix recording (WAV + CUE): refuse a duplicate, encode a tagged MP3, stage to the NAS, add to Apple Music |
+| `/media-management:publish-mix` | After you've listened: build the post from the CUE sheet, copy the MP3 and post into your site folder, deploy only on a yes |
 
 ### Inspect metadata without changing anything
 
