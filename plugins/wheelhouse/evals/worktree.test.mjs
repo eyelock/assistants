@@ -35,7 +35,10 @@ const git = (cwd, args) => {
 };
 
 // A folder with a Wheelhouse "ynw" and a checkout "widget" beside it, whose origin has develop.
-function world({ policy = { layout: "{repo}/.worktrees/{seat}/{branch}" }, dispatcher = "marr" } = {}) {
+function world({
+  policy = { layout: "{repo}/.worktrees/{seat}/{branch}" },
+  dispatcher = "marr",
+} = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "wheelhouse-worktree-")));
   const wh = join(root, "ynw");
   const widget = join(root, "widget");
@@ -288,7 +291,17 @@ test("remove: the cleaner is the roster's dispatcher, whatever it is named; WORK
   try {
     const add = (b, bead) =>
       w
-        .run(["add", "--seat", "albarn", "--repo", "widget", "--branch", `albarn/${b}`, "--bead", bead])
+        .run([
+          "add",
+          "--seat",
+          "albarn",
+          "--repo",
+          "widget",
+          "--branch",
+          `albarn/${b}`,
+          "--bead",
+          bead,
+        ])
         .stdout.trim();
     const p1 = add("d1", "ynw-7");
     const p2 = add("d2", "ynw-8");
