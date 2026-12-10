@@ -100,7 +100,7 @@ housekeeping=$(jq -r '[(.labels // [])[] | select(. == "housekeeping")] | length
 # A review fix: its external_ref is the URL of the pull request it fixes, not a tracker item. It
 # pushes to that PR and opens none, so there is nothing to link: a dry run reports it, and a real
 # run refuses (push to the existing pull request instead).
-if printf '%s\n' "$ref" | grep -Eq '^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+$'; then
+if grep -Eq '^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+$' <<<"$ref"; then
   if $dry; then
     jq -n --arg pr "$ref" '{dry_run: true, review_fix: true, pr: $pr, exempt: true, item: "", release: "", closing: "", relation: "", gh: []}'
     exit 0
@@ -113,7 +113,7 @@ kind=none
 if [ -f "$dir/tracker.json" ]; then
   kind=$(jq -er '.kind' "$dir/tracker.json" 2>/dev/null) || die 3 "$dir/tracker.json is not valid, or has no kind"
   # kind names an adapter file, so it must be a plain word, never a path.
-  printf '%s\n' "$kind" | grep -Eq '^[a-z0-9_-]+$' || die 3 "tracker.json kind must be lower-case letters, digits, - or _"
+  grep -Eq '^[a-z0-9_-]+$' <<<"$kind" || die 3 "tracker.json kind must be lower-case letters, digits, - or _"
 fi
 
 # Exempt by repository: the bead's repo: label is in the config's exempt_repos. A list that is not
@@ -139,7 +139,7 @@ if [ "$kind" != none ] && ! $exempt && { [ -n "$ref" ] || [ "$housekeeping" -eq 
   # reference again against its own strict form, and passes it to the tracker's CLI as one argument.
   pattern=$(jq -r '.item.pattern // empty' "$dir/tracker.json")
   [ -n "$pattern" ] || die 3 "tracker.json has no item.pattern; refusing to run its commands"
-  printf '%s\n' "$ref" | grep -Eq -- "$pattern" ||
+  grep -Eq -- "$pattern" <<<"$ref" ||
     refuse "bead $bead's external_ref does not look like a tracker $name (expected to match $pattern)"
   case "$ref" in *$'\n'*) refuse "bead $bead's external_ref spans several lines" ;; esac
   item="$ref"
