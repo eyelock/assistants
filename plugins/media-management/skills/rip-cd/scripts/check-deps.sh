@@ -74,7 +74,7 @@ for entry in "${TOOLS[@]}"; do
 done
 
 # ffmpeg builds without LAME cannot write MP3s.
-if command -v ffmpeg &>/dev/null && ! ffmpeg -hide_banner -encoders 2>/dev/null | grep -q libmp3lame; then
+if command -v ffmpeg &>/dev/null && ! grep -q libmp3lame < <(ffmpeg -hide_banner -encoders 2>/dev/null); then
   entries+=("{\"tool\": \"libmp3lame\", \"found\": false, \"path\": null, \"install\": \"brew reinstall ffmpeg\"}")
   missing+=("\"libmp3lame\"")
   echo "Missing: ffmpeg was built without libmp3lame" >&2

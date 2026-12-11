@@ -71,7 +71,7 @@ MOUNT_POINT=""
 if [[ -z "$TOC_PLIST" ]]; then
   if [[ -z "$DEVICE" ]]; then
     status=$(drutil status 2>/dev/null || true)
-    if echo "$status" | grep -q "No Media Inserted" || [[ -z "$status" ]]; then
+    if grep -q "No Media Inserted" <<< "$status" || [[ -z "$status" ]]; then
       echo "Error: no disc in the drive" >&2
       exit 2
     fi
