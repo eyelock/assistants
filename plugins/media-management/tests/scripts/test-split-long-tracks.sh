@@ -22,7 +22,7 @@ if [[ "$skipped" -ne 1 ]]; then
 fi
 
 # Test 2: Long track is split (use very low max to force split)
-rm -f "$TEST_TMPDIR"/*
+rm -f "${TEST_TMPDIR:?}"/*
 cp "$FIXTURES_DIR/long-track.mp3" "$TEST_TMPDIR/"
 
 # The long track is ~15s. Set max to 0.1 minutes (6s) to force a split
