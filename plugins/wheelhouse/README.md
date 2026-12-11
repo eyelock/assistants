@@ -21,7 +21,7 @@ from parts that work on any vendor:
 
 | Skill | Use it to |
 |---|---|
-| `create-wheelhouse` | start a Wheelhouse: its constitution, roster, desk, work graph and memory |
+| `create-wheelhouse` | start a Wheelhouse: its constitution, roster, desk, work graph and memory, and, if asked and `ynr` is installed, an optional telemetry relay (`telemetry.sh`) |
 | `add-seat` | add a named seat: its harness, charter, standing orders, model and roster entry; one seat at a time, each a trial on a branch with a draft pull request until the human makes it official or drops it (a throwaway sandbox the human names as one skips the trial); a seat other than the desk picks the wheelhouse skills, leaving `refresh` out; the starter team's roles are offered one at a time: designer, reviewer, dispatcher, CI watcher, releaser, an optional programme manager, an optional verifier, workers and optional specialist workers; `<skills>/add-seat/scripts/model.sh` resolves the model a seat launches with |
 | `work-graph` | find, claim, break down and close work in Beads, as a named seat; ask a human for what only a human can do (a merge, a decision, a credential) with a bead in their inbox, labelled with the repository it touches; give them reports to read, listed last; and leave them notes; read and write seat and human memory through the `work-graph` skill's `memory.sh`, over ynm or Beads as `wheelhouse.json` says; link every build bead to its tracker item (GitHub issue, JIRA key, other) as the Wheelhouse's `tracker.json` says, and read its release from the item; open draft pull requests with `<skills>/work-graph/scripts/open-pr.sh`, which sets the release and the closing link and refuses a bead with no tracker item |
 | `handoff` | end a session by writing your own notes and asking to restart, and pick up from them |
@@ -55,7 +55,7 @@ They have no ratchet. `sensors/run-record-sensors.sh`, run by the patrol, keeps 
 
 ## Setting up
 
-Needs `ynh`, Beads 1.3.0 or later (`brew install beads`; the `doctor` fails on an older `bd`, as `bd update --if-assignee` and `--if-status` arrived in 1.3.0) and, when memory is in ynm, `ynm` (`brew install eyelock/tap/ynh eyelock/tap/ynm`). `create-wheelhouse` asks where Agent Tasks (Beads) and Agent Memory (ynm or Beads) live, and records the answer in `wheelhouse.json`.
+Needs `ynh`, Beads 1.3.0 or later (`brew install beads`; the `doctor` fails on an older `bd`, as `bd update --if-assignee` and `--if-status` arrived in 1.3.0) and, when memory is in ynm, `ynm` (`brew install eyelock/tap/ynh eyelock/tap/ynm`). `create-wheelhouse` asks where Agent Tasks (Beads) and Agent Memory (ynm or Beads) live, and records the answer in `wheelhouse.json`. Telemetry is optional: it needs `ynr` (a Wheelhouse without it is made exactly as before), and `create-wheelhouse`'s `telemetry.sh` sets up the relay's key and spool and tells the human how to start it.
 
 - Start Beads with `bd init --skip-agents --non-interactive --role maintainer`. In a terminal,
   `bd init` otherwise asks questions. Without `--skip-agents`, Beads writes its own agent
