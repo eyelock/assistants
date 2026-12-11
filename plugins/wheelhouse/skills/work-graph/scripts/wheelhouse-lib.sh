@@ -17,6 +17,12 @@
 #   limited SECS CMD...      run CMD with a time limit; kills its whole process group on the
 #                            alarm (SIGTERM, then SIGKILL after WL_KILL_GRACE, 2s) and exits 142.
 #                            No perl: runs CMD unbounded and says so once.
+#   wl_retry SECS CMD...     as limited, but a command that fails fast is tried again, at most
+#                            WL_RETRIES (3) times in all, pausing WL_RETRY_PAUSE (1) seconds, then
+#                            twice that, between tries, all inside the SECS: a bd busy with another
+#                            seat's write often frees within a second or two. A command that gave up
+#                            at the limit (142) or a stale guard (13) is not tried again. Prints the
+#                            last try's output and returns its exit code.
 #   die CODE MSG...          print "${WL_PREFIX}MSG" to stderr and exit CODE
 #   need CMD                 die 3 "CMD is not installed" unless CMD is on PATH
 #   bd_data                  stdin: a bd --json result, unwrapped from {"data": ...} when
@@ -109,6 +115,23 @@ limited() {
     WL_WARNED_NO_PERL=1
     "$@"
   fi
+}
+
+wl_retry() {
+  local secs="$1"; shift
+  local deadline=$(( SECONDS + secs )) tries="${WL_RETRIES:-3}" pause="${WL_RETRY_PAUSE:-1}" n=1 left out rc
+  case "$tries" in '' | *[!0-9]*) tries=3 ;; esac
+  case "$pause" in '' | *[!0-9]*) pause=1 ;; esac
+  while :; do
+    left=$(( deadline - SECONDS )); [ "$left" -ge 1 ] || left=1
+    out=$(limited "$left" "$@"); rc=$?
+    case "$rc" in 0 | 13 | 142) break ;; esac
+    [ "$n" -lt "$tries" ] && [ $(( SECONDS + pause * n )) -lt "$deadline" ] || break
+    sleep $(( pause * n ))
+    n=$(( n + 1 ))
+  done
+  printf '%s\n' "$out"
+  return "$rc"
 }
 
 # Beads' --json output is an array or an object, or {"data": ...} with BD_JSON_ENVELOPE=1.
@@ -227,7 +250,7 @@ wl_has_git_remote() { git remote 2>/dev/null | grep -q .; }
 
 wl_dolt_remote() {
   local out rc
-  out=$(limited "${1:-$WL_SYNC_SECS}" bd dolt remote list --json 2>/dev/null); rc=$?
+  out=$(wl_retry "${1:-$WL_SYNC_SECS}" bd dolt remote list --json 2>/dev/null); rc=$?
   if [ "$rc" != 0 ]; then echo busy
   elif bd_data <<<"$out" 2>/dev/null | jq -e 'length > 0' >/dev/null 2>&1; then echo yes
   else echo no; fi

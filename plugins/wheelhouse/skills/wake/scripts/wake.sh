@@ -25,7 +25,9 @@
 #     before bd sync: WAKE_SYNC_SECS too;
 #   - the four bd reads (closed, in progress, ready for the seat, ready unassigned): WAKE_BD_SECS
 #     (default 20) each, and the first one that gives up ends the rest, so a busy bd costs one
-#     wait, and none at all when the remote check already found it busy;
+#     wait, and none at all when the remote check already found it busy. A read that fails fast
+#     (bd busy with another seat's write) is tried again, up to 3 times inside its WAKE_BD_SECS
+#     (wl_retry, in the work-graph skill's wheelhouse-lib.sh), before it counts as failed;
 #   - the two memory.sh recalls (the seat's own, and the shared facts) and each gh pr view:
 #     WAKE_YNM_SECS (default 10) each;
 #   - the desk's inbox.sh show: WAKE_INBOX_SECS (default 30), twice when the first run fails for
@@ -193,6 +195,7 @@ mandate=$(awk '
 syncjson=$(bash "$here/sync.sh" --seat "$seat" --dir . ${nosync:+--no-sync}) || exit $?
 memsync=$(jq -r .memory <<<"$syncjson")
 worksync=$(jq -r .work <<<"$syncjson")
+syncwhy=$(jq -r '.why // ""' <<<"$syncjson")
 
 # One live session per seat: take the seat's session bead, or stop when another session holds it. A
 # hold that cannot be read (bd busy or failing) never stops a wake: the block says it was not checked.
@@ -251,7 +254,7 @@ workfail=0
 [ "$worksync" != failed ] || [ "$remote" != busy ] || workfail=1
 fetch() {
   local name="$1" out; shift
-  if [ "$workfail" = 0 ] && out=$(limited "$bd_secs" bd "$@" --json 2>/dev/null) &&
+  if [ "$workfail" = 0 ] && out=$(wl_retry "$bd_secs" bd "$@" --json 2>/dev/null) &&
     out=$(bd_data <<<"$out" 2>/dev/null) && [ -n "$out" ]; then
     printf -v "$name" '%s' "$out"
   else
@@ -374,12 +377,12 @@ fi
 json=$(jq -n --arg seat "$seat" --arg group "$group" --arg mandate "$mandate" \
   --argjson identity "$identity" --argjson handoff "$handoff" --argjson handoffid "$handoffid" --argjson kudos "$kudos" --argjson closenotes "$closenotes" --argjson facts "$facts" --arg backend "$backend" \
   --argjson record "$record" --argjson inprogress "$inprogress" --argjson assigned "$assigned" --argjson retro "$retro" \
-  --argjson unassigned "$unassigned" --arg memsync "$memsync" --arg worksync "$worksync" --argjson workread "$workread" --argjson memoryread "$memoryread" \
+  --argjson unassigned "$unassigned" --arg memsync "$memsync" --arg worksync "$worksync" --arg syncwhy "$syncwhy" --argjson workread "$workread" --argjson memoryread "$memoryread" \
   --argjson inbox "$inbox" --argjson session "$sessionjson" --argjson asks "$asks" --argjson wakefirst "$wakefirst" --argjson recordsensors "$recordsensors" '{
     seat: $seat, group: $group, backend: $backend, firstWake: ($memoryread and $identity == null), memoryRead: $memoryread, identity: $identity,
     mandate: $mandate, handoff: $handoff, handoffId: $handoffid, facts: $facts, kudos: $kudos, closeNotes: $closenotes, record: $record,
     inProgress: $inprogress, assigned: $assigned, retro: $retro, unassignedReady: $unassigned, workRead: $workread,
-    sync: {memory: $memsync, work: $worksync}, session: $session, inbox: $inbox, asks: $asks, wakeFirst: $wakefirst, recordSensors: $recordsensors
+    sync: ({memory: $memsync, work: $worksync} + (if $syncwhy != "" then {why: $syncwhy} else {} end)), session: $session, inbox: $inbox, asks: $asks, wakeFirst: $wakefirst, recordSensors: $recordsensors
   }')
 
 if [ "$format" = json ]; then
