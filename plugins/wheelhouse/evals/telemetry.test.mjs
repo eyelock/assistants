@@ -193,6 +193,50 @@ test("start runs ynr relay on the loopback with the key and spool, show says run
   }
 });
 
+test("init makes the key 0600 and its new folder 0700 even under a permissive umask, and refuses an existing key that is looser", () => {
+  const s = sandbox();
+  try {
+    const r = spawnSync(
+      "sh",
+      ["-c", `umask 000; exec bash "${script}" init --port 43184 --dir "${s.wh}"`],
+      { env: s.env, encoding: "utf8" },
+    );
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    assert.equal(statSync(out.keyFile).mode & 0o777, 0o600);
+    assert.equal(statSync(dirname(out.keyFile)).mode & 0o777, 0o700);
+    chmodSync(out.keyFile, 0o644);
+    const again = s.run("init", "--port", "43184");
+    assert.equal(again.status, 1);
+    assert.match(again.stderr, /not 0600/);
+    assert.equal(
+      statSync(out.keyFile).mode & 0o777,
+      0o644,
+      "init does not change an existing key's mode",
+    );
+  } finally {
+    s.done();
+  }
+});
+
+test("stop with a stale process id removes the record and leaves an unrelated process alone", async () => {
+  const s = sandbox();
+  const other = spawn("sleep", ["30"], { stdio: "ignore" });
+  try {
+    s.run("init", "--port", "43185");
+    const pidfile = join(s.home, "telemetry", "testwh", "relay.pid");
+    writeFileSync(pidfile, `${other.pid}\n`);
+    const r = s.run("stop");
+    assert.equal(r.status, 0);
+    assert.match(r.stdout, /not running/);
+    assert.equal(existsSync(pidfile), false);
+    assert.doesNotThrow(() => process.kill(other.pid, 0), "the unrelated process is still alive");
+  } finally {
+    other.kill();
+    s.done();
+  }
+});
+
 test("configure-ynh sets and removes only telemetry_relay_endpoint in the temporary ynh config", () => {
   const s = sandbox();
   try {

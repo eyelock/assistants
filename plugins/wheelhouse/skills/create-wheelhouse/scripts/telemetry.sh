@@ -7,7 +7,7 @@
 # Usage: telemetry.sh <command> [--dir <wheelhouse root>] [options]
 #   init [--port N] [--spool DIR] [--key-file FILE]
 #                 needs ynr on PATH, else it changes nothing and exits 4. Creates the relay's HMAC
-#                 key if it is missing (32 random bytes, mode 0600, in a mode 0700 folder), refusing a
+#                 key if it is missing (32 random bytes, created under umask 077: mode 0600, in a new folder 0700), refusing a
 #                 key path inside the Wheelhouse repository or the spool; records the port (and a
 #                 non-default spool) under "telemetry" in <dir>/wheelhouse.json, keeping every other
 #                 key. The key is never printed. Prints a JSON summary.
@@ -88,11 +88,14 @@ case "$cmd" in
     fi
     created=false
     if [ ! -f "$keyfile" ]; then
-      ( umask 077; mkdir -p "$(dirname "$keyfile")" && chmod 700 "$(dirname "$keyfile")" 2>/dev/null
+      # The restrictive umask makes the folder (when new) 0700 and the key 0600 from the moment they exist,
+      # so nothing is loosened and tightened afterwards. An existing folder is the human's and is left alone.
+      ( umask 077
+        mkdir -p "$(dirname "$keyfile")"
         head -c 32 /dev/urandom > "$keyfile" ) || { echo "telemetry.sh: could not write the key file" >&2; exit 1; }
       created=true
     fi
-    chmod 600 "$keyfile"
+    [ "$(mode_of "$keyfile")" = "600" ] || { echo "refused: the key file's mode is not 0600; tighten it yourself, or remove it and run init again" >&2; exit 1; }
     cur="{}"; [ -f "$wj" ] && cur=$(cat "$wj")
     jq -e 'type == "object"' >/dev/null 2>&1 <<<"$cur" || { echo "refused: $wj is not a JSON object" >&2; exit 1; }
     kf_json=null; [ "$keyfile" = "$state/relay.key" ] || kf_json=$(jq -n --arg k "$keyfile" '$k')
@@ -121,8 +124,15 @@ case "$cmd" in
     exec ynr relay --listen "127.0.0.1:$pt" --key-file "$key" --spool "$sp"
     ;;
   stop)
-    alive || { rm -f "$pidfile"; echo "the relay is not running"; exit 0; }
-    p=$(cat "$pidfile"); kill "$p" 2>/dev/null; rm -f "$pidfile"; echo "stopped the relay (process $p)"
+    if ! alive; then
+      rm -f "$pidfile"
+      echo "the relay is not running"
+      exit 0
+    fi
+    p=$(cat "$pidfile")
+    kill -s TERM "$p" 2>/dev/null
+    rm -f "$pidfile"
+    echo "stopped the relay (process $p)"
     ;;
   show)
     if ! opted_in; then jq -n '{optedIn: false}'; exit 0; fi
