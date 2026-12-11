@@ -348,7 +348,10 @@ config and no ynm push sync.
    git add .beads/config.yaml && git commit -m "chore: share the work graph through origin"
    ```
 
-   With auto-push on, the graph pushes itself after each write. Every seat's wake runs `bd sync`
+   With auto-push on, the graph pushes itself after each write. A scheduled push is an accepted
+   alternative: keep `dolt.auto-push` off (`bd config set dolt.auto-push false`) and have a standing
+   seat or a timer run `bd dolt push` on a schedule, at the cost that the remote lags the local graph
+   between pushes. The doctor accepts either. Every seat's wake runs `bd sync`
    (and `ynm sync` with ynm memory), so it starts current, and its session-end hook pushes the
    stores. With Beads memory that is one store, so the one `bd sync` and push carry both. The first push (`git push -u origin main`, then
    `bd dolt push`) publishes the Wheelhouse, so don't run it: offer to, in the report, and run it
