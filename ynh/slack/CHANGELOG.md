@@ -1,5 +1,14 @@
 # @eyelock-assistants/slack
 
+## 0.2.1
+
+### Patch Changes
+
+- [#321](https://github.com/eyelock/assistants/pull/321) [`72b80b7`](https://github.com/eyelock/assistants/commit/72b80b7244e7e9d07f76560d5f5a44571e860a86) Thanks [@eyelock](https://github.com/eyelock)! - Same-repository includes name a release tag, not `develop`. The add-seat and create-wheelhouse templates write `"ref": "@eyelock-assistants/wheelhouse@<version>"` (copied from the desk's own include), the add-seat eval checks it, the refresh skill says how a pin is moved ("Moving a pin"), and every `ynh/*` persona pins each include to its package's latest release tag, checked by `scripts/harness-picks.test.mjs`.
+
+- Updated dependencies [[`42594a2`](https://github.com/eyelock/assistants/commit/42594a221fb31558ef80eca2049d84355669486e)]:
+  - @eyelock-assistants/triage-skills@0.2.1
+
 ## 0.2.0
 
 ### Minor Changes

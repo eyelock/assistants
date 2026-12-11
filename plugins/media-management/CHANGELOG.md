@@ -1,5 +1,11 @@
 # @eyelock-assistants/media-management
 
+## 0.4.1
+
+### Patch Changes
+
+- [#359](https://github.com/eyelock/assistants/pull/359) [`00af536`](https://github.com/eyelock/assistants/commit/00af53670020fe2b55edcdaf77169ed4c52cc320) Thanks [@eyelock](https://github.com/eyelock)! - Scripts no longer feed `grep -q` from a pipe (shellcheck 0.12 SC2337: under pipefail the writer can take SIGPIPE and flip the status); they read it with `<<<` or `< <(cmd)` instead (assistants [#357](https://github.com/eyelock/assistants/issues/357)).
+
 ## 0.4.0
 
 ### Minor Changes
