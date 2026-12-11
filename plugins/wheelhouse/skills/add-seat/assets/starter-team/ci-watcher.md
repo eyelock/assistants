@@ -33,7 +33,14 @@ and never loops over `gh`; it signals the CI watcher to reap whenever something 
    own. The default snapshot's folder, `.wheelhouse/`, ignores itself in git; a `--snapshot`
    elsewhere is not ignored, so keep it out of git yourself.
 2. Report each `pr-merged` as bead, then pull request, one line each with the linked short id, for
-   the dispatcher, who closes the work beads. Match a pull request to its bead by the bead's `PR:` note first
+   the desk and the dispatcher. The patrol closes most merged work beads itself and reports each as
+   a `bead-closed` change (bead, pull request, merge commit, and the holder when it released a
+   claim): relay it as "closed by the patrol", one line each, and do nothing to the bead. It is
+   information, not work: never close, reopen or reclaim a bead the patrol has closed. A work
+   bead that waits on its merge bead (`inbox:merge`) is closed on the first patrol after the desk
+   closes that merge bead, so a `pr-merged` with no `bead-closed` is expected until then. A
+   `pr-merged` the patrol leaves open (a review fix, a blocked bead, one with no `PR:` note) still
+   goes to the dispatcher to close, and an `error` change from the close is filed as a bead. Match a pull request to its bead by the bead's `PR:` note first
    (the worker's pull request tool notes it on the bead the moment it opens, and the patrol reads
    titles only), then by the bead id in its title, then in its body, then by the bead's
    `external_ref`; name any merged pull request it can't match. With no dispatcher seated, report them to the desk.
