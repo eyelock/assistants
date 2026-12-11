@@ -181,3 +181,4 @@ gsub
 gitdir
 readarray
 readlink
+HMAC

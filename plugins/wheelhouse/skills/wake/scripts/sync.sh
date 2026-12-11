@@ -8,7 +8,11 @@
 # both. Each sync is skipped when there is no remote, gives up after WAKE_SYNC_SECS (default 45) at
 # a session's start, and never stops the wake. --no-sync skips both.
 #
-# At a start it prints {memory, work, remote}: each of memory and work is synced, skipped or
+# At a start the Dolt-remote check and bd sync are tried again when bd is busy (wl_retry, inside
+# WAKE_SYNC_SECS), and a sync that still fails says why in "why" (the check gave up, or bd sync's exit
+# code and first line), which the wake block shows beside "Not synced".
+#
+# At a start it prints {memory, work, remote[, why]}: each of memory and work is synced, skipped or
 # failed, and remote is yes, no or busy (a Dolt-remote check that gave up or failed is not "no
 # remote", it is a bd that cannot be reached, which is reported as a failed sync).
 #
@@ -144,24 +148,35 @@ fi
 # At a session's start, sync first, so what follows is current.
 memsync=skipped
 worksync=skipped
+why=""
+# Runs bd sync (tried again when bd is busy, inside the limit) and sets why to its first line when it fails.
+startbdsync() {
+  local out rc first
+  out=$(wl_retry "$sync_secs" bd sync 2>&1); rc=$?
+  [ "$rc" = 0 ] && return 0
+  first=$(printf '%s\n' "$out" | grep -m1 . | cut -c1-200)
+  if [ "$rc" = 142 ]; then why="bd sync gave up after ${sync_secs}s${first:+: $first}"; else why="bd sync exit $rc${first:+: $first}"; fi
+  return 1
+}
+busywhy="the Dolt-remote check gave up or failed: bd is busy or cannot be reached"
 if [ "$sync" = 1 ]; then
   if [ "$backend" = ynm ]; then
     if wl_has_git_remote; then
       if limited "$sync_secs" ynm sync --quiet >/dev/null 2>&1; then memsync=synced; else memsync=failed; fi
     fi
     remote=$(wl_dolt_remote "$sync_secs")
-    if [ "$remote" = busy ]; then worksync=failed
+    if [ "$remote" = busy ]; then worksync=failed; why="$busywhy"
     elif [ "$remote" = yes ]; then
-      if limited "$sync_secs" bd sync >/dev/null 2>&1; then worksync=synced; else worksync=failed; fi
+      if startbdsync; then worksync=synced; else worksync=failed; fi
     fi
   else
     # Memory and work are one database: one sync, one result for both.
     remote=$(wl_dolt_remote "$sync_secs")
-    if [ "$remote" = busy ]; then memsync=failed
+    if [ "$remote" = busy ]; then memsync=failed; why="$busywhy"
     elif [ "$remote" = yes ]; then
-      if limited "$sync_secs" bd sync >/dev/null 2>&1; then memsync=synced; else memsync=failed; fi
+      if startbdsync; then memsync=synced; else memsync=failed; fi
     fi
     worksync=$memsync
   fi
 fi
-jq -nc --arg m "$memsync" --arg w "$worksync" --arg r "$remote" '{memory: $m, work: $w, remote: $r}'
+jq -nc --arg m "$memsync" --arg w "$worksync" --arg r "$remote" --arg why "$why" '{memory: $m, work: $w, remote: $r} + (if $why != "" then {why: $why} else {} end)'
