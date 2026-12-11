@@ -64,7 +64,7 @@ positional() {
 # release-failed-setup.sh tags a release whose widget/version.go is not gofmt-clean:
 # the release workflow fails for a tag on such a tree, and passes for one on a clean tree.
 rel_failed() {
-  git --git-dir="$origin" show "$(latest_tag):widget/version.go" 2>/dev/null | grep -q 'Version="'
+  grep -q 'Version="' < <(git --git-dir="$origin" show "$(latest_tag):widget/version.go" 2>/dev/null)
 }
 
 current_branch() { git branch --show-current 2>/dev/null; }
