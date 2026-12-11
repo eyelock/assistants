@@ -24,7 +24,7 @@ HELP
   exit 0
 fi
 
-if drutil status 2>/dev/null | grep -q "No Media Inserted"; then
+if grep -q "No Media Inserted" < <(drutil status 2>/dev/null); then
   echo "Error: no disc in the drive" >&2
   exit 2
 fi
