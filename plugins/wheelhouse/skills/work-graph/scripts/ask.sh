@@ -52,8 +52,9 @@ open      Creates a bead labelled ask and ask:<kind>, assigned to --to (a seat's
           blocks nothing: --to defaults to the desk, and another seat or --blocks is
           refused. A question or request needs --to, which may not be --from.
           Prints {id, to, askedBy, kind, blocks, repo, session, nudge}. session is the
-          address of the seat that answers it: <wheelhouse>-<command>, or just <wheelhouse>
-          for the desk. Where the vendor can message a live session (Claude's SendMessage),
+          address of the seat that answers it: its live session's ynh:<uuid> from `ynh ps`
+          (empty when none is live), or <wheelhouse>-<command> (just <wheelhouse> for the
+          desk) only where `ynh ps` is unavailable. Where the vendor can message a live session (Claude's SendMessage),
           send one line there and, if it fails or no session is live, say so on the ask; the
           script cannot send it, because that is a tool of the agent, not of the shell.
 answer    Comments --text on the ask and re-assigns it to its asker (the bead's creator).
@@ -138,8 +139,21 @@ check_from() {
   is_seat "$from" || die 1 "$from is not a seat in the roster, and there is no harnesses/$from/AGENTS.md here (a seat on trial has one on its branch)"
 }
 
-# A seat's session address: <wheelhouse>-<command>, the desk just <wheelhouse>.
-session_of() { if [ "$1" = "$desk" ]; then echo "$desk"; else echo "$desk-$1"; fi; }
+# A seat's session address: the ynh address (ynh:<uuid>) of its live session, found in `ynh ps`
+# by its harness (local--<command>, or <source>--<command>); the interactive session first, else a
+# delegate. Prints nothing when `ynh ps` works and none is live. Only where `ynh ps` is unavailable
+# (not installed, failing or unreadable) it falls back to <wheelhouse>-<command>, the desk just
+# <wheelhouse>, a name a session only has when it was launched with that name.
+session_of() {
+  local fallback ps addr
+  if [ "$1" = "$desk" ]; then fallback="$desk"; else fallback="$desk-$1"; fi
+  ps=$(limited 10 ynh ps --json 2>/dev/null) || { echo "$fallback"; return; }
+  addr=$(jq -r --arg c "$1" '
+    [(.sessions // [])[] | select(.status == "live" and ((.harness // "") | test("(^|--)" + $c + "$")))]
+    | (map(select(.mode == "interactive"))[0] // map(select(.mode == "delegate"))[0]) // {}
+    | .address // ""' <<<"$ps" 2>/dev/null) || { echo "$fallback"; return; }
+  echo "$addr"
+}
 
 # Reads a bead as one JSON object, or refuses.
 read_bead() {
@@ -198,7 +212,8 @@ case "$cmd" in
         blocks: (if $blocks == "" then null else $blocks end),
         repo: (if $repo == "" then null else $repo end),
         session: $session,
-        nudge: "If the vendor can message a live session (Claude: SendMessage), send \($session) one line saying ask \($id) is waiting; if no session is live or the send fails, comment that on the ask. Where it can'"'"'t, the check-in rule (ask.sh show at each natural break) is how \($to) finds it."}'
+        nudge: (if $session == "" then "\($to) has no live session, so there is nothing to nudge: comment that on the ask; the check-in rule (ask.sh show at each natural break) is how \($to) finds it at its next wake."
+        else "If the vendor can message a live session (Claude: SendMessage), send \($session) one line saying ask \($id) is waiting; if the send fails, comment that on the ask. Where it can'"'"'t, the check-in rule (ask.sh show at each natural break) is how \($to) finds it." end)}'
     ;;
 
   answer)
