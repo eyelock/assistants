@@ -105,7 +105,7 @@ fi
 results="[]"
 failed="[]"
 for n in $wanted; do
-  if ! echo "$all" | grep -qx "$n"; then
+  if ! grep -qx "$n" <<< "$all"; then
     echo "Error: the disc has no track $n" >&2
     exit 1
   fi
