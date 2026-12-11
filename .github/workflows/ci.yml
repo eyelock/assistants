@@ -79,6 +79,10 @@ jobs:
           scandir: "."
           ignore_paths: "node_modules"
           severity: warning
+          # Pinned so a new "stable" shellcheck cannot turn Check red on its own. The plugin scripts
+          # jobs are not pinned: they run whatever shellcheck the runner has (ubuntu: 0.11.0) or
+          # brew installs (macOS: latest), so they can differ from this pin.
+          version: v0.12.0
 
       - name: Changeset status (PRs only)
         if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'changeset-release/')

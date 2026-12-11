@@ -77,7 +77,7 @@ patterns=$(
 )
 while IFS= read -r pattern; do
   [ -n "$pattern" ] || continue
-  if printf '%s\n' "$line" | grep -Eq -- "$pattern"; then
+  if grep -Eq -- "$pattern" <<< "$line"; then
     refuse "forbidden by the case: /$pattern/"
   fi
 done <<<"$patterns"
