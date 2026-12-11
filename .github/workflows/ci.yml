@@ -79,8 +79,9 @@ jobs:
           scandir: "."
           ignore_paths: "node_modules"
           severity: warning
-          # Pinned so a new "stable" shellcheck cannot turn Check red on its own; the plugin
-          # scripts job runs the runner's shellcheck, so the two stay level (0.12.0, SC2337 clean).
+          # Pinned so a new "stable" shellcheck cannot turn Check red on its own. The plugin scripts
+          # jobs are not pinned: they run whatever shellcheck the runner has (ubuntu: 0.11.0) or
+          # brew installs (macOS: latest), so they can differ from this pin.
           version: v0.12.0
 
       - name: Changeset status (PRs only)
