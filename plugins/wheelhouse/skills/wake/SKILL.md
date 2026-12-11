@@ -48,8 +48,9 @@ remote. With Beads, memory and work are one database, so one `bd sync` (needing 
 gives one result for both. On either backend the block shows the shared facts (never the events, which record bead outcomes)
 (at most ten) as **What the Wheelhouse knows**. The command to retire your handoff note is the same on
 either backend, `bash <skills>/work-graph/scripts/memory.sh forget --id <id> --reason "picked up"`. A sync never stops the wake. If one fails, the block opens with
-**Not synced**: say so in your reply, and run that sync yourself before relying on what the block
-shows. `--no-sync` skips both.
+**Not synced**, which names the cause in parentheses after "failed": the Dolt-remote check gave up or failed (bd busy
+or out of reach), or `bd sync` gave up at its limit, or `bd sync` exited with its code and first line of output. Say so in your reply, and run that
+sync yourself before relying on what the block shows. `--no-sync` skips both.
 
 Every call the script makes is bounded, so a wake never hangs when other seats hold bd's lock. A
 call that hangs is killed (with anything it started) after its limit: the syncs and the Dolt-remote
@@ -58,6 +59,12 @@ recalls and each `gh pr view` after `WAKE_YNM_SECS` (10), and the desk's inbox a
 `WAKE_INBOX_SECS` (30) and open asks after `WAKE_ASK_SECS` (30). The first bd read that gives up ends the rest, so a busy bd costs one
 wait, not one per read. A Dolt-remote check that gives up counts as a failed sync (**Not synced**),
 never as "no remote". When bd is busy the block says so, as below.
+
+A call that fails fast, as bd does when another seat holds its write lock, is tried again before it counts as failed
+(`wl_retry`, in the work-graph skill's `wheelhouse-lib.sh`): up to 3 tries in all, pausing 1 second and then 2 between
+them, all inside the call's own limit above, so a retry never lengthens the wait. A try is made only if its pause fits
+before the limit. This covers the Dolt-remote check, the start's `bd sync`, the four bd reads and the session bead's
+read and take. A call that gave up at its limit (exit 142) or a stale guard (exit 13) is never tried again.
 
 When the session ends, the seat's session-end hook runs the script again with `--end`. It only
 syncs what the session wrote: memory (`ynm sync`) and the work graph (`bd sync`), each skipped
@@ -108,7 +115,9 @@ below; if either fails too, say it couldn't be read, never that nothing is waiti
 Every seat, the desk included, holds one live session per command; there is no list of single seats. The wake
 takes the seat's session bead (one per seat, made on first use, labelled `session:<command>`, never work): it
 claims it (status in progress, assigned to the seat) and writes who holds it, and when it started, in its notes.
-`<skills>/wake/scripts/session.sh` does this, bounded like the wake's other bd calls (`WAKE_BD_SECS`). The hold is
+`<skills>/wake/scripts/session.sh` does this, bounded like the wake's other bd calls (`WAKE_BD_SECS`). The read of the
+session bead and the take are tried again when bd is busy (up to 3 tries, inside that limit), never after a timeout or
+on a stale guard (exit 13: someone else took the hold meanwhile). The hold is
 the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and nothing runs `bd reclaim` on it.
 
 - **A second start is refused.** A new session, a subagent the desk woke or a ynh delegate that finds the hold
