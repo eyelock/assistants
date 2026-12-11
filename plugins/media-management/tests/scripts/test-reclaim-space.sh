@@ -15,11 +15,11 @@ fail() { echo "FAIL: $1"; exit 1; }
 
 # Test 1: audit --help succeeds and prints usage
 out=$(bash "$AUDIT" --help) || fail "audit --help exited non-zero"
-echo "$out" | grep -q "Usage: audit-library.sh" || fail "audit --help missing usage banner"
+grep -q "Usage: audit-library.sh" <<< "$out" || fail "audit --help missing usage banner"
 
 # Test 2: build --help succeeds and prints usage
 out=$(bash "$BUILD" --help) || fail "build --help exited non-zero"
-echo "$out" | grep -q "Usage: build-offload-playlist.sh" || fail "build --help missing usage banner"
+grep -q "Usage: build-offload-playlist.sh" <<< "$out" || fail "build --help missing usage banner"
 
 # Test 3: unknown argument is rejected with exit 1
 rc=0; bash "$AUDIT" --bogus >/dev/null 2>&1 || rc=$?
