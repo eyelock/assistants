@@ -79,9 +79,11 @@ jobs:
           scandir: "."
           ignore_paths: "node_modules"
           severity: warning
-          # Pinned: the action's default "stable" moved to 0.11.0, whose SC2337 fails 13
-          # existing scripts. Move the pin only with those scripts fixed.
-          version: v0.10.0
+          # Pinned to the last version CI was green on. The action's default "stable" moved
+          # 0.11.0 -> 0.12.0, which brought SC2337 (14 findings in 12 files) and an SC2115 in
+          # plugins/media-management/tests/scripts/test-split-long-tracks.sh:25. Move the pin
+          # only with those scripts fixed.
+          version: v0.11.0
 
       - name: Changeset status (PRs only)
         if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'changeset-release/')
