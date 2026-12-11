@@ -1,6 +1,7 @@
 ---
 name: create-wheelhouse
 description: Create a new Wheelhouse for a space of work - a repository with a desk harness, a constitution, a roster of naming pools, a Beads work graph and memory in ynm or Beads, ready for named seats. Use when asked to set up, create or start a Wheelhouse (for developing a set of tools, running the day, a project), or to turn a way of working into one.
+allowed-tools: Bash Read Write Edit Glob Grep
 ---
 
 # Create a Wheelhouse

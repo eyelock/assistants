@@ -66,7 +66,7 @@ abspath() {
   printf '%s%s' "$(cd "$p" && pwd -P)" "$tail"
 }
 inside() { case "$(abspath "$1")/" in "$(abspath "$2")"/*) return 0 ;; *) return 1 ;; esac; }
-mode_of() { stat -f '%Lp' "$1" 2>/dev/null || stat -c '%a' "$1" 2>/dev/null; }
+mode_of() { stat -c '%a' "$1" 2>/dev/null || stat -f '%Lp' "$1" 2>/dev/null; }
 alive() { [ -f "$pidfile" ] && p=$(cat "$pidfile" 2>/dev/null) && [ -n "$p" ] && kill -0 "$p" 2>/dev/null \
   && ps -p "$p" -o command= 2>/dev/null | grep -q 'ynr.* relay'; }
 port_busy() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
