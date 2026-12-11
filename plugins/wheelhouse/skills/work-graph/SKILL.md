@@ -403,7 +403,10 @@ unanswered past a threshold, once (planned: `patrol.sh` has no ask kind yet). As
 When a bead closes depends on what kind it is:
 
 - **A build bead closes when its pull request merges**, never at review and never when the pull
-  request opens. Until then it stays in progress with the worker, and a ready review does not
+  request opens. The patrol's `close-merged.sh` closes it, releasing the author's claim, on the
+  first patrol after the merge; it skips a bead blocked by an open bead, so a reviewed bead waits
+  for the desk to close its `inbox:merge` bead (`inbox.sh close`) and closes on the patrol after
+  that. A review fix bead, and anything the patrol reports as an `error`, are closed by hand. Until then it stays in progress with the worker, and a ready review does not
   release it. `<skills>/work-graph/scripts/open-pr.sh` notes the pull request on the bead (`PR: <url>`) when it opens it:
   that note is the one signal everything else reads to see a pull request is open (the dispatcher's
   idle check, the wake, the dead-claim check). Open pull requests only with the script; if its
