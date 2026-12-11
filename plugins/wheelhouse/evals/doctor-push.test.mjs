@@ -43,7 +43,7 @@ function wheelhouse() {
   chmodSync(join(bin, "bd"), 0o755);
   const skills = join(dir, "skills");
   for (const [skill, names] of [
-    ["doctor", ["check.sh", "memory-checks.sh"]],
+    ["doctor", ["check.sh", "memory-checks.sh", "static-checks.sh"]],
     ["work-graph", ["wheelhouse-lib.sh", "inbox.sh", "memory.sh"]],
   ]) {
     mkdirSync(join(skills, skill, "scripts"), { recursive: true });
