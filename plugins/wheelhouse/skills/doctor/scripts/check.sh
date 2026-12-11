@@ -117,7 +117,7 @@ else
       add "ynm syncs on push" true info "$(jq -r .detail <<<"$hook")"
     elif [ -n "$hook" ]; then
       level=warn
-      [ -n "$(git -C "$dir" remote)" ] && level=error
+      grep -q . < <(git -C "$dir" remote) && level=error
       add "ynm syncs on push" false "$level" \
         "the pre-push hook doesn't run ynm sync, so git push won't share the Wheelhouse's memory (an error once the repository has a remote)" \
         "append to the pre-push hook in $(git -C "$dir" rev-parse --path-format=absolute --git-path hooks 2>/dev/null), after any END BEADS INTEGRATION line: [ -n \"\$YNM_SYNC_IN_PROGRESS\" ] || { command -v ynm >/dev/null 2>&1 && ynm sync --quiet || true; }"

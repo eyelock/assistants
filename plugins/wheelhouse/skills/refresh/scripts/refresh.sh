@@ -145,7 +145,7 @@ restart_all=0
 scripts_changed=""
 ignored=""
 removed=""
-is_seat() { grep -qx -- "$1" <<<"$seats"; }
+is_seat() { grep -qx -- "$1" <<< "$seats"; }
 all_seats() { for s in $seats; do [ -d "$dir/harnesses/$s" ] && echo "$s"; done; }
 
 while IFS= read -r path; do
