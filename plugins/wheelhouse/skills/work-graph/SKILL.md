@@ -376,8 +376,11 @@ An ask is a bead labelled `ask` plus one kind:
    `bash <skills>/work-graph/scripts/ask.sh open --to <seat> --kind question --title "<what you need>" --from <you> --blocks <your bead>`.
    Address it to the seat that answers it, by its `command`. Only when you don't know who answers
    does it go to the desk (`--to desk`), and it routes it. `--blocks` makes your bead wait on it, and the
-   repository label comes from that bead. It prints the answering seat's session address,
-   `<wheelhouse>-<command>` (the desk is just `<wheelhouse>`): the comms skill says what to do with it.
+   repository label comes from that bead. It prints the answering seat's live session address from `ynh ps`,
+   `ynh:<uuid>`, which is empty when the seat has no live session (only where `ynh ps` is
+   unavailable does it fall back to `<wheelhouse>-<command>`, the desk just `<wheelhouse>`). A `ynh:<uuid>`
+   reaches a session over A2A (the delegate tools), but a Claude SendMessage nudge needs the session's
+   ListAgents name, not a `ynh:<uuid>`: the comms skill says what to do with it.
 2. **Answer** (the seat the ask is assigned to):
    `bash <skills>/work-graph/scripts/ask.sh answer <ask> --text "<the answer>" --from <you>` comments the answer and
    re-assigns the ask to its asker. The asker reads it under "Waiting for you" at its next wake and

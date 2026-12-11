@@ -12,7 +12,7 @@ repository (the one with the desk's `.agents/harness/` and `.beads/`). From the 
 bash path/to/doctor/scripts/check.sh --dir .
 ```
 
-`check.sh` calls `scripts/memory-checks.sh` for the checks that depend on the memory backend.
+`check.sh` calls `scripts/memory-checks.sh` for the checks that depend on the memory backend, and `scripts/static-checks.sh` for the four that read only the Wheelhouse's own files (no copy of a plugin script, every seat started by its own name, one default human, no Beads agent setup). The plugin's rule sensors run those four too, so CI and the doctor never disagree.
 
 It prints JSON: `ok`, and one entry per check with `name`, `ok`, `level`, `detail` and `fix`. It
 changes nothing. `ok` is false when any check has level `error`.
@@ -53,7 +53,7 @@ skill's base directory (the wake skill says more). Run them from the Wheelhouse'
 | default human (once the roster exists) | the roster's `humans` holds exactly one human, with `"default": true`: the name for work that needs a human but no particular one. Any other human is per session and never in the roster. None is a warning (nothing to assign to, and no inbox at the desk); two or more is an error (the inbox script refuses to guess) |
 | assignees known (once the roster exists) | every open bead is unassigned or assigned to a seat (in the roster, or on trial: `harnesses/<command>/AGENTS.md` on the checked-out branch, no roster entry yet), the default human, a human command with a `human/<command>` namespace in memory (ynm, or Beads' `human/<command>/` keys), or any human command on a bead labelled `inbox` (which `inbox.sh assign` puts on every bead it makes); one assigned to anyone else is in no seat's queue and no inbox |
 | pushed | work and memory reach other machines only when pushed; it warns about commits not yet pushed (as of the last fetch), and notes when there is no remote yet |
-| work graph shared (once there is a remote) | `git push` doesn't carry the work graph: it shares through a Dolt remote on the repository's own origin, and pushes itself after each write once `dolt.auto-push` is on |
+| work graph shared (once there is a remote) | `git push` doesn't carry the work graph: it shares through a Dolt remote on the repository's own origin, and pushes itself after each write once `dolt.auto-push` is on, or on a schedule the Wheelhouse runs itself (auto-push off, and a script, harness or workflow that runs `bd dolt push`). Auto-push off is information, never a warning: with a scheduled push found it is accepted, and with none it names both options |
 | memory syncs itself (once there is a remote) | ynm's `sync.auto` (ynm 0.5.0) syncs memory in the background after a turn; without it, what a seat remembers mid-session waits for a push, a wake or its session end, and a crash skips the end. An error when ynm is older than 0.5.0, which refuses a config with a `sync` block |
 | record sensors | the record half: reads the patrol's stored results in `.wheelhouse/record-sensors.json` (`WHEELHOUSE_RECORD_SENSORS` names another file) and runs no sensor itself. A warning naming each sensor above zero with its count, each one that could not be counted, and results older than twice the patrol's interval (the patrol may be down); a file that cannot be read is a warning too. With no file it says plainly that no patrol has run yet, so the record has not been checked, which is not a clean record (`ok` stays true: a new Wheelhouse has not failed anything). Every sensor at zero and fresh reports as such |
 

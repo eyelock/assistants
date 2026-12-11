@@ -22,7 +22,13 @@ const bdStub = join(here, "files", "ask-bd-stub.sh");
 
 const roster = {
   seats: [
-    { name: "Hq", group: "desk", command: "hq", harness: ".", mandate: "Talk with the human." },
+    {
+      name: "Hq",
+      group: "desk",
+      command: "hq",
+      harness: ".",
+      mandate: "Talk with the human.",
+    },
     {
       name: "Dalglish",
       group: "workers",
@@ -30,7 +36,13 @@ const roster = {
       harness: "harnesses/dalglish",
       mandate: "Build.",
     },
-    { name: "Gore", group: "crew", command: "gore", harness: "harnesses/gore", mandate: "Review." },
+    {
+      name: "Gore",
+      group: "crew",
+      command: "gore",
+      harness: "harnesses/gore",
+      mandate: "Review.",
+    },
   ],
   humans: [{ name: "Rook", command: "rook", pronouns: "they/them", default: true }],
 };
@@ -57,6 +69,10 @@ function world(beads = []) {
   mkdirSync(join(dir, "bin"));
   copyFileSync(bdStub, join(dir, "bin", "bd"));
   chmodSync(join(dir, "bin", "bd"), 0o755);
+  // ynh ps unavailable unless a test says otherwise: session_of falls back to <wheelhouse>-<command>.
+  const ynhPath = join(dir, "bin", "ynh");
+  writeFileSync(ynhPath, "#!/usr/bin/env bash\nexit 1\n");
+  chmodSync(ynhPath, 0o755);
   const store = join(dir, "store.json");
   writeFileSync(store, JSON.stringify({ beads, edges: [] }));
   const env = {
@@ -68,11 +84,20 @@ function world(beads = []) {
     BEADS_ACTOR: "",
   };
   const ask = (args, extra = {}) =>
-    spawnSync("bash", [askSh, ...args], { cwd: dir, encoding: "utf8", env: { ...env, ...extra } });
+    spawnSync("bash", [askSh, ...args], {
+      cwd: dir,
+      encoding: "utf8",
+      env: { ...env, ...extra },
+    });
   const state = () => JSON.parse(readFileSync(store, "utf8"));
   const bead = (id) => state().beads.find((b) => b.id === id);
   return {
     dir,
+    // A ynh whose `ps --json` prints these sessions.
+    ynhPs: (sessions) => {
+      writeFileSync(join(dir, "ps.json"), JSON.stringify({ sessions }));
+      writeFileSync(ynhPath, `#!/usr/bin/env bash\ncat "${join(dir, "ps.json")}"\n`);
+    },
     ask,
     state,
     bead,
@@ -88,7 +113,11 @@ const json = (r) => {
 
 test("open a question: assigned to the answering seat, as the asker, blocking the asker's bead", () => {
   const w = world([
-    seed("hq-1", { labels: ["repo:assistants"], assignee: "dalglish", status: "in_progress" }),
+    seed("hq-1", {
+      labels: ["repo:assistants"],
+      assignee: "dalglish",
+      status: "in_progress",
+    }),
   ]);
   try {
     const out = json(
@@ -263,7 +292,11 @@ test("answer comments the answer and re-assigns the ask to its asker; the asker 
       ]),
     );
     const out = json(w.ask(["answer", opened.id, "--text", "The first.", "--from", "gore"]));
-    assert.deepEqual(out, { id: opened.id, answeredBy: "gore", to: "dalglish" });
+    assert.deepEqual(out, {
+      id: opened.id,
+      answeredBy: "gore",
+      to: "dalglish",
+    });
     const b = w.bead(opened.id);
     assert.equal(b.assignee, "dalglish");
     assert.deepEqual(b.comments, ["The first."]);
@@ -280,15 +313,27 @@ test("answer comments the answer and re-assigns the ask to its asker; the asker 
 test("answer refuses a non-ask, a report, a return, a closed ask and a seat it isn't assigned to", () => {
   const w = world([
     seed("hq-1", { assignee: "gore" }),
-    seed("hq-2", { assignee: "hq", labels: ["ask", "ask:report"], created_by: "gore" }),
-    seed("hq-3", { assignee: "hq", labels: ["ask", "ask:return"], created_by: "gore" }),
+    seed("hq-2", {
+      assignee: "hq",
+      labels: ["ask", "ask:report"],
+      created_by: "gore",
+    }),
+    seed("hq-3", {
+      assignee: "hq",
+      labels: ["ask", "ask:return"],
+      created_by: "gore",
+    }),
     seed("hq-4", {
       assignee: "gore",
       status: "closed",
       labels: ["ask", "ask:question"],
       created_by: "dalglish",
     }),
-    seed("hq-5", { assignee: "gore", labels: ["ask", "ask:question"], created_by: "dalglish" }),
+    seed("hq-5", {
+      assignee: "gore",
+      labels: ["ask", "ask:question"],
+      created_by: "dalglish",
+    }),
   ]);
   try {
     const refused = (id, from, pattern) => {
@@ -312,7 +357,11 @@ test("answer refuses a non-ask, a report, a return, a closed ask and a seat it i
 
 test("return comments why, releases the claim and re-assigns the same bead to the desk: no new bead", () => {
   const w = world([
-    seed("hq-1", { assignee: "dalglish", status: "in_progress", labels: ["repo:ynh"] }),
+    seed("hq-1", {
+      assignee: "dalglish",
+      status: "in_progress",
+      labels: ["repo:ynh"],
+    }),
   ]);
   try {
     const out = json(
@@ -508,9 +557,21 @@ test("after bd fails, show calls it no more: one list call, and one dep list cal
   }
   // A list that works and a dep list that fails: the remaining asks are not looked up.
   w = world([
-    seed("hq-1", { labels: ["ask", "ask:question"], assignee: "gore", created_by: "dalglish" }),
-    seed("hq-2", { labels: ["ask", "ask:question"], assignee: "gore", created_by: "dalglish" }),
-    seed("hq-3", { labels: ["ask", "ask:question"], assignee: "gore", created_by: "dalglish" }),
+    seed("hq-1", {
+      labels: ["ask", "ask:question"],
+      assignee: "gore",
+      created_by: "dalglish",
+    }),
+    seed("hq-2", {
+      labels: ["ask", "ask:question"],
+      assignee: "gore",
+      created_by: "dalglish",
+    }),
+    seed("hq-3", {
+      labels: ["ask", "ask:question"],
+      assignee: "gore",
+      created_by: "dalglish",
+    }),
   ]);
   try {
     const real = join(w.dir, "bin", "bd");
@@ -594,7 +655,9 @@ test("not a Wheelhouse is exit 2; no command, an unknown command and --help are 
   try {
     const empty = mkdtempSync(join(tmpdir(), "wheelhouse-ask-empty-"));
     try {
-      const r = spawnSync("bash", [askSh, "show", "--dir", empty, "--all"], { encoding: "utf8" });
+      const r = spawnSync("bash", [askSh, "show", "--dir", empty, "--all"], {
+        encoding: "utf8",
+      });
       assert.equal(r.status, 2);
     } finally {
       rmSync(empty, { recursive: true, force: true });
@@ -604,6 +667,79 @@ test("not a Wheelhouse is exit 2; no command, an unknown command and --help are 
     const help = w.ask(["--help"]);
     assert.equal(help.status, 0);
     assert.match(help.stdout, /ask\.sh open/);
+  } finally {
+    w.done();
+  }
+});
+
+const live = (harness, mode, id) => ({
+  harness,
+  mode,
+  status: "live",
+  session_id: id,
+  address: `ynh:${id}`,
+});
+
+test("session address: the live interactive session's ynh address, ahead of a delegate, whatever the source", () => {
+  const w = world();
+  try {
+    w.ynhPs([
+      live("local--gore", "delegate", "d-1"),
+      live("local--hq", "interactive", "h-1"),
+      live("other--gore", "interactive", "i-1"),
+      live("local--notgore", "interactive", "n-1"),
+      { ...live("local--gore", "interactive", "x-1"), status: "dead" },
+    ]);
+    const out = json(
+      w.ask(["open", "--to", "gore", "--kind", "question", "--title", "t", "--from", "dalglish"]),
+    );
+    assert.equal(out.session, "ynh:i-1");
+    assert.match(out.nudge, /send ynh:i-1 one line/);
+    const desk = json(
+      w.ask(["open", "--to", "desk", "--kind", "report", "--title", "t", "--from", "gore"]),
+    );
+    assert.equal(desk.session, "ynh:h-1");
+  } finally {
+    w.done();
+  }
+});
+
+test("session address: only a delegate is live, so its address", () => {
+  const w = world();
+  try {
+    w.ynhPs([live("local--gore", "delegate", "d-1"), live("local--hq", "interactive", "h-1")]);
+    const out = json(
+      w.ask(["open", "--to", "gore", "--kind", "request", "--title", "t", "--from", "dalglish"]),
+    );
+    assert.equal(out.session, "ynh:d-1");
+  } finally {
+    w.done();
+  }
+});
+
+test("session address: none live is said so, not an address that goes nowhere", () => {
+  const w = world();
+  try {
+    w.ynhPs([live("local--hq", "interactive", "h-1")]);
+    const out = json(
+      w.ask(["open", "--to", "gore", "--kind", "question", "--title", "t", "--from", "dalglish"]),
+    );
+    assert.equal(out.session, "");
+    assert.match(out.nudge, /gore has no live session/);
+    assert.doesNotMatch(out.nudge, /hq-gore/);
+  } finally {
+    w.done();
+  }
+});
+
+test("session address: ynh ps unreadable falls back to <wheelhouse>-<command>", () => {
+  const w = world();
+  try {
+    writeFileSync(join(w.dir, "bin", "ynh"), "#!/usr/bin/env bash\necho 'not json'\n");
+    const out = json(
+      w.ask(["open", "--to", "gore", "--kind", "question", "--title", "t", "--from", "dalglish"]),
+    );
+    assert.equal(out.session, "hq-gore");
   } finally {
     w.done();
   }

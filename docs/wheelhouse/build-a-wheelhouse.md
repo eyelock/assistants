@@ -1539,7 +1539,7 @@ Expected: `dolt heads notes`. The remote holds the work graph (`refs/dolt/`), th
 ynm's notes, which the pre-push hook synced.
 
 `git push` carries the code and, through the pre-push hook, the memory. It doesn't carry the work
-graph: that pushes itself after each write, now that `dolt.auto-push` is on. Memory doesn't wait
+graph: that pushes itself after each write, now that `dolt.auto-push` is on. (Auto-push is not the only way: a Wheelhouse can keep it off and run `bd dolt push` on a schedule, a script a standing seat or a timer runs, accepting that the remote lags the local graph between pushes. The doctor accepts both.) Memory doesn't wait
 for a push either: with `sync.auto` on, ynm syncs it in the background after a turn, at most every
 5 minutes. Every seat's wake syncs both before it prints the block, and its session end syncs them
 again, so each seat starts from what the others wrote, on any machine.

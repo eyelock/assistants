@@ -37,7 +37,8 @@
 #
 # Only a human, answering the refused seat's question, or the desk, after checking that the seat's
 # named session (<wheelhouse>-<command>) is absent from ListAgents, may pass --force. A seat never forces
-# on its own. Every bd call is bounded by WAKE_BD_SECS (default 20).
+# on its own. Every bd call is bounded by WAKE_BD_SECS (default 20); the read of the session bead and
+# the take are tried again when bd is busy (wl_retry), never on a stale guard (exit 13).
 # Exit codes: 0 done (see state), 1 bad args, 2 not a Wheelhouse, 3 a tool it needs is missing.
 set -uo pipefail
 
@@ -105,7 +106,7 @@ unknown() { owe; jq -nc --arg why "$1" '{state: "unknown", why: $why}'; exit 0; 
 bead=""
 find_bead() {
   local out
-  out=$(limited "$bd_secs" bd list --label "$label" --all --json 2>/dev/null) || return 1
+  out=$(wl_retry "$bd_secs" bd list --label "$label" --all --json 2>/dev/null) || return 1
   out=$(bd_data <<<"$out" 2>/dev/null) || return 1
   bead=$(jq -c '[.[]?] | sort_by(.created_at) | .[0] // {}' <<<"$out" 2>/dev/null) || return 1
 }
@@ -169,7 +170,7 @@ if [ "$status" = in_progress ]; then
 fi
 
 # Free (open): take it in one step that fails if another session took it first.
-if limited "$bd_secs" bd update "$id" --status in_progress --assignee "$seat" --notes "$mynotes" --if-status "$status" --actor "$seat" >/dev/null 2>&1; then
+if wl_retry "$bd_secs" bd update "$id" --status in_progress --assignee "$seat" --notes "$mynotes" --if-status "$status" --actor "$seat" >/dev/null 2>&1; then
   held
 fi
 # It changed under us: read it again, and refuse if a session holds it now.

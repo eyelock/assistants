@@ -21,7 +21,7 @@ from parts that work on any vendor:
 
 | Skill | Use it to |
 |---|---|
-| `create-wheelhouse` | start a Wheelhouse: its constitution, roster, desk, work graph and memory |
+| `create-wheelhouse` | start a Wheelhouse: its constitution, roster, desk, work graph and memory, and, if asked and `ynr` is installed, an optional telemetry relay (`telemetry.sh`) |
 | `add-seat` | add a named seat: its harness, charter, standing orders, model and roster entry; one seat at a time, each a trial on a branch with a draft pull request until the human makes it official or drops it (a throwaway sandbox the human names as one skips the trial); a seat other than the desk picks the wheelhouse skills, leaving `refresh` out; the starter team's roles are offered one at a time: designer, reviewer, dispatcher, CI watcher, releaser, an optional programme manager, an optional verifier, workers and optional specialist workers; `<skills>/add-seat/scripts/model.sh` resolves the model a seat launches with |
 | `work-graph` | find, claim, break down and close work in Beads, as a named seat; ask a human for what only a human can do (a merge, a decision, a credential) with a bead in their inbox, labelled with the repository it touches; give them reports to read, listed last; and leave them notes; read and write seat and human memory through the `work-graph` skill's `memory.sh`, over ynm or Beads as `wheelhouse.json` says; link every build bead to its tracker item (GitHub issue, JIRA key, other) as the Wheelhouse's `tracker.json` says, and read its release from the item; open draft pull requests with `<skills>/work-graph/scripts/open-pr.sh`, which sets the release and the closing link and refuses a bead with no tracker item |
 | `handoff` | end a session by writing your own notes and asking to restart, and pick up from them |
@@ -55,7 +55,7 @@ They have no ratchet. `sensors/run-record-sensors.sh`, run by the patrol, keeps 
 
 ## Setting up
 
-Needs `ynh`, Beads 1.3.0 or later (`brew install beads`; the `doctor` fails on an older `bd`, as `bd update --if-assignee` and `--if-status` arrived in 1.3.0) and, when memory is in ynm, `ynm` (`brew install eyelock/tap/ynh eyelock/tap/ynm`). `create-wheelhouse` asks where Agent Tasks (Beads) and Agent Memory (ynm or Beads) live, and records the answer in `wheelhouse.json`.
+Needs `ynh`, Beads 1.3.0 or later (`brew install beads`; the `doctor` fails on an older `bd`, as `bd update --if-assignee` and `--if-status` arrived in 1.3.0) and, when memory is in ynm, `ynm` (`brew install eyelock/tap/ynh eyelock/tap/ynm`). `create-wheelhouse` asks where Agent Tasks (Beads) and Agent Memory (ynm or Beads) live, and records the answer in `wheelhouse.json`. Telemetry is optional: it needs `ynr` (a Wheelhouse without it is made exactly as before), and `create-wheelhouse`'s `telemetry.sh` sets up the relay's key and spool and tells the human how to start it.
 
 - Start Beads with `bd init --skip-agents --non-interactive --role maintainer`. In a terminal,
   `bd init` otherwise asks questions. Without `--skip-agents`, Beads writes its own agent
@@ -68,3 +68,17 @@ Needs `ynh`, Beads 1.3.0 or later (`brew install beads`; the `doctor` fails on a
   hook there yourself.
 
 Run the `doctor` skill to check all of this.
+
+## Rule sensors
+
+The plugin declares five blocking `command` sensors in `.agents/harness/plugin.json`, one script each under `sensors/rules/`. They are plain bash and `jq`, run in the root of a Wheelhouse repository (the tree under test), read nothing from ynh and print one line per violation, exiting 1 if there is any. Each has a fixture built to trip it under `sensors/fixtures/<name>/`, and `sensors/fixtures/clean/` is a Wheelhouse that passes all five.
+
+| Sensor | Fails when |
+|---|---|
+| `includes-pinned` | A git include (or delegate) in any seat's manifest has no `ref`. An include of a path in the same repository is not a git include here |
+| `references-exist` | The constitution or a charter names a path, skill or seat that is not there: a path in backticks, "the X skill", `seat/X`, `--actor X` or `--seat X` |
+| `roster-consistent` | The roster, the `harnesses/` folders, the desk's delegates and the charters' headings, identity lines and bylines disagree on who the seats are; a seat is not started by its own name; or the roster has no default human or more than one |
+| `no-forked-scripts` | The Wheelhouse keeps a copy of a plugin script in its `scripts/` |
+| `work-in-beads` | The Wheelhouse has no `.beads/`, or carries Beads' own agent setup |
+
+The last three wrap the doctor's checks (`skills/doctor/scripts/static-checks.sh`), which moved behind the sensors and were not rewritten. To adopt them, include the plugin in the Wheelhouse's desk and run `ynh check <desk> --calibrate`, then `ynh check <desk>` in CI. A `pick` include of the plugin still carries all its sensors and its hooks (it is the `pick` that narrows skills only), so an include that must not carry the sensors needs `"sensors": false`.
