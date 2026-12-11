@@ -1,5 +1,15 @@
 # @eyelock-assistants/dev-skills
 
+## 0.2.1
+
+### Patch Changes
+
+- [#323](https://github.com/eyelock/assistants/pull/323) [`42594a2`](https://github.com/eyelock/assistants/commit/42594a221fb31558ef80eca2049d84355669486e) Thanks [@eyelock](https://github.com/eyelock)! - CI now lints every `.mjs` file with Biome, runs shellcheck at `warning` across the repository, and runs media-management's tests. The two shipped files that tripped the stricter gates changed without changing behaviour: `doc-candidates.sh` drops two `case` patterns an earlier one already covered, and `triage-questions.mjs` and its test are reformatted.
+
+- [#356](https://github.com/eyelock/assistants/pull/356) [`90d6f6a`](https://github.com/eyelock/assistants/commit/90d6f6a94d8a521e061e05b68d9b7bbac78e7bc3) Thanks [@eyelock](https://github.com/eyelock)! - CI pins shellcheck to v0.12.0 in the Check job, so a newer "stable" release cannot turn that job red on scripts no pull request touched. The plugin scripts jobs are not pinned: ubuntu runs the runner's shellcheck (0.11.0) and macOS runs whatever brew installs (latest). The scripts are fixed for the SC2337 and SC2115 findings 0.12.0 brought.
+
+- [#359](https://github.com/eyelock/assistants/pull/359) [`00af536`](https://github.com/eyelock/assistants/commit/00af53670020fe2b55edcdaf77169ed4c52cc320) Thanks [@eyelock](https://github.com/eyelock)! - Scripts no longer feed `grep -q` from a pipe (shellcheck 0.12 SC2337: under pipefail the writer can take SIGPIPE and flip the status); they read it with `<<<` or `< <(cmd)` instead (assistants [#357](https://github.com/eyelock/assistants/issues/357)).
+
 ## 0.2.0
 
 ### Minor Changes

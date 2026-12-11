@@ -1,5 +1,13 @@
 # @eyelock-assistants/gitflow
 
+## 0.3.2
+
+### Patch Changes
+
+- [#276](https://github.com/eyelock/assistants/pull/276) [`b1649a3`](https://github.com/eyelock/assistants/commit/b1649a3c73f1c88fed462583199e7dba9135565c) Thanks [@eyelock](https://github.com/eyelock)! - The branching skill says, beside the rebase step, that a branch already pushed takes `develop` merged in, not a rebase and force-push.
+
+- [#359](https://github.com/eyelock/assistants/pull/359) [`00af536`](https://github.com/eyelock/assistants/commit/00af53670020fe2b55edcdaf77169ed4c52cc320) Thanks [@eyelock](https://github.com/eyelock)! - Scripts no longer feed `grep -q` from a pipe (shellcheck 0.12 SC2337: under pipefail the writer can take SIGPIPE and flip the status); they read it with `<<<` or `< <(cmd)` instead (assistants [#357](https://github.com/eyelock/assistants/issues/357)).
+
 ## 0.3.1
 
 ### Patch Changes

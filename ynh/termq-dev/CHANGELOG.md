@@ -1,5 +1,15 @@
 # @eyelock-assistants/termq-dev
 
+## 0.3.3
+
+### Patch Changes
+
+- [#321](https://github.com/eyelock/assistants/pull/321) [`72b80b7`](https://github.com/eyelock/assistants/commit/72b80b7244e7e9d07f76560d5f5a44571e860a86) Thanks [@eyelock](https://github.com/eyelock)! - Same-repository includes name a release tag, not `develop`. The add-seat and create-wheelhouse templates write `"ref": "@eyelock-assistants/wheelhouse@<version>"` (copied from the desk's own include), the add-seat eval checks it, the refresh skill says how a pin is moved ("Moving a pin"), and every `ynh/*` persona pins each include to its package's latest release tag, checked by `scripts/harness-picks.test.mjs`.
+
+- Updated dependencies [[`b1649a3`](https://github.com/eyelock/assistants/commit/b1649a3c73f1c88fed462583199e7dba9135565c), [`42594a2`](https://github.com/eyelock/assistants/commit/42594a221fb31558ef80eca2049d84355669486e), [`90d6f6a`](https://github.com/eyelock/assistants/commit/90d6f6a94d8a521e061e05b68d9b7bbac78e7bc3), [`00af536`](https://github.com/eyelock/assistants/commit/00af53670020fe2b55edcdaf77169ed4c52cc320), [`00af536`](https://github.com/eyelock/assistants/commit/00af53670020fe2b55edcdaf77169ed4c52cc320)]:
+  - @eyelock-assistants/gitflow@0.3.2
+  - @eyelock-assistants/dev-skills@0.2.1
+
 ## 0.3.2
 
 ### Patch Changes

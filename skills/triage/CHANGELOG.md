@@ -1,5 +1,11 @@
 # @eyelock-assistants/triage-skills
 
+## 0.2.1
+
+### Patch Changes
+
+- [#323](https://github.com/eyelock/assistants/pull/323) [`42594a2`](https://github.com/eyelock/assistants/commit/42594a221fb31558ef80eca2049d84355669486e) Thanks [@eyelock](https://github.com/eyelock)! - CI now lints every `.mjs` file with Biome, runs shellcheck at `warning` across the repository, and runs media-management's tests. The two shipped files that tripped the stricter gates changed without changing behaviour: `doc-candidates.sh` drops two `case` patterns an earlier one already covered, and `triage-questions.mjs` and its test are reformatted.
+
 ## 0.2.0
 
 ### Minor Changes
