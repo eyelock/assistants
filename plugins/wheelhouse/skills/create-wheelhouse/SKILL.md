@@ -72,7 +72,7 @@ at a time**, in this order. Don't create anything until you have the first four.
     the `work-graph` skill's `memory.sh`), and no forget reason or history of superseded memories. If the request
     doesn't say and you aren't asking, use ynm, and say so in the report.
 
-Ask questions 10 and 11 one at a time like the rest. Both go into `wheelhouse.json` (step 3.6).
+Ask questions 10 and 11 one at a time like the rest. Both go into `wheelhouse.json` (step 3.6); question 12, when yes, adds a `telemetry` object there (step 5.4).
 
 12. **Telemetry (optional).** Ask only when `command -v ynr` finds ynr; with no ynr, don't ask, don't
     mention it beyond one line in the report, and change nothing. Say what it is: one standing
@@ -317,6 +317,8 @@ the files it finds, and would commit the human's.
    it is run. Without the file, or without the `memory` key, the scripts assume ynm. The file may also
    hold `shared_checkouts`, `protected_branches`, `sanctioned_force`, `budgets` and `guards`, read by
    the plugin's guards and sensors and checked by the doctor; each is optional and has a default.
+   When the human said yes to question 12 (telemetry), `telemetry.sh init` adds a `telemetry` object
+   to this file in step 5.4: the relay's port, plus the spool and key file paths only when they are not the defaults, never the key.
 7. `tracker.json`, the tracker config (question 8), in the shape of the `work-graph` skill's
    `references/tracker.md`. Write `{ "kind": "none" }` for no tracker. The constitution's
    "Handing over work" section says that a build bead's `external_ref` holds its tracker item.
@@ -408,6 +410,7 @@ can name themselves at the desk, "it's me, <name>", to get an inbox of their own
 flag, so on another vendor leave it off; once installed with `ynh install ./harnesses/<command>`), what the human still has to
 do (with ynm memory, the push hook; a remote, the first push of the work graph, and granting each seat's
 workspace folders), how to join from another machine,
+and, when the human said yes to telemetry, what they still have to do for it: run `telemetry.sh start` in the terminal, tmux or launchd that should keep the relay up, and either export `YNH_TELEMETRY_RELAY_ENDPOINT` for the shell that starts the seats or run `telemetry.sh configure-ynh` (the key is never shown; say where its file is); with no ynr, say in one line that telemetry was skipped for that reason and that it can be added later,
 and the doctor's verdict, saying whether any fix was needed to reach it (none, when the layout passed as written). To join from another machine: `git clone` the repository, then
 `bd bootstrap` (the work graph, and its remote, which carries Beads memory too), `git config
 core.hooksPath .beads/hooks` (the push hooks), and, with ynm memory, `ynm sync` (the memory) and
