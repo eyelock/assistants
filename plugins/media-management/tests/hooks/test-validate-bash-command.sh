@@ -124,7 +124,7 @@ assert_allowed "Allow cp" \
 # --- stderr contains reason ---
 
 stderr_output=$(echo '{"tool_name":"Bash","tool_input":{"command":"unzip file.zip -d ~/Downloads"}}' | bash "$HOOK" 2>&1 >/dev/null || true)
-if echo "$stderr_output" | grep -qi "BLOCKED"; then
+if grep -qi "BLOCKED" <<< "$stderr_output"; then
   ((pass++)) || true
 else
   echo "FAIL: Blocked message should contain 'BLOCKED'"
@@ -134,7 +134,7 @@ fi
 # --- jq guard: malformed input should block ---
 
 stderr_output=$(echo 'NOT JSON' | bash "$HOOK" 2>&1 >/dev/null || true)
-if echo "$stderr_output" | grep -qi "BLOCKED"; then
+if grep -qi "BLOCKED" <<< "$stderr_output"; then
   ((pass++)) || true
 else
   echo "FAIL: Malformed input should be blocked"
