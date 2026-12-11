@@ -95,7 +95,7 @@ for f in "${files[@]}"; do
       diff=$(echo "($se) - ($target_time)" | bc -l)
       # Absolute value: strip leading minus
       abs_diff="${diff#-}"
-      if echo "$abs_diff < $best_diff" | bc -l | grep -q '^1'; then
+      if grep -q '^1' < <(echo "$abs_diff < $best_diff" | bc -l); then
         best_diff="$abs_diff"
         best_point="$se"
       fi
