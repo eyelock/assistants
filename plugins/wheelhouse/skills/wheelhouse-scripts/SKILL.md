@@ -29,7 +29,8 @@ skill and follow it, and do not repeat it here.
    library, never copied. Before writing a helper, look in the library for it.
 4. **A time limit on every outside call.** Every call to `bd`, `gh`, `ynh` or `ynm` goes through
    `limited <secs> <command>`, so a busy tool cannot hang a seat's start or the session-end hook. Use
-   the library's limits (`WL_BD_SECS`, `WL_YNM_SECS`) rather than a number of your own. Never call
+   the library's limit for each tool, not a number of your own: `WL_BD_SECS` for `bd`, `WL_GH_SECS`
+   for `gh`, `WL_YNH_SECS` for `ynh` and `WL_YNM_SECS` for `ynm` (`WL_SYNC_SECS` for a sync). Never call
    `timeout` (macOS has none). `limited` kills the whole process group and says so when perl is
    missing.
 5. **No temp files outside the repository.** A seat may run sandboxed, with no write access beyond
