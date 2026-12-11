@@ -36,6 +36,16 @@ from parts that work on any vendor:
 | `vet-skill` | vet and pin a skill someone else wrote before a seat includes it: publisher and license, every file read, a SkillSpector scan of the folder as included, a full commit SHA, a `pinned-skills.md` record; and the one-finding exception rule, accepted only by a human in their own message and never granted by a worker |
 | `diataxis` | write, restructure and review documentation with the Diataxis framework: tutorials, how-to guides, reference and explanation, each page exactly one kind; the framework text (Daniele Procida, CC-BY-SA 4.0) is pinned in the skill's `references/` |
 
+## Guards
+
+`hooks/guard.sh` is the plugin's one `before_tool` hook (matched to `Bash`, to `Edit`, `Write` and the like, and to GitHub's MCP tools, whose names carry a `plugin_<harness>_` prefix when a seat declares the server). It reads the tool call on stdin, runs each guard over it, and stops at the first that objects, with a message that says what to do instead. It is one self-contained file because ynh copies only the file a hook command names, so it reads `wheelhouse.json` itself rather than sourcing `wheelhouse-lib.sh`. Guards catch mistakes: a command wrapped in a script or `bash -c` passes them.
+
+- **Seat and root.** The seat is the `seat` run label (`YNH_LABELS=seat:<command>`), so every seat's manifest needs `"labels": {"seat": "<command>"}`. The Wheelhouse's root is `$WHEELHOUSE_ROOT`, else two levels above `ynh info local/<seat>`'s harness path, else the session's folder if it holds `wheelhouse.json`. With no `jq` it allows the call and says so.
+- **Modes.** `guards.mode` in `wheelhouse.json` is `block` (the default: the hook exits 2 and the call does not run) or `log` (the call runs, the message is printed and one line, `<UTC time> <seat> <guard> <command>`, is appended to `.wheelhouse/guard.log`, which the `guard-log` sensor counts). `guards.overrides` sets one guard to `log`. A missing or unreadable `wheelhouse.json` means `block`, but only for a call a guard objects to.
+- **`shared-checkout`.** In a path listed in `shared_checkouts`: `git switch`, `checkout`, `commit` and `reset`, a worktree placed inside it, and `Edit` or `Write` into it are refused. `git stash` is refused anywhere. `git worktree prune`, `move`, `lock`, `repair` and `remove --force` are refused for a shared checkout or any worktree of its repository. A branch created in that repository whose name lacks `<seat>/` is refused. `git show`, `diff`, `log` and `worktree add` or `remove` for a path outside the shared checkouts run. The guard reads `git -C <path>` and a leading `cd <path> &&`, not the session's folder.
+
+Adding the hook changes each including seat's trust digest, so every seat needs `ynh trust accept` once; later edits to `guard.sh`'s body do not.
+
 ## Record sensors
 
 Eight advisory sensors under `sensors/record/` count what the Wheelhouse's own record gets wrong, each a plain-bash script that runs without ynh in the Wheelhouse's root, prints one line per item and exits 1 when there is any (3 when it could not read what it counts):

@@ -6,6 +6,20 @@
   "author": {
     "name": "eyelock"
   },
+  "hooks": {
+    "before_tool": [
+      {
+        "matcher": "Bash",
+        "command": "./hooks/guard.sh",
+        "timeout": 30
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|mcp__.*github.*",
+        "command": "./hooks/guard.sh",
+        "timeout": 30
+      }
+    ]
+  },
   "sensors": {
     "stale-claims": {
       "category": "maintainability",

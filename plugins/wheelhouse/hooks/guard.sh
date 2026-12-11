@@ -1,0 +1,215 @@
+#!/usr/bin/env bash
+# guard.sh: the Wheelhouse's guard dispatcher, the plugin's before_tool hook (assistants #308).
+#
+# Reads one tool call as JSON on stdin (Claude Code's PreToolUse payload), runs each guard over it
+# and stops at the first that objects. Each message says what to do instead. Plain bash and jq.
+#
+# Self-contained on purpose: ynh copies only the one file named by a hook command, so this script
+# cannot source wheelhouse-lib.sh (S0, ynw-7m4zl, answer 4). It reads wheelhouse.json itself, with
+# the same defaults as wl_conf, and keeps its own time limit for the outside calls it makes.
+#
+# Modes (wheelhouse.json "guards": {"mode", "overrides"}):
+#   block  the hook exits 2: the call does not run, the message goes to stderr, the seat reads it.
+#   log    the call runs; the message is printed and one line is appended to the guard log:
+#          "<UTC time> <seat> <guard> <command>" in <Wheelhouse root>/.wheelhouse/guard.log
+#          ($WHEELHOUSE_GUARD_LOG overrides the path).
+# A missing or unreadable wheelhouse.json means block, but only for a call a guard objects to: a
+# guard never blocks a call it has no opinion on. Guards read a command line, so a command wrapped
+# in a script or in `bash -c` passes: they catch mistakes, they are not a security boundary.
+#
+# Where it learns what it needs (S0): the seat from the "seat" entry of $YNH_LABELS; the Wheelhouse
+# root from $WHEELHOUSE_ROOT, else `ynh info local/<seat>` (two levels above harnesses/<seat>), else
+# the session's directory if it holds wheelhouse.json. Not in ynh, or with no jq: it allows and says so.
+#
+# Guards, one function each, named guard_<name> (the name wheelhouse.json overrides use):
+#   shared-checkout  a shared checkout is never switched, committed in, reset or stashed in.
+set -uo pipefail
+
+[ "${1:-}" != "--help" ] || { sed -n 2,3p "$0"; exit 0; }
+
+SECS=${WHEELHOUSE_GUARD_SECS:-10}
+
+# Outside calls (ynh, git) give up after SECS seconds: perl's alarm, as macOS has no timeout.
+limited() {
+  if command -v perl >/dev/null 2>&1; then
+    perl -e 'my $s = shift; my $p = fork; if (!$p) { exec @ARGV; exit 127 }
+      $SIG{ALRM} = sub { kill "KILL", $p; waitpid($p, 0); exit 142 };
+      alarm $s; waitpid($p, 0); exit(($? & 127) ? 128 + ($? & 127) : $? >> 8)' -- "$SECS" "$@"
+  else
+    "$@"
+  fi
+}
+
+command -v jq >/dev/null 2>&1 || { echo "guard.sh: jq is not installed, so the Wheelhouse's guards did not run" >&2; exit 0; }
+
+payload=$(cat)
+tool=$(jq -r '.tool_name // ""' <<<"$payload" 2>/dev/null) || exit 0
+cmd=$(jq -r '.tool_input.command // ""' <<<"$payload" 2>/dev/null)
+file=$(jq -r '.tool_input.file_path // ""' <<<"$payload" 2>/dev/null)
+cwd=$(jq -r '.cwd // ""' <<<"$payload" 2>/dev/null)
+[ -n "$cwd" ] || cwd=$PWD
+
+seat=""
+case ",${YNH_LABELS:-}," in *,seat:*) seat=${YNH_LABELS#*seat:}; seat=${seat%%,*} ;; esac
+
+# The Wheelhouse root.
+root=${WHEELHOUSE_ROOT:-}
+if [ -z "$root" ] && [ -n "$seat" ] && command -v ynh >/dev/null 2>&1; then
+  hp=$(limited ynh info "local/$seat" --format json 2>/dev/null | jq -r '.harness.path // ""' 2>/dev/null)
+  [ -z "$hp" ] || root=$(cd "$hp/../.." 2>/dev/null && pwd -P)
+fi
+[ -n "$root" ] || { [ -f "$cwd/wheelhouse.json" ] && root=$cwd; }
+
+# wheelhouse.json: the mode, the overrides and the shared checkouts, as wl_conf reads them.
+conf_ok=0 mode=block overrides='{}' shared=()
+if [ -n "$root" ] && [ -f "$root/wheelhouse.json" ]; then
+  if conf=$(jq -c 'if type == "object" then {mode: (.guards.mode // "block"), overrides: (.guards.overrides // {}), shared: (.shared_checkouts // [])} else error("x") end' "$root/wheelhouse.json" 2>/dev/null) &&
+    jq -e '(.mode | IN("block","log")) and (.overrides | type == "object") and (.shared | type == "array")' <<<"$conf" >/dev/null 2>&1; then
+    conf_ok=1
+    mode=$(jq -r .mode <<<"$conf"); overrides=$(jq -c .overrides <<<"$conf")
+    while IFS= read -r s; do [ -z "$s" ] || shared+=("$s"); done < <(jq -r '.shared[] | strings' <<<"$conf")
+  fi
+elif [ -n "$root" ]; then
+  conf_ok=1  # no file: every default
+fi
+
+# A directory as an absolute path, symlinks resolved; a path that does not exist is joined lexically.
+norm() {
+  local p=$1 base=${2:-$cwd} head tail
+  # shellcheck disable=SC2088  # a literal ~ argument, which the shell has not expanded
+  case "$p" in "~") p=$HOME ;; "~/"*) p=$HOME/${p#"~/"} ;; esac
+  case "$p" in /*) ;; *) p=$base/$p ;; esac
+  if [ -d "$p" ]; then (cd "$p" && pwd -P); return; fi
+  head=$(dirname "$p"); tail=$(basename "$p")
+  if [ -d "$head" ]; then printf '%s/%s\n' "$(cd "$head" && pwd -P)" "$tail"; else printf '%s\n' "$p"; fi
+}
+
+shared_abs=()
+if [ -n "$root" ]; then
+  for s in ${shared[@]+"${shared[@]}"}; do shared_abs+=("$(norm "$s" "$root")"); done
+fi
+
+# is_shared PATH: PATH is a shared checkout or inside one.
+is_shared() {
+  local p=$1 s
+  for s in ${shared_abs[@]+"${shared_abs[@]}"}; do
+    case "$p" in "$s" | "$s"/*) return 0 ;; esac
+  done
+  return 1
+}
+
+# repo_shared DIR: DIR's repository has a shared checkout as its main one (DIR may be a worktree of it).
+repo_shared() {
+  local common
+  common=$(limited git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 1
+  is_shared "$(dirname "$common")"
+}
+
+refuse() { REASON=$2; GUARD=$1; }  # a guard objects: its name, then what to do instead
+
+guard_shared_checkout() {
+  local msg_wt="use a git worktree of your own in your scratchpad (git -C <checkout> worktree add <scratchpad path> -b <your-command>/<name> origin/<base>)"
+  local seg words cur=$cwd t i n dir sub rest=() a path nm
+  if [ "$tool" != Bash ]; then
+    [ -n "$file" ] || return 0
+    case "$tool" in Edit | Write | MultiEdit | NotebookEdit) ;; *) return 0 ;; esac
+    is_shared "$(norm "$file")" &&
+      refuse shared-checkout "$tool into $file is inside a shared checkout. Edit it in a git worktree of your own in your scratchpad instead"
+    return 0
+  fi
+  while IFS= read -r seg; do
+    read -r -a words <<<"${seg//[\'\"]/}"
+    n=${#words[@]}; [ "$n" -gt 0 ] || continue
+    if [ "${words[0]}" = cd ] && [ "$n" -gt 1 ]; then cur=$(norm "${words[1]}" "$cur"); continue; fi
+    i=0
+    while [ "$i" -lt "$n" ]; do
+      case "${words[$i]}" in *=* | env | command | exec | sudo | time) i=$((i + 1)) ;; *) break ;; esac
+    done
+    [ "$i" -lt "$n" ] && [ "$(basename "${words[$i]}")" = git ] || continue
+    i=$((i + 1)); dir=$cur
+    while [ "$i" -lt "$n" ]; do
+      case "${words[$i]}" in
+        -C) i=$((i + 1)); [ "$i" -lt "$n" ] && dir=$(norm "${words[$i]}" "$dir") ;;
+        -c | --exec-path | --namespace) i=$((i + 1)) ;;
+        -*) ;;
+        *) break ;;
+      esac
+      i=$((i + 1))
+    done
+    [ "$i" -lt "$n" ] || continue
+    sub=${words[$i]}; rest=("${words[@]:$((i + 1))}")
+    if [ "$sub" = stash ]; then
+      refuse shared-checkout "git stash is never used: every worktree of a repository shares one stash list, so it lands in the shared checkout. Commit to a throwaway branch in your worktree to set work aside"
+      return 0
+    fi
+    in_sh=0; is_shared "$dir" && in_sh=1
+    case "$sub" in
+      switch | checkout | commit | reset)
+        [ "$in_sh" = 1 ] && { refuse shared-checkout "git $sub in a shared checkout ($dir) would change what David and the other seats see: $msg_wt"; return 0; } ;;
+      worktree)
+        a=${rest[0]:-}
+        case "$a" in
+          prune | move | lock | repair)
+            if [ "$in_sh" = 1 ] || repo_shared "$dir"; then refuse shared-checkout "git worktree $a touches the shared checkout's worktree metadata, which other seats' worktrees depend on. Leave it: use a new path or branch name, or ask the desk"; return 0; fi ;;
+          remove)
+            if { [ "$in_sh" = 1 ] || repo_shared "$dir"; }; then
+              for ((t = 1; t < ${#rest[@]}; t++)); do case "${rest[$t]}" in --force | -f | -ff) refuse shared-checkout "git worktree remove --force can take another seat's worktree out of the shared checkout. Remove only your own, without --force, or ask the desk"; return 0 ;; esac; done
+            fi ;;
+          add)
+            path=""
+            for ((t = 1; t < ${#rest[@]}; t++)); do
+              case "${rest[$t]}" in
+                -b | -B) nm=${rest[$((t + 1))]:-}; t=$((t + 1))
+                  if [ -n "$seat" ] && [ -n "$nm" ] && { [ "$in_sh" = 1 ] || repo_shared "$dir"; }; then
+                    case "$nm" in "$seat"/*) ;; *) refuse shared-checkout "branch $nm is created in a shared checkout's repository without your prefix. Name it $seat/$nm"; return 0 ;; esac
+                  fi ;;
+                -*) ;;
+                *) [ -n "$path" ] || path=${rest[$t]} ;;
+              esac
+            done
+            if [ -n "${path:-}" ] && is_shared "$(norm "$path" "$dir")"; then
+              refuse shared-checkout "a worktree inside a shared checkout changes it. Put it in your scratchpad: $msg_wt"; return 0
+            fi ;;
+        esac ;;
+      branch)
+        if [ -n "$seat" ] && { [ "$in_sh" = 1 ] || repo_shared "$dir"; }; then
+          nm=""
+          for t in "${rest[@]}"; do
+            case "$t" in -d | -D | -m | -M | -c | -C | --delete | --move | --copy | -l | --list | -a | -r | --contains | --merged | --no-merged | --show-current | -u | --set-upstream-to | --unset-upstream) nm=""; break ;; -*) ;; *) [ -n "$nm" ] || nm=$t ;; esac
+          done
+          if [ -n "$nm" ]; then
+            case "$nm" in "$seat"/*) ;; *) refuse shared-checkout "branch $nm is created in a shared checkout's repository without your prefix. Name it $seat/$nm"; return 0 ;; esac
+          fi
+        fi ;;
+    esac
+  done < <(printf '%s\n' "$cmd" | tr ';|&()`' '\n')
+  return 0
+}
+
+# Which guards look at which tool: Bash commands and file edits; the GitHub MCP tools wait for the guards that read them.
+case "$tool" in Bash | Edit | Write | MultiEdit | NotebookEdit) ;; *) exit 0 ;; esac
+
+GUARD="" REASON=""
+guard_shared_checkout
+[ -n "$GUARD" ] || exit 0
+
+# The effective mode: the guard's override, else the file's mode; an unreadable file blocks.
+eff=block
+if [ "$conf_ok" = 1 ]; then
+  eff=$(jq -r --arg g "$GUARD" --arg m "$mode" '.[$g] // $m' <<<"$overrides")
+fi
+
+if [ "$eff" = log ]; then
+  echo "guard $GUARD (log mode, the call runs): $REASON" >&2
+  logfile=${WHEELHOUSE_GUARD_LOG:-}
+  [ -n "$logfile" ] || { [ -n "$root" ] && logfile=$root/.wheelhouse/guard.log; }
+  if [ -n "$logfile" ]; then
+    what=$cmd; [ "$tool" = Bash ] || what="$tool $file"
+    mkdir -p "$(dirname "$logfile")" 2>/dev/null &&
+      printf '%s %s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${seat:-unknown}" "$GUARD" "$(tr '\n' ' ' <<<"$what")" >>"$logfile"
+  fi
+  exit 0
+fi
+
+echo "guard $GUARD refused this call: $REASON" >&2
+exit 2
