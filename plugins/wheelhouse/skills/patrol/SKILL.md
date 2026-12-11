@@ -56,6 +56,7 @@ title, url}` plus what the kind needs:
 | `issue-opened`, `issue-closed`, `issue-reopened` | an issue's state changed (`reason` on close) |
 | `ci-red`, `ci-green` | the default branch's CI failed, or passed again (`branch` instead of `number`) |
 | `record-sensor-rose` | a record sensor's count rose since the last patrol (`sensor`, `from`, `to`, `lines`): see below |
+| `bead-closed` | the patrol closed a bead whose pull request merged (`bead`, `pr`, `sha`, `holder` when it released a claim): see below |
 | `error` | `gh` couldn't read a repository (`detail`); exit 3 |
 
 A repository `gh` can't read keeps its last snapshot, so what happened meanwhile is reported once
@@ -65,6 +66,10 @@ snapshot.
 ## The record sensors
 
 Every patrol that saves its snapshot also runs the plugin's record sensors (`sensors/run-record-sensors.sh`: stale claims, merged-not-closed beads, a ready verdict with no merge bead, a merge bead for a merged pull request, a finished milestone with no tag, scope added to an open milestone, a dead patrol, guard log lines). Their counts go to `.wheelhouse/record-sensors.json` beside the snapshot, which the desk's wake reads, and a count that rose is a `record-sensor-rose` change. Report it to the desk with its `lines`, one line each; it gets no bead. `--interval <minutes>` says how often the timer runs (default 5), so the `patrol-alive` sensor can tell a dead patrol; `--no-sensors` skips them, and a `--dry-run` never runs them. The sensors are found at `$WHEELHOUSE_SENSORS_DIR`, else in the plugin beside the skill (a checkout), else in ynh's clone of the plugin under `$YNH_HOME/cache` (default `~/.ynh`), at the commit the running seat's own installed record names for `plugins/wheelhouse`, else any other installed harness's record (an installed seat's run folder holds only the plugin's skills); where none exists the patrol says so on stderr and goes on.
+
+## Close on merge
+
+After the record sensors, a patrol that saves its snapshot runs `<skills>/patrol/scripts/close-merged.sh`, which closes each open bead whose `PR: <url>` note names a merged pull request, with the reason "pull request merged at `<sha>` (`<url>`, `<time>`)". A merge releases the author's claim (decided 2026-11-21), so a held bead is released in its holder's name and the reason says so; it never uses `--force`. It leaves a review fix bead (its `external_ref` is a pull request: its reviewer closes it), a bead blocked by an open bead (bd refuses that close), a human's inbox bead, an ask, a retro and a session bead, and a bead whose pull request is open or closed unmerged; the `merged-not-closed` sensor still counts what it leaves. A close bd refuses puts the claim back and is an `error` change. `--no-close` skips it and `--dry-run` never closes; run the script alone with `--dry-run` to see what it would close. It acts as `$WHEELHOUSE_CLOSE_ACTOR`, else `patrol`.
 
 ## Running it every 5 minutes
 

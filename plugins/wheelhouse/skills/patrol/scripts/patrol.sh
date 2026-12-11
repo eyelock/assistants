@@ -42,6 +42,12 @@
 # plugins/wheelhouse. ynh copies only the plugin's skills into a seat's run folder, so an installed
 # patrol has no sensors folder beside it. Where none exists the patrol says so on stderr and goes on.
 #
+# After the record sensors, the patrol runs close-merged.sh, which closes each open bead whose 'PR: <url>'
+# note names a merged pull request, with the merge commit in the reason (a merge releases the author's
+# claim; a review fix, a blocked bead and a human's inbox bead are left alone). Each close is a change of
+# kind bead-closed (bead, pr, sha, holder when it released one); a close that failed is an error change.
+# --no-close skips it; a --dry-run never closes; a folder with no .beads has nothing to close. It acts as $WHEELHOUSE_CLOSE_ACTOR, else patrol.
+#
 # Exit codes: 0 done, 1 bad args, 2 not a Wheelhouse, 3 a tool (jq, gh, git)
 # is missing or gh failed for a repository (the change list says which).
 set -uo pipefail
@@ -49,7 +55,7 @@ set -uo pipefail
 usage() {
   cat <<'EOF'
 Usage: patrol.sh [--dir <wheelhouse repo>] [--repo <owner/name>]... [--snapshot <file>]
-                 [--limit <n>] [--stale-after <minutes>] [--interval <minutes>] [--no-sensors] [--dry-run]
+                 [--limit <n>] [--stale-after <minutes>] [--interval <minutes>] [--no-sensors] [--no-close] [--dry-run]
 
 Prints a JSON list of what changed in the repositories' pull requests, issues
 and CI since the last run, and saves a new snapshot. [] means nothing changed.
@@ -60,7 +66,7 @@ snapshot.
 commits no review has seen before it is reported as stalled (default 30).
 --interval is the minutes between the patrol's runs on its timer (default 5): the
 patrol-alive sensor calls the patrol dead after twice that. --no-sensors skips the
-record sensors.
+record sensors. --no-close leaves merged beads open (they are closed by close-merged.sh).
 EOF
 }
 
@@ -71,12 +77,13 @@ for lib in "$here/wheelhouse-lib.sh" "$here/../../work-graph/scripts/wheelhouse-
 done
 type wl_loaded >/dev/null 2>&1 || { echo "wheelhouse-lib.sh not found beside $0 or in the work-graph skill's scripts folder" >&2; exit 3; }
 
-dir="."; snapshot=""; limit=30; stale=30; interval=5; repos=(); dry=false; sensors=true
+dir="."; snapshot=""; limit=30; stale=30; interval=5; repos=(); dry=false; sensors=true; close=true
 while [ $# -gt 0 ]; do
   case "$1" in
     --help | -h) usage; exit 0 ;;
     --dry-run) dry=true; shift ;;
     --no-sensors) sensors=false; shift ;;
+    --no-close) close=false; shift ;;
     --dir | --repo | --snapshot | --limit | --stale-after | --interval)
       [ $# -ge 2 ] || { usage >&2; exit 1; }
       case "$1" in
@@ -214,6 +221,20 @@ if [ "$dry" = false ] && [ "$sensors" = true ]; then
   else
     echo "patrol: the record sensors could not be run" >&2
     status=3
+  fi
+fi
+
+# Close the beads whose pull request has merged, after the sensors have counted them.
+if [ "$dry" = false ] && [ "$close" = true ] && [ -d .beads ]; then
+  if closed=$(bash "$here/close-merged.sh" --dir . 2>/dev/null) && jq -e 'type == "array"' <<<"$closed" >/dev/null 2>&1; then
+    :
+  else
+    echo "patrol: close-merged.sh could not close every merged bead" >&2
+    status=3
+  fi
+  if jq -e 'type == "array"' <<<"${closed:-}" >/dev/null 2>&1; then
+    changes=$(jq -c --argjson c "$closed" '. + [$c[] | select(.result == "closed") | {kind: "bead-closed", bead, pr, sha} + (if .holder then {holder} else {} end)]
+      + [$c[] | select(.result == "error") | {kind: "error", bead, pr, detail}]' <<<"$changes")
   fi
 fi
 
