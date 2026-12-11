@@ -91,7 +91,7 @@ case "$label" in
     ;;
   build-offload-playlist)
     name="${1:-}" keep="${2:-}" grouping="${3:-}" kind="${4:-}" replace="${5:-0}"
-    if [[ "$replace" != "1" ]] && cut -f1 "$state/playlists" | grep -Fxq -- "$name"; then
+    if [[ "$replace" != "1" ]] && grep -Fxq -- "$name" < <(cut -f1 "$state/playlists"); then
       echo "EXISTS"
       exit 0
     fi
