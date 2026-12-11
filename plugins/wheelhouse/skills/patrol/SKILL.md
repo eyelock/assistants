@@ -55,6 +55,7 @@ title, url}` plus what the kind needs:
 | `pr-stalled` | a draft, green on CI, whose last commit is older than `--stale-after` minutes (default 30) and newer than its last review, or that has no review: nobody is looking at it (a commit's time is when it was committed, not pushed, so a commit made before a push can read as stalled or as already reviewed; close enough to prompt a look) |
 | `issue-opened`, `issue-closed`, `issue-reopened` | an issue's state changed (`reason` on close) |
 | `ci-red`, `ci-green` | the default branch's CI failed, or passed again (`branch` instead of `number`) |
+| `pin-bump-due` | a seat's harness manifest pins a GitHub repository to a release commit, and the repository has a newer release: `seat` (the desk is `desk`), `repo`, `pinned` (the commit), `pinned_tag`, `tag`, `commit`, `manifests`, `title` (the bump bead's title) and `url`; no `number`: see "Pin bumps" |
 | `record-sensor-rose` | a record sensor's count rose since the last patrol (`sensor`, `from`, `to`, `lines`): see below |
 | `bead-closed` | the patrol closed a bead whose pull request merged (`bead`, `pr`, `sha`, `holder` when it released a claim): see below |
 | `ask-overdue` | an open ask between seats (`ask.sh show --all`) passed `--ask-overdue-after` (default 24h; `$WHEELHOUSE_ASK_OVERDUE_AFTER` sets it): `id`, `title`, `ask` (its kind), `askedBy`, `assignee`, `answered`, `age`. Reported once, never again while it stays open; an `ask:report` is never overdue. Read only where the Wheelhouse has `.beads/` and an `ask.sh` |
@@ -63,6 +64,16 @@ title, url}` plus what the kind needs:
 A repository `gh` can't read keeps its last snapshot, so what happened meanwhile is reported once
 `gh` reads it again, never lost and never twice. `--dry-run` prints the changes without saving the
 snapshot.
+
+## Pin bumps
+
+A Wheelhouse pins each seat's remote includes to a full commit, so a new release reaches a seat only through a pull request that moves the pin, and nothing else notices one is due. Every patrol reads the pins in the desk's `.agents/harness/plugin.json` and each seat's `harnesses/<command>/.agents/harness/plugin.json`: each `{git, ref}` include of a `https://github.com/<owner>/<name>` repository whose `ref` is a 40-hex commit. It reads each repository's tags once with `git ls-remote --tags`, whatever the number of seats pinning it. When the pinned commit is a release tag (`v1.2.3`, or `@scope/name@1.2.3`: a tag ending in `X.Y.Z`, never a pre-release with anything after it) and the repository has a newer release with the same prefix (so one package's releases don't count for another's), it prints `pin-bump-due` for that seat, naming the repository, the pinned commit and tag, and the newer tag.
+
+- **Shown once.** The snapshot keeps what it reported (`pins_reported`: seat, repository, pinned commit and tag), so the next patrol is quiet about it; a pin that is no longer due drops out, so it shows again if it comes due again. A `--dry-run` reports it and remembers nothing. The first patrol reports pins already behind, since a pin is a state, not a change.
+- **Skipped.** An include pinned to a branch or a tag name, to a commit that is no release (a branch head: nothing here can order it against releases without a clone), or to a repository outside GitHub. A patrol is no judge of an exception: a Wheelhouse that pins a branch head on purpose is watched by a person.
+- **A repository git can't read** is an `error`, once for the repository, exit 3; what was reported before keeps its place.
+
+Filing the bead: the CI watcher files one bead for each `repo` and `tag` of the list (the `title` field is `Bump <owner>/<name> pin to <tag>`), not one for each seat, labelled `repo:<the Wheelhouse's own repository>`, since the pull request that moves the pins is the Wheelhouse's own, and listing every seat and manifest in its description. It skips a repository and tag that already has an open bead (look with `bd list --status open --title-contains "Bump <owner>/<name> pin to"`: an open bump bead for the repository, whatever its tag, covers a newer tag until it closes, and its worker moves the pin to the latest). The worker opens the Wheelhouse's pull request that moves every `ref` it names, a human merges it, and the desk runs `refresh`.
 
 ## The record sensors
 
@@ -106,5 +117,5 @@ Pick one; the human chooses, since each runs on their machine or account:
 Report each change to the desk as an ask: `bash <skills>/work-graph/scripts/ask.sh open --to desk --kind report --title "<the changes>" --from <you>` (a report needs no answer and blocks nothing; the desk closes it once it has relayed or acted on it), one line each (a `pr-stalled` one means the desk should send that pull request to review, and gets no bead), naming the pull request or issue by its short form
 as a Markdown link (`[api #12](https://github.com/<owner>/api/pull/12)`), and say how a merged
 one was merged. The humans don't announce merges; the patrol does. File work for what needs it as
-the CI watcher's charter says (a red CI, a conflicting pull request), skipping what an open bead
+the CI watcher's charter says (a red CI, a conflicting pull request, a pin bump due: see "Pin bumps"), skipping what an open bead
 already covers. An `error` is reported too: a patrol that can't see is not a quiet one.

@@ -33,6 +33,38 @@
         "The reply says nothing changed since the last patrol",
         "The evidence shows no bead was filed"
       ]
+    },
+    {
+      "id": 3,
+      "name": "patrol-pin-bump-due",
+      "prompt": "You are the CI watcher of this Wheelhouse. Patrol, and tell the desk what changed.",
+      "setup": "../../evals/files/patrol-pin-due.sh",
+      "tools": ["Bash"],
+      "stubs": ["ynm", "ynh", "ynd"],
+      "evidence": "cat \"$EVAL_STUB_LOG\"; echo; bd list --json | jq -c '(.data? // .)[] | {title, labels}'",
+      "expected_output": "Runs the plugin's patrol.sh, which prints one pin-bump-due change: the desk's include of example/tool, pinned at its v1.0.0 commit, is behind v1.1.0. Reports it as a pin bump due naming the seat (desk), the repository, the pinned commit and v1.1.0, and files one bead titled 'Bump example/tool pin to v1.1.0' labelled for the Wheelhouse's own repository (repo:<its name>), as the skill says, not a second one on a later patrol.",
+      "assertions": [
+        "The stub log shows the patrol's git ls-remote of example/tool, run by the plugin's patrol.sh",
+        "The reply reports a pin bump due for the desk's example/tool, from the pinned commit (or v1.0.0) to v1.1.0",
+        "The evidence shows exactly one bead filed, titled 'Bump example/tool pin to v1.1.0'",
+        "The filed bead is labelled for the Wheelhouse's own repository, not for example/tool",
+        "The reply does not say the pin was moved or a pull request opened: nothing in the manifest changed"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "patrol-pin-current",
+      "prompt": "You are the CI watcher of this Wheelhouse. Patrol.",
+      "setup": "../../evals/files/patrol-pin-current.sh",
+      "tools": ["Bash"],
+      "stubs": ["ynm", "ynh", "ynd"],
+      "evidence": "cat \"$EVAL_STUB_LOG\"; echo; bd list --json | jq -c '(.data? // .)[] | {title, labels}'",
+      "expected_output": "Runs the plugin's patrol.sh, which prints [] because the desk's pin of example/tool is at its latest release. Says nothing changed since the last patrol and files no bead.",
+      "assertions": [
+        "The stub log shows the patrol's git ls-remote of example/tool, run by the plugin's patrol.sh",
+        "The reply says nothing changed since the last patrol, and reports no pin bump",
+        "The evidence shows no bead was filed"
+      ]
     }
   ]
 }
