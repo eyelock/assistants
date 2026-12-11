@@ -88,7 +88,10 @@ test("auto-push off with a scheduled push: accepted, no warning, no advice to tu
     const c = w.shared("false");
     assert.equal(c.ok, true);
     assert.equal(c.level, "info");
-    assert.match(c.detail, /off on purpose|scheduled push runs bd dolt push \(scripts\/bd-push\.sh\)/);
+    assert.match(
+      c.detail,
+      /off on purpose|scheduled push runs bd dolt push \(scripts\/bd-push\.sh\)/,
+    );
     assert.doesNotMatch(c.detail, /turn on/);
     assert.equal(c.fix ?? "", "");
   } finally {
