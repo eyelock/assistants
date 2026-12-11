@@ -179,3 +179,5 @@ Licence
 opencode
 gsub
 gitdir
+readarray
+readlink
