@@ -44,9 +44,7 @@ const roster = {
       mandate: "Review.",
     },
   ],
-  humans: [
-    { name: "Rook", command: "rook", pronouns: "they/them", default: true },
-  ],
+  humans: [{ name: "Rook", command: "rook", pronouns: "they/them", default: true }],
 };
 
 const seed = (id, over = {}) => ({
@@ -67,10 +65,7 @@ const seed = (id, over = {}) => ({
 function world(beads = []) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-ask-"));
   mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
-  writeFileSync(
-    join(dir, "skills", "roster", "assets", "roster.json"),
-    JSON.stringify(roster),
-  );
+  writeFileSync(join(dir, "skills", "roster", "assets", "roster.json"), JSON.stringify(roster));
   mkdirSync(join(dir, "bin"));
   copyFileSync(bdStub, join(dir, "bin", "bd"));
   chmodSync(join(dir, "bin", "bd"), 0o755);
@@ -101,10 +96,7 @@ function world(beads = []) {
     // A ynh whose `ps --json` prints these sessions.
     ynhPs: (sessions) => {
       writeFileSync(join(dir, "ps.json"), JSON.stringify({ sessions }));
-      writeFileSync(
-        ynhPath,
-        `#!/usr/bin/env bash\ncat "${join(dir, "ps.json")}"\n`,
-      );
+      writeFileSync(ynhPath, `#!/usr/bin/env bash\ncat "${join(dir, "ps.json")}"\n`);
     },
     ask,
     state,
@@ -153,11 +145,7 @@ test("open a question: assigned to the answering seat, as the asker, blocking th
     const b = w.bead(out.id);
     assert.equal(b.created_by, "dalglish");
     assert.equal(b.assignee, "gore");
-    assert.deepEqual(b.labels.sort(), [
-      "ask",
-      "ask:question",
-      "repo:assistants",
-    ]);
+    assert.deepEqual(b.labels.sort(), ["ask", "ask:question", "repo:assistants"]);
     assert.deepEqual(w.state().edges, [{ from: out.id, to: "hq-1" }]);
   } finally {
     w.done();
@@ -185,11 +173,7 @@ test("open a request to the desk by its alias: the desk's session address is the
     assert.equal(out.to, "hq");
     assert.equal(out.session, "hq");
     assert.equal(out.repo, "ynw");
-    assert.deepEqual(w.bead(out.id).labels.sort(), [
-      "ask",
-      "ask:request",
-      "repo:ynw",
-    ]);
+    assert.deepEqual(w.bead(out.id).labels.sort(), ["ask", "ask:request", "repo:ynw"]);
     assert.equal(w.bead(out.id).assignee, "hq");
   } finally {
     w.done();
@@ -200,15 +184,7 @@ test("open a report blocking nothing: it goes to the desk by default, and takes 
   const w = world([seed("hq-1")]);
   try {
     const out = json(
-      w.ask([
-        "open",
-        "--kind",
-        "report",
-        "--title",
-        "PR 12 merged",
-        "--from",
-        "gore",
-      ]),
+      w.ask(["open", "--kind", "report", "--title", "PR 12 merged", "--from", "gore"]),
     );
     assert.equal(out.to, "hq");
     assert.equal(out.blocks, null);
@@ -253,88 +229,29 @@ test("open refuses what is not an ask: no --to for a question, a human, itself, 
       assert.equal(r.status, 1, `${args.join(" ")}: ${r.stderr}`);
       assert.match(r.stderr, pattern);
     };
+    refused(["open", "--kind", "question", "--title", "t", "--from", "gore"], /needs --to/);
     refused(
-      ["open", "--kind", "question", "--title", "t", "--from", "gore"],
-      /needs --to/,
-    );
-    refused(
-      [
-        "open",
-        "--to",
-        "rook",
-        "--kind",
-        "question",
-        "--title",
-        "t",
-        "--from",
-        "gore",
-      ],
+      ["open", "--to", "rook", "--kind", "question", "--title", "t", "--from", "gore"],
       /human/,
     );
     refused(
-      [
-        "open",
-        "--to",
-        "gore",
-        "--kind",
-        "question",
-        "--title",
-        "t",
-        "--from",
-        "gore",
-      ],
+      ["open", "--to", "gore", "--kind", "question", "--title", "t", "--from", "gore"],
       /yourself/,
     );
     refused(
-      [
-        "open",
-        "--to",
-        "nobody",
-        "--kind",
-        "question",
-        "--title",
-        "t",
-        "--from",
-        "gore",
-      ],
+      ["open", "--to", "nobody", "--kind", "question", "--title", "t", "--from", "gore"],
       /not a seat/,
     );
     refused(
-      [
-        "open",
-        "--to",
-        "gore",
-        "--kind",
-        "return",
-        "--title",
-        "t",
-        "--from",
-        "dalglish",
-      ],
+      ["open", "--to", "gore", "--kind", "return", "--title", "t", "--from", "dalglish"],
       /--kind question, request or report/,
     );
     refused(
-      [
-        "open",
-        "--to",
-        "gore",
-        "--kind",
-        "question",
-        "--title",
-        "t",
-        "--from",
-        "stranger",
-      ],
+      ["open", "--to", "gore", "--kind", "question", "--title", "t", "--from", "stranger"],
       /not a seat/,
     );
-    refused(
-      ["open", "--to", "gore", "--kind", "question", "--title", "t"],
-      /--from/,
-    );
-    refused(
-      ["open", "--to", "gore", "--kind", "question", "--from", "dalglish"],
-      /--title/,
-    );
+    refused(["open", "--to", "gore", "--kind", "question", "--title", "t"], /--from/);
+    refused(["open", "--to", "gore", "--kind", "question", "--from", "dalglish"], /--title/);
     assert.deepEqual(w.state().beads, []);
   } finally {
     w.done();
@@ -345,36 +262,13 @@ test("a seat on trial (a harness on the branch, no roster entry) may ask and be 
   const w = world();
   try {
     mkdirSync(join(w.dir, "harnesses", "mccoist"), { recursive: true });
-    writeFileSync(
-      join(w.dir, "harnesses", "mccoist", "AGENTS.md"),
-      "**Mandate:** Build.\n",
-    );
+    writeFileSync(join(w.dir, "harnesses", "mccoist", "AGENTS.md"), "**Mandate:** Build.\n");
     const out = json(
-      w.ask([
-        "open",
-        "--to",
-        "mccoist",
-        "--kind",
-        "request",
-        "--title",
-        "t",
-        "--from",
-        "gore",
-      ]),
+      w.ask(["open", "--to", "mccoist", "--kind", "request", "--title", "t", "--from", "gore"]),
     );
     assert.equal(out.session, "hq-mccoist");
     json(
-      w.ask([
-        "open",
-        "--to",
-        "gore",
-        "--kind",
-        "question",
-        "--title",
-        "t",
-        "--from",
-        "mccoist",
-      ]),
+      w.ask(["open", "--to", "gore", "--kind", "question", "--title", "t", "--from", "mccoist"]),
     );
   } finally {
     w.done();
@@ -397,9 +291,7 @@ test("answer comments the answer and re-assigns the ask to its asker; the asker 
         "dalglish",
       ]),
     );
-    const out = json(
-      w.ask(["answer", opened.id, "--text", "The first.", "--from", "gore"]),
-    );
+    const out = json(w.ask(["answer", opened.id, "--text", "The first.", "--from", "gore"]));
     assert.deepEqual(out, {
       id: opened.id,
       answeredBy: "gore",
@@ -410,14 +302,7 @@ test("answer comments the answer and re-assigns the ask to its asker; the asker 
     assert.deepEqual(b.comments, ["The first."]);
     assert.equal(b.status, "open");
     // Answered once: the same seat can't answer it again, it is the asker's now.
-    const again = w.ask([
-      "answer",
-      opened.id,
-      "--text",
-      "Again.",
-      "--from",
-      "gore",
-    ]);
+    const again = w.ask(["answer", opened.id, "--text", "Again.", "--from", "gore"]);
     assert.equal(again.status, 1);
     assert.match(again.stderr, /only the seat an ask is assigned to/);
   } finally {
@@ -480,14 +365,7 @@ test("return comments why, releases the claim and re-assigns the same bead to th
   ]);
   try {
     const out = json(
-      w.ask([
-        "return",
-        "hq-1",
-        "--reason",
-        "outside my charter",
-        "--from",
-        "dalglish",
-      ]),
+      w.ask(["return", "hq-1", "--reason", "outside my charter", "--from", "dalglish"]),
     );
     assert.deepEqual(out, { id: "hq-1", returnedBy: "dalglish", to: "hq" });
     const st = w.state();
@@ -575,14 +453,7 @@ test("show lists a seat's open asks, oldest first, with age, kind, asker and wha
     assert.equal(out.all, false);
     assert.equal(out.count, 2);
     assert.deepEqual(
-      out.asks.map((a) => [
-        a.id,
-        a.kind,
-        a.askedBy,
-        a.age,
-        a.ageSeconds,
-        a.blocks,
-      ]),
+      out.asks.map((a) => [a.id, a.kind, a.askedBy, a.age, a.ageSeconds, a.blocks]),
       [
         ["hq-1", "question", "dalglish", "2d", 172800, ["hq-9"]],
         ["hq-2", "request", "dalglish", "30m", 1800, []],
@@ -597,9 +468,7 @@ test("show lists a seat's open asks, oldest first, with age, kind, asker and wha
 test("show defaults to $BEADS_ACTOR, marks an answered ask for its asker, and --all lists every seat's", () => {
   const w = showWorld();
   try {
-    const mine = json(
-      w.ask(["show"], { BEADS_ACTOR: "dalglish", ASK_NOW: NOW }),
-    );
+    const mine = json(w.ask(["show"], { BEADS_ACTOR: "dalglish", ASK_NOW: NOW }));
     assert.deepEqual(
       mine.asks.map((a) => [a.id, a.answered]),
       [["hq-3", true]],
@@ -622,21 +491,15 @@ test("show defaults to $BEADS_ACTOR, marks an answered ask for its asker, and --
 test("show --older-than keeps only the asks at least that old", () => {
   const w = showWorld();
   try {
-    const day = json(
-      w.ask(["show", "--all", "--older-than", "24h"], { ASK_NOW: NOW }),
-    );
+    const day = json(w.ask(["show", "--all", "--older-than", "24h"], { ASK_NOW: NOW }));
     assert.equal(day.olderThanSeconds, 86400);
     assert.deepEqual(
       day.asks.map((a) => a.id),
       ["hq-4", "hq-1", "hq-3"],
     );
-    const minutes = json(
-      w.ask(["show", "--all", "--older-than", "20m"], { ASK_NOW: NOW }),
-    );
+    const minutes = json(w.ask(["show", "--all", "--older-than", "20m"], { ASK_NOW: NOW }));
     assert.equal(minutes.count, 4);
-    const none = json(
-      w.ask(["show", "--all", "--older-than", "9d"], { ASK_NOW: NOW }),
-    );
+    const none = json(w.ask(["show", "--all", "--older-than", "9d"], { ASK_NOW: NOW }));
     assert.deepEqual(none.asks, []);
     assert.equal(w.ask(["show", "--all", "--older-than", "soon"]).status, 1);
   } finally {
@@ -649,10 +512,7 @@ test("show with nothing open is an empty list, not an error; with bd failing it 
   try {
     const out = json(w.ask(["show", "--seat", "gore"]));
     assert.deepEqual([out.count, out.asks, out.errors], [0, [], []]);
-    writeFileSync(
-      join(w.dir, "bin", "bd"),
-      "#!/bin/sh\necho 'dolt is down' >&2\nexit 1\n",
-    );
+    writeFileSync(join(w.dir, "bin", "bd"), "#!/bin/sh\necho 'dolt is down' >&2\nexit 1\n");
     const broken = w.ask(["show", "--seat", "gore"]);
     assert.equal(broken.status, 3);
     assert.match(broken.stderr, /bd list failed/);
@@ -668,26 +528,19 @@ test("every bd call is bounded: the whole process group is killed, so a child ho
   const w = world();
   try {
     // bd starts a child that keeps the output pipe open, then hangs itself.
-    writeFileSync(
-      join(w.dir, "bin", "bd"),
-      "#!/bin/sh\nsleep 30 &\nsleep 30\n",
-    );
+    writeFileSync(join(w.dir, "bin", "bd"), "#!/bin/sh\nsleep 30 &\nsleep 30\n");
     const started = Date.now();
     const r = w.ask(["show", "--seat", "gore"], { ASK_BD_TIMEOUT: "1" });
     assert.equal(r.status, 3);
     assert.match(r.stderr, /bd list timed out after 1s/);
-    assert.ok(
-      Date.now() - started < 8000,
-      `show waited ${Date.now() - started}ms on a hung bd`,
-    );
+    assert.ok(Date.now() - started < 8000, `show waited ${Date.now() - started}ms on a hung bd`);
   } finally {
     w.done();
   }
 });
 
 test("after bd fails, show calls it no more: one list call, and one dep list call when that fails", () => {
-  const log = (w) =>
-    readFileSync(join(w.dir, "calls.log"), "utf8").trim().split("\n");
+  const log = (w) => readFileSync(join(w.dir, "calls.log"), "utf8").trim().split("\n");
   // A failing list is run once, not again for its message.
   let w = world();
   try {
@@ -760,18 +613,8 @@ test("a returned ask carries ask:return and no other kind: the desk sees a retur
   ]);
   try {
     json(w.ask(["return", "hq-1", "--reason", "not mine", "--from", "gore"]));
-    json(
-      w.ask([
-        "return",
-        "hq-2",
-        "--reason",
-        "not mine either",
-        "--from",
-        "gore",
-      ]),
-    );
-    for (const id of ["hq-1", "hq-2"])
-      assert.deepEqual(w.bead(id).labels, ["ask", "ask:return"]);
+    json(w.ask(["return", "hq-2", "--reason", "not mine either", "--from", "gore"]));
+    for (const id of ["hq-1", "hq-2"]) assert.deepEqual(w.bead(id).labels, ["ask", "ask:return"]);
     const out = json(w.ask(["show", "--seat", "hq"]));
     assert.deepEqual(
       out.asks.map((a) => [a.id, a.kind, a.answered]),
@@ -848,32 +691,12 @@ test("session address: the live interactive session's ynh address, ahead of a de
       { ...live("local--gore", "interactive", "x-1"), status: "dead" },
     ]);
     const out = json(
-      w.ask([
-        "open",
-        "--to",
-        "gore",
-        "--kind",
-        "question",
-        "--title",
-        "t",
-        "--from",
-        "dalglish",
-      ]),
+      w.ask(["open", "--to", "gore", "--kind", "question", "--title", "t", "--from", "dalglish"]),
     );
     assert.equal(out.session, "ynh:i-1");
     assert.match(out.nudge, /send ynh:i-1 one line/);
     const desk = json(
-      w.ask([
-        "open",
-        "--to",
-        "desk",
-        "--kind",
-        "report",
-        "--title",
-        "t",
-        "--from",
-        "gore",
-      ]),
+      w.ask(["open", "--to", "desk", "--kind", "report", "--title", "t", "--from", "gore"]),
     );
     assert.equal(desk.session, "ynh:h-1");
   } finally {
@@ -884,22 +707,9 @@ test("session address: the live interactive session's ynh address, ahead of a de
 test("session address: only a delegate is live, so its address", () => {
   const w = world();
   try {
-    w.ynhPs([
-      live("local--gore", "delegate", "d-1"),
-      live("local--hq", "interactive", "h-1"),
-    ]);
+    w.ynhPs([live("local--gore", "delegate", "d-1"), live("local--hq", "interactive", "h-1")]);
     const out = json(
-      w.ask([
-        "open",
-        "--to",
-        "gore",
-        "--kind",
-        "request",
-        "--title",
-        "t",
-        "--from",
-        "dalglish",
-      ]),
+      w.ask(["open", "--to", "gore", "--kind", "request", "--title", "t", "--from", "dalglish"]),
     );
     assert.equal(out.session, "ynh:d-1");
   } finally {
@@ -912,17 +722,7 @@ test("session address: none live is said so, not an address that goes nowhere", 
   try {
     w.ynhPs([live("local--hq", "interactive", "h-1")]);
     const out = json(
-      w.ask([
-        "open",
-        "--to",
-        "gore",
-        "--kind",
-        "question",
-        "--title",
-        "t",
-        "--from",
-        "dalglish",
-      ]),
+      w.ask(["open", "--to", "gore", "--kind", "question", "--title", "t", "--from", "dalglish"]),
     );
     assert.equal(out.session, "");
     assert.match(out.nudge, /gore has no live session/);
@@ -935,22 +735,9 @@ test("session address: none live is said so, not an address that goes nowhere", 
 test("session address: ynh ps unreadable falls back to <wheelhouse>-<command>", () => {
   const w = world();
   try {
-    writeFileSync(
-      join(w.dir, "bin", "ynh"),
-      "#!/usr/bin/env bash\necho 'not json'\n",
-    );
+    writeFileSync(join(w.dir, "bin", "ynh"), "#!/usr/bin/env bash\necho 'not json'\n");
     const out = json(
-      w.ask([
-        "open",
-        "--to",
-        "gore",
-        "--kind",
-        "question",
-        "--title",
-        "t",
-        "--from",
-        "dalglish",
-      ]),
+      w.ask(["open", "--to", "gore", "--kind", "question", "--title", "t", "--from", "dalglish"]),
     );
     assert.equal(out.session, "hq-gore");
   } finally {
