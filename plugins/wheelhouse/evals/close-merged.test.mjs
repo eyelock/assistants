@@ -23,7 +23,8 @@ S="$BD_STATE"; cmd="$1"; shift
 upd() { jq -c "$@" "$S" > "$S.new" && mv "$S.new" "$S"; }
 flag() { f="$1"; shift; while [ $# -gt 0 ]; do [ "$1" = "$f" ] && { echo "$2"; return; }; shift; done; }
 case "$cmd" in
-  list) [ -z "$BD_FAIL" ] || { echo "bd is busy" >&2; exit 1; }; jq -c --arg s "$(flag --status "$@")" '.[$s] // []' "$S" ;;
+  list) case "$*" in *"--label ask"*) echo '[]'; exit 0 ;; esac
+    [ -z "$BD_FAIL" ] || { echo "bd is busy" >&2; exit 1; }; jq -c --arg s "$(flag --status "$@")" '.[$s] // []' "$S" ;;
   blocked) jq -c '[.blocked[] | {id: .}]' "$S" ;;
   unclaim)
     id="$1"; h="$(flag --if-assignee "$@")"; a="$(flag --actor "$@")"
@@ -95,6 +96,15 @@ function world(graph, pulls) {
   const wh = join(dir, "wh");
   mkdirSync(join(wh, ".beads"), { recursive: true });
   writeFileSync(join(wh, "AGENTS.md"), "# a Wheelhouse\n");
+  // ask.sh (read by the patrol for overdue asks) wants a roster; the stub bd answers it no asks.
+  mkdirSync(join(wh, "skills", "roster", "assets"), { recursive: true });
+  writeFileSync(
+    join(wh, "skills", "roster", "assets", "roster.json"),
+    JSON.stringify({
+      seats: [{ name: "Ynw", group: "desk", command: "ynw", harness: "." }],
+      humans: [],
+    }),
+  );
   writeFileSync(
     join(dir, "bd.json"),
     JSON.stringify({
@@ -245,12 +255,12 @@ test("the patrol closes a merged bead after its snapshot run and reports it as b
   const w = world({ in_progress: [bead("a-1", 1)] }, { [pr(1)]: MERGED });
   for (const args of [["--dry-run"], ["--no-close"]]) {
     const r = run(w, args);
-    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.status, 0, r.stderr + r.stdout);
     assert.deepEqual(JSON.parse(r.stdout), []);
     assert.deepEqual(w.graph().log, []);
   }
   const r = run(w, []);
-  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
   assert.deepEqual(JSON.parse(r.stdout), [
     { kind: "bead-closed", bead: "a-1", pr: pr(1), sha: SHA, holder: "ryder" },
   ]);

@@ -1,6 +1,7 @@
 ---
 name: create-wheelhouse
 description: Create a new Wheelhouse for a space of work - a repository with a desk harness, a constitution, a roster of naming pools, a Beads work graph and memory in ynm or Beads, ready for named seats. Use when asked to set up, create or start a Wheelhouse (for developing a set of tools, running the day, a project), or to turn a way of working into one.
+allowed-tools: Bash Read Write Edit Glob Grep
 ---
 
 # Create a Wheelhouse
@@ -71,7 +72,13 @@ at a time**, in this order. Don't create anything until you have the first four.
     the `work-graph` skill's `memory.sh`), and no forget reason or history of superseded memories. If the request
     doesn't say and you aren't asking, use ynm, and say so in the report.
 
-Ask questions 10 and 11 one at a time like the rest. Both go into `wheelhouse.json` (step 3.6).
+Ask questions 10 and 11 one at a time like the rest. Both go into `wheelhouse.json` (step 3.6); question 12, when yes, adds a `telemetry` object there (step 5.4).
+
+12. **Telemetry (optional).** Ask only when `command -v ynr` finds ynr; with no ynr, don't ask, don't
+    mention it beyond one line in the report, and change nothing. Say what it is: one standing
+    `ynr relay` on a loopback port that the seats report their runs through, with account ids hashed
+    by a key kept on this machine, never content; nothing runs on its own (no daemon), and the human
+    starts and stops the relay. Take anything but a clear yes as no.
 
 ## 2. Check the tools
 
@@ -312,6 +319,8 @@ the files it finds, and would commit the human's.
    it is run. Without the file, or without the `memory` key, the scripts assume ynm. The file may also
    hold `shared_checkouts`, `protected_branches`, `sanctioned_force`, `budgets` and `guards`, read by
    the plugin's guards and sensors and checked by the doctor; each is optional and has a default.
+   When the human said yes to question 12 (telemetry), `telemetry.sh init` adds a `telemetry` object
+   to this file in step 5.4: the relay's port, plus the spool and key file paths only when they are not the defaults, never the key.
 7. `tracker.json`, the tracker config (question 8), in the shape of the `work-graph` skill's
    `references/tracker.md`. Write `{ "kind": "none" }` for no tracker. The constitution's
    "Handing over work" section says that a build bead's `external_ref` holds its tracker item.
@@ -350,7 +359,10 @@ config and no ynm push sync.
    git add .beads/config.yaml && git commit -m "chore: share the work graph through origin"
    ```
 
-   With auto-push on, the graph pushes itself after each write. Every seat's wake runs `bd sync`
+   With auto-push on, the graph pushes itself after each write. A scheduled push is an accepted
+   alternative: keep `dolt.auto-push` off (`bd config set dolt.auto-push false`) and have a standing
+   seat or a timer run `bd dolt push` on a schedule, at the cost that the remote lags the local graph
+   between pushes. The doctor accepts either. Every seat's wake runs `bd sync`
    (and `ynm sync` with ynm memory), so it starts current, and its session-end hook pushes the
    stores. With Beads memory that is one store, so the one `bd sync` and push carry both. The first push (`git push -u origin main`, then
    `bd dolt push`) publishes the Wheelhouse, so don't run it: offer to, in the report, and run it
@@ -365,6 +377,24 @@ config and no ynm push sync.
 3. Tell the human the desk applies merged changes with the `refresh` skill after they pull: it
    reinstalls the seats the diff touches, prints each `ynh trust accept local/<seat>` for them to run (it asks ynh which seats are no longer trusted), and
    lists the seats to restart. It is the desk's alone; no other seat is told to run it.
+
+4. **Telemetry, only when the human said yes to question 12** (and again later, whenever they ask to
+   add it: the same steps work in a Wheelhouse made before). It is the `create-wheelhouse` skill's
+   `scripts/telemetry.sh`, run where ynh installed it:
+   1. `telemetry.sh init --dir <the Wheelhouse>` (with `--port` or `--spool` when the human names
+      them). It picks a free port, creates the relay's HMAC key (32 random bytes, mode 0600, in a
+      private folder under `$YNH_HOME`, outside the spool and outside the repository: it refuses a key
+      path in either) and records only the port, and a spool that isn't the default, under
+      `telemetry` in `wheelhouse.json`. The key is never printed, committed or put in a bead or memory.
+      Commit `wheelhouse.json` with the rest.
+   2. Give the human, to run themselves: `telemetry.sh start --dir <the Wheelhouse>` (the relay runs in
+      the foreground, in their terminal, tmux or launchd; `telemetry.sh stop` ends it), and either
+      `export YNH_TELEMETRY_RELAY_ENDPOINT=$(telemetry.sh endpoint --dir <the Wheelhouse>)` for the
+      shell that starts the seats, or `telemetry.sh configure-ynh --dir <the Wheelhouse>`, which sets
+      `telemetry_relay_endpoint` in their `~/.ynh/config.json` for every harness on the machine (as
+      the report says, you never edit that file for them). `telemetry.sh show` says whether it is up.
+
+   With no ynr, or a no, none of this runs and the Wheelhouse is exactly what it would have been.
 
 Don't add a remote, push or publish unless asked.
 
@@ -385,6 +415,7 @@ can name themselves at the desk, "it's me, <name>", to get an inbox of their own
 flag, so on another vendor leave it off; once installed with `ynh install ./harnesses/<command>`), what the human still has to
 do (with ynm memory, the push hook; a remote, the first push of the work graph, and granting each seat's
 workspace folders), how to join from another machine,
+and, when the human said yes to telemetry, what they still have to do for it: run `telemetry.sh start` in the terminal, tmux or launchd that should keep the relay up, and either export `YNH_TELEMETRY_RELAY_ENDPOINT` for the shell that starts the seats or run `telemetry.sh configure-ynh` (the key is never shown; say where its file is); with no ynr, say in one line that telemetry was skipped for that reason and that it can be added later,
 and the doctor's verdict, saying whether any fix was needed to reach it (none, when the layout passed as written). To join from another machine: `git clone` the repository, then
 `bd bootstrap` (the work graph, and its remote, which carries Beads memory too), `git config
 core.hooksPath .beads/hooks` (the push hooks), and, with ynm memory, `ynm sync` (the memory) and
