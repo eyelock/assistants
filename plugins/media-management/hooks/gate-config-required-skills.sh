@@ -17,7 +17,7 @@ fi
 # Skills whose scripts read the MEDIA_MGMT_* path config
 GATED_SKILLS='process-album|select-release|cleanup|manage-metadata|import-to-apple-music|archive-media|rip-cd|audit-release'
 
-if ! echo "$COMMAND" | grep -qE "skills/(${GATED_SKILLS})/scripts/"; then
+if ! grep -qE "skills/(${GATED_SKILLS})/scripts/" <<< "$COMMAND"; then
   exit 0
 fi
 

@@ -75,8 +75,8 @@ doc_kind() {
   case "$1" in
     AGENTS.md | */AGENTS.md | CLAUDE.md | */CLAUDE.md) echo agents ;;
     */SKILL.md | skills/*.md | */skills/*.md) echo skill ;;
-    *tutorial*.md | *tutorial*/*.md | *tutorials/*.md) echo tutorial ;;
-    *reference*.md | */reference/*.md) echo reference ;;
+    *tutorial*.md) echo tutorial ;;
+    *reference*.md) echo reference ;;
     README.md | */README.md) echo readme ;;
     *.md | *.mdx | *.txt | *.rst | *.adoc) echo doc ;;
   esac
@@ -170,7 +170,7 @@ scan() {
   cav=$(grep -niE "$caveat" "$f" 2>/dev/null | head -20 |
     jq -R -c 'capture("^(?<line>[0-9]+):(?<text>.*)$") | {line: (.line | tonumber), text: .text[0:240]}' | jq -s -c .)
   local changed=false
-  printf '%s\n' "${doc_changed[@]:-}" "${code_files[@]:-}" | grep -qxF -- "$f" && changed=true
+  grep -qxF -- "$f" < <(printf '%s\n' "${doc_changed[@]:-}" "${code_files[@]:-}") && changed=true
   found=$(jq -c --arg p "$f" --arg k "$kind" --argjson c "$changed" --argjson h "$hits" --argjson v "${cav:-[]}" \
     '. + [{path: $p, kind: $k, changed: $c, hits: $h, caveats: $v}]' <<<"$found")
 }

@@ -4,7 +4,15 @@
 // real patrol.sh against a gh stub that answers from a JSON file the test rewrites between runs.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
@@ -57,7 +65,13 @@ const issue = (number, over = {}) => ({
 });
 const red = [{ __typename: "CheckRun", status: "COMPLETED", conclusion: "FAILURE" }];
 const run = (conclusion) => [
-  { workflowName: "CI", status: "completed", conclusion, url: `https://github.com/${R}/actions/runs/1`, headSha: "a" },
+  {
+    workflowName: "CI",
+    status: "completed",
+    conclusion,
+    url: `https://github.com/${R}/actions/runs/1`,
+    headSha: "a",
+  },
 ];
 
 function harness() {
@@ -81,7 +95,11 @@ function harness() {
     wh,
     set: (state) => writeFileSync(join(dir, "state.json"), JSON.stringify(state)),
     patrol: (args = ["--repo", R], extra = {}) => {
-      const out = spawnSync("bash", [patrolSh, ...args], { cwd: wh, encoding: "utf8", env: env(extra) });
+      const out = spawnSync("bash", [patrolSh, ...args], {
+        cwd: wh,
+        encoding: "utf8",
+        env: env(extra),
+      });
       let json = null;
       try {
         json = JSON.parse(out.stdout);
@@ -132,7 +150,12 @@ const after = {
         pr(10),
         pr(11),
       ],
-      issues: [issue(20, { state: "CLOSED", stateReason: "NOT_PLANNED" }), issue(21), issue(22), issue(23)],
+      issues: [
+        issue(20, { state: "CLOSED", stateReason: "NOT_PLANNED" }),
+        issue(21),
+        issue(22),
+        issue(23),
+      ],
       runs: run("failure"),
     },
   },
@@ -262,10 +285,16 @@ test("a repository gh can't read: an error, exit 3, and its changes are kept for
     h.set(after);
     const down = h.patrol(["--repo", R], { GH_FAIL: R });
     assert.equal(down.status, 3);
-    assert.deepEqual(down.json, [{ kind: "error", repo: R, detail: "gh pr list: HTTP 502: Bad Gateway" }]);
+    assert.deepEqual(down.json, [
+      { kind: "error", repo: R, detail: "gh pr list: HTTP 502: Bad Gateway" },
+    ]);
     const back = h.patrol();
     assert.equal(back.status, 0, back.stderr);
-    assert.equal(back.json.length, 15, "what happened while gh was down is reported once it's back");
+    assert.equal(
+      back.json.length,
+      15,
+      "what happened while gh was down is reported once it's back",
+    );
   } finally {
     h.done();
   }
@@ -284,7 +313,10 @@ test("--snapshot keeps the snapshot where it's told, and a new repository starts
     const out = h.patrol(["--repo", R, "--repo", "example/gadget", "--snapshot", snap]);
     assert.equal(out.status, 0, out.stderr);
     assert.deepEqual(out.json, [], "a repository the last run never saw reports nothing");
-    assert.deepEqual(Object.keys(JSON.parse(readFileSync(snap, "utf8")).repos).sort(), ["example/gadget", R]);
+    assert.deepEqual(Object.keys(JSON.parse(readFileSync(snap, "utf8")).repos).sort(), [
+      "example/gadget",
+      R,
+    ]);
   } finally {
     h.done();
   }
@@ -294,7 +326,11 @@ test("--snapshot under .wheelhouse/ still makes the folder ignore itself", () =>
   const h = harness();
   try {
     h.set(before);
-    for (const name of [".wheelhouse/reni-patrol.json", join(h.wh, ".wheelhouse", "abs-patrol.json"), ".wheelhouse/sub/nested.json"]) {
+    for (const name of [
+      ".wheelhouse/reni-patrol.json",
+      join(h.wh, ".wheelhouse", "abs-patrol.json"),
+      ".wheelhouse/sub/nested.json",
+    ]) {
       rmSync(join(h.wh, ".wheelhouse"), { recursive: true, force: true });
       mkdirSync(dirname(resolve(h.wh, name)), { recursive: true });
       const out = h.patrol(["--repo", R, "--snapshot", name]);
@@ -352,8 +388,18 @@ test("a green draft with commits no review has seen is stalled, once, after --st
     const ago = (min) => new Date(Date.now() - min * 60000).toISOString();
     const commit = (min) => [{ committedDate: ago(min) }];
     const draft = (n, over) => pr(n, { isDraft: true, ...over });
-    const state = (prs) => ({ repos: { [R]: { branch: "develop", prs, issues: [], runs: run("success") } } });
-    const start = [draft(1, { commits: commit(5) }), draft(2), draft(3), draft(4), draft(5), draft(6), pr(7)];
+    const state = (prs) => ({
+      repos: { [R]: { branch: "develop", prs, issues: [], runs: run("success") } },
+    });
+    const start = [
+      draft(1, { commits: commit(5) }),
+      draft(2),
+      draft(3),
+      draft(4),
+      draft(5),
+      draft(6),
+      pr(7),
+    ];
     h.set(state(start));
     h.patrol();
     h.set(
@@ -382,6 +428,175 @@ test("a green draft with commits no review has seen is stalled, once, after --st
       [],
       "reported once",
     );
+  } finally {
+    h.done();
+  }
+});
+
+// Overdue asks: patrol.sh reads the open asks through ask.sh show --all (the real one, with a stand-in
+// bd that answers from $BD_ASKS) and reports each ask once, as an ask-overdue change, when its age passes
+// the threshold. ASK_NOW pins the clock, so ages are exact.
+const NOW = 1_800_000_000;
+const iso = (secsAgo) => new Date((NOW - secsAgo) * 1000).toISOString();
+const ask = (id, secsAgo, kind = "question", over = {}) => ({
+  id,
+  title: `Ask ${id}`,
+  status: "open",
+  assignee: "marr",
+  created_by: "albarn",
+  labels: ["ask", `ask:${kind}`],
+  created_at: iso(secsAgo),
+  priority: 2,
+  ...over,
+});
+const H = 3600;
+const bdStub = `#!/bin/sh
+case "$*" in
+  *"list --label ask"*) [ -n "$BD_FAIL" ] && { echo "dolt is down" >&2; exit 1; }; cat "$BD_ASKS" ;;
+  *"dep list"*) echo '[]' ;;
+  *) echo '[]' ;;
+esac
+`;
+
+function askHarness() {
+  const h = harness();
+  writeFileSync(join(h.dir, "bin", "bd"), bdStub);
+  chmodSync(join(h.dir, "bin", "bd"), 0o755);
+  mkdirSync(join(h.wh, ".beads"));
+  mkdirSync(join(h.wh, "skills", "roster", "assets"), { recursive: true });
+  writeFileSync(
+    join(h.wh, "skills", "roster", "assets", "roster.json"),
+    JSON.stringify({
+      seats: [
+        { name: "Ynw", group: "desk", command: "ynw", harness: "." },
+        { name: "Marr", group: "workers", command: "marr", harness: "." },
+      ],
+      humans: [],
+    }),
+  );
+  h.set({ repos: { [R]: { branch: "develop", prs: [pr(1)], issues: [], runs: run("success") } } });
+  const asks = join(h.dir, "asks.json");
+  const setAsks = (list) => writeFileSync(asks, JSON.stringify(list));
+  const patrol = (args = ["--repo", R], extra = {}) =>
+    h.patrol(args, { ASK_NOW: String(NOW), BD_ASKS: asks, BD_FAIL: "", ...extra });
+  return { ...h, setAsks, patrol };
+}
+
+test("an ask crossing the threshold is reported once, not again on the next patrol", () => {
+  const h = askHarness();
+  try {
+    h.setAsks([ask("x-1", 20 * H)]);
+    assert.deepEqual(h.patrol().json, [], "the first run is a baseline");
+    assert.deepEqual(h.patrol().json, [], "20h old: under the 24h default");
+    h.setAsks([ask("x-1", 25 * H)]);
+    const crossed = h.patrol();
+    assert.equal(crossed.status, 0, crossed.stderr);
+    assert.equal(crossed.json.length, 1);
+    assert.deepEqual(
+      {
+        kind: crossed.json[0].kind,
+        id: crossed.json[0].id,
+        ask: crossed.json[0].ask,
+        askedBy: crossed.json[0].askedBy,
+        assignee: crossed.json[0].assignee,
+        age: crossed.json[0].age,
+      },
+      {
+        kind: "ask-overdue",
+        id: "x-1",
+        ask: "question",
+        askedBy: "albarn",
+        assignee: "marr",
+        age: "25h",
+      },
+    );
+    assert.deepEqual(h.patrol().json, [], "reported once: not again while it stays open");
+    h.setAsks([ask("x-1", 30 * H), ask("x-2", 26 * H, "request")]);
+    assert.deepEqual(
+      h.patrol().json.map((c) => c.id),
+      ["x-2"],
+      "a second ask is reported on its own, the first stays quiet",
+    );
+  } finally {
+    h.done();
+  }
+});
+
+test("an ask:report is never overdue", () => {
+  const h = askHarness();
+  try {
+    h.setAsks([]);
+    h.patrol();
+    h.setAsks([ask("x-r", 90 * H, "report"), ask("x-q", 90 * H)]);
+    assert.deepEqual(
+      h.patrol().json.map((c) => c.id),
+      ["x-q"],
+    );
+  } finally {
+    h.done();
+  }
+});
+
+test("the threshold is set by the environment, and by --ask-overdue-after", () => {
+  const h = askHarness();
+  try {
+    h.setAsks([ask("x-1", 2 * H)]);
+    h.patrol();
+    assert.deepEqual(h.patrol().json, [], "2h is under the 24h default");
+    const env = h.patrol(["--repo", R, "--dry-run"], { WHEELHOUSE_ASK_OVERDUE_AFTER: "1h" });
+    assert.deepEqual(
+      env.json.map((c) => c.id),
+      ["x-1"],
+      "1h from the environment",
+    );
+    const flag = h.patrol(["--repo", R, "--dry-run", "--ask-overdue-after", "90m"], {
+      WHEELHOUSE_ASK_OVERDUE_AFTER: "10d",
+    });
+    assert.deepEqual(
+      flag.json.map((c) => c.id),
+      ["x-1"],
+      "the flag beats the environment",
+    );
+    const bad = h.patrol(["--repo", R, "--ask-overdue-after", "soon"]);
+    assert.equal(bad.status, 1);
+  } finally {
+    h.done();
+  }
+});
+
+test("ask.sh failing is an error, the last asks are kept, and the ask is reported once when it reads again", () => {
+  const h = askHarness();
+  try {
+    h.setAsks([ask("x-1", 20 * H)]);
+    h.patrol();
+    h.setAsks([ask("x-1", 25 * H)]);
+    const failed = h.patrol(["--repo", R], { BD_FAIL: "1" });
+    assert.equal(failed.status, 3);
+    assert.equal(failed.json.length, 1);
+    assert.equal(failed.json[0].kind, "error");
+    assert.equal(failed.json[0].source, "asks");
+    assert.match(failed.json[0].detail, /dolt is down/);
+    assert.deepEqual(
+      h.patrol().json.map((c) => c.id),
+      ["x-1"],
+      "reported once it reads again, not lost",
+    );
+    assert.deepEqual(h.patrol().json, []);
+  } finally {
+    h.done();
+  }
+});
+
+test("a Wheelhouse with no work graph reads no asks and patrols as before", () => {
+  const h = harness();
+  try {
+    h.set({
+      repos: { [R]: { branch: "develop", prs: [pr(1)], issues: [], runs: run("success") } },
+    });
+    h.patrol();
+    const again = h.patrol();
+    assert.equal(again.status, 0, again.stderr);
+    assert.deepEqual(again.json, []);
   } finally {
     h.done();
   }

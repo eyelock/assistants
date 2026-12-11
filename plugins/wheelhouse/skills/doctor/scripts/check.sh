@@ -30,7 +30,13 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-command -v jq >/dev/null 2>&1 || { echo "jq is required" >&2; exit 3; }
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+for lib in "$here/wheelhouse-lib.sh" "$here/../../work-graph/scripts/wheelhouse-lib.sh"; do
+  # shellcheck source=../../work-graph/scripts/wheelhouse-lib.sh
+  [ -f "$lib" ] && { . "$lib"; break; }
+done
+type wl_loaded >/dev/null 2>&1 || { echo "wheelhouse-lib.sh not found beside $0 or in the work-graph skill's scripts folder" >&2; exit 3; }
+need jq
 [ -d "$dir" ] || { echo "not a directory: $dir" >&2; exit 2; }
 dir=$(cd "$dir" && pwd)
 
@@ -43,20 +49,35 @@ add() {
 
 # --- memory ------------------------------------------------------------------
 # ynm or Beads, by wheelhouse.json's "memory" key.
-mc="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/memory-checks.sh"
+mc="$here/memory-checks.sh"
+work_graph_scripts="$here/../../work-graph/scripts"
 if ! backend=$(bash "$mc" backend --dir "$dir"); then
-  add "memory backend" false error "$backend" "set wheelhouse.json's \"memory\" to \"ynm\" or \"beads\", or add scripts/memory.sh"
+  add "memory backend" false error "$backend" "set wheelhouse.json's \"memory\" to \"ynm\" or \"beads\""
   backend=""
 fi
 
-# memory.sh is how the wake, the inbox and the skills read and write memory, over either backend:
-# without it every seat's wake stops, so it is an error, not a warning.
-if [ -f "$dir/scripts/memory.sh" ]; then
-  add "memory script" true info "scripts/memory.sh"
-else
-  add "memory script" false error "no scripts/memory.sh, so wake.sh stops (exit 3) and no seat can wake or read its memory" \
-    "copy the work-graph skill's scripts/memory.sh into scripts/ beside wake.sh and commit it, or run the refresh skill's refresh.sh --update"
+# wheelhouse.json's other keys: shared_checkouts, protected_branches, sanctioned_force, budgets and guards
+# are read by the plugin's guards and sensors, so a bad or unknown key is an error with the fix on its line.
+if [ -f "$dir/wheelhouse.json" ]; then
+  if problems=$(wl_conf_problems "$dir"); then
+    add "wheelhouse.json keys" true info "every key is known and well formed"
+  else
+    add "wheelhouse.json keys" false error "$(tr '\n' ';' <<<"$problems" | sed 's/;$//; s/;/; /g')" \
+      "$(sed -n 's/.*Fix: //p' <<<"$problems" | head -1), in $dir/wheelhouse.json"
+  fi
 fi
+
+# The plugin's scripts run where ynh installed them, so a Wheelhouse keeps no copy. The ones every seat
+# runs are memory.sh (the wake, the inbox and the skills read and write memory through it) and inbox.sh; the
+# library every script sources is the one this script already loaded. A seat without the work-graph skill has none, so these are errors.
+for f in memory.sh inbox.sh; do
+  if [ -f "$work_graph_scripts/$f" ]; then
+    add "plugin script $f" true info "$(cd "$work_graph_scripts" && pwd)/$f"
+  else
+    add "plugin script $f" false error "no $f beside the doctor's skill, so the seat that runs this check has no work-graph skill and its wake, inbox and memory stop (exit 3)" \
+      "add \"skills/work-graph\" to the seat's include of the wheelhouse plugin (pick), then ynh update"
+  fi
+done
 
 # --- ynm ---------------------------------------------------------------------
 if [ "$backend" != ynm ]; then
@@ -65,7 +86,7 @@ elif ! command -v ynm >/dev/null 2>&1; then
   add "ynm installed" false error "ynm is not on PATH" "brew install eyelock/tap/ynm"
 else
   add "ynm installed" true info "$(command -v ynm)"
-  report=$(cd "$dir" && ynm doctor --json 2>/dev/null)
+  report=$(cd "$dir" && limited "$WL_YNM_SECS" ynm doctor --json 2>/dev/null)
   if ! jq -e '.checks | type == "array"' >/dev/null 2>&1 <<<"$report"; then
     add "ynm doctor" false error "ynm doctor --json gave no report" "run ynm doctor in $dir and read its output"
   else
@@ -96,7 +117,7 @@ else
       add "ynm syncs on push" true info "$(jq -r .detail <<<"$hook")"
     elif [ -n "$hook" ]; then
       level=warn
-      git -C "$dir" remote | grep -q . && level=error
+      grep -q . < <(git -C "$dir" remote) && level=error
       add "ynm syncs on push" false "$level" \
         "the pre-push hook doesn't run ynm sync, so git push won't share the Wheelhouse's memory (an error once the repository has a remote)" \
         "append to the pre-push hook in $(git -C "$dir" rev-parse --path-format=absolute --git-path hooks 2>/dev/null), after any END BEADS INTEGRATION line: [ -n \"\$YNM_SYNC_IN_PROGRESS\" ] || { command -v ynm >/dev/null 2>&1 && ynm sync --quiet || true; }"
@@ -119,58 +140,40 @@ fi
 if ! command -v bd >/dev/null 2>&1; then
   add "beads installed" false error "bd is not on PATH" "brew install beads"
 else
-  add "beads installed" true info "$(bd version 2>/dev/null | head -1)"
+  bdversion=$(limited "$WL_BD_SECS" bd version 2>/dev/null | head -1)
+  bdnumber=$(sed -nE 's/^[^0-9]*([0-9]+(\.[0-9]+)*).*/\1/p' <<<"$bdversion")
+  if [ -z "$bdnumber" ]; then
+    add "beads installed" true info "$bdversion"
+    add "beads version" false warn "could not read a version from \`bd version\` (\"$bdversion\"), so the minimum $WL_BD_MIN is unchecked" \
+      "run bd version, and upgrade to $WL_BD_MIN or later if it is older: brew upgrade beads"
+  elif wl_version_ge "$bdnumber" "$WL_BD_MIN"; then
+    add "beads installed" true info "$bdversion"
+    add "beads version" true info "$bdnumber is at least $WL_BD_MIN"
+  else
+    add "beads installed" true info "$bdversion"
+    add "beads version" false error "bd $bdnumber is older than $WL_BD_MIN, the oldest the plugin's scripts work with: claims and session holds rely on bd update --if-assignee and --if-status (exit 13 on a stale guard), which older bd lacks" \
+      "brew upgrade beads (needs $WL_BD_MIN or later)"
+  fi
   if [ ! -d "$dir/.beads" ]; then
     add "work graph" false error "no .beads/ in the Wheelhouse repository" \
       "bd init --skip-agents --non-interactive --role maintainer --prefix <wheelhouse name> (it commits what it creates, so start from a clean tree)"
-  elif ! (cd "$dir" && bd ready --json >/dev/null 2>&1); then
+  elif ! (cd "$dir" && limited "$WL_BD_SECS" bd ready --json >/dev/null 2>&1); then
     add "work graph" false error ".beads/ exists but bd cannot read it" "cd $dir && bd ready, and read the error"
   else
-    add "work graph" true info "$(cd "$dir" && bd list --all --json 2>/dev/null | jq '.data? // . | length') beads"
+    add "work graph" true info "$(cd "$dir" && limited "$WL_BD_SECS" bd list --all --json 2>/dev/null | bd_data | jq 'length') beads"
   fi
 fi
 
-# Beads' own agent setup tells agents to keep memory in bd remember, which
-# splits memory away from ynm. A Wheelhouse uses none of it.
-found=""
-for f in AGENTS.md CLAUDE.md; do
-  grep -q "BEGIN BEADS" "$dir/$f" 2>/dev/null && found="$found $f"
-done
-for f in .agents/skills/beads .cursor/rules/beads.mdc; do
-  [ -e "$dir/$f" ] && found="$found $f"
-done
-for f in .claude/settings.json .codex/hooks.json .cursor/hooks.json; do
-  grep -qE "bd (prime|codex-hook|cursor-hook)" "$dir/$f" 2>/dev/null && found="$found $f"
-done
-if [ -n "$found" ]; then
-  add "no Beads agent setup" false error "Beads' own agent setup is present:$found" \
-    "remove the BEGIN BEADS ... END BEADS blocks and the beads skill, rule and bd prime hooks; seats get Beads through the wheelhouse plugin"
-else
-  add "no Beads agent setup" true info "none found"
-fi
 [ "$backend" != beads ] || checks=$(jq -c --argjson m "$(bash "$mc" beads --dir "$dir")" '. + $m' <<<"$checks")
 
 # --- seats -------------------------------------------------------------------
-# Every seat in the roster but the desk has a harness of its own whose wake hook
-# names it, and none passes BEADS_ACTOR through (a seat names itself).
-roster="$dir/skills/roster/assets/roster.json"
-if [ -f "$roster" ]; then
-  unwired=""
-  while IFS=$'\t' read -r cmd harness; do
-    [ "$harness" = "." ] && continue
-    manifest="$dir/$harness/.agents/harness/plugin.json"
-    if [ ! -f "$manifest" ] || ! jq -e --arg s "--seat $cmd " '[.hooks.on_session_start[]?.command | contains($s)] | any' "$manifest" >/dev/null 2>&1 \
-      || jq -e '(.env_passthrough // []) | index("BEADS_ACTOR")' "$manifest" >/dev/null 2>&1; then
-      unwired="$unwired $cmd"
-    fi
-  done < <(jq -r '.seats[] | [.command, .harness] | @tsv' "$roster" 2>/dev/null)
-  if [ -n "$unwired" ]; then
-    add "seats wired" false warn "seats without a harness of their own that wakes them by name:$unwired" \
-      "give each its own harnesses/<command>/ whose on_session_start hook runs scripts/wake.sh --seat <command>, with no BEADS_ACTOR in env_passthrough (the add-seat skill)"
-  else
-    add "seats wired" true info "$(jq '.seats | length' "$roster") seat(s), each with its own harness"
-  fi
+# The checks of the Wheelhouse's own files (no forked plugin scripts, every seat started by its own name, one
+# default human, no Beads agent setup) are static-checks.sh's, which the rule sensors run too: ynh check runs
+# them in CI with no ynm, no bd and no network.
+checks=$(jq -c --argjson m "$(bash "$here/static-checks.sh" --dir "$dir")" '. + $m' <<<"$checks")
 
+roster="$dir/$WL_ROSTER_REL"
+if [ -f "$roster" ]; then
   # Every seat, the desk too, pushes what it wrote when its session ends.
   unpushed=""
   while IFS=$'\t' read -r cmd harness; do
@@ -181,7 +184,7 @@ if [ -f "$roster" ]; then
   done < <(jq -r '.seats[] | [.command, .harness] | @tsv' "$roster" 2>/dev/null)
   if [ -n "$unpushed" ]; then
     add "seats push at end" false warn "seats whose session end leaves their writes on this machine until the next push or wake:$unpushed" \
-      "add to each harness's hooks: \"on_session_end\": [{\"command\": \"bash scripts/wake.sh --seat <command> --end || true\", \"timeout\": 30}] (needs ynh 0.14.0 or later), then ynh update"
+      "add to each harness's hooks an on_session_end command that runs the installed wake.sh with --seat <command> --end, and \"timeout\": 30 (the wake skill's \"The hook command\"; needs ynh 0.14.0 or later), then ynh update"
   else
     add "seats push at end" true info "every seat's session-end hook pushes memory and work"
   fi
@@ -239,6 +242,27 @@ if [ -f "$roster" ]; then
       add "seats labelled" true info "the desk and every seat carry wheelhouse:$wname; ynr query runs --label wheelhouse:$wname picks out this Wheelhouse's records"
     fi
   fi
+  # Every wheelhouse script sources scripts/wheelhouse-lib.sh, which ships in the work-graph
+  # skill, the one place ynh delivers it to a seat. Only the include of the wheelhouse plugin
+  # (path ending plugins/wheelhouse) counts: with no pick it is the whole plugin, as the desk
+  # has, and work-graph comes with it; with a pick it must name skills/work-graph or the seat's
+  # scripts exit 3. Another plugin included whole proves nothing. A harness with no wheelhouse
+  # include has no wheelhouse scripts to run, so it is left alone.
+  nolib=""
+  while IFS=$'\t' read -r cmd harness; do
+    manifest="$dir/$harness/.agents/harness/plugin.json"
+    [ -f "$manifest" ] || continue
+    if jq -e '[(.includes // [])[] | select((.path // "") | test("(^|/)plugins/wheelhouse/?$"))] as $w
+        | ($w | length) > 0 and ($w | any(.pick == null or ((.pick | type) == "array" and any(.pick[]; . == "skills/work-graph" or . == "work-graph"))) | not)' "$manifest" >/dev/null 2>&1; then
+      nolib="$nolib $cmd"
+    fi
+  done < <({ printf 'desk\t.\n'; jq -r '.seats[] | select(.harness != ".") | [.command, .harness] | @tsv' "$roster" 2>/dev/null; })
+  if [ -n "$nolib" ]; then
+    add "seats pick work-graph" false warn "harnesses whose wheelhouse include picks skills but not skills/work-graph, so their wheelhouse scripts exit 3 for want of wheelhouse-lib.sh:$nolib" \
+      "add \"skills/work-graph\" to the pick of each (the add-seat skill), then ynh update"
+  else
+    add "seats pick work-graph" true info "every harness that includes the wheelhouse plugin gets skills/work-graph, which carries the shared wheelhouse-lib.sh"
+  fi
   if [ -n "$missing" ]; then
     add "workspace folders" false warn "seats ask for folders that don't exist, which ynh refuses:$missing" \
       "check where each repository is checked out (the constitution's What it reaches), and fix the seat's workspace paths, which are relative to its own folder"
@@ -247,13 +271,7 @@ if [ -f "$roster" ]; then
   fi
   # Every seat starts on a model: its own tier, or its group's default, that maps to a model
   # (the same resolution as the add-seat skill's model.sh, for the claude vendor).
-  nomodel=$(jq -r '
-    . as $root
-    | ({fast: {claude: "sonnet"}, balanced: {claude: "sonnet"}, deep: {claude: "opus"}} * ($root.models.tiers // {})) as $tiers
-    | [.seats[] | . as $s
-        | ($s.model // ($root.models.groups // {})[$s.group]) as $tier
-        | select(($s.models.claude // (if $tier then $tiers[$tier].claude else null end)) == null)
-        | .command] | join(" ")' "$roster" 2>/dev/null)
+  nomodel=$(jq -r "$WL_JQ_MODELS"'[wl_model("claude") | select(.model == null) | .seat] | join(" ")' "$roster" 2>/dev/null)
   if [ -n "$nomodel" ]; then
     add "seat models" false warn "seats with no model, so they start on whatever the launcher defaults to: $nomodel" \
       "give each seat a \"model\" tier (fast, balanced or deep) in the roster, or its group a default in \"models\": {\"groups\": {...}} (the add-seat skill)"
@@ -276,16 +294,17 @@ if [ -f "$roster" ]; then
   if { [ "$backend" = ynm ] && [ "${projectmount:-0}" = 1 ]; } || [ "$backend" = beads ]; then
     unborn=""
     unread=""
-    while IFS=$'\t' read -r cmd by; do
+    while read -r cmd; do
+      by=$(wl_born_by "$roster" "$cmd")
       if ! born=$(bash "$mc" born --dir "$dir" --seat "$cmd"); then
         unread="$unread $cmd"
       elif [ "$born" = no ]; then
         unborn="$unborn $cmd (birth: $by)"
       fi
-    done < <(jq -r '.seats[] | [.command, (.["seated-by"] // (if .group == "workers" then "the dispatcher" else "the human" end))] | @tsv' "$roster" 2>/dev/null)
+    done < <(jq -r '.seats[].command' "$roster" 2>/dev/null)
     if [ -n "$unread" ]; then
       add "seats born" false warn "memory couldn't recall the identities of:$unread, so birth is unknown" \
-        "run scripts/memory.sh recall --seat <command> --kind identity, and see ynm doctor"
+        "run the work-graph skill's memory.sh recall --seat <command> --kind identity, and see ynm doctor"
     elif [ -n "$unborn" ]; then
       add "seats born" false warn "seats with no pinned identity in their own namespace, so not yet born:$unborn" \
         "start each for its birth (the birth skill); a seat writes who it is itself"
@@ -296,45 +315,26 @@ if [ -f "$roster" ]; then
 fi
 
 # --- humans ------------------------------------------------------------------
-# The roster's humans, beside its seats: exactly one, the default human, the
-# name for work that needs a human but no particular one. Any other human is per
-# session and never in the roster. Every bead still open is assigned to a seat,
+# The roster's humans, beside its seats (exactly one is the default human: static-checks.sh).
+# Every bead still open is assigned to a seat,
 # to the default human, or to a human command with a human/<command> namespace
 # in ynm (or an inbox bead, which inbox.sh labels), so none waits on someone
 # whose inbox nobody can show.
 if [ -f "$roster" ]; then
-  defaults=$(jq '[(.humans // [])[] | select(.default == true)] | length' "$roster" 2>/dev/null || echo 0)
-  if [ "${defaults:-0}" -eq 1 ]; then
-    add "default human" true info "$(jq -r '[.humans[] | select(.default == true)][0] | "\(.name) (\(.command))"' "$roster"), and no other human in the roster"
-  elif [ "${defaults:-0}" -eq 0 ]; then
-    add "default human" false warn "the roster has no default human, so work that needs a human has nowhere to go and the desk's wake shows no inbox" \
-      "add to the roster's humans one entry with \"default\": true: {\"name\": \"<Name>\", \"command\": \"<name>\", \"pronouns\": \"they/them\", \"default\": true}, named with the human (create-wheelhouse, question 5)"
-  else
-    add "default human" false error "the roster has $defaults default humans ($(jq -r '[.humans[] | select(.default == true) | .command] | join(", ")' "$roster")); the inbox needs exactly one" \
-      "ask the human which is the default, and remove \"default\": true from the others"
-  fi
-
-  if [ ! -f "$dir/scripts/inbox.sh" ]; then
-    add "inbox script" false warn "no scripts/inbox.sh, so seats can't ask the humans for things and the desk's wake shows no inbox" \
-      "copy the work-graph skill's scripts/inbox.sh into scripts/ beside wake.sh, and commit it"
-  else
-    add "inbox script" true info "scripts/inbox.sh"
-  fi
-
   if command -v bd >/dev/null 2>&1 && [ -d "$dir/.beads" ]; then
     # A seat on trial is not in the roster until the trial ends; its harness, on its branch,
     # is what makes it known meanwhile.
     trials=$(for h in "$dir"/harnesses/*/AGENTS.md; do [ -f "$h" ] && basename "$(dirname "$h")"; done | jq -R . | jq -sc .)
-    strays=$( (cd "$dir" && bd list --limit 0 --json 2>/dev/null) | jq -r --argjson t "${trials:-[]}" --slurpfile r "$roster" '
+    strays=$( (cd "$dir" && limited "$WL_BD_SECS" bd list --limit 0 --json 2>/dev/null) | bd_data | jq -r --argjson t "${trials:-[]}" --slurpfile r "$roster" '
       ([$r[0].seats[]?.command] + [($r[0].humans // [])[]?.command] + $t) as $known
-      | (.data? // .) | map(select(.status != "closed" and (.assignee // "") != "" and ((.assignee) as $a | $known | index($a) | not)
+      | map(select(.status != "closed" and (.assignee // "") != "" and ((.assignee) as $a | $known | index($a) | not)
           and ((.labels // []) | index("inbox") | not)))
       | .[] | "\(.id) \(.assignee)"' 2>/dev/null)
     # Outside the roster, a human is one with human/<command> memory.
     stray=""
     while read -r sid sassignee; do
       [ -n "$sid" ] || continue
-      if [[ "$sassignee" =~ ^[a-z0-9][a-z0-9-]*$ ]] && [ "$(bash "$mc" human --dir "$dir" --name "$sassignee")" = yes ]; then
+      if wl_valid_command "$sassignee" && [ "$(bash "$mc" human --dir "$dir" --name "$sassignee")" = yes ]; then
         continue
       fi
       stray="${stray:+$stray }$sid ($sassignee)"
@@ -345,6 +345,35 @@ if [ -f "$roster" ]; then
     else
       add "assignees known" true info "every open bead is unassigned, or assigned to a seat, the default human, or a human with a ynm namespace"
     fi
+  fi
+fi
+
+# --- the record --------------------------------------------------------------
+# The record half: what the patrol's record sensors counted at its last run, read from .wheelhouse/record-sensors.json
+# (run-record-sensors.sh writes it). The doctor runs no sensor: it reads the stored results, and says plainly when there
+# are none, which is "not checked yet", never a clean record.
+rsfile="${WHEELHOUSE_RECORD_SENSORS:-$dir/.wheelhouse/record-sensors.json}"
+if [ ! -f "$rsfile" ]; then
+  add "record sensors" true info "no stored results at $rsfile: no patrol has run yet, so the record has not been checked (this is not a clean record)" \
+    "run the patrol (patrol skill) so it runs the record sensors and stores their counts"
+elif ! rs=$(jq -c --argjson now "$(date +%s)" '
+    ((($now - .at) / 60) | floor) as $age
+    | {age: $age, interval: .interval_minutes, stale: ($age > 2 * .interval_minutes),
+       above: [.sensors | to_entries[] | select((.value.count // 0) > 0) | "\(.key) \(.value.count)"],
+       errored: [.sensors | to_entries[] | select(.value.error != null) | "\(.key) (\(.value.error))"]}' "$rsfile" 2>/dev/null); then
+  add "record sensors" false warn "$rsfile could not be read as the patrol's results" \
+    "move it aside and run the patrol again to write it afresh"
+else
+  rsnote=""
+  [ "$(jq -r '.above | length' <<<"$rs")" = 0 ] || rsnote="$rsnote; above zero: $(jq -r '.above | join(", ")' <<<"$rs")"
+  [ "$(jq -r '.errored | length' <<<"$rs")" = 0 ] || rsnote="$rsnote; could not be counted: $(jq -r '.errored | join(", ")' <<<"$rs")"
+  [ "$(jq -r '.stale' <<<"$rs")" != true ] ||
+    rsnote="$rsnote; results are $(jq -r '.age' <<<"$rs") minutes old, more than twice the patrol's $(jq -r '.interval' <<<"$rs")-minute interval, so the patrol may be down"
+  if [ -n "$rsnote" ]; then
+    add "record sensors" false warn "${rsnote#; }" \
+      "read the lines in $rsfile and act on each; for old results, check the patrol's timer is running"
+  else
+    add "record sensors" true info "every sensor counted zero, $(jq -r '.age' <<<"$rs") minutes ago"
   fi
 fi
 
@@ -368,14 +397,26 @@ fi
 
 # The work graph isn't in git: a push doesn't carry it. With a git remote, the
 # graph shares through a Dolt remote on the same repository, and pushes itself
-# after each write once dolt.auto-push is on.
+# after each write once dolt.auto-push is on, or on a schedule the Wheelhouse runs
+# itself (auto-push off, and a script that runs bd dolt push).
 if command -v bd >/dev/null 2>&1 && [ -d "$dir/.beads" ] && url=$(git -C "$dir" remote get-url origin 2>/dev/null); then
   share="bd dolt remote add origin $url --allow-git-origin, then bd config set dolt.auto-push true and commit .beads/config.yaml, then bd dolt push"
-  if ! (cd "$dir" && bd dolt remote list --json 2>/dev/null) | jq -e '(.data? // .) | length > 0' >/dev/null 2>&1; then
+  remote=$(cd "$dir" && wl_dolt_remote "$WL_BD_SECS")
+  if [ "$remote" != yes ]; then
     add "work graph shared" false warn "the repository has a git remote but the work graph has no Dolt remote, so work stays on this machine (git push doesn't carry it)" "$share"
-  elif [ "$(cd "$dir" && bd config get dolt.auto-push --json 2>/dev/null | jq -r '.value // empty')" != "true" ]; then
-    add "work graph shared" false warn "the work graph has a Dolt remote but dolt.auto-push is off, so writes wait for a bd sync or a seat's next wake" \
-      "bd config set dolt.auto-push true, and commit .beads/config.yaml"
+  elif [ "$(cd "$dir" && limited "$WL_BD_SECS" bd config get dolt.auto-push --json 2>/dev/null | jq -r '.value // empty')" != "true" ]; then
+    # Auto-push off is a choice some Wheelhouses make (ynw does), pushing on a schedule instead.
+    # A scheduled push is a script, harness or workflow in the repository that runs bd dolt push.
+    scheduled=""
+    for d in scripts harnesses .github/workflows .agents; do
+      [ -d "$dir/$d" ] && scheduled=$(grep -rIlF "bd dolt push" "$dir/$d" 2>/dev/null | head -1)
+      [ -n "$scheduled" ] && break
+    done
+    if [ -n "$scheduled" ]; then
+      add "work graph shared" true info "the work graph has a Dolt remote, dolt.auto-push is off, and a scheduled push runs bd dolt push (${scheduled#"$dir"/})"
+    else
+      add "work graph shared" true info "the work graph has a Dolt remote and dolt.auto-push is off, and no scheduled push was found: writes reach the remote on a bd sync, a seat's next wake or a bd dolt push run by hand. To push after each write, turn on dolt.auto-push (bd config set dolt.auto-push true, and commit .beads/config.yaml); to keep it off, schedule a bd dolt push"
+    fi
   else
     add "work graph shared" true info "the work graph has a Dolt remote and pushes after each write"
   fi
@@ -389,9 +430,9 @@ if [ "$backend" = ynm ] && [ -f "$dir/.ynm/config.json" ] && git -C "$dir" remot
     [ -f "$f" ] && jq -c 'select(has("sync")) | .sync' "$f" 2>/dev/null
   done | tail -1)
   # ynm's config is strict: before 0.5.0 it refuses a sync block outright.
-  ynmver=$(ynm --version 2>/dev/null | sed -n 's|^@ynm/cli/\([0-9]*\)\.\([0-9]*\)\..*|\1 \2|p')
+  ynmver=$(limited "$WL_YNM_SECS" ynm --version 2>/dev/null | sed -n 's|^@ynm/cli/\([0-9]*\)\.\([0-9]*\)\..*|\1 \2|p')
   if [ -n "$syncblock" ] && [ -n "$ynmver" ] && [ "${ynmver% *}" -eq 0 ] && [ "${ynmver#* }" -lt 5 ]; then
-    add "memory syncs itself" false error "ynm $(ynm --version 2>/dev/null | cut -d' ' -f1 | cut -d/ -f3) is older than 0.5.0, which refuses the config's sync block, so ynm can't read its config at all" \
+    add "memory syncs itself" false error "ynm $(limited "$WL_YNM_SECS" ynm --version 2>/dev/null | cut -d' ' -f1 | cut -d/ -f3) is older than 0.5.0, which refuses the config's sync block, so ynm can't read its config at all" \
       "brew upgrade ynm (0.5.0 or later)"
   elif [ "$(jq -r '.auto // false' <<<"${syncblock:-null}" 2>/dev/null)" = "true" ]; then
     add "memory syncs itself" true info "sync.auto is on: memory syncs after a turn, at most every $(jq -r '.intervalMinutes // 5' <<<"$syncblock") minutes"

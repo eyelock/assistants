@@ -29,7 +29,38 @@
 #   (reason), issue-reopened, ci-red and ci-green (the default branch's CI;
 #   branch instead of number), and error (detail), when gh couldn't read a
 #   repository: its last snapshot is kept, so nothing is lost or reported twice.
+#   ask-overdue (id, title, ask, askedBy, assignee, answered, age, ageSeconds), an open ask between
+#   seats (ask.sh show --all) whose age passed the threshold since the last patrol: reported once,
+#   never again while it stays open. The threshold is --ask-overdue-after, else
+#   $WHEELHOUSE_ASK_OVERDUE_AFTER, else 24h (a number and one of s, m, h or d). An ask labelled
+#   ask:report needs no answer and is never overdue. Asks are read only when the Wheelhouse has a
+#   work graph (.beads/) and an ask.sh beside patrol.sh (or in the work-graph skill); an ask.sh
+#   that fails is an error (source asks) and the last asks snapshot is kept.
 # A squash merge and a rebase merge both leave one parent: both read as squash.
+#
+# The record sensors (sensors/record/ in the plugin) run on every patrol that saves its snapshot:
+# the patrol runs sensors/run-record-sensors.sh, which keeps their counts in record-sensors.json
+# beside the snapshot, and a count that rose since the last patrol is a change of kind
+# record-sensor-rose (sensor, from, to, lines). The desk's wake shows the counts above zero. The
+# snapshot also records when the patrol ran (at) and --interval (interval_minutes), which the
+# patrol-alive sensor reads. The sensors are found at $WHEELHOUSE_SENSORS_DIR, else in the plugin
+# beside this skill (a checkout), else where ynh keeps the plugin a seat includes: its clone under
+# $YNH_HOME/cache (default ~/.ynh), the one whose commit an installed harness's record names for
+# plugins/wheelhouse. ynh copies only the plugin's skills into a seat's run folder, so an installed
+# patrol has no sensors folder beside it. Where none exists the patrol says so on stderr and goes on.
+#
+# After the record sensors, the patrol runs close-merged.sh, which closes each open bead whose 'PR: <url>'
+# note names a merged pull request, with the merge commit in the reason (a merge releases the author's
+# claim; a review fix, a blocked bead and a human's inbox bead are left alone). Each close is a change of
+# kind bead-closed (bead, pr, sha, holder when it released one); a close that failed is an error change.
+# --no-close skips it; a --dry-run never closes; a folder with no .beads has nothing to close. It acts as $WHEELHOUSE_CLOSE_ACTOR, else patrol.
+
+# A pin bump due (kind pin-bump-due: seat, repo, pinned, pinned_tag, tag, commit, manifests, title,
+# url) is reported for each seat whose harness manifest (the desk's .agents/harness/plugin.json and
+# harnesses/*/.agents/harness/plugin.json) has a GitHub git include pinned to a full commit that is
+# a release tag, when the repository has a newer release of the same tag family. It is reported once
+# for each seat, repository, pin and tag: the snapshot keeps what was reported (pins_reported). An
+# include pinned to a branch or a tag name, or to a commit that is no release, is skipped.
 #
 # Exit codes: 0 done, 1 bad args, 2 not a Wheelhouse, 3 a tool (jq, gh, git)
 # is missing or gh failed for a repository (the change list says which).
@@ -38,7 +69,7 @@ set -uo pipefail
 usage() {
   cat <<'EOF'
 Usage: patrol.sh [--dir <wheelhouse repo>] [--repo <owner/name>]... [--snapshot <file>]
-                 [--limit <n>] [--stale-after <minutes>] [--dry-run]
+                 [--limit <n>] [--stale-after <minutes>] [--ask-overdue-after <duration>] [--interval <minutes>] [--no-sensors] [--no-close] [--dry-run]
 
 Prints a JSON list of what changed in the repositories' pull requests, issues
 and CI since the last run, and saves a new snapshot. [] means nothing changed.
@@ -47,53 +78,57 @@ repository (default 30). --dry-run prints the changes without saving the
 snapshot.
 --stale-after is how many minutes a green draft pull request may sit with
 commits no review has seen before it is reported as stalled (default 30).
+--interval is the minutes between the patrol's runs on its timer (default 5): the
+patrol-alive sensor calls the patrol dead after twice that. --no-sensors skips the
+record sensors. --no-close leaves merged beads open (they are closed by close-merged.sh).
+--ask-overdue-after is how old an open ask between seats may get before it is
+reported once as overdue (default 24h; $WHEELHOUSE_ASK_OVERDUE_AFTER sets it too).
 EOF
 }
 
-die() { echo "$2" >&2; exit "$1"; }
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+for lib in "$here/wheelhouse-lib.sh" "$here/../../work-graph/scripts/wheelhouse-lib.sh"; do
+  # shellcheck source=../../work-graph/scripts/wheelhouse-lib.sh
+  [ -f "$lib" ] && { . "$lib"; break; }
+done
+type wl_loaded >/dev/null 2>&1 || { echo "wheelhouse-lib.sh not found beside $0 or in the work-graph skill's scripts folder" >&2; exit 3; }
 
-dir="."; snapshot=""; limit=30; stale=30; repos=(); dry=false
+dir="."; snapshot=""; limit=30; stale=30; interval=5; overdue="${WHEELHOUSE_ASK_OVERDUE_AFTER:-24h}"; repos=(); dry=false; sensors=true; close=true
 while [ $# -gt 0 ]; do
   case "$1" in
     --help | -h) usage; exit 0 ;;
     --dry-run) dry=true; shift ;;
-    --dir | --repo | --snapshot | --limit | --stale-after)
+    --no-sensors) sensors=false; shift ;;
+    --no-close) close=false; shift ;;
+    --dir | --repo | --snapshot | --limit | --stale-after | --interval | --ask-overdue-after)
       [ $# -ge 2 ] || { usage >&2; exit 1; }
       case "$1" in
-        --dir) dir="$2" ;; --repo) repos+=("$2") ;; --snapshot) snapshot="$2" ;; --limit) limit="$2" ;; --stale-after) stale="$2" ;;
+        --dir) dir="$2" ;; --repo) repos+=("$2") ;; --snapshot) snapshot="$2" ;; --limit) limit="$2" ;; --stale-after) stale="$2" ;; --interval) interval="$2" ;; --ask-overdue-after) overdue="$2" ;;
       esac
       shift 2 ;;
     *) echo "unknown argument: $1" >&2; usage >&2; exit 1 ;;
   esac
 done
 [[ "$limit" =~ ^[1-9][0-9]*$ ]] || die 1 "--limit must be a positive number"
+[[ "$interval" =~ ^[1-9][0-9]*$ ]] || die 1 "--interval must be a positive number of minutes"
 [[ "$stale" =~ ^[0-9]+$ ]] || die 1 "--stale-after must be a number of minutes"
+[[ "$overdue" =~ ^([0-9]+)([smhd])$ ]] || die 1 "--ask-overdue-after must be a number and one of s, m, h or d (30m, 24h, 2d)"
+case "${BASH_REMATCH[2]}" in s) overdue_secs=${BASH_REMATCH[1]} ;; m) overdue_secs=$((BASH_REMATCH[1] * 60)) ;; h) overdue_secs=$((BASH_REMATCH[1] * 3600)) ;; d) overdue_secs=$((BASH_REMATCH[1] * 86400)) ;; esac
 
-for t in jq gh git; do command -v "$t" >/dev/null 2>&1 || die 3 "$t is required"; done
+for t in jq gh git; do need "$t"; done
 [ -d "$dir" ] || die 2 "no folder $dir"
-# Resolve the script's own folder before moving into --dir, or a relative
+# $here, the script's own folder, was resolved before moving into --dir, or a relative
 # `bash scripts/patrol.sh --dir <elsewhere>` looks for its .jq files there.
-here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 cd "$dir" || exit 2
-
-# owner/name of a checkout's GitHub remote, or nothing.
-gh_name() {
-  git -C "$1" remote get-url origin 2>/dev/null |
-    sed -nE 's#^(https://github\.com/|git@github\.com:|ssh://git@github\.com/)([^/]+/[^/]+)$#\2#p' |
-    sed -E 's#\.git$##'
-}
 
 if [ ${#repos[@]} -eq 0 ] && [ -n "${WHEELHOUSE_REPOS:-}" ]; then
   read -r -a repos <<<"$WHEELHOUSE_REPOS"
 fi
 if [ ${#repos[@]} -eq 0 ]; then
   [ -f AGENTS.md ] || die 2 "not a Wheelhouse (no AGENTS.md): pass --repo"
-  own=$(gh_name .)
-  [ -n "$own" ] && repos+=("$own")
-  while IFS= read -r path; do
-    name=$(gh_name "$path")
-    [ -n "$name" ] && repos+=("$name")
-  done < <(awk '/^## /{on = ($0 ~ /^## What it reaches/)} on' AGENTS.md | grep -oE '`\.\.?/[^`]+`' | tr -d '`')
+  while IFS= read -r name; do
+    [ -z "$name" ] || repos+=("$name")
+  done < <(wl_repos .)
 fi
 [ ${#repos[@]} -gt 0 ] || die 1 "no repositories: pass --repo <owner/name>, or name their checkouts under What it reaches"
 for r in "${repos[@]}"; do
@@ -127,11 +162,11 @@ fi
 # One repository's state now: {prs, issues, ci}, keyed by number.
 read_repo() {
   local r="$1" prs issues branch runs
-  prs=$(gh pr list -R "$r" --state all --limit "$limit" \
+  prs=$(limited "$WL_GH_SECS" gh pr list -R "$r" --state all --limit "$limit" \
     --json number,title,url,state,isDraft,baseRefName,mergeStateStatus,mergeCommit,statusCheckRollup,commits,reviews 2>&1) || { echo "gh pr list: $prs" | head -1; return 1; }
-  issues=$(gh issue list -R "$r" --state all --limit "$limit" --json number,title,url,state,stateReason 2>&1) || { echo "gh issue list: $issues" | head -1; return 1; }
-  branch=$(gh repo view "$r" --json defaultBranchRef --jq .defaultBranchRef.name 2>&1) || { echo "gh repo view: $branch" | head -1; return 1; }
-  runs=$(gh run list -R "$r" --branch "$branch" --limit 20 --json workflowName,status,conclusion,url,headSha 2>&1) || { echo "gh run list: $runs" | head -1; return 1; }
+  issues=$(limited "$WL_GH_SECS" gh issue list -R "$r" --state all --limit "$limit" --json number,title,url,state,stateReason 2>&1) || { echo "gh issue list: $issues" | head -1; return 1; }
+  branch=$(limited "$WL_GH_SECS" gh repo view "$r" --json defaultBranchRef --jq .defaultBranchRef.name 2>&1) || { echo "gh repo view: $branch" | head -1; return 1; }
+  runs=$(limited "$WL_GH_SECS" gh run list -R "$r" --branch "$branch" --limit 20 --json workflowName,status,conclusion,url,headSha 2>&1) || { echo "gh run list: $runs" | head -1; return 1; }
   jq -nc --argjson prs "$prs" --argjson issues "$issues" --arg branch "$branch" --argjson runs "$runs" \
     --argjson stale "$stale" -f "$here/patrol-read.jq"
 }
@@ -148,9 +183,39 @@ for r in "${repos[@]}"; do
   fi
 done
 
+# The open asks between seats, from ask.sh show --all, keyed by id with whether each is overdue.
+# Reports (ask:report) need no answer and are left out. null means asks were not read this run
+# (no work graph, no ask.sh, or ask.sh failed): the last run's asks are kept, so nothing is lost
+# or reported twice.
+asksh=""
+for f in "$here/ask.sh" "$here/../../work-graph/scripts/ask.sh"; do
+  [ -f "$f" ] && { asksh="$f"; break; }
+done
+asknow='null'
+if [ -n "$asksh" ] && [ -d .beads ] && command -v bd >/dev/null 2>&1; then
+  shown=$(limited "${WL_ASK_SECS:-30}" bash "$asksh" show --all --dir . 2>/dev/null); askrc=$?
+  if [ "$askrc" = 0 ] && asknow=$(jq -c --argjson t "$overdue_secs" '
+      if type == "object" and (.asks | type) == "array" then
+        .asks | map(select(.kind != "report"))
+        | map({key: .id, value: {title, ask: .kind, askedBy, assignee, answered, age, ageSeconds,
+                                 overdue: (.ageSeconds != null and .ageSeconds >= $t)}}) | from_entries
+      else error("no asks list") end' <<<"$shown" 2>/dev/null) && [ -n "$asknow" ]; then :; else
+    if [ "$askrc" = 142 ]; then detail="ask.sh show gave up after ${WL_ASK_SECS:-30}s"
+    else
+      detail=$(limited "${WL_ASK_SECS:-30}" bash "$asksh" show --all --dir . 2>&1 >/dev/null | head -1)
+      detail="ask.sh show failed: ${detail:-no readable output}"
+    fi
+    errors=$(jq -c --arg d "$detail" '. + [{kind: "error", source: "asks", detail: $d}]' <<<"$errors")
+    asknow='null'; status=3
+  fi
+fi
+# Keep the last asks when they were not read; the first read of them is a baseline.
+askold=$(jq -c '.asks // null' <<<"$old")
+asksave="$asknow"; [ "$asknow" != null ] || asksave="$askold"
+
 changes='[]'
 if [ "$old" != null ]; then
-  changes=$(jq -c --argjson old "$old" --argjson now "$now" -n -f "$here/patrol-diff.jq") || die 3 "could not compare with the snapshot"
+  changes=$(jq -c --argjson old "$old" --argjson now "$now" --argjson askold "$askold" --argjson asknow "$asknow" -n -f "$here/patrol-diff.jq") || die 3 "could not compare with the snapshot"
 fi
 
 # How each newly merged pull request was merged: two parents is a merge
@@ -158,7 +223,7 @@ fi
 merged=$(jq -c '[.[] | select(.kind == "pr-merged" and .mergeCommit != null)]' <<<"$changes")
 if [ "$merged" != '[]' ]; then
   while IFS=$'\t' read -r r n oid; do
-    parents=$(gh api "repos/$r/commits/$oid" --jq '.parents | length' 2>/dev/null) || parents=""
+    parents=$(limited "$WL_GH_SECS" gh api "repos/$r/commits/$oid" --jq '.parents | length' 2>/dev/null) || parents=""
     case "$parents" in 2) m=merge ;; 1) m=squash ;; *) m="" ;; esac
     changes=$(jq -c --arg r "$r" --argjson n "$n" --arg m "$m" \
       'map(if .kind == "pr-merged" and .repo == $r and .number == $n then .method = (if $m == "" then null else $m end) else . end)' <<<"$changes")
@@ -166,8 +231,122 @@ if [ "$merged" != '[]' ]; then
 fi
 changes=$(jq -c 'map(del(.mergeCommit))' <<<"$changes")
 
+# Pin bumps due: every seat's include of a GitHub repository pinned to a release commit that has a
+# newer release (patrol-pins.jq says which). Prints the due ones as {kind, seat, repo, ...} lines,
+# and an error line for a repository git could not read. A pin's key (seat|repo|pin|tag) is what the
+# snapshot remembers, so the same bump shows once.
+pin_bumps() {
+  local m seat url pin tags hit
+  local -a manifests=()
+  [ -f .agents/harness/plugin.json ] && manifests+=(.agents/harness/plugin.json)
+  for m in harnesses/*/.agents/harness/plugin.json; do [ -f "$m" ] && manifests+=("$m"); done
+  [ ${#manifests[@]} -gt 0 ] || return 0
+  local pins; pins=$(for m in "${manifests[@]}"; do
+    if [[ "$m" == harnesses/* ]]; then seat="${m#harnesses/}"; seat="${seat%%/*}"; else seat=desk; fi
+    jq -r --arg seat "$seat" --arg m "$m" '.. | objects | select(has("git") and has("ref"))
+      | select((.git | type == "string") and (.ref | type == "string"))
+      | select((.git | test("^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")) and (.ref | test("^[0-9a-f]{40}$")))
+      | [.git, .ref, $seat, $m] | @tsv' "$m" 2>/dev/null
+  done | sort -u)
+  [ -n "$pins" ] || return 0
+  local cache; cache=$(mktemp -d) || return 0
+  local repo f
+  while IFS=$'\t' read -r url pin seat m; do
+    [ -n "$url" ] || continue
+    repo="${url#https://github.com/}"; repo="${repo%.git}"
+    f="$cache/$(printf '%s' "$url" | tr -c 'A-Za-z0-9' _)"
+    # One ls-remote for each repository, however many seats pin it; a failure is kept (.err) and
+    # reported once.
+    if [ ! -f "$f" ] && [ ! -f "$f.err" ]; then
+      tags=$(limited "$WL_GH_SECS" git ls-remote --tags "$url" 2>&1) && printf '%s\n' "$tags" > "$f" ||
+        printf '%s\n' "$tags" | head -1 > "$f.err"
+      [ ! -f "$f.err" ] || jq -nc --arg r "$repo" --arg d "git ls-remote: $(cat "$f.err")" '{kind: "error", repo: $r, detail: $d}'
+    fi
+    [ -f "$f" ] || continue
+    hit=$(jq -Rsc --arg pin "$pin" -f "$here/patrol-pins.jq" "$f" 2>/dev/null) || continue
+    [ -n "$hit" ] && [ "$hit" != null ] || continue
+    jq -nc --arg seat "$seat" --arg repo "$repo" --arg url "https://github.com/$repo" --arg pin "$pin" --arg m "$m" --argjson hit "$hit" \
+      '{kind: "pin-bump-due", seat: $seat, repo: $repo, pinned: $pin, pinned_tag: $hit.pinned_tag, tag: $hit.tag, commit: $hit.commit,
+        manifests: [$m], title: ("Bump " + $repo + " pin to " + $hit.tag), url: $url}'
+  done <<<"$pins"
+  rm -rf "$cache"
+}
+
+# Where ynh keeps the plugin's sensors for a seat that includes it: the cache clone at the commit an
+# installed harness's record (installed/*.json, resolved[]) names for the plugin's path. The running
+# seat's own record comes first (its name is read from the run folder this script sits in:
+# $YNH_HOME/run/<seat>/... or $YNH_HOME/run/.snapshots/<source>--<seat>/<hash>/...); then any other
+# harness's record, by sha. Prints the sensors folder; nothing when there is none.
+find_installed_sensors() {
+  local home="${YNH_HOME:-$HOME/.ynh}" sha path c me="" rel
+  rel="${here#"$home"/run/}"
+  if [ "$rel" != "$here" ]; then
+    me="${rel%%/*}"
+    [ "$me" != .snapshots ] || { me="${rel#.snapshots/}"; me="${me%%/*}"; me="${me##*--}"; }
+  fi
+  compgen -G "$home/installed/*.json" >/dev/null || return 0
+  while IFS=$'\t' read -r _ sha path; do
+    [ -n "$sha" ] && [ -n "$path" ] || continue
+    for c in "$home"/cache/*/; do
+      [ -x "$c$path/sensors/run-record-sensors.sh" ] || continue
+      [ "$(git -C "$c" rev-parse HEAD 2>/dev/null)" = "$sha" ] || continue
+      printf '%s\n' "$c$path/sensors"; return 0
+    done
+  done < <(jq -r --arg me "$me" '. as $r | .resolved[]? | select((.path // "") == "plugins/wheelhouse") | [(($r.name // "") != $me | tostring), .sha, .path] | @tsv' "$home"/installed/*.json 2>/dev/null | sort -u)
+}
+
+# The record sensors run before the snapshot is saved, so patrol-alive and guard-log read the
+# previous run's time from it.
+if [ "$dry" = false ] && [ "$sensors" = true ]; then
+  runner=""
+  for d in "${WHEELHOUSE_SENSORS_DIR:-}" "$here/../../../sensors" "$(find_installed_sensors)"; do
+    [ -n "$d" ] && [ -x "$d/run-record-sensors.sh" ] && { runner="$d/run-record-sensors.sh"; break; }
+  done
+  if [ -z "$runner" ]; then
+    echo "patrol: the record sensors were not found (set WHEELHOUSE_SENSORS_DIR to the plugin's sensors folder, or update the seat so ynh has the plugin's sensors); skipped" >&2
+  elif rose=$(bash "$runner" --dir . --out "$(dirname "$snapshot")/record-sensors.json" --patrol-file "$snapshot" --interval "$interval") &&
+    jq -e 'type == "array"' <<<"$rose" >/dev/null 2>&1; then
+    changes=$(jq -c --argjson r "$rose" '. + $r' <<<"$changes")
+  else
+    echo "patrol: the record sensors could not be run" >&2
+    status=3
+  fi
+fi
+
+# Close the beads whose pull request has merged, after the sensors have counted them.
+if [ "$dry" = false ] && [ "$close" = true ] && [ -d .beads ]; then
+  if closed=$(bash "$here/close-merged.sh" --dir . 2>/dev/null) && jq -e 'type == "array"' <<<"$closed" >/dev/null 2>&1; then
+    :
+  else
+    echo "patrol: close-merged.sh could not close every merged bead" >&2
+    status=3
+  fi
+  if jq -e 'type == "array"' <<<"${closed:-}" >/dev/null 2>&1; then
+    changes=$(jq -c --argjson c "$closed" '. + [$c[] | select(.result == "closed") | {kind: "bead-closed", bead, pr, sha} + (if .holder then {holder} else {} end)]
+      + [$c[] | select(.result == "error") | {kind: "error", bead, pr, detail}]' <<<"$changes")
+  fi
+fi
+
+# What the last patrol reported as a pin bump due stays quiet; a pin bump that is no longer due drops
+# out of the snapshot, so it shows again if it comes due again. A repository git could not read keeps
+# its old keys.
+reported=$(jq -c '.pins_reported // []' <<<"$old")
+due=$(pin_bumps)
+pin_news=$(jq -sc --argjson rep "$reported" '
+  map(select(.kind == "pin-bump-due")) as $due
+  | ($due | map(select((.seat + "|" + .repo + "|" + .pinned + "|" + .tag) as $k | ($rep | index($k)) == null))) as $news
+  | {news: $news,
+     keys: ($due | map(.seat + "|" + .repo + "|" + .pinned + "|" + .tag))}' <<<"$due")
+pin_errors=$(jq -sc 'map(select(.kind == "error"))' <<<"$due")
+changes=$(jq -c --argjson p "$pin_news" --argjson e "$pin_errors" '. + $p.news + $e' <<<"$changes")
+[ "$pin_errors" = '[]' ] || status=3
+keys=$(jq -c --argjson p "$pin_news" --argjson e "$pin_errors" --argjson rep "$reported" '
+  ($e | map(.repo)) as $bad
+  | $p.keys + ($rep | map(select((split("|")[1]) as $r | $bad | index($r))))
+  | unique' <<<'null')
+
 if [ "$dry" = false ]; then
-  jq -nc --argjson repos "$now" '{repos: $repos}' > "$snapshot.new" && mv "$snapshot.new" "$snapshot" ||
+  jq -nc --argjson repos "$now" --argjson at "$(date +%s)" --argjson i "$interval" --argjson pins "$keys" --argjson asks "$asksave" '{at: $at, interval_minutes: $i, repos: $repos, pins_reported: $pins} + (if $asks == null then {} else {asks: $asks} end)' > "$snapshot.new" && mv "$snapshot.new" "$snapshot" ||
     die 3 "could not write the snapshot $snapshot"
 fi
 

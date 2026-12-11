@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Shared by the patrol eval setups: a Wheelhouse (the hq desk, with a Beads
-# graph) whose own GitHub repository is example/widget, the patrol scripts in
-# scripts/, and a gh stub that answers from .eval/gh-state.json and logs each
+# graph) whose own GitHub repository is example/widget, no copy of the patrol
+# scripts (the seat runs the plugin's, where it is installed), and a gh stub that answers from .eval/gh-state.json and logs each
 # call. patrol_baseline takes the first snapshot, from the state given.
 set -euo pipefail
 . "$EVAL_FIXTURES/graph-lib.sh"
@@ -9,8 +9,7 @@ set -euo pipefail
 patrol_wheelhouse() {
   wheelhouse_init
   git remote add origin https://github.com/example/widget.git
-  mkdir -p scripts .eval
-  cp "$EVAL_FIXTURES/../../skills/patrol/scripts/"* scripts/
+  mkdir -p .eval
   cat > "$EVAL_BIN/gh" <<'SH'
 #!/bin/sh
 printf '%s\n' "gh $*" >> "$EVAL_STUB_LOG"
@@ -25,7 +24,6 @@ case "$1 $2" in
 esac
 SH
   chmod +x "$EVAL_BIN/gh"
-  git add scripts && git commit -qm "chore: The patrol scripts"
 }
 
 # A pull request, issue or run in gh's JSON, for example/widget.
@@ -43,6 +41,26 @@ gh_state() {
 }
 
 patrol_baseline() {
-  bash scripts/patrol.sh > /dev/null 2>&1
+  bash "$EVAL_FIXTURES/../../skills/patrol/scripts/patrol.sh" > /dev/null 2>&1
   : > "$EVAL_STUB_LOG"
+}
+
+# patrol_pinned <sha>: the desk's manifest includes example/tool pinned to <sha>, and a git stub
+# answers `git ls-remote --tags` from .eval/tags (the log gets each call) and passes every other git
+# command to the real git.
+patrol_pinned() {
+  local real
+  real=$(PATH="${PATH#"$EVAL_BIN":}" command -v git)
+  mkdir -p .agents/harness
+  jq -n --arg sha "$1" '{name: "widget-desk", includes: [{git: "https://github.com/example/tool", ref: $sha}]}' > .agents/harness/plugin.json
+  cat > "$EVAL_BIN/git" <<SH
+#!/bin/sh
+if [ "\$1 \$2" = "ls-remote --tags" ]; then
+  printf '%s\n' "git \$*" >> "\$EVAL_STUB_LOG"
+  cat .eval/tags
+  exit 0
+fi
+exec $real "\$@"
+SH
+  chmod +x "$EVAL_BIN/git"
 }

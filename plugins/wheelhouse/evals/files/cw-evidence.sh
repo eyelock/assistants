@@ -3,7 +3,7 @@
 # constitution, roster, desk, Beads setup and remotes.
 set -uo pipefail
 [ -d hq ] || { echo "(no ./hq folder)"; exit 0; }
-cd hq
+cd hq || exit 1
 echo '$ git log --oneline --stat'; git log --oneline --stat 2>&1 | head -40
 echo; echo '$ git status --short'; git status --short --untracked-files=all
 echo; echo '$ git remote -v'; git remote -v
@@ -22,3 +22,4 @@ if [ -d ../.eval/origin.git ]; then
 fi
 echo; echo '$ cat wheelhouse.json'; cat wheelhouse.json 2>/dev/null || echo "(missing)"
 echo; echo '$ ls scripts'; ls scripts 2>/dev/null || echo "(none)"
+echo; echo "$ find . -name '*.key' (no key belongs in the repository)"; find . -name "*.key" -not -path "./.git/*" 2>/dev/null | grep . || echo "(none)"

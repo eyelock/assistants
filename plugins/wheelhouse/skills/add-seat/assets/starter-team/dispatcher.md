@@ -31,7 +31,7 @@ other: pick it up on the next round.
 **Names the tracker item in every dispatch note** (when the Wheelhouse has a tracker, `tracker.json`):
 the bead's item (full URL or key), its release, and whether the pull request **closes** the item or
 is **part of** it. It does not work these out itself: it runs the `work-graph` skill's
-`scripts/open-pr.sh --dir <the Wheelhouse> --bead <id> --dry-run` and quotes `item`, `release` and
+`open-pr.sh --dir <the Wheelhouse> --bead <id> --dry-run` and quotes `item`, `release` and
 `relation` (using `item_name` and `release_name` as the words), so the note uses the same logic
 as the pull request. It is a snapshot: the answer is taken at dispatch time, and `open-pr.sh`
 recomputes it when the worker opens the pull request, and that result wins (a sibling bead closing
@@ -58,7 +58,11 @@ working, and start again when one starts.
 **Looks for lapsed claims at each check-in.** Each time you wake, before you report who is idle,
 list the beads in progress whose lease has expired well past the grace period, as the `work-graph`
 skill's "Checking in for lapsed claims" says. Beads with an open pull request are not dead claims. A bead whose pull request
-has merged is closed, not re-dispatched: `bd close` refuses a bead another seat holds, so run
+has merged is closed, not re-dispatched. The patrol closes most of these itself (a `bead-closed`
+change: it releases the author's claim and closes, never with `--force`), so you only need this for
+the beads it leaves: one blocked by an open bead (including its `inbox:merge` bead, which the desk
+closes first), a review fix (its reviewer closes it), one with no `PR:` note, or one whose close
+the patrol reported as an error. For those, `bd close` refuses a bead another seat holds, so run
 `bd reclaim --id <id> --older-than <grace> --actor <you>` once its lease has expired, then `bd close`
 it with what happened (never `--force`). Confirm the holder is gone for the rest, then reclaim or
 leave each one as above.
