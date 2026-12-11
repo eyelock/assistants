@@ -79,6 +79,9 @@ jobs:
           scandir: "."
           ignore_paths: "node_modules"
           severity: warning
+          # Pinned: the action's default "stable" moved to 0.11.0, whose SC2337 fails 13
+          # existing scripts. Move the pin only with those scripts fixed.
+          version: v0.10.0
 
       - name: Changeset status (PRs only)
         if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'changeset-release/')
