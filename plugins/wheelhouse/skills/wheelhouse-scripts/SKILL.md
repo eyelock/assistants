@@ -1,6 +1,6 @@
 ---
 name: wheelhouse-scripts
-description: The Wheelhouse's own rules for the shell scripts the wheelhouse plugin ships - one job per script, a size SkillSpector parses whole, source the shared wheelhouse-lib.sh instead of copying a helper, a time limit (limited) on every outside call to bd, gh, ynh or ynm, and no temp files outside the repository. Use when writing, changing, splitting or reviewing a script under plugins/wheelhouse/skills/*/scripts, when a SkillSpector scan reports AE1 (static_parse_limit) on one, or when asked how the plugin's scripts should be built. For general bash practice it points to the vetted bash-defensive-patterns and shellcheck-configuration skills.
+description: The Wheelhouse's own rules for the shell scripts the wheelhouse plugin ships - one job per script, a size SkillSpector parses whole, source the shared wheelhouse-lib.sh instead of copying a helper, a time limit (limited) on every outside call to bd, gh, ynh or ynm, and no temp files outside the repository. Use when writing, changing, splitting or reviewing a script under plugins/wheelhouse/skills/*/scripts, when a SkillSpector scan reports AE1 (static_parse_limit) on one, or when asked how the plugin's scripts should be built. For general bash practice it points to the vetted shellcheck-configuration skill.
 allowed-tools: Read Bash
 ---
 
@@ -9,8 +9,8 @@ allowed-tools: Read Bash
 The wheelhouse plugin's scripts grew one fix at a time, and the growth cost real things: copies of
 the same helper that drifted apart, calls that hung a seat's start, and scripts too long for the
 scanner to read. These five rules keep new ones from doing it again. They are the Wheelhouse's own;
-for everything else about writing bash, load the vetted `bash-defensive-patterns` and
-`shellcheck-configuration` skills and follow them, and do not repeat them here.
+for everything else about writing bash, load the vetted `shellcheck-configuration`
+skill and follow it, and do not repeat it here.
 
 ## The rules
 
@@ -40,8 +40,7 @@ for everything else about writing bash, load the vetted `bash-defensive-patterns
 ## Checking a script
 
 - `shellcheck` is clean, and the script runs on macOS (bash 3.2) and Linux: no `mapfile`,
-  `readarray`, associative arrays, `sed -i` or `readlink -f`. (The vetted bash skill teaches
-  `mapfile`; the Wheelhouse's portability rule wins.)
+  `readarray`, associative arrays, `sed -i` or `readlink -f`.
 - Every script has a test beside the others in `plugins/wheelhouse/evals/`, which runs the real
   script against stubs of `bd`, `ynm`, `gh` and `ynh`. `script-coverage.test.mjs` fails a script no
   test names.
