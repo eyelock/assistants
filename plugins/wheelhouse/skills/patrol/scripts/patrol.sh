@@ -194,7 +194,7 @@ pin_bumps() {
   for m in harnesses/*/.agents/harness/plugin.json; do [ -f "$m" ] && manifests+=("$m"); done
   [ ${#manifests[@]} -gt 0 ] || return 0
   local pins; pins=$(for m in "${manifests[@]}"; do
-    case "$m" in harnesses/*) seat="${m#harnesses/}"; seat="${seat%%/*}" ;; *) seat=desk ;; esac
+    if [[ "$m" == harnesses/* ]]; then seat="${m#harnesses/}"; seat="${seat%%/*}"; else seat=desk; fi
     jq -r --arg seat "$seat" --arg m "$m" '.. | objects | select(has("git") and has("ref"))
       | select((.git | type == "string") and (.ref | type == "string"))
       | select((.git | test("^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")) and (.ref | test("^[0-9a-f]{40}$")))
