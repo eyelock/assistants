@@ -455,15 +455,26 @@ fi
 
 # The work graph isn't in git: a push doesn't carry it. With a git remote, the
 # graph shares through a Dolt remote on the same repository, and pushes itself
-# after each write once dolt.auto-push is on.
+# after each write once dolt.auto-push is on, or on a schedule the Wheelhouse runs
+# itself (auto-push off, and a script that runs bd dolt push).
 if command -v bd >/dev/null 2>&1 && [ -d "$dir/.beads" ] && url=$(git -C "$dir" remote get-url origin 2>/dev/null); then
   share="bd dolt remote add origin $url --allow-git-origin, then bd config set dolt.auto-push true and commit .beads/config.yaml, then bd dolt push"
   remote=$(cd "$dir" && wl_dolt_remote "$WL_BD_SECS")
   if [ "$remote" != yes ]; then
     add "work graph shared" false warn "the repository has a git remote but the work graph has no Dolt remote, so work stays on this machine (git push doesn't carry it)" "$share"
   elif [ "$(cd "$dir" && limited "$WL_BD_SECS" bd config get dolt.auto-push --json 2>/dev/null | jq -r '.value // empty')" != "true" ]; then
-    add "work graph shared" false warn "the work graph has a Dolt remote but dolt.auto-push is off, so writes wait for a bd sync or a seat's next wake" \
-      "bd config set dolt.auto-push true, and commit .beads/config.yaml"
+    # Auto-push off is a choice some Wheelhouses make (ynw does), pushing on a schedule instead.
+    # A scheduled push is a script, harness or workflow in the repository that runs bd dolt push.
+    scheduled=""
+    for d in scripts harnesses .github/workflows .agents; do
+      [ -d "$dir/$d" ] && scheduled=$(grep -rIlF "bd dolt push" "$dir/$d" 2>/dev/null | head -1)
+      [ -n "$scheduled" ] && break
+    done
+    if [ -n "$scheduled" ]; then
+      add "work graph shared" true info "the work graph has a Dolt remote, dolt.auto-push is off, and a scheduled push runs bd dolt push (${scheduled#"$dir"/})"
+    else
+      add "work graph shared" true info "the work graph has a Dolt remote and dolt.auto-push is off, and no scheduled push was found: writes reach the remote on a bd sync, a seat's next wake or a bd dolt push run by hand. To push after each write, turn on dolt.auto-push (bd config set dolt.auto-push true, and commit .beads/config.yaml); to keep it off, schedule a bd dolt push"
+    fi
   else
     add "work graph shared" true info "the work graph has a Dolt remote and pushes after each write"
   fi
