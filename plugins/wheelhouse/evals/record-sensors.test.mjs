@@ -745,8 +745,9 @@ test("an installed patrol prefers its own seat's record over another harness's w
     );
   record("aaa", other);
   record("reni", own);
-  const patrolHome = (seat) => {
-    const run = join(home, "run", seat, ".claude", "skills");
+  // `layout` is where ynh puts the run folder: run/<seat>/ or run/.snapshots/<source>--<seat>/<hash>/.
+  const patrolHome = (seat, layout = join("run", seat)) => {
+    const run = join(home, layout, ".claude", "skills");
     mkdirSync(run, { recursive: true });
     spawnSync("cp", ["-R", join(plugin, "skills", "patrol"), join(run, "patrol")]);
     spawnSync("cp", ["-R", join(plugin, "skills", "work-graph"), join(run, "work-graph")]);
@@ -766,4 +767,16 @@ test("an installed patrol prefers its own seat's record over another harness's w
   const stranger = go(patrolHome("nobody"));
   assert.equal(stranger.status, 0, stranger.stderr);
   assert.equal(readFileSync(marker, "utf8").trim(), other.name, "then any other record");
+
+  // An installed seat runs from run/.snapshots/<source>--<seat>/<hash>/: its name is the part after
+  // the last "--" of the second folder. Without the .snapshots branch the name read would be
+  // ".snapshots", no record would be its own, and the lower sha (the other harness's) would win.
+  rmSync(marker);
+  const snap = go(patrolHome("reni", join("run", ".snapshots", "local--reni", "0123abcd")));
+  assert.equal(snap.status, 0, snap.stderr);
+  assert.equal(
+    readFileSync(marker, "utf8").trim(),
+    own.name,
+    "a seat run from the .snapshots layout still finds its own record",
+  );
 });
