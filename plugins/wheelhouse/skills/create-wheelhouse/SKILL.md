@@ -139,9 +139,11 @@ the files it finds, and would commit the human's.
       - Name a web resource (a pull request, issue, CI run, review, commit or page) by its short
         form, always as a link: `[<repository> #12](https://github.com/<owner>/<repository>/pull/12)`,
         never a bare `#12` or a bare URL.
-      - Give a local path in full: `/Users/<you>/<checkout>/<wheelhouse>/AGENTS.md`, almost never
-        a relative one, which hides which checkout or worktree you mean. Code and config keep
-        their portable relative paths; this is about what you write for people.
+      - Give a local path in full where it stays on the machine (chat, beads, notes, handoffs):
+        `/Users/<you>/<checkout>/<wheelhouse>/AGENTS.md`, almost never a relative one, which
+        hides which checkout or worktree you mean. On GitHub (pull requests, reviews, comments,
+        issues, commit messages) give only a repository-relative path, never a local one (no
+        `/Users/...`, `~/...` or `/tmp/...`). Code and config keep their portable relative paths.
 
    10. **Ask a human through the inbox.** When work needs a human (a merge, a decision, a
       credential), assign them a bead, the default human unless you know who; tell them things
