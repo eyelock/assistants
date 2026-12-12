@@ -32,12 +32,15 @@ Add `--json` to every `bd` command and read the result, rather than parsing the 
    assigned to another seat, even when it is ready and yours would wait. If your roster seat
    lists `specialities`, take only beads carrying one of those labels, and leave the rest for
    the dispatcher, even when they are more urgent.
-3. **Retro beads are never next work.** A bead labelled `retro` is not taken from either list, even
-   when it is assigned to you and ready: it waits until your retro is opened for you (by the coach, or
-   by the human opening your session with `--focus retro`), and then the `retro` skill says what to do.
-   The wake shows your own retro bead under **Your retro**, apart from **Waiting for you**, and leaves
-   unassigned retro beads out of the ready list. A retro never comes before the bead you were woken or
-   asked for. Never release one with `bd unclaim`: to stop, reassign it to the coach.
+3. **Your own retro bead is never next work.** The bead labelled `retro:<your command>`, and any
+   unassigned bead labelled `retro`, is not taken from either list, even when it is assigned to you
+   and ready: it waits until your retro is opened for you (by the coach, or by the human opening your
+   session with `--focus retro`), and then the `retro` skill says what to do. The wake shows your own
+   retro bead under **Your retro**, apart from **Waiting for you**, and leaves unassigned retro beads
+   out of the ready list. A bead labelled `retro` that is assigned to you but is not your own retro
+   (such as the coach's review of another seat's retro, or the desk's review of the coach's) is
+   ordinary work: it stays under **Waiting for you**. A retro never comes before the bead you were
+   woken or asked for. Never release one with `bd unclaim`: to stop, reassign it to the coach.
 4. Skip epics: they close when their children do. Take the task with the highest priority (`0` is
    highest), and the oldest when priorities tie.
 5. Claim it: `bash <skills>/work-graph/scripts/claim.sh <id> --seat <your command>` (it runs
