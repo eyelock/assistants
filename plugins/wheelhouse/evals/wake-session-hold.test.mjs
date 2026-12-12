@@ -226,6 +226,48 @@ test("a bd that cannot be read never stops a wake: the block says the check was 
   }
 });
 
+test("a take's bd calls each get half of WAKE_BD_SECS, so up to 4 of them stay inside twice that", () => {
+  const w = wheelhouse({ realBd: false });
+  try {
+    // A bd that hangs and logs when each call began: with WAKE_BD_SECS=8 a call is limited to 4 seconds.
+    writeFileSync(
+      join(w.dir, "bin", "bd"),
+      `#!/bin/sh\necho "$1 $(date +%s)" >>"${join(w.dir, "calls")}"\nexec sleep 30\n`,
+    );
+    chmodSync(join(w.dir, "bin", "bd"), 0o755);
+    const t0 = Date.now();
+    const r = spawnSync(
+      "bash",
+      [
+        join(w.dir, "plugin", "skills", "wake", "scripts", "session.sh"),
+        "take",
+        "--seat",
+        "hynde",
+        "--dir",
+        w.dir,
+      ],
+      {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          PATH: `${join(w.dir, "bin")}:${process.env.PATH}`,
+          TMPDIR: w.dir,
+          WAKE_SESSION_TOKEN: "aaa",
+          WAKE_BD_SECS: "8",
+          WL_QUEUE: "0",
+          WL_KILL_GRACE: "1",
+        },
+      },
+    );
+    const took = (Date.now() - t0) / 1000;
+    assert.equal(JSON.parse(r.stdout).state, "unknown");
+    // The read gave up at 4 seconds (plus 1 of grace), not 8: under what a whole WAKE_BD_SECS would take.
+    assert.ok(took >= 4 && took < 7, `the read took ${took} seconds`);
+  } finally {
+    rmSync(w.dir, { recursive: true, force: true });
+  }
+});
+
 test("the token comes from CLAUDE_CODE_SESSION_ID, so a refused session's end leaves the live hold alone", {
   skip: !hasBd,
 }, () => {

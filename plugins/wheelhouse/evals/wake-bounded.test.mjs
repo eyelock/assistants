@@ -175,3 +175,17 @@ test("--end does not queue behind another call: the session-end hook kills it at
   assert.ok(secs < 8, `took ${secs}s`);
   assert.equal(JSON.parse(r.stdout).push.work, "pushed");
 });
+
+test("the queue waits of one wake share a budget: a live holder costs the wake its budget, not a wait per call", () => {
+  // A live holder, a 20s wait per call and a 3s budget for the wake: unbudgeted, each of the eight bd
+  // calls would wait 20s (160s); budgeted, the first waits out the 3s and the rest go without the queue.
+  const { r, secs } = run(["tess", "--format", "text"], {
+    mode: "ok",
+    remote: true,
+    lockedBy: process.pid,
+    env: { WL_QUEUE_SECS: "20", WAKE_QUEUE_BUDGET_SECS: "3" },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(secs < 15, `took ${secs}s, the wake's queue waits are meant to total about 3s`);
+  assert.doesNotMatch(r.stdout, /couldn't be read/);
+});
