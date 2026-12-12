@@ -61,8 +61,8 @@ echo "bd $*" >> "${log}"
 if [ "$BD_MODE" = slowsync ]; then case "$*" in *"dolt remote"*) sleep 2 ;; *) sleep 60 ;; esac; fi
 case "$*" in
   *"dolt remote"*) echo '${remote ? '[{"name":"origin"}]' : "[]"}' ;;
-  *"--status in_progress"*) if [ "$BD_MODE" = retro ]; then echo '[{"id":"r1","title":"Tess retro","notes":"","labels":["retro","retro:tess"]}]'; else echo '[{"title":"Mine","notes":""}]'; fi ;;
-  *"ready --unassigned"*) echo '[{"title":"Spare","priority":1,"issue_type":"task"}]' ;;
+  *"--status in_progress"*) if [ "$BD_MODE" = retro ]; then echo '[{"id":"r1","title":"Tess retro","notes":"","status":"in_progress","labels":["retro","retro:tess"]}]'; else echo '[{"title":"Mine","notes":"","status":"in_progress"}]'; fi ;;
+  *"ready --limit 0"*) echo '[{"title":"Spare","priority":1,"issue_type":"task"}]' ;;
   *) echo '[]' ;;
 esac
 `,
@@ -125,7 +125,7 @@ test("a locked bd: JSON workRead is false", () => {
 });
 
 test("a timed-out Dolt-remote check reads as a failed work sync, not 'no remote'", () => {
-  const { r } = run(["tess", "--format", "text"], { mode: "slow" });
+  const { r } = run(["tess", "--format", "text", "--sync"], { mode: "slow" });
   assert.match(r.stdout, /Not synced/);
 });
 

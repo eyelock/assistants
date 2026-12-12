@@ -3,9 +3,11 @@
 #
 #   measure-wake-wait.sh [--dir WHEELHOUSE] [--seats "1 6 10 14"] [--queue on|off|both] [--limit SECS]
 #
-# For each count N in --seats it starts N simulated seats at once. Each seat makes the wake's four
-# bd reads in turn (closed, in progress, ready for the seat, ready unassigned: the same bd calls,
-# through wl_retry with the wake's limit), as the seat "measure-<n>", which owns nothing. The
+# For each count N in --seats it starts N simulated seats at once. Each seat makes four
+# bd reads in turn (closed, in progress, ready for the seat, ready unassigned: the wake's older four
+# reads, which the wake no longer makes (it now reads closed, in progress and one ready list for
+# everyone), so this is a load benchmark and its numbers measure that older shape, through wl_retry
+# with the wake's limit), as the seat "measure-<n>", which owns nothing. The
 # reads only list; nothing is written. It prints one markdown table row per count and queue
 # setting: reads made, reads that failed, and the longest and the average wait of a read, in
 # seconds, from the read's start to its end (its turn in the queue included).

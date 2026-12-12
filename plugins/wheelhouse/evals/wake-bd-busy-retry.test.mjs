@@ -47,8 +47,8 @@ if [ "$n" -lt "$FAILS" ]; then echo "Error: database is busy" >&2; exit 1; fi
 case "$*" in
   *"dolt remote"*) echo '[{"name":"origin"}]' ;;
   *"session:"*) echo '[]' ;;
-  *"ready --unassigned"*) echo '[{"title":"Spare","priority":1,"issue_type":"task"}]' ;;
-  *"--status in_progress"*) echo '[{"title":"Mine","notes":""}]' ;;
+  *"ready --limit 0"*) echo '[{"title":"Spare","priority":1,"issue_type":"task"}]' ;;
+  *"--status in_progress"*) echo '[{"title":"Mine","notes":"","status":"in_progress"}]' ;;
   *) echo '[]' ;;
 esac
 `,
@@ -81,7 +81,7 @@ esac
 }
 
 test("a bd busy for two tries each call: the wake still reads the work graph", () => {
-  const r = run(["tess"], { fails: 2 });
+  const r = run(["tess", "--sync"], { fails: 2 });
   assert.equal(r.status, 0, r.stderr);
   const j = JSON.parse(r.stdout);
   assert.equal(j.workRead, true);
@@ -97,7 +97,7 @@ test("a bd busy past every try: the work graph couldn't be read, as before", () 
 });
 
 test("a bd sync that still fails says why in the block", () => {
-  const r = run(["tess", "--format", "text"], { syncFails: true });
+  const r = run(["tess", "--format", "text", "--sync"], { syncFails: true });
   assert.match(
     r.stdout,
     /Not synced:\*\* the work graph \(bd sync\) failed \(bd sync exit 1: Error: bd sync: database is locked\)/,

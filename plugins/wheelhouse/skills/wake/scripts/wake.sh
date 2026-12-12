@@ -10,7 +10,7 @@
 # wheelhouse.json's "memory" key: ynm (the default) or Beads.
 #
 # First it syncs, through sync.sh (beside this script): memory with a git remote and the work
-# graph with a Dolt remote (with Beads, one bd sync for both), each skipped without a remote, given
+# graph with a Dolt remote (not in a worker's wake: see --sync) (with Beads, one bd sync for both), each skipped without a remote, given
 # up after WAKE_SYNC_SECS (default 45), never stopping the wake; one that fails is named in the
 # block. --no-sync skips both. Then it gathers what the seat should know as JSON, and, with
 # --format text, render-wake.jq (beside this script) lays that JSON out as the Markdown block. It
@@ -28,9 +28,10 @@
 # call whose wait runs out goes without the queue. The bounds:
 #   - ynm sync: WAKE_SYNC_SECS (default 45); bd sync, and the Dolt-remote check that comes before
 #     it: WAKE_SYNC_SECS each, and each of those two first waits its turn (up to 60);
-#   - the four bd reads (closed, in progress, ready for the seat, ready unassigned): WAKE_BD_SECS
+#   - the three bd reads (the seat's closed beads, its in-progress beads; what is ready, for the seat and for
+#     everyone, split in the script): WAKE_BD_SECS
 #     (default 20) each after its turn (up to 60), and the first one that gives up at its limit
-#     ends the rest (a busy bd costs that one limit, not four), and none at all when the remote
+#     ends the rest (a busy bd costs that one limit, not two), and none at all when the remote
 #     check already found it busy. A read that fails fast (bd busy with another seat's write) is
 #     tried again, up to 3 times inside its WAKE_BD_SECS (wl_retry), before it counts as failed;
 #   - the session bead: up to 4 bd calls (the read, a create on first use, the take, the re-read after a
@@ -45,11 +46,11 @@
 #     a reason other than the bound (ask.sh bounds its own bd calls too).
 # The worst case, with every turn waited out: the queue waits of the whole wake add up to at most
 # WAKE_QUEUE_BUDGET_SECS (default 45, WL_QUEUE_UNTIL for the calls), and each call's own limit comes on
-# top: the remote check (45), bd sync (45), the session bead (4 x 10) and the four reads (4 x 20), 210
+# top: the remote check (45), bd sync (45), the session bead (4 x 10) and the three reads (3 x 20), 190
 # seconds of bd, plus the recalls (20) and the ynm sync (45), and for the desk the inbox (30, or 60)
-# and the asks (90, or 180): 560 seconds of limits for the desk. A call that reaches its limit is given
+# and the asks (90, or 180): 540 seconds of limits for the desk. A call that reaches its limit is given
 # WL_KILL_GRACE (2) more before SIGKILL; at most 12 can (the remote check, bd sync, the session bead's 4,
-# the first read to give up, the 2 recalls, the ynm sync, the inbox and the asks), 24 seconds: 584
+# the first read to give up, the 2 recalls, the ynm sync, the inbox and the asks), 24 seconds: 564
 # seconds for the desk with the grace counted, under the 600 the session-start hook is given
 # (Claude Code's default; a hook killed at its timeout has its output discarded, so the block would
 # vanish). A call that finds the budget spent goes without the queue, as one whose own wait ran out does.
@@ -91,15 +92,15 @@
 # Exit codes: 0 printed, 1 bad args or no seat named, 2 not a Wheelhouse,
 # 3 a tool it needs (jq, ynm, bd) is missing, 4 another session of the seat is live (the block
 # says whose, and nothing else is read or written; --force takes the hold over).
-# shellcheck disable=SC2154  # fetch() assigns closedbeads, wipbeads, readybeads and openbeads by name (printf -v)
+# shellcheck disable=SC2154  # fetch() assigns closedbeads, wipbeads and allready by name (printf -v)
 set -uo pipefail
 
 usage() {
   cat <<'EOF'
 Usage: wake.sh [--seat <name>] [--dir <wheelhouse repo>] [--format json|text]
-               [--no-sync] [--force]
+               [--no-sync] [--sync] [--force]
        wake.sh <name> [--dir <wheelhouse repo>] [--format json|text]
-               [--no-sync] [--force]
+               [--no-sync] [--sync] [--force]
        wake.sh --end [--seat <name> | <name>] [--dir <wheelhouse repo>]
                [--no-sync]
 
@@ -108,7 +109,8 @@ The seat is --seat <name>, or the seat's name given bare; it defaults to
 $BEADS_ACTOR, and without any of them the script stops and lists the roster's
 seats. Run it as bash <wheelhouse>/scripts/wake.sh, and pass --dir <wheelhouse>
 when the current directory is not the Wheelhouse's root. --dir defaults to the
-current directory; --format to json. --no-sync skips the sync. --end, for the
+current directory; --format to json. --no-sync skips the sync. A worker's wake leaves the work
+graph's sync (bd sync) out, as the patrol pushes it; --sync puts it back. --end, for the
 session-end hook, only syncs memory and work, and prints the result as JSON;
 --end --no-sync syncs neither and reports both as skipped.
 
@@ -139,6 +141,7 @@ format="json"
 nosync=""
 end=0
 force=0
+forcesync=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --seat) [ $# -ge 2 ] || { usage >&2; exit 1; }; seat="$2"; seat_flag=1; shift 2 ;;
@@ -147,6 +150,7 @@ while [ $# -gt 0 ]; do
     --no-sync) nosync=1; shift ;;
     --end) end=1; shift ;;
     --force) force=1; shift ;;
+    --sync) forcesync=1; shift ;;
     --help | -h) usage; exit 0 ;;
     -*) echo "unknown argument: $1" >&2; usage >&2; exit 1 ;;
     *)
@@ -221,7 +225,12 @@ mandate=$(awk '
 
 # Sync first, so what follows is current: sync.sh prints {memory, work, remote}.
 [ -f "$here/sync.sh" ] || { echo "no sync.sh beside wake.sh in the wake skill: reinstall the seat (ynh update)" >&2; exit 3; }
-syncjson=$(bash "$here/sync.sh" --seat "$seat" --dir . ${nosync:+--no-sync}) || exit $?
+# A worker's wake leaves the work graph's sync out (--no-work-sync): the patrol's push and every
+# session's end sync keep the remote current, and bd sync was the slowest wait under load (ynw-8p27d).
+# --sync, or WAKE_WORKER_SYNC=1, puts it back. Memory (ynm) still syncs.
+workflag=""
+[ "$group" != workers ] || [ "$forcesync" = 1 ] || [ "${WAKE_WORKER_SYNC:-}" = 1 ] || workflag=--no-work-sync
+syncjson=$(bash "$here/sync.sh" --seat "$seat" --dir . ${nosync:+--no-sync} $workflag) || exit $?
 memsync=$(jq -r .memory <<<"$syncjson")
 worksync=$(jq -r .work <<<"$syncjson")
 syncwhy=$(jq -r '.why // ""' <<<"$syncjson")
@@ -291,13 +300,18 @@ fetch() {
     workfail=1; printf -v "$name" '[]'
   fi
 }
-fetch closedbeads list --status closed --assignee "$seat"
+# Three bd reads, not four: the seat's closed beads (the 50 updated most recently, for its record), its
+# in-progress beads in a call of their own, and one ready list for everyone, split here by assignee.
+# The in-progress read is never shared with the closed one and has no limit: a claimed bead's updated_at
+# does not move while it is held, so in a list sorted by update and cut at 50 it drops out once newer
+# closings push it past the cut (ynw-nlmo5).
+fetch closedbeads list --status closed --assignee "$seat" --sort updated --limit 50
+fetch wipbeads list --status in_progress --assignee "$seat" --limit 0
 record=$(jq -c 'sort_by(.updated_at) | reverse | .[:5] | map(.title)' <<<"$closedbeads" 2>/dev/null || echo '[]')
 # A bead whose notes carry "PR: <url>" (open-pr.sh writes it) and whose pull request is open is
 # waiting on a review or a merge, not work to carry on with: its title is marked "(waiting on PR
 # <url>)". If gh cannot say, the mark says the state is unknown rather than guessing.
 inprogress='[]'
-fetch wipbeads list --status in_progress --assignee "$seat"
 while IFS=$'\t' read -r title prurl; do
   [ -n "$title" ] || continue
   if [ -n "$prurl" ]; then
@@ -318,9 +332,10 @@ own="retro:$seat"
 notown='select(((.labels // []) | index($own)) | not) | select(((.labels // []) | any(startswith("session:"))) | not)'
 isown='select(((.labels // []) | index($own)))'
 notretro='select(((.labels // []) | index("retro")) | not) | select(((.labels // []) | any(startswith("session:"))) | not)'
-fetch readybeads ready --assignee "$seat"
+fetch allready ready --limit 0
+readybeads=$(jq -c --arg s "$seat" 'map(select(.assignee == $s))' <<<"$allready" 2>/dev/null || echo '[]')
 assigned=$(jq -c --arg own "$own" "map(select(.issue_type != \"epic\") | $notown | .title)" <<<"$readybeads" 2>/dev/null || echo '[]')
-fetch openbeads ready --unassigned
+openbeads=$(jq -c 'map(select((.assignee // "") == ""))' <<<"$allready" 2>/dev/null || echo '[]')
 unassigned=$(jq -c "map(select(.issue_type != \"epic\") | $notretro) | sort_by(.priority) | map(.title)" <<<"$openbeads" 2>/dev/null || echo '[]')
 # When bd was busy these reads are empty, not absent: workRead says so, and the block names it.
 retro=$( { echo "$wipbeads"; echo "$readybeads"; } |
