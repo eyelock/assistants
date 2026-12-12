@@ -33,7 +33,9 @@
 #     ends the rest (a busy bd costs that one limit, not four), and none at all when the remote
 #     check already found it busy. A read that fails fast (bd busy with another seat's write) is
 #     tried again, up to 3 times inside its WAKE_BD_SECS (wl_retry), before it counts as failed;
-#   - the session bead's read and take: WAKE_BD_SECS each, after a turn of up to 60 each;
+#   - the session bead: up to 4 bd calls (the read, a create on first use, the take, the re-read after a
+#     lost race; or the read, a forced update and its comment), each half of WAKE_BD_SECS (10) after a
+#     turn of up to 60, 40 seconds in all (session.sh);
 #   - the two memory.sh recalls (the seat's own, and the shared facts) and each gh pr view:
 #     WAKE_YNM_SECS (default 10) each;
 #   - the desk's inbox.sh show: WAKE_INBOX_SECS (default 30), twice when the first run fails for
@@ -42,10 +44,13 @@
 #     of its reads: one for the list and one for each ask), twice when the first run fails for
 #     a reason other than the bound (ask.sh bounds its own bd calls too).
 # The worst case, with every turn waited out: the queue waits of the whole wake add up to at most
-# WAKE_QUEUE_BUDGET_SECS (default 60, WL_QUEUE_UNTIL for the calls), and each call's own limit comes on
-# top: the remote check (45), bd sync (45), the session bead (2 x 20) and the four reads (4 x 20), 210
+# WAKE_QUEUE_BUDGET_SECS (default 45, WL_QUEUE_UNTIL for the calls), and each call's own limit comes on
+# top: the remote check (45), bd sync (45), the session bead (4 x 10) and the four reads (4 x 20), 210
 # seconds of bd, plus the recalls (20) and the ynm sync (45), and for the desk the inbox (30, or 60)
-# and the asks (90, or 180): 575 seconds for the desk, under the 600 the session-start hook is given
+# and the asks (90, or 180): 560 seconds of limits for the desk. A call that reaches its limit is given
+# WL_KILL_GRACE (2) more before SIGKILL; at most 12 can (the remote check, bd sync, the session bead's 4,
+# the first read to give up, the 2 recalls, the ynm sync, the inbox and the asks), 24 seconds: 584
+# seconds for the desk with the grace counted, under the 600 the session-start hook is given
 # (Claude Code's default; a hook killed at its timeout has its output discarded, so the block would
 # vanish). A call that finds the budget spent goes without the queue, as one whose own wait ran out does.
 # That is the ceiling, not the usual wait: the lock is passed on from one call to the next, so a call
@@ -122,9 +127,9 @@ done
 type wl_loaded >/dev/null 2>&1 || { echo "wheelhouse-lib.sh not found beside $0 or in the work-graph skill's scripts folder" >&2; exit 3; }
 # One budget for every turn this wake waits in the bd queue (see the worst case above); each call's own
 # WL_QUEUE_SECS still applies. The calls run in subshells, so the end is a clock time, not a counter.
-case "${WAKE_QUEUE_BUDGET_SECS:-60}" in
+case "${WAKE_QUEUE_BUDGET_SECS:-45}" in
   '' | *[!0-9]*) ;;
-  *) [ -n "${WL_QUEUE_UNTIL:-}" ] || export WL_QUEUE_UNTIL=$(( $(date +%s) + ${WAKE_QUEUE_BUDGET_SECS:-60} )) ;;
+  *) [ -n "${WL_QUEUE_UNTIL:-}" ] || export WL_QUEUE_UNTIL=$(( $(date +%s) + ${WAKE_QUEUE_BUDGET_SECS:-45} )) ;;
 esac
 seat="${BEADS_ACTOR:-}"
 positional=""
