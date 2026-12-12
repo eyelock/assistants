@@ -20,20 +20,34 @@
 # Every bd, memory.sh, inbox.sh and gh call is bounded, so a wake never hangs when other seats
 # hold bd's lock. The bounds are per call; there is no total, because the number of calls changes
 # with the path (a gh pr view runs once per in-progress bead with a PR, and the inbox can run
-# twice). The bounds:
-#   - ynm sync and bd sync: WAKE_SYNC_SECS (default 45) each, and the Dolt-remote check that comes
-#     before bd sync: WAKE_SYNC_SECS too;
+# twice). Every bd call also waits its turn in a per-Wheelhouse queue first (wl_retry, in the
+# work-graph skill's wheelhouse-lib.sh): up to WL_QUEUE_SECS (default 60) per call, outside the
+# call's own limit and not counted in it, because bd lets one process in at a time and seats
+# starting together wait on one another. A call that waits its turn and then succeeds has not
+# given up, so a busy Wheelhouse can cost a queue wait per call, not one wait for the wake; a
+# call whose wait runs out goes without the queue. The bounds:
+#   - ynm sync: WAKE_SYNC_SECS (default 45); bd sync, and the Dolt-remote check that comes before
+#     it: WAKE_SYNC_SECS each, and each of those two first waits its turn (up to 60);
 #   - the four bd reads (closed, in progress, ready for the seat, ready unassigned): WAKE_BD_SECS
-#     (default 20) each, and the first one that gives up ends the rest, so a busy bd costs one
-#     wait, and none at all when the remote check already found it busy. A read that fails fast
-#     (bd busy with another seat's write) is tried again, up to 3 times inside its WAKE_BD_SECS
-#     (wl_retry, in the work-graph skill's wheelhouse-lib.sh), before it counts as failed;
+#     (default 20) each after its turn (up to 60), and the first one that gives up at its limit
+#     ends the rest (a busy bd costs that one limit, not four), and none at all when the remote
+#     check already found it busy. A read that fails fast (bd busy with another seat's write) is
+#     tried again, up to 3 times inside its WAKE_BD_SECS (wl_retry), before it counts as failed;
+#   - the session bead's read and take: WAKE_BD_SECS each, after a turn of up to 60 each;
 #   - the two memory.sh recalls (the seat's own, and the shared facts) and each gh pr view:
 #     WAKE_YNM_SECS (default 10) each;
 #   - the desk's inbox.sh show: WAKE_INBOX_SECS (default 30), twice when the first run fails for
 #     a reason other than the bound, to read its error;
-#   - the desk's ask.sh show --all: WAKE_ASK_SECS (default 90), twice when the first run fails for
+#   - the desk's ask.sh show --all: WAKE_ASK_SECS (default WL_ASK_SECS, 90, enough for the turns
+#     of its reads: one for the list and one for each ask), twice when the first run fails for
 #     a reason other than the bound (ask.sh bounds its own bd calls too).
+# The worst case, with every turn waited out in full, is the remote check (60 + 45), bd sync
+# (60 + 45), the session bead (2 x (60 + 20)) and the four reads (4 x (60 + 20)): 690 seconds
+# of bd, plus the recalls, and for the desk the inbox (30, or 60) and the asks (90, or 180). That is
+# the ceiling, not the usual wait: the lock is passed on from one call to the next, so a call waits
+# for the holders ahead of it, about a second each (measured at 14 seats started together: the
+# longest turn was 25 seconds), and a wake with no other seat starting costs no turn at all. The
+# session-end sync (sync.sh --end) does not queue: its budget is a hard deadline.
 # When bd is busy the block says plainly that the work graph couldn't be read (bd busy), and what
 # to run by hand, instead of hanging or passing off nothing as "nothing waiting".
 #
@@ -146,7 +160,7 @@ backend=$(wl_backend .) || { echo "wheelhouse.json: memory must be \"ynm\" or \"
 if [ "$backend" = ynm ]; then need ynm; fi
 
 bd_secs="${WAKE_BD_SECS:-20}"
-inbox_secs="${WAKE_INBOX_SECS:-30}"; ask_secs="${WAKE_ASK_SECS:-90}"; ynm_secs="${WAKE_YNM_SECS:-10}"
+inbox_secs="${WAKE_INBOX_SECS:-30}"; ask_secs="${WAKE_ASK_SECS:-$WL_ASK_SECS}"; ynm_secs="${WAKE_YNM_SECS:-10}"
 
 # At the end of a session sync.sh syncs what it wrote and prints the result (--no-sync skips both).
 if [ "$end" = 1 ]; then
@@ -248,7 +262,8 @@ facts=$(recall --shared --limit 10 | jq -c '[.[] | .text]')
 
 # Its record and its work, from the graph.
 # fetch <var> <bd args>: reads into <var>, bounded. The first read that fails or gives up sets
-# workfail and skips the rest, so a busy bd costs one wait, not one per read.
+# workfail and skips the rest, so a read that gives up at its limit costs that one limit, not one per
+# read (each read still waits its turn in the bd queue first: a wait per call, see the header).
 workfail=0
 # A bd already known busy is not asked again.
 [ "$worksync" != failed ] || [ "$remote" != busy ] || workfail=1

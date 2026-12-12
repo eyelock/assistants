@@ -75,8 +75,10 @@
 #                            use as: jq "$WL_JQ_MODELS"' ... ' roster.json
 #
 # Time limits, in seconds, each overridable by the environment: WL_BD_SECS (20), WL_YNM_SECS
-# (30), WL_GH_SECS (30), WL_YNH_SECS (30), WL_YNR_SECS (30), WL_SYNC_SECS (45). Every outside call (bd, gh, ynh,
-# ynr, ynm) in a wheelhouse script goes through limited with one of them.
+# (30), WL_GH_SECS (30), WL_YNH_SECS (30), WL_YNR_SECS (30), WL_SYNC_SECS (45), WL_ASK_SECS (90). Every outside
+# call (bd, gh, ynh, ynr, ynm) in a wheelhouse script goes through limited with one of them. WL_ASK_SECS
+# bounds a whole `ask.sh show`, whose reads each wait their turn in the queue (WL_QUEUE_SECS, 60)
+# before their WL_BD_SECS (20): the wake (WAKE_ASK_SECS) and the patrol both default to it.
 
 # shellcheck shell=bash
 
@@ -95,6 +97,7 @@ WL_GH_SECS="${WL_GH_SECS:-30}"
 WL_YNH_SECS="${WL_YNH_SECS:-30}"
 WL_YNR_SECS="${WL_YNR_SECS:-30}"
 WL_SYNC_SECS="${WL_SYNC_SECS:-45}"
+WL_ASK_SECS="${WL_ASK_SECS:-90}"
 
 die() { local c=$1; shift; echo "${WL_PREFIX}$*" >&2; exit "$c"; }
 need() { command -v "$1" >/dev/null 2>&1 || die 3 "$1 is not installed"; }
@@ -132,27 +135,94 @@ wl_sleep_jitter() { sleep "$(printf '%d.%03d' "$1" $(( RANDOM % 1000 )))"; }
 
 # bd's embedded database lets one process in at a time and makes the rest wait, so seats waking
 # together queue inside bd, each read against its own limit, and the last in line is cut off
-# (measured: at 10 seats the reads waited up to 42s against a 20s limit). One lock folder per
-# Wheelhouse, in its .beads folder (git ignores *.lock there), puts that queue outside the limit:
-# a call waits for its turn first, then runs against its full limit.
+# (measured: at 10 seats the reads waited up to 42s against a 20s limit). A lock outside the limit
+# puts that queue where it belongs: a call waits for its turn first, then runs against its full limit.
+#
+# The lock is a ledger of generation files in the Wheelhouse's .beads folder (git ignores *.lock
+# there): wl-bd.g<12 digits>.lock, and only the highest counts. A generation file holds "held PID"
+# or "free" and is whole from the moment it exists: it is written under a private name and linked
+# into place with ln, which fails when the name is taken, so taking a generation is one atomic
+# step that exactly one caller wins. To take the lock a caller links generation N+1 over a head that
+# is free, or held by a process that has gone (or unreadable: nothing here writes one half-made), or
+# held for over 2 minutes. To release it links generation N+1 "free". Nobody ever removes or
+# renames a lock another may hold: a stale holder is not cleared, it is outvoted by a higher
+# generation, so two waiters that both judge a holder gone cannot both win, and no waiter can
+# delete a lock that has just been re-taken. Files below the head are removed after a take; the
+# head is never removed, so a name that is free to link always has a higher generation above it.
+# A caller that linked a generation below the head (it was slow, and the lower ones had gone)
+# sees that and does not hold. Needs ln and rm; liveness is the shell's kill -0 and the 2-minute
+# age is checked with find where there is one (a stale holder is mostly caught by kill -0 alone).
+WL_QUEUE_PREFIX=wl-bd.g
+
+# wl_queue_top DIR: sets WL_QUEUE_TOP to the highest generation (0 when there is none) and
+# WL_QUEUE_HEAD to its file.
+wl_queue_top() {
+  local f n
+  WL_QUEUE_TOP=0 WL_QUEUE_HEAD=
+  for f in "$1/$WL_QUEUE_PREFIX"*.lock; do
+    [ -e "$f" ] || continue
+    n=${f##*/"$WL_QUEUE_PREFIX"}; n=${n%.lock}
+    case "$n" in '' | *[!0-9]*) continue ;; esac
+    n=$(( 10#$n ))
+    [ "$n" -gt "$WL_QUEUE_TOP" ] && { WL_QUEUE_TOP=$n; WL_QUEUE_HEAD=$f; }
+  done
+  return 0
+}
+
+# wl_queue_link DIR GEN TEXT: makes generation GEN, holding TEXT, whole. Returns 0 when it made it,
+# 1 when the name was taken (someone else won that generation), 2 when it could not (no ln, a
+# read-only folder, a filesystem with no hard links): the caller then goes without the queue.
+wl_queue_link() {
+  local tmp="$1/wl-bd.t${BASHPID:-$$}.$RANDOM$RANDOM.lock" gen rc=0
+  gen="$1/$WL_QUEUE_PREFIX$(printf '%012d' "$2").lock"
+  printf '%s\n' "$3" >"$tmp" 2>/dev/null || return 2
+  ln "$tmp" "$gen" 2>/dev/null || { rc=2; [ ! -e "$gen" ] || rc=1; }
+  rm "$tmp" 2>/dev/null
+  return "$rc"
+}
+
+# wl_queue_enter: waits up to WL_QUEUE_SECS for its turn. 0 when it holds the lock (WL_QUEUE_GEN is
+# its generation), 1 when it does not (no queue, or its wait ran out).
 wl_queue_enter() {
   [ "${WL_QUEUE:-1}" != 0 ] && [ -d "${WL_QUEUE_DIR:-.}/.beads" ] || return 1
-  local lock="${WL_QUEUE_DIR:-.}/.beads/wl-bd.lock" wait="${WL_QUEUE_SECS:-60}" end holder
+  local dir="${WL_QUEUE_DIR:-.}/.beads" wait="${WL_QUEUE_SECS:-60}" end state pid me="${BASHPID:-$$}" g f rc
   case "$wait" in '' | *[!0-9]*) wait=60 ;; esac
   end=$(( SECONDS + wait ))
   while :; do
-    if mkdir "$lock" 2>/dev/null; then printf '%s\n' "$$" >"$lock/pid"; return 0; fi
-    holder=$(cat "$lock/pid" 2>/dev/null)
-    # A holder that has gone, or a lock older than any one call can take, is cleared.
-    if { [ -n "$holder" ] && ! ps -p "$holder" >/dev/null 2>&1; } || [ -n "$(find "$lock" -maxdepth 0 -mmin +2 2>/dev/null)" ]; then
-      rm -f "$lock/pid"; rmdir "$lock" 2>/dev/null
+    wl_queue_top "$dir"
+    state=free pid=
+    [ -z "$WL_QUEUE_HEAD" ] || read -r state pid <"$WL_QUEUE_HEAD" 2>/dev/null
+    if [ "$state" = held ]; then
+      case "$pid" in '' | *[!0-9]*) state=free ;; esac
+      kill -0 "$pid" 2>/dev/null || state=free
+      [ -z "$(find "$WL_QUEUE_HEAD" -maxdepth 0 -mmin +2 2>/dev/null)" ] || state=free
+    fi
+    if [ "$state" != held ]; then
+      g=$(( WL_QUEUE_TOP + 1 ))
+      wl_queue_link "$dir" "$g" "held $me"; rc=$?
+      [ "$rc" -ne 2 ] || return 1
+      if [ "$rc" -eq 0 ]; then
+        wl_queue_top "$dir"
+        if [ "$WL_QUEUE_TOP" -eq "$g" ]; then
+          WL_QUEUE_GEN=$g
+          for f in "$dir/$WL_QUEUE_PREFIX"*.lock; do [ "$f" = "$WL_QUEUE_HEAD" ] || rm "$f" 2>/dev/null; done
+          return 0
+        fi
+      fi
+      [ "$SECONDS" -lt "$end" ] || return 1
       continue
     fi
     [ "$SECONDS" -lt "$end" ] || return 1
     sleep "0.$(printf '%03d' $(( 100 + RANDOM % 400 )))"
   done
 }
-wl_queue_leave() { rm -f "${WL_QUEUE_DIR:-.}/.beads/wl-bd.lock/pid"; rmdir "${WL_QUEUE_DIR:-.}/.beads/wl-bd.lock" 2>/dev/null; return 0; }
+# wl_queue_leave: releases by linking the next generation "free", then removes its own, now below the head.
+wl_queue_leave() {
+  local dir="${WL_QUEUE_DIR:-.}/.beads" own
+  own="$dir/$WL_QUEUE_PREFIX$(printf '%012d' "${WL_QUEUE_GEN:-0}").lock"
+  wl_queue_link "$dir" $(( ${WL_QUEUE_GEN:-0} + 1 )) free && rm "$own" 2>/dev/null
+  return 0
+}
 
 # A call that waited its turn in vain (WL_QUEUE_SECS) runs without the lock: never worse than before.
 wl_retry() {

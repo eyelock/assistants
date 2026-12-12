@@ -56,18 +56,31 @@ Every call the script makes is bounded, so a wake never hangs when other seats h
 call that hangs is killed (with anything it started) after its limit: the syncs and the Dolt-remote
 check after `WAKE_SYNC_SECS` (default 45), each bd read after `WAKE_BD_SECS` (20), the memory
 recalls and each `gh pr view` after `WAKE_YNM_SECS` (10), and the desk's inbox after
-`WAKE_INBOX_SECS` (30) and open asks after `WAKE_ASK_SECS` (90: `ask.sh show` waits its turn in the queue below for each read). The first bd read that gives up ends the rest, so a busy bd costs one
-wait, not one per read. A Dolt-remote check that gives up counts as a failed sync (**Not synced**),
+`WAKE_INBOX_SECS` (30) and open asks after `WAKE_ASK_SECS` (default `WL_ASK_SECS`, 90, enough for the
+turns of the reads `ask.sh show` makes). The first bd read that gives up at its limit ends the rest, so a
+busy bd costs that one limit, not one per read. A Dolt-remote check that gives up counts as a failed sync (**Not synced**),
 never as "no remote". When bd is busy the block says so, as below.
 
 A call that fails fast, as bd does when another seat holds its write lock, is tried again before it counts as failed
 (`wl_retry`, in the work-graph skill's `wheelhouse-lib.sh`): up to 3 tries in all, pausing 1 second and then 2 between
 them, each pause with up to a second of random jitter so seats that began together do not return together, all inside the
-call's own limit above. A try is made only if its pause fits before the limit. Before its first try a call also waits its
-turn in a queue of one lock folder per Wheelhouse (`.beads/wl-bd.lock`, ignored by git): bd lets one process in at a time and makes
-the rest wait, and at 10 seats starting together a read waited up to 42 seconds against the 20-second limit. The turn
-is awaited outside the limit, for at most `WL_QUEUE_SECS` (60), then the call runs without it; `WL_QUEUE=0` turns the queue off. This covers the Dolt-remote check, the start's `bd sync`, the four bd reads, the session bead's
-read and take. A call that gave up at its limit (exit 142) or a stale guard (exit 13) is never tried again.
+call's own limit above. A try is made only if its pause fits before the limit.
+
+Before its first try, every bd call also waits its turn in a queue: a lock in the Wheelhouse's `.beads` folder (files
+named `wl-bd.g<number>.lock`, ignored by git). bd lets one process in at a time and makes the rest wait, and at 10 seats starting
+together a read waited up to 42 seconds against the 20-second limit. The turn is awaited outside the limit, for at most
+`WL_QUEUE_SECS` (60) per call, then the call runs without it; `WL_QUEUE=0` turns the queue off, and the session-end
+sync turns it off for itself, because its budget is a hard deadline. The queue covers the Dolt-remote check, the start's
+`bd sync`, the four bd reads, the session bead's read and take, and each read of `ask.sh show`. A call that gave up at
+its limit (exit 142) or a stale guard (exit 13) is never tried again.
+
+So a busy Wheelhouse costs a wait for each call, not one wait for the wake: a read that waits its turn in vain and then
+succeeds has not given up. The worst case, with every call waiting out its whole turn, is the Dolt-remote check (60 + 45
+seconds), `bd sync` (60 + 45), the session bead's read and take (2 x (60 + 20)) and the four reads (4 x (60 + 20)):
+690 seconds of bd, plus the recalls and, for the desk, the inbox (30) and the asks (90). That is the ceiling, not the
+usual wait. The lock is passed from one call to the next, so a call waits for the holders ahead of it, about a second
+each (measured at 14 seats started together, the longest turn was 25 seconds), and a wake with no other seat starting
+waits for no turn at all.
 
 When the session ends, the seat's session-end hook runs the script again with `--end`. It only
 syncs what the session wrote: memory (`ynm sync`) and the work graph (`bd sync`), each skipped

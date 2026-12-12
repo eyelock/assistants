@@ -11,6 +11,7 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -473,6 +474,18 @@ for i in $(seq 100); do mkdir "$GATE" 2>/dev/null && break; sleep 0.1; done
 [ -d "$GATE" ] || exit 1
 sleep 1; rmdir "$GATE"; echo ok`;
 
+// The lock is a ledger of generation files in .beads (wl-bd.g<n>.lock): the highest holds "held PID" or "free".
+const gens = (dir) =>
+  readdirSync(join(dir, ".beads"))
+    .filter((f) => f.startsWith("wl-bd."))
+    .sort();
+const headText = (dir) => {
+  const g = gens(dir).filter((f) => f.startsWith("wl-bd.g"));
+  return g.length ? readFileSync(join(dir, ".beads", g[g.length - 1]), "utf8").trim() : "none";
+};
+const gen = (dir, n, text) =>
+  writeFileSync(join(dir, ".beads", `wl-bd.g${String(n).padStart(12, "0")}.lock`), text);
+
 test("wl_retry: seats calling together each get their turn before the limit starts", () => {
   const s = scratch();
   try {
@@ -487,7 +500,8 @@ test("wl_retry: seats calling together each get their turn before the limit star
       assert.equal(readFileSync(join(s.dir, `rc${i}`), "utf8").trim(), "0", `call ${i}`);
       assert.equal(readFileSync(join(s.dir, `out${i}`), "utf8").trim(), "ok");
     }
-    assert.equal(readdirSync(join(s.dir, ".beads")).includes("wl-bd.lock"), false, "lock released");
+    assert.equal(headText(s.dir), "free", "the lock is released");
+    assert.equal(gens(s.dir).length, 1, "only the head is left, no private files");
     // The control: with the queue off the same calls run against the limit and the late ones give up.
     const off = run(s.dir, snippet, { env: { ...env, WL_QUEUE: "0" } });
     const rcs = [1, 2, 3, 4].map((i) => readFileSync(join(s.dir, `rc${i}`), "utf8").trim());
@@ -497,11 +511,111 @@ test("wl_retry: seats calling together each get their turn before the limit star
   }
 });
 
+// A stand-in bd that fails the test's mutual-exclusion check if two calls are inside at once.
+const exclusiveBd = `if mkdir "$IN" 2>/dev/null; then sleep 0.2; rmdir "$IN"; else echo overlap >>"$LOG"; fi; echo ok`;
+
+test("wl_retry: waiters that all judge a dead holder gone take the lock one at a time", () => {
+  const s = scratch();
+  try {
+    mkdirSync(join(s.dir, ".beads"));
+    stub(s.dir, "bd", exclusiveBd);
+    const env = { IN: join(s.dir, "in"), LOG: join(s.dir, "log"), WL_QUEUE_SECS: "60" };
+    // Each round starts with a lock whose holder has gone and eight callers all finding it so.
+    for (let round = 0; round < 4; round++) {
+      gen(s.dir, 1 + round * 100, "held 999999\n");
+      const snippet = `for i in 1 2 3 4 5 6 7 8; do (wl_retry 10 bd read >"out$i"; echo $? >"rc$i") & done; wait`;
+      const r = run(s.dir, snippet, { env });
+      assert.equal(r.status, 0, r.stderr);
+      for (let i = 1; i <= 8; i++) {
+        assert.equal(
+          readFileSync(join(s.dir, `rc${i}`), "utf8").trim(),
+          "0",
+          `round ${round} call ${i}`,
+        );
+      }
+      assert.equal(headText(s.dir), "free", `round ${round}: released`);
+    }
+    assert.equal(readdirSync(s.dir).includes("log"), false, "no two calls were inside at once");
+  } finally {
+    s.done();
+  }
+});
+
+test("wl_queue_link: a generation is taken by exactly one caller, and whole", () => {
+  const s = scratch();
+  try {
+    mkdirSync(join(s.dir, ".beads"));
+    const r = run(
+      s.dir,
+      `wl_queue_link .beads 5 "held 1"; echo $?; wl_queue_link .beads 5 "held 2"; echo $?; wl_queue_top .beads; echo $WL_QUEUE_TOP`,
+    );
+    assert.equal(r.stdout.trim().split("\n").join(" "), "0 1 5");
+    assert.equal(headText(s.dir), "held 1", "the second caller did not change it");
+    assert.deepEqual(gens(s.dir), ["wl-bd.g000000000005.lock"], "no private files are left");
+  } finally {
+    s.done();
+  }
+});
+
+test("wl_retry: a release never removes a lock someone else has taken since", () => {
+  const s = scratch();
+  try {
+    mkdirSync(join(s.dir, ".beads"));
+    // The holder is judged gone and outvoted by a higher generation; its own release must not undo that.
+    const r = run(
+      s.dir,
+      `wl_queue_enter && wl_queue_link .beads $((WL_QUEUE_GEN + 1)) "held 424242"; wl_queue_leave`,
+    );
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(headText(s.dir), "held 424242");
+  } finally {
+    s.done();
+  }
+});
+
+test("wl_retry: an unreadable or empty lock (what an interrupted holder used to leave) is not waited on", () => {
+  const s = scratch();
+  try {
+    mkdirSync(join(s.dir, ".beads"));
+    stub(s.dir, "bd", "echo ok");
+    for (const text of ["", "garbage\n", "held\n", "held abc\n", "held -1\n"]) {
+      gen(s.dir, 1, text);
+      const t0 = Date.now();
+      const r = run(s.dir, "wl_retry 5 bd read", { env: { WL_QUEUE_SECS: "30" } });
+      assert.equal(r.stdout.trim(), "ok", JSON.stringify(text));
+      assert.ok(Date.now() - t0 < 3000, `did not wait out the queue for ${JSON.stringify(text)}`);
+      assert.equal(headText(s.dir), "free");
+      rmSync(join(s.dir, ".beads"), { recursive: true });
+      mkdirSync(join(s.dir, ".beads"));
+    }
+  } finally {
+    s.done();
+  }
+});
+
 test("wl_retry: a lock left by a holder that has gone is cleared, not waited on", () => {
   const s = scratch();
   try {
-    mkdirSync(join(s.dir, ".beads", "wl-bd.lock"), { recursive: true });
-    writeFileSync(join(s.dir, ".beads", "wl-bd.lock", "pid"), "999999\n");
+    mkdirSync(join(s.dir, ".beads"));
+    gen(s.dir, 3, "held 999999\n");
+    stub(s.dir, "bd", "echo ok");
+    const t0 = Date.now();
+    const r = run(s.dir, "wl_retry 5 bd read", { env: { WL_QUEUE_SECS: "30" } });
+    assert.equal(r.stdout.trim(), "ok");
+    assert.ok(Date.now() - t0 < 3000, "did not wait out the queue");
+    assert.equal(gens(s.dir).join(), "wl-bd.g000000000005.lock", "taken as 4, released as 5");
+  } finally {
+    s.done();
+  }
+});
+
+test("wl_retry: a lock held for over two minutes is cleared even when its pid is alive", () => {
+  const s = scratch();
+  try {
+    mkdirSync(join(s.dir, ".beads"));
+    gen(s.dir, 1, `held ${process.pid}\n`);
+    const old = new Date(Date.now() - 5 * 60 * 1000);
+    utimesSync(join(s.dir, ".beads", "wl-bd.g000000000001.lock"), old, old);
     stub(s.dir, "bd", "echo ok");
     const t0 = Date.now();
     const r = run(s.dir, "wl_retry 5 bd read", { env: { WL_QUEUE_SECS: "30" } });
@@ -515,12 +629,57 @@ test("wl_retry: a lock left by a holder that has gone is cleared, not waited on"
 test("wl_retry: a lock held past WL_QUEUE_SECS is gone around, and left alone", () => {
   const s = scratch();
   try {
-    mkdirSync(join(s.dir, ".beads", "wl-bd.lock"), { recursive: true });
-    writeFileSync(join(s.dir, ".beads", "wl-bd.lock", "pid"), `${process.pid}\n`);
+    mkdirSync(join(s.dir, ".beads"));
+    gen(s.dir, 1, `held ${process.pid}\n`);
     stub(s.dir, "bd", "echo ok");
     const r = run(s.dir, "wl_retry 5 bd read", { env: { WL_QUEUE_SECS: "1" } });
     assert.equal(r.stdout.trim(), "ok");
-    assert.equal(readdirSync(join(s.dir, ".beads")).includes("wl-bd.lock"), true, "the holder's lock stays");
+    assert.equal(headText(s.dir), `held ${process.pid}`, "the holder's lock stays");
+  } finally {
+    s.done();
+  }
+});
+
+// The lock must not hang on a seat's tools: a PATH with only what a call itself needs.
+const narrowBin = (dir, tools) => {
+  const bin = join(dir, "narrow");
+  mkdirSync(bin);
+  for (const t of tools) {
+    const found = spawnSync("/bin/bash", ["-c", `command -v ${t}`], {
+      encoding: "utf8",
+    }).stdout.trim();
+    if (found) symlinkSync(found, join(bin, t));
+  }
+  writeFileSync(join(bin, "bd"), "#!/bin/sh\necho ok\n");
+  chmodSync(join(bin, "bd"), 0o755);
+  return bin;
+};
+
+test("wl_retry: with no rmdir, ps, find or sleep on the PATH a second call is not left waiting", () => {
+  const s = scratch();
+  try {
+    mkdirSync(join(s.dir, ".beads"));
+    const path = narrowBin(s.dir, ["ln", "rm", "perl", "cat", "mkdir"]);
+    const snippet = "wl_retry 5 bd read; wl_retry 5 bd read; wl_retry 5 bd read";
+    const t0 = Date.now();
+    const r = run(s.dir, snippet, { path, env: { WL_QUEUE_SECS: "30" } });
+    assert.equal(r.stdout, "ok\nok\nok\n", r.stderr);
+    assert.ok(Date.now() - t0 < 5000, "no call waited on the lock");
+    assert.equal(headText(s.dir), "free");
+  } finally {
+    s.done();
+  }
+});
+
+test("wl_retry: where the lock cannot be made (no ln) a call runs without it, at once", () => {
+  const s = scratch();
+  try {
+    mkdirSync(join(s.dir, ".beads"));
+    const path = narrowBin(s.dir, ["rm", "perl"]);
+    const t0 = Date.now();
+    const r = run(s.dir, "wl_retry 5 bd read", { path, env: { WL_QUEUE_SECS: "30" } });
+    assert.equal(r.stdout, "ok\n", r.stderr);
+    assert.ok(Date.now() - t0 < 3000, "did not wait for a lock it cannot make");
   } finally {
     s.done();
   }
@@ -529,7 +688,11 @@ test("wl_retry: a lock held past WL_QUEUE_SECS is gone around, and left alone", 
 test("wl_retry: with no .beads folder no lock is made, and a fast failure is still tried again", () => {
   const s = scratch();
   try {
-    stub(s.dir, "bd", `n=$(cat n 2>/dev/null || echo 0); echo $((n+1)) >n; [ "$n" -ge 1 ] && echo ok || { echo busy >&2; exit 1; }`);
+    stub(
+      s.dir,
+      "bd",
+      `n=$(cat n 2>/dev/null || echo 0); echo $((n+1)) >n; [ "$n" -ge 1 ] && echo ok || { echo busy >&2; exit 1; }`,
+    );
     const r = run(s.dir, "wl_retry 10 bd read");
     assert.equal(r.stdout.trim(), "ok");
     assert.equal(readdirSync(s.dir).includes(".beads"), false);
