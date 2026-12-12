@@ -73,10 +73,10 @@ show      Prints {you, humans: [{name, command,
           role: you|anyone, beads: [{id, title, kind, askedBy, priority,
           ref: {short, url}, unblocks}] (reports last, then by priority), notes: [{memoryId, content}]}],
           errors, empty, relay (what to do with it)}. A merge item whose pull request
-          is back in draft, closed, merged or conflicting (asked of gh) is not in beads: it
-          is in held (draft, conflicting: waits, returns by itself when ready), merged
-          (done: the desk closes the item with inbox.sh close) or closed (the desk
-          routes it: the work is stuck), with why. Each human's entry has beads, held,
+          (asked of gh) is not open and ready is not in beads. It is in held (back in
+          draft or conflicting: waits, returns by itself when ready), merged (done: the
+          desk closes the item with inbox.sh close) or closed (the desk routes it: the
+          work is stuck), with why. Each human's entry has beads, held,
           merged and closed: [{id, title, why, ref, ...}]. All states are read in one
           bounded gh call (WL_INBOX_GH_SECS, default 10); if it fails, every item is kept. --name is the human at
           the desk for this session ("it's me, <name>"): their inbox is the
@@ -212,7 +212,7 @@ case "$cmd" in
     if [ "$kind" = merge ]; then
       description="${description:+$description
 
-}If this pull request goes back to draft, closes or conflicts, inbox.sh show holds this item back from the human's queue (and lists it as held) until the pull request is ready again; the work bead stays blocked on it. Do not ask for the merge again."
+}If this pull request goes back to draft or conflicts, inbox.sh show holds this item back from the human's queue (and lists it as held) until the pull request is ready again. If it is merged, the desk closes this item. If it is closed without merging, inbox.sh show lists it under closed (Needs a decision) and the desk routes it. The work bead stays blocked on it. Do not ask for the merge again."
     fi
     # The repository: --repo (with or without its repo: prefix), else the
     # repo: label of the bead this one blocks. One name, never a list: bd

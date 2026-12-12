@@ -119,8 +119,14 @@ test("show lists a merge whose pull request is not ready apart, each with its ne
       "hq-2": "its pull request is back in draft",
       "hq-4": "its pull request conflicts with its base",
     });
-    assert.deepEqual(h.merged.map((b) => b.id), ["hq-5"]);
-    assert.deepEqual(h.closed.map((b) => b.id), ["hq-3"]);
+    assert.deepEqual(
+      h.merged.map((b) => b.id),
+      ["hq-5"],
+    );
+    assert.deepEqual(
+      h.closed.map((b) => b.id),
+      ["hq-3"],
+    );
     assert.equal(out.empty, false);
     assert.match(out.relay, /held/);
     assert.match(out.relay, /inbox\.sh close <id>/);
@@ -141,7 +147,7 @@ test("six merge items cost one gh call", () => {
 
 test("a hanging gh costs one bounded wait, and every item is kept", () => {
   withWheelhouse((dir, env) => {
-    writeFileSync(join(dir, "bin", "gh"), "#!/bin/sh\necho \"$@\" >>\"$GH_LOG\"\nsleep 60\n");
+    writeFileSync(join(dir, "bin", "gh"), '#!/bin/sh\necho "$@" >>"$GH_LOG"\nsleep 60\n');
     const t = Date.now();
     const r = spawnSync("bash", [inboxSh, "show", "--dir", dir], {
       encoding: "utf8",
@@ -161,7 +167,10 @@ test("a hanging gh costs one bounded wait, and every item is kept", () => {
 
 test("the wake shows held, merged and closed items and is not empty for them", () => {
   withWheelhouse((dir, env) => {
-    const out = spawnSync("bash", [inboxSh, "show", "--dir", dir], { encoding: "utf8", env }).stdout;
+    const out = spawnSync("bash", [inboxSh, "show", "--dir", dir], {
+      encoding: "utf8",
+      env,
+    }).stdout;
     const wake = { seat: "hq", inbox: JSON.parse(out), sync: {}, session: {} };
     const jq = join(plugin, "skills", "wake", "scripts", "render-wake.jq");
     const run = (w) =>
@@ -172,8 +181,14 @@ test("the wake shows held, merged and closed items and is not empty for them", (
     const md = run(wake);
     assert.equal(md.status, 0, md.stderr);
     assert.match(md.stdout, /Done, close it[^\n]*\n- Merge widget #5[^\n]*close it/);
-    assert.match(md.stdout, /Needs a decision[^\n]*\n- Merge widget #3[^\n]*decide what happens next/);
-    assert.match(md.stdout, /Held[^\n]*\n- Merge widget #2[^\n]*back in draft\n- Merge widget #4[^\n]*conflicts/);
+    assert.match(
+      md.stdout,
+      /Needs a decision[^\n]*\n- Merge widget #3[^\n]*decide what happens next/,
+    );
+    assert.match(
+      md.stdout,
+      /Held[^\n]*\n- Merge widget #2[^\n]*back in draft\n- Merge widget #4[^\n]*conflicts/,
+    );
     // Held items only: not "Nothing waiting".
     const only = JSON.parse(out);
     only.humans[0].beads = [];
@@ -188,7 +203,9 @@ test("the wake shows held, merged and closed items and is not empty for them", (
 
 test("a held merge comes back once its pull request is ready, and nothing is written", () => {
   withWheelhouse((dir, env) => {
-    const allReady = Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [n, ["OPEN", false, "MERGEABLE"]]));
+    const allReady = Object.fromEntries(
+      [1, 2, 3, 4, 5, 6].map((n) => [n, ["OPEN", false, "MERGEABLE"]]),
+    );
     writeFileSync(join(dir, "bin", "gh"), ghStub(JSON.stringify(reply(allReady))));
     const r = spawnSync("bash", [inboxSh, "show", "--dir", dir], { encoding: "utf8", env });
     assert.equal(r.status, 0, r.stderr);
@@ -261,10 +278,13 @@ test("a merge bead says what happens when its pull request returns to draft", ()
     assert.equal(r.status, 0, r.stderr);
     const created = readFileSync(env.CREATE_LOG, "utf8");
     assert.match(created, /Verdict ready to merge\./);
+    assert.match(created, /goes back to draft or conflicts, inbox\.sh show holds this item back/);
+    assert.match(created, /If it is merged, the desk closes this item/);
     assert.match(
       created,
-      /goes back to draft, closes or conflicts, inbox\.sh show holds this item back/,
+      /closed without merging, inbox\.sh show lists it under closed \(Needs a decision\)/,
     );
+    assert.doesNotMatch(created, /closes or conflicts/);
   });
 });
 
