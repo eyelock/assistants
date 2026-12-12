@@ -142,9 +142,10 @@ below; if either fails too, say it couldn't be read, never that nothing is waiti
 Every seat, the desk included, holds one live session per command; there is no list of single seats. The wake
 takes the seat's session bead (one per seat, made on first use, labelled `session:<command>`, never work): it
 claims it (status in progress, assigned to the seat) and writes who holds it, and when it started, in its notes.
-`<skills>/wake/scripts/session.sh` does this, bounded like the wake's other bd calls (`WAKE_BD_SECS`). The read of the
-session bead and the take are tried again when bd is busy (up to 3 tries, inside that limit), never after a timeout or
-on a stale guard (exit 13: someone else took the hold meanwhile). The hold is
+`<skills>/wake/scripts/session.sh` does this, and each of a take's bd calls (up to 4) is bounded by half of
+`WAKE_BD_SECS` (10 by default), 40 seconds in all, while a release shares `WAKE_BD_SECS` between its read and its update.
+The read of the session bead and the take are tried again when bd is busy (up to 3 tries, inside their limit), never
+after a timeout or on a stale guard (exit 13: someone else took the hold meanwhile). The hold is
 the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and nothing runs `bd reclaim` on it.
 
 - **A second start is refused.** A new session, a subagent the desk woke or a ynh delegate that finds the hold
