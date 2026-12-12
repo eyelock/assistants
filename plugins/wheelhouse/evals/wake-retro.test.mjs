@@ -51,8 +51,20 @@ const inProgress = [
 ];
 const assigned = [
   { id: "w-2", assignee: "hynde", title: "Assigned work", labels: [], issue_type: "task" },
-  { id: "r-2", assignee: "hynde", title: "Hynde retro round 2", labels: ["retro", "retro:hynde"], issue_type: "task" },
-  { id: "r-3", assignee: "hynde", title: "Review Hynde's retro", labels: ["retro"], issue_type: "task" },
+  {
+    id: "r-2",
+    assignee: "hynde",
+    title: "Hynde retro round 2",
+    labels: ["retro", "retro:hynde"],
+    issue_type: "task",
+  },
+  {
+    id: "r-3",
+    assignee: "hynde",
+    title: "Review Hynde's retro",
+    labels: ["retro"],
+    issue_type: "task",
+  },
 ];
 const unassigned = [
   { id: "u-1", title: "Free work", labels: [], priority: 2, issue_type: "task" },

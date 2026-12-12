@@ -46,9 +46,24 @@ const roster = {
   humans: [{ name: "Rook", command: "rook", pronouns: "they/them", default: true }],
 };
 const inProgress = [
-  { id: "b-1", status: "in_progress", title: "Waiting one", notes: "started\nPR: https://github.com/example/w/pull/1" },
-  { id: "b-2", status: "in_progress", title: "Merged one", notes: "PR: https://github.com/example/w/pull/2" },
-  { id: "b-3", status: "in_progress", title: "Unknown one", notes: "PR: https://github.com/example/w/pull/3" },
+  {
+    id: "b-1",
+    status: "in_progress",
+    title: "Waiting one",
+    notes: "started\nPR: https://github.com/example/w/pull/1",
+  },
+  {
+    id: "b-2",
+    status: "in_progress",
+    title: "Merged one",
+    notes: "PR: https://github.com/example/w/pull/2",
+  },
+  {
+    id: "b-3",
+    status: "in_progress",
+    title: "Unknown one",
+    notes: "PR: https://github.com/example/w/pull/3",
+  },
   { id: "b-4", status: "in_progress", title: "Plain one", notes: null },
 ];
 

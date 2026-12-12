@@ -174,16 +174,23 @@ test("sync.sh --no-work-sync skips the Dolt-remote check and bd sync, and report
     );
     const log = join(dir, "calls.log");
     for (const name of ["bd", "ynm"]) {
-      writeFileSync(join(dir, "bin", name), `#!/bin/sh\necho "${name} $*" >> "${log}"\necho '[{"name":"origin"}]'\n`);
+      writeFileSync(
+        join(dir, "bin", name),
+        `#!/bin/sh\necho "${name} $*" >> "${log}"\necho '[{"name":"origin"}]'\n`,
+      );
       chmodSync(join(dir, "bin", name), 0o755);
     }
     spawnSync("git", ["init", "-q"], { cwd: dir });
     spawnSync("git", ["remote", "add", "origin", "https://example.invalid/x.git"], { cwd: dir });
-    const r = spawnSync("bash", [join(wakeDir, "sync.sh"), "--seat", "tess", "--dir", dir, "--no-work-sync"], {
-      cwd: dir,
-      encoding: "utf8",
-      env: { ...process.env, PATH: `${join(dir, "bin")}:${process.env.PATH}` },
-    });
+    const r = spawnSync(
+      "bash",
+      [join(wakeDir, "sync.sh"), "--seat", "tess", "--dir", dir, "--no-work-sync"],
+      {
+        cwd: dir,
+        encoding: "utf8",
+        env: { ...process.env, PATH: `${join(dir, "bin")}:${process.env.PATH}` },
+      },
+    );
     assert.equal(r.status, 0, r.stderr);
     assert.deepEqual(JSON.parse(r.stdout), { memory: "synced", work: "skipped", remote: "no" });
     const calls = readFileSync(log, "utf8");
