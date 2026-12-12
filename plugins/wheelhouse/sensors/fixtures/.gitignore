@@ -1,0 +1,2 @@
+# The bd queue (wl_retry) leaves its lock files in a .beads folder that a test reads.
+**/.beads/wl-bd.*.lock

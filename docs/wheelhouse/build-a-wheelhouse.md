@@ -157,7 +157,7 @@ The tower Wheelhouse: the seats that build and release the widget tools.
 6. You may refuse a task that is unclear or outside your charter, and hand it back to the desk.
 7. Name things fully. In everything you write for people (chat, beads, notes, handoffs, pull requests and issues):
    - Name a web resource (a pull request, issue, CI run, review, commit or page) by its short form, always as a link: `[widget #12](https://github.com/example/widget/pull/12)`, never a bare `#12` or a bare URL.
-   - Give a local path in full: `/Users/me/src/tower/AGENTS.md`, almost never a relative one, which hides which checkout or worktree you mean. Code and config keep their portable relative paths; this is about what you write for people.
+   - Give a local path in full where it stays on the machine (chat, beads, notes, handoffs): `/Users/me/src/tower/AGENTS.md`, almost never a relative one, which hides which checkout or worktree you mean. On GitHub (pull requests, reviews, comments, issues, commit messages) give only a repository-relative path, never a local one (no `/Users/...`, `~/...` or `/tmp/...`). Code and config keep their portable relative paths.
 8. Ask a human through the inbox. When work needs a human (a merge, a decision, a credential), assign them a bead, the default human unless you know who; tell them things with an inbox note; never wait silently.
 9. Never name a human in anything you post or write (pull requests, reviews, comments, beads, notes, docs, commits): write the next action impersonally ("Decision needed before merge: A or B", "Next action: a maintainer merges it"). In chat, call the human "you". Seats that talk to the humans follow the `comms` skill.
 

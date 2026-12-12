@@ -139,9 +139,11 @@ the files it finds, and would commit the human's.
       - Name a web resource (a pull request, issue, CI run, review, commit or page) by its short
         form, always as a link: `[<repository> #12](https://github.com/<owner>/<repository>/pull/12)`,
         never a bare `#12` or a bare URL.
-      - Give a local path in full: `/Users/<you>/<checkout>/<wheelhouse>/AGENTS.md`, almost never
-        a relative one, which hides which checkout or worktree you mean. Code and config keep
-        their portable relative paths; this is about what you write for people.
+      - Give a local path in full where it stays on the machine (chat, beads, notes, handoffs):
+        `/Users/<you>/<checkout>/<wheelhouse>/AGENTS.md`, almost never a relative one, which
+        hides which checkout or worktree you mean. On GitHub (pull requests, reviews, comments,
+        issues, commit messages) give only a repository-relative path, never a local one (no
+        `/Users/...`, `~/...` or `/tmp/...`). Code and config keep their portable relative paths.
 
    10. **Ask a human through the inbox.** When work needs a human (a merge, a decision, a
       credential), assign them a bead, the default human unless you know who; tell them things
@@ -207,7 +209,7 @@ the files it finds, and would commit the human's.
    and the patrol closes it after that. The desk closes each reported inbox item with `inbox.sh close`, with a reason saying what happened.
    It starts every seat on the model the roster gives it: the Agent tool's
    `model` parameter when it wakes a seat as a subagent, `--model` when it starts a launcher,
-   both from the `add-seat` skill's `model.sh --seat <command>`.
+   the model being what the `add-seat` skill says that seat starts on.
 
    And how the Wheelhouse cares for its seats, after Yegge's
    [model welfare](https://yegge.ai/essays/model-welfare/) principles:
@@ -255,7 +257,7 @@ the files it finds, and would commit the human's.
    `models` says which model each seat starts on, by tier (`fast`, `balanced`, `deep`), and the
    `add-seat` skill explains it: a seat's `model` overrides its group's default, `models.tiers`
    maps tiers to models per vendor, and the desk wakes its subagents with the Agent tool's
-   `model` parameter and starts launchers with `--model`, both from the `add-seat` skill's `model.sh`.
+   `model` parameter and starts launchers with `--model`, the model being what the `add-seat` skill says each seat starts on.
 
    `humans` holds only the default human, beside `seats` and never in it: `name`, `command` (the
    name in lowercase ASCII, which beads are assigned to), `pronouns` and `"default": true`
@@ -362,9 +364,10 @@ config and no ynm push sync.
    With auto-push on, the graph pushes itself after each write. A scheduled push is an accepted
    alternative: keep `dolt.auto-push` off (`bd config set dolt.auto-push false`) and have a standing
    seat or a timer run `bd dolt push` on a schedule, at the cost that the remote lags the local graph
-   between pushes. The doctor accepts either. Every seat's wake runs `bd sync`
-   (and `ynm sync` with ynm memory), so it starts current, and its session-end hook pushes the
-   stores. With Beads memory that is one store, so the one `bd sync` and push carry both. The first push (`git push -u origin main`, then
+   between pushes. The doctor accepts either. The wake of a crew seat or the desk runs `bd sync`
+   (and `ynm sync` with ynm memory), so it starts current; a worker's wake leaves `bd sync` out (the
+   patrol's push keeps the remote current; `--sync` puts it back) and still runs `ynm sync`. Every
+   seat's session-end hook pushes the stores. With Beads memory that is one store, so the one `bd sync` and push carry both. The first push (`git push -u origin main`, then
    `bd dolt push`) publishes the Wheelhouse, so don't run it: offer to, in the report, and run it
    when the human says yes. If there is no remote yet, say in the report to do this once
    there is one.

@@ -222,6 +222,26 @@ exits 4 when there is none. **Launch with it:** pass `$(model.sh --seat <command
 model, so the roster is where it is declared, and the launcher or the Agent call is where it is
 applied. The `doctor` warns about a seat with no model.
 
+**Which skills a seat may pick.** The roster says, by role, which skills a seat's manifest may `pick`, so a
+worker is not seated with `add-seat` or a reviewer with `create-wheelhouse` by accident. The lists are
+per group, the same groups as `models.groups`, under `skills.groups`; a seat's optional `skills`
+names more for it alone (a specialist's third-party skill, say). A skill is named by its folder, so
+`skills/work-graph` is `work-graph`. A group with no list is not checked.
+
+```json
+"skills": {
+  "groups": {
+    "desk": ["add-seat", "refresh", "wake", "work-graph"],
+    "crew": ["comms", "wake", "work-graph"],
+    "standing": ["patrol", "wake", "work-graph"],
+    "workers": ["comms", "wake", "work-graph"]
+  }
+}
+```
+
+The `seat-skills-match-role` rule sensor fails when a seat's `pick` names a skill outside its list. When you
+seat a worker, pick only what its list names; to give a role a new skill, add it to the list in a reviewed change.
+
 **Name the session.** A seat's session is named `<wheelhouse>-<command>`, and the desk's is named
 just `<wheelhouse>` (`hq-okafor`, `hq-gore`, `hq`), so another session can find it by name. `scripts/session-name.sh --seat <command> [--vendor <vendor>] [--format value|flag]` (in
 this skill's folder) gives the name from the roster, and `--format flag` gives `--name=hq-okafor`
@@ -379,9 +399,11 @@ requests and issues):
 - Name a web resource (a pull request, issue, CI run, review, commit or page) by its short form,
   always as a link: `[<repository> #12](https://github.com/<owner>/<repository>/pull/12)`, never a
   bare `#12` or a bare URL.
-- Give a local path in full: `/Users/<you>/<checkout>/<wheelhouse>/AGENTS.md`, almost never a
-  relative one, which hides which checkout or worktree you mean. Code and config keep their
-  portable relative paths; this is about what you write for people.
+- Give a local path in full where it stays on the machine (chat, beads, notes, handoffs):
+  `/Users/<you>/<checkout>/<wheelhouse>/AGENTS.md`, almost never a relative one, which hides which
+  checkout or worktree you mean. On GitHub (pull requests, reviews, comments, issues, commit
+  messages) give only a repository-relative path, never a local one (no `/Users/...`, `~/...` or
+  `/tmp/...`). Code and config keep their portable relative paths.
 
 **Never change a shared checkout.** Never switch branches, check out, detach, commit, reset or
 stash in a repository checkout shared with the human and the other seats. Work in your own git
