@@ -85,7 +85,7 @@ jobs:
           version: v0.12.0
 
       - name: Changeset status (PRs only)
-        if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'changeset-release/')
+        if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'changeset-release/') && !(github.base_ref == 'develop' && startsWith(github.head_ref, 'chore/back-merge-'))
         run: pnpm exec changeset status --since=origin/${{ github.base_ref }}
 
   skillspector:

@@ -9,7 +9,7 @@ evals run a model, so they cost money and run only when you start them.
 | `pnpm lint` | code is formatted and linted (Biome), and skills and harnesses are well formed (`ynd lint`, `ynd validate`) | CI and locally |
 | `pnpm lint:spell` | no misspelling in any Markdown file | CI and locally |
 | `pnpm sync-manifests:check` | the four marketplace indexes agree with the plugin versions and each lists every package it should | CI and locally |
-| `changeset status` | a pull request that changes a package carries a changeset | CI |
+| `changeset status` | a pull request that changes a package carries a changeset (except a pull request into `develop` from a `chore/back-merge-` branch, and the Version Packages pull request) | CI |
 | actionlint | the workflow files are well formed | CI |
 | shellcheck, whole repository | every shell script passes shellcheck at warning level and up | CI |
 | Plugin scripts (wheelhouse) | every wheelhouse plugin script passes shellcheck at warning level and its tests (`node --test plugins/wheelhouse/evals/*.test.mjs`) pass, on Linux and macOS | CI |
