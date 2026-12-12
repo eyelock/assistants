@@ -61,7 +61,7 @@ echo "bd $*" >> "${log}"
 if [ "$BD_MODE" = slowsync ]; then case "$*" in *"dolt remote"*) sleep 2 ;; *) sleep 60 ;; esac; fi
 case "$*" in
   *"dolt remote"*) echo '${remote ? '[{"name":"origin"}]' : "[]"}' ;;
-  *"--status closed,in_progress"*) if [ "$BD_MODE" = retro ]; then echo '[{"id":"r1","title":"Tess retro","notes":"","status":"in_progress","labels":["retro","retro:tess"]}]'; else echo '[{"title":"Mine","notes":"","status":"in_progress"}]'; fi ;;
+  *"--status in_progress"*) if [ "$BD_MODE" = retro ]; then echo '[{"id":"r1","title":"Tess retro","notes":"","status":"in_progress","labels":["retro","retro:tess"]}]'; else echo '[{"title":"Mine","notes":"","status":"in_progress"}]'; fi ;;
   *"ready --limit 0"*) echo '[{"title":"Spare","priority":1,"issue_type":"task"}]' ;;
   *) echo '[]' ;;
 esac

@@ -48,7 +48,7 @@ case "$*" in
   *"dolt remote"*) echo '[{"name":"origin"}]' ;;
   *"session:"*) echo '[]' ;;
   *"ready --limit 0"*) echo '[{"title":"Spare","priority":1,"issue_type":"task"}]' ;;
-  *"--status closed,in_progress"*) echo '[{"title":"Mine","notes":"","status":"in_progress"}]' ;;
+  *"--status in_progress"*) echo '[{"title":"Mine","notes":"","status":"in_progress"}]' ;;
   *) echo '[]' ;;
 esac
 `,

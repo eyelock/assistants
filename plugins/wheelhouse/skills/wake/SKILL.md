@@ -42,7 +42,7 @@ in a live session.
 
 Memory is read and synced through `<skills>/work-graph/scripts/memory.sh` (the work-graph skill's), which
 follows `wheelhouse.json`'s `memory` key: ynm (the default) or Beads. It syncs first, so you wake
-to what other machines and seats wrote. With ynm that is memory (`ynm sync`) when the repository
+to what other machines and seats wrote (a worker's wake leaves the work graph's sync out: see below). With ynm that is memory (`ynm sync`) when the repository
 has a git remote, and the work graph (`bd sync`, which pulls and then pushes) when it has a Dolt
 remote. With Beads, memory and work are one database, so one `bd sync` (needing a Dolt remote)
 gives one result for both. On either backend the block shows the shared facts (never the events, which record bead outcomes)
@@ -53,9 +53,12 @@ or out of reach), or `bd sync` gave up at its limit, or `bd sync` exited with it
 sync yourself before relying on what the block shows. `--no-sync` skips both.
 A worker's wake (a seat in the `workers` group) leaves the work graph's sync out: the patrol's push and every
 session's end sync keep the remote current, and `bd sync` was the slowest wait under load (22.6 s measured, ynw-8p27d).
-Its memory still syncs. `--sync` (or `WAKE_WORKER_SYNC=1`) puts the work sync back; the desk and the crew always sync.
-The wake reads the work graph with two `bd` calls, not four: one list of the seat's closed and in-progress beads (the 50
-updated most recently), and one `bd ready` for everyone, split by assignee in the script.
+With ynm its memory still syncs; with Beads memory and work are one database and one `bd sync`, so a worker's wake
+skips both. `--sync` (or `WAKE_WORKER_SYNC=1`) puts the work sync back; the desk and the crew always sync.
+The wake reads the work graph with three `bd` calls, not four: the seat's closed beads (the 50 updated most recently, for
+its record), its in-progress beads in a call of their own with no limit (a claimed bead's update time does not move, so
+sharing a recent-first list would drop it once newer closings pushed it out), and one `bd ready` for everyone, split by
+assignee in the script.
 
 Every call the script makes is bounded, so a wake never hangs when other seats hold bd's lock. A
 call that hangs is killed (with anything it started) after its limit: the syncs and the Dolt-remote
@@ -76,17 +79,17 @@ named `wl-bd.g<number>.lock`, ignored by git). bd lets one process in at a time 
 together a read waited up to 42 seconds against the 20-second limit. The turn is awaited outside the limit, for at most
 `WL_QUEUE_SECS` (60) per call, then the call runs without it; `WL_QUEUE=0` turns the queue off, and the session-end
 sync turns it off for itself, because its budget is a hard deadline. The queue covers the Dolt-remote check, the start's
-`bd sync`, the two bd reads, the session bead's read and take, and each read of `ask.sh show`. A call that gave up at
+`bd sync`, the three bd reads, the session bead's read and take, and each read of `ask.sh show`. A call that gave up at
 its limit (exit 142) or a stale guard (exit 13) is never tried again.
 
 So a busy Wheelhouse costs a wait for each call, not one wait for the wake: a read that waits its turn in vain and then
 succeeds has not given up. All the turns of one wake share a budget, `WAKE_QUEUE_BUDGET_SECS` (45): once it is spent, a
 call goes without the queue (as one whose own `WL_QUEUE_SECS` wait ran out does), so the wake's queue waits add up to
 at most 45 seconds. The worst case is then the Dolt-remote check (45), `bd sync` (45), the session bead (up to 4 calls, `session.sh`'s
-take, each half of `WAKE_BD_SECS`, 4 x 10) and the two reads (2 x 20) after that budget: 170 seconds of bd, plus the
+take, each half of `WAKE_BD_SECS`, 4 x 10) and the three reads (3 x 20) after that budget: 190 seconds of bd, plus the
 recalls and ynm sync (65) and, for the desk, the inbox (30) and the asks (90, each run twice if the first fails):
-520 seconds of limits for the desk. A call that reaches its limit is given `WL_KILL_GRACE` (2) more before SIGKILL, and
-at most 12 can, 24 seconds, so 544 seconds for the desk with the grace counted, under the 600
+540 seconds of limits for the desk. A call that reaches its limit is given `WL_KILL_GRACE` (2) more before SIGKILL, and
+at most 12 can, 24 seconds, so 564 seconds for the desk with the grace counted, under the 600
 seconds Claude Code gives a session-start hook, past which the hook is killed and its whole block discarded. A raised
 `WAKE_QUEUE_BUDGET_SECS` or a raised limit moves that arithmetic; keep the sum under the hook's timeout. The usual wait
 is far below it: the lock is passed from one call to the next, so a call waits for the holders ahead of it, about a

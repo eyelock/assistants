@@ -364,9 +364,10 @@ config and no ynm push sync.
    With auto-push on, the graph pushes itself after each write. A scheduled push is an accepted
    alternative: keep `dolt.auto-push` off (`bd config set dolt.auto-push false`) and have a standing
    seat or a timer run `bd dolt push` on a schedule, at the cost that the remote lags the local graph
-   between pushes. The doctor accepts either. Every seat's wake runs `bd sync`
-   (and `ynm sync` with ynm memory), so it starts current, and its session-end hook pushes the
-   stores. With Beads memory that is one store, so the one `bd sync` and push carry both. The first push (`git push -u origin main`, then
+   between pushes. The doctor accepts either. The wake of a crew seat or the desk runs `bd sync`
+   (and `ynm sync` with ynm memory), so it starts current; a worker's wake leaves `bd sync` out (the
+   patrol's push keeps the remote current; `--sync` puts it back) and still runs `ynm sync`. Every
+   seat's session-end hook pushes the stores. With Beads memory that is one store, so the one `bd sync` and push carry both. The first push (`git push -u origin main`, then
    `bd dolt push`) publishes the Wheelhouse, so don't run it: offer to, in the report, and run it
    when the human says yes. If there is no remote yet, say in the report to do this once
    there is one.

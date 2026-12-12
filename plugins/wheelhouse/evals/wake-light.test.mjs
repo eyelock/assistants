@@ -1,4 +1,4 @@
-// A seat's start costs few bd calls (ynw-m28ww): two reads of the work graph, not four, and no bd sync
+// A seat's start costs few bd calls (ynw-m28ww): three reads of the work graph, not four, and no bd sync
 // or Dolt-remote check in a worker's wake (the patrol pushes, and the session end syncs). The crew
 // still syncs, --sync and WAKE_WORKER_SYNC=1 put it back, and a worker's memory (ynm) still syncs.
 import assert from "node:assert/strict";
@@ -34,7 +34,7 @@ const ready = [
   { id: "u-2", title: "Spare epic", priority: 0, issue_type: "epic" },
 ];
 
-function run(args, { group = "workers", env = {} } = {}) {
+function run(args, { group = "workers", env = {}, list: beads = list } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-wake-light-"));
   try {
     mkdirSync(join(dir, "scripts"));
@@ -58,7 +58,8 @@ echo "bd $*" >> "${log}"
 case "$*" in
   *"dolt remote"*) echo '[{"name":"origin"}]' ;;
   *"session:"*) echo '[]' ;;
-  *"list --status closed,in_progress"*) echo '${JSON.stringify(list)}' ;;
+  *"list --status closed"*) echo '${JSON.stringify(beads.filter((b) => b.status === "closed"))}' ;;
+  *"list --status in_progress"*) echo '${JSON.stringify(beads.filter((b) => b.status === "in_progress"))}' ;;
   *"ready --limit 0"*) echo '${JSON.stringify(ready)}' ;;
   *"sync"*) echo synced ;;
   *) echo '[]' ;;
@@ -96,12 +97,13 @@ esac
 
 const count = (calls, re) => (calls.match(re) ?? []).length;
 
-test("a worker's wake reads the work graph with two bd calls and never syncs it", () => {
+test("a worker's wake reads the work graph with three bd calls and never syncs it", () => {
   const { r, calls } = run(["tess"]);
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(count(calls, /^bd list --status closed,in_progress/gm), 1);
+  assert.equal(count(calls, /^bd list --status closed /gm), 1);
+  assert.equal(count(calls, /^bd list --status in_progress /gm), 1);
   assert.equal(count(calls, /^bd ready --limit 0/gm), 1);
-  assert.equal(count(calls, /^bd list --status (closed|in_progress) /gm), 0);
+  assert.equal(count(calls, /^bd list --status closed,/gm), 0);
   assert.equal(count(calls, /^bd ready --(assignee|unassigned)/gm), 0);
   assert.equal(count(calls, /^bd sync/gm), 0);
   assert.equal(count(calls, /dolt remote/g), 0);
@@ -110,12 +112,35 @@ test("a worker's wake reads the work graph with two bd calls and never syncs it"
   assert.equal(j.workRead, true);
 });
 
-test("the two reads are split by status and by assignee", () => {
+test("the three reads are split by status and by assignee", () => {
   const j = JSON.parse(run(["tess"]).r.stdout);
   assert.deepEqual(j.record, ["Done two", "Done one"]);
   assert.deepEqual(j.inProgress, ["Mine"]);
   assert.deepEqual(j.assigned, ["Assigned to tess"]);
   assert.deepEqual(j.unassignedReady, ["Spare"]);
+});
+
+test("every in-progress bead reaches the wake, however many closed beads are newer", () => {
+  // A claim does not move updated_at, so an old in-progress bead sits behind any number of newer
+  // closings. The closed read is cut at its limit, as bd cuts it; the in-progress read must not be.
+  const closed = Array.from({ length: 80 }, (_, i) => ({
+    id: `c-${i}`,
+    title: `Closed ${i}`,
+    status: "closed",
+    updated_at: `2026-12-${String(1 + (i % 28)).padStart(2, "0")}T00:00:00Z`,
+  }));
+  const wip = Array.from({ length: 11 }, (_, i) => ({
+    id: `w-${i}`,
+    title: `Held ${i}`,
+    status: "in_progress",
+    updated_at: "2026-11-28T00:00:00Z",
+  }));
+  const { r, calls } = run(["tess"], { list: [...closed, ...wip] });
+  assert.equal(r.status, 0, r.stderr);
+  const j = JSON.parse(r.stdout);
+  assert.deepEqual([...j.inProgress].sort(), wip.map((b) => b.title).sort());
+  const wipCall = calls.split("\n").find((l) => l.startsWith("bd list --status in_progress"));
+  assert.match(wipCall, /--limit 0/);
 });
 
 test("a worker's memory still syncs", () => {

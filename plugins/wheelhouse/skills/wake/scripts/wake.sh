@@ -28,7 +28,7 @@
 # call whose wait runs out goes without the queue. The bounds:
 #   - ynm sync: WAKE_SYNC_SECS (default 45); bd sync, and the Dolt-remote check that comes before
 #     it: WAKE_SYNC_SECS each, and each of those two first waits its turn (up to 60);
-#   - the two bd reads (the seat's closed and in-progress beads; what is ready, for the seat and for
+#   - the three bd reads (the seat's closed beads, its in-progress beads; what is ready, for the seat and for
 #     everyone, split in the script): WAKE_BD_SECS
 #     (default 20) each after its turn (up to 60), and the first one that gives up at its limit
 #     ends the rest (a busy bd costs that one limit, not two), and none at all when the remote
@@ -46,11 +46,11 @@
 #     a reason other than the bound (ask.sh bounds its own bd calls too).
 # The worst case, with every turn waited out: the queue waits of the whole wake add up to at most
 # WAKE_QUEUE_BUDGET_SECS (default 45, WL_QUEUE_UNTIL for the calls), and each call's own limit comes on
-# top: the remote check (45), bd sync (45), the session bead (4 x 10) and the two reads (2 x 20), 170
+# top: the remote check (45), bd sync (45), the session bead (4 x 10) and the three reads (3 x 20), 190
 # seconds of bd, plus the recalls (20) and the ynm sync (45), and for the desk the inbox (30, or 60)
-# and the asks (90, or 180): 520 seconds of limits for the desk. A call that reaches its limit is given
+# and the asks (90, or 180): 540 seconds of limits for the desk. A call that reaches its limit is given
 # WL_KILL_GRACE (2) more before SIGKILL; at most 12 can (the remote check, bd sync, the session bead's 4,
-# the first read to give up, the 2 recalls, the ynm sync, the inbox and the asks), 24 seconds: 544
+# the first read to give up, the 2 recalls, the ynm sync, the inbox and the asks), 24 seconds: 564
 # seconds for the desk with the grace counted, under the 600 the session-start hook is given
 # (Claude Code's default; a hook killed at its timeout has its output discarded, so the block would
 # vanish). A call that finds the budget spent goes without the queue, as one whose own wait ran out does.
@@ -92,7 +92,7 @@
 # Exit codes: 0 printed, 1 bad args or no seat named, 2 not a Wheelhouse,
 # 3 a tool it needs (jq, ynm, bd) is missing, 4 another session of the seat is live (the block
 # says whose, and nothing else is read or written; --force takes the hold over).
-# shellcheck disable=SC2154  # fetch() assigns seatbeads and allready by name (printf -v)
+# shellcheck disable=SC2154  # fetch() assigns closedbeads, wipbeads and allready by name (printf -v)
 set -uo pipefail
 
 usage() {
@@ -100,7 +100,7 @@ usage() {
 Usage: wake.sh [--seat <name>] [--dir <wheelhouse repo>] [--format json|text]
                [--no-sync] [--sync] [--force]
        wake.sh <name> [--dir <wheelhouse repo>] [--format json|text]
-               [--no-sync] [--force]
+               [--no-sync] [--sync] [--force]
        wake.sh --end [--seat <name> | <name>] [--dir <wheelhouse repo>]
                [--no-sync]
 
@@ -300,16 +300,18 @@ fetch() {
     workfail=1; printf -v "$name" '[]'
   fi
 }
-# Two bd reads, not four: one list for the seat's closed and in-progress beads (the 50 updated most
-# recently, so a bead in progress is in them), and one ready list for everyone, split here by assignee.
-fetch seatbeads list --status closed,in_progress --assignee "$seat" --sort updated --limit 50
-closedbeads=$(jq -c 'map(select(.status == "closed"))' <<<"$seatbeads" 2>/dev/null || echo '[]')
+# Three bd reads, not four: the seat's closed beads (the 50 updated most recently, for its record), its
+# in-progress beads in a call of their own, and one ready list for everyone, split here by assignee.
+# The in-progress read is never shared with the closed one and has no limit: a claimed bead's updated_at
+# does not move while it is held, so in a list sorted by update and cut at 50 it drops out once newer
+# closings push it past the cut (ynw-nlmo5).
+fetch closedbeads list --status closed --assignee "$seat" --sort updated --limit 50
+fetch wipbeads list --status in_progress --assignee "$seat" --limit 0
 record=$(jq -c 'sort_by(.updated_at) | reverse | .[:5] | map(.title)' <<<"$closedbeads" 2>/dev/null || echo '[]')
 # A bead whose notes carry "PR: <url>" (open-pr.sh writes it) and whose pull request is open is
 # waiting on a review or a merge, not work to carry on with: its title is marked "(waiting on PR
 # <url>)". If gh cannot say, the mark says the state is unknown rather than guessing.
 inprogress='[]'
-wipbeads=$(jq -c 'map(select(.status == "in_progress"))' <<<"$seatbeads" 2>/dev/null || echo '[]')
 while IFS=$'\t' read -r title prurl; do
   [ -n "$title" ] || continue
   if [ -n "$prurl" ]; then
