@@ -270,7 +270,7 @@ if [ -f "$roster" ]; then
     add "workspace folders" true info "every folder a seat asks for exists; granting them is the human's (ynh trust accept, or workspace_roots)"
   fi
   # Every seat starts on a model: its own tier, or its group's default, that maps to a model
-  # (the same resolution as the add-seat skill's model.sh, for the claude vendor).
+  # (the same resolution the add-seat skill gives a seat's model, for the claude vendor).
   nomodel=$(jq -r "$WL_JQ_MODELS"'[wl_model("claude") | select(.model == null) | .seat] | join(" ")' "$roster" 2>/dev/null)
   if [ -n "$nomodel" ]; then
     add "seat models" false warn "seats with no model, so they start on whatever the launcher defaults to: $nomodel" \
