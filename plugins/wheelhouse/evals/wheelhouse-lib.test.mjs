@@ -644,6 +644,64 @@ test("wl_retry: a lock held past WL_QUEUE_SECS is gone around, and left alone", 
   }
 });
 
+test("wl_queue_enter: a take removes temp files a killed caller left over two minutes ago, and keeps a fresh one", () => {
+  const s = scratch();
+  try {
+    mkdirSync(join(s.dir, ".beads"));
+    const old = join(s.dir, ".beads", "wl-bd.t111.1.lock");
+    const fresh = join(s.dir, ".beads", "wl-bd.t222.2.lock");
+    writeFileSync(old, "held 111\n");
+    writeFileSync(fresh, "held 222\n");
+    const past = new Date(Date.now() - 5 * 60 * 1000);
+    utimesSync(old, past, past);
+    stub(s.dir, "bd", "echo ok");
+    const r = run(s.dir, "wl_retry 5 bd read", { env: { WL_QUEUE_SECS: "30" } });
+    assert.equal(r.stdout.trim(), "ok", r.stderr);
+    assert.deepEqual(
+      readdirSync(join(s.dir, ".beads")).filter((f) => f.startsWith("wl-bd.t")),
+      ["wl-bd.t222.2.lock"],
+    );
+  } finally {
+    s.done();
+  }
+});
+
+test("wl_retry: the queue's wait ends at WL_QUEUE_UNTIL, and a spent budget goes without the queue at once", () => {
+  const s = scratch();
+  try {
+    mkdirSync(join(s.dir, ".beads"));
+    gen(s.dir, 1, `held ${process.pid}\n`);
+    stub(s.dir, "bd", "echo ok");
+    const until = (secs) => `export WL_QUEUE_UNTIL=$(( $(date +%s) + ${secs} )); `;
+    const t0 = Date.now();
+    const spent = run(s.dir, `${until(-5)}wl_retry 5 bd read`, { env: { WL_QUEUE_SECS: "30" } });
+    assert.equal(spent.stdout.trim(), "ok");
+    assert.ok(Date.now() - t0 < 1500, "a spent budget did not wait");
+    const t1 = Date.now();
+    const short = run(s.dir, `${until(2)}wl_retry 5 bd read`, { env: { WL_QUEUE_SECS: "30" } });
+    assert.equal(short.stdout.trim(), "ok");
+    assert.ok(Date.now() - t1 < 6000, "waited past the budget");
+    assert.equal(headText(s.dir), `held ${process.pid}`, "the holder's lock stays");
+  } finally {
+    s.done();
+  }
+});
+
+test("wl_retry: a call holding the queue is held to WL_QUEUE_HOLD_MAX (100s), so a raised limit cannot outlast the stale age", () => {
+  const s = scratch();
+  try {
+    mkdirSync(join(s.dir, ".beads"));
+    // limited is replaced to report the limit it is given.
+    const snippet = (n) => `limited() { echo "limit=$1"; }; wl_retry ${n} bd read`;
+    assert.equal(run(s.dir, snippet(500)).stdout.trim(), "limit=100");
+    assert.equal(run(s.dir, snippet(45)).stdout.trim(), "limit=45");
+    // Without the queue (WL_QUEUE=0) there is no lock to outlast, so the limit stands.
+    assert.equal(run(s.dir, snippet(500), { env: { WL_QUEUE: "0" } }).stdout.trim(), "limit=500");
+  } finally {
+    s.done();
+  }
+});
+
 // The lock must not hang on a seat's tools: a PATH with only what a call itself needs.
 const narrowBin = (dir, tools) => {
   const bin = join(dir, "narrow");

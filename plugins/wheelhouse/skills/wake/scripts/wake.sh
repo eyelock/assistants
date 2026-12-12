@@ -41,11 +41,15 @@
 #   - the desk's ask.sh show --all: WAKE_ASK_SECS (default WL_ASK_SECS, 90, enough for the turns
 #     of its reads: one for the list and one for each ask), twice when the first run fails for
 #     a reason other than the bound (ask.sh bounds its own bd calls too).
-# The worst case, with every turn waited out in full, is the remote check (60 + 45), bd sync
-# (60 + 45), the session bead (2 x (60 + 20)) and the four reads (4 x (60 + 20)): 690 seconds
-# of bd, plus the recalls, and for the desk the inbox (30, or 60) and the asks (90, or 180). That is
-# the ceiling, not the usual wait: the lock is passed on from one call to the next, so a call waits
-# for the holders ahead of it, about a second each (measured at 14 seats started together: the
+# The worst case, with every turn waited out: the queue waits of the whole wake add up to at most
+# WAKE_QUEUE_BUDGET_SECS (default 60, WL_QUEUE_UNTIL for the calls), and each call's own limit comes on
+# top: the remote check (45), bd sync (45), the session bead (2 x 20) and the four reads (4 x 20), 230
+# seconds of bd, plus the recalls (20) and the ynm sync (45), and for the desk the inbox (30, or 60)
+# and the asks (90, or 180): 575 seconds for the desk, under the 600 the session-start hook is given
+# (Claude Code's default; a hook killed at its timeout has its output discarded, so the block would
+# vanish). A call that finds the budget spent goes without the queue, as one whose own wait ran out does.
+# That is the ceiling, not the usual wait: the lock is passed on from one call to the next, so a call
+# waits for the holders ahead of it, about a second each (measured at 14 seats started together: the
 # longest turn was 25 seconds), and a wake with no other seat starting costs no turn at all. The
 # session-end sync (sync.sh --end) does not queue: its budget is a hard deadline.
 # When bd is busy the block says plainly that the work graph couldn't be read (bd busy), and what
@@ -116,6 +120,12 @@ for lib in "$here/wheelhouse-lib.sh" "$here/../../work-graph/scripts/wheelhouse-
   [ -f "$lib" ] && { . "$lib"; break; }
 done
 type wl_loaded >/dev/null 2>&1 || { echo "wheelhouse-lib.sh not found beside $0 or in the work-graph skill's scripts folder" >&2; exit 3; }
+# One budget for every turn this wake waits in the bd queue (see the worst case above); each call's own
+# WL_QUEUE_SECS still applies. The calls run in subshells, so the end is a clock time, not a counter.
+case "${WAKE_QUEUE_BUDGET_SECS:-60}" in
+  '' | *[!0-9]*) ;;
+  *) [ -n "${WL_QUEUE_UNTIL:-}" ] || export WL_QUEUE_UNTIL=$(( $(date +%s) + ${WAKE_QUEUE_BUDGET_SECS:-60} )) ;;
+esac
 seat="${BEADS_ACTOR:-}"
 positional=""
 seat_flag=0

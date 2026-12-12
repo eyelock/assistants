@@ -152,7 +152,15 @@ wl_sleep_jitter() { sleep "$(printf '%d.%03d' "$1" $(( RANDOM % 1000 )))"; }
 # A caller that linked a generation below the head (it was slow, and the lower ones had gone)
 # sees that and does not hold. Needs ln and rm; liveness is the shell's kill -0 and the 2-minute
 # age is checked with find where there is one (a stale holder is mostly caught by kill -0 alone).
+# The 2-minute age is what keeps a live holder from being outvoted, so a holder must finish inside it:
+# wl_retry holds the lock for at most WL_QUEUE_HOLD_MAX (100) seconds however large its limit, and
+# limited's kill grace comes on top, so a raised WL_SYNC_SECS or WAKE_SYNC_SECS cannot make two live
+# holders. A caller killed between writing its private file (wl-bd.t<pid>.<n>.lock) and removing it
+# leaves that file behind: a take removes those older than 2 minutes (a live one lasts milliseconds).
+# WL_QUEUE_UNTIL, when set (seconds since the epoch, from date +%s), is the end of a wake-wide queue
+# budget: no call waits for its turn past it, and a call that finds it spent goes without the queue.
 WL_QUEUE_PREFIX=wl-bd.g
+WL_QUEUE_HOLD_MAX="${WL_QUEUE_HOLD_MAX:-100}"
 
 # wl_queue_top DIR: sets WL_QUEUE_TOP to the highest generation (0 when there is none) and
 # WL_QUEUE_HEAD to its file.
@@ -185,8 +193,14 @@ wl_queue_link() {
 # its generation), 1 when it does not (no queue, or its wait ran out).
 wl_queue_enter() {
   [ "${WL_QUEUE:-1}" != 0 ] && [ -d "${WL_QUEUE_DIR:-.}/.beads" ] || return 1
-  local dir="${WL_QUEUE_DIR:-.}/.beads" wait="${WL_QUEUE_SECS:-60}" end state pid me="${BASHPID:-$$}" g f rc
+  local dir="${WL_QUEUE_DIR:-.}/.beads" wait="${WL_QUEUE_SECS:-60}" end state pid me="${BASHPID:-$$}" g f rc left
   case "$wait" in '' | *[!0-9]*) wait=60 ;; esac
+  case "${WL_QUEUE_UNTIL:-}" in
+    '' | *[!0-9]*) ;;
+    *) left=$(( WL_QUEUE_UNTIL - $(date +%s) ))
+       [ "$left" -gt 0 ] || return 1
+       [ "$left" -ge "$wait" ] || wait=$left ;;
+  esac
   end=$(( SECONDS + wait ))
   while :; do
     wl_queue_top "$dir"
@@ -206,6 +220,7 @@ wl_queue_enter() {
         if [ "$WL_QUEUE_TOP" -eq "$g" ]; then
           WL_QUEUE_GEN=$g
           for f in "$dir/$WL_QUEUE_PREFIX"*.lock; do [ "$f" = "$WL_QUEUE_HEAD" ] || rm "$f" 2>/dev/null; done
+          find "$dir" -maxdepth 1 -name 'wl-bd.t*.lock' -mmin +2 -exec rm {} + 2>/dev/null
           return 0
         fi
       fi
@@ -231,7 +246,10 @@ wl_retry() {
   case "$tries" in '' | *[!0-9]*) tries=3 ;; esac
   case "$pause" in '' | *[!0-9]*) pause=1 ;; esac
   # The limit starts when the call has its turn, not while it queues.
-  if wl_queue_enter; then held=1; fi
+  if wl_queue_enter; then
+    held=1
+    case "$WL_QUEUE_HOLD_MAX" in '' | *[!0-9]*) ;; *) [ "$secs" -le "$WL_QUEUE_HOLD_MAX" ] || secs=$WL_QUEUE_HOLD_MAX ;; esac
+  fi
   deadline=$(( SECONDS + secs ))
   while :; do
     left=$(( deadline - SECONDS )); [ "$left" -ge 1 ] || left=1

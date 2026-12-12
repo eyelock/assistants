@@ -75,12 +75,21 @@ sync turns it off for itself, because its budget is a hard deadline. The queue c
 its limit (exit 142) or a stale guard (exit 13) is never tried again.
 
 So a busy Wheelhouse costs a wait for each call, not one wait for the wake: a read that waits its turn in vain and then
-succeeds has not given up. The worst case, with every call waiting out its whole turn, is the Dolt-remote check (60 + 45
-seconds), `bd sync` (60 + 45), the session bead's read and take (2 x (60 + 20)) and the four reads (4 x (60 + 20)):
-690 seconds of bd, plus the recalls and, for the desk, the inbox (30) and the asks (90). That is the ceiling, not the
-usual wait. The lock is passed from one call to the next, so a call waits for the holders ahead of it, about a second
-each (measured at 14 seats started together, the longest turn was 25 seconds), and a wake with no other seat starting
-waits for no turn at all.
+succeeds has not given up. All the turns of one wake share a budget, `WAKE_QUEUE_BUDGET_SECS` (60): once it is spent, a
+call goes without the queue (as one whose own `WL_QUEUE_SECS` wait ran out does), so the wake's queue waits add up to
+at most 60 seconds. The worst case is then the Dolt-remote check (45), `bd sync` (45), the session bead's read and take
+(2 x 20) and the four reads (4 x 20) after that budget: 230 seconds of bd, plus the recalls and ynm sync (65) and, for
+the desk, the inbox (30) and the asks (90, each run twice if the first fails): 575 seconds for the desk, under the 600
+seconds Claude Code gives a session-start hook, past which the hook is killed and its whole block discarded. A raised
+`WAKE_QUEUE_BUDGET_SECS` or a raised limit moves that arithmetic; keep the sum under the hook's timeout. The usual wait
+is far below it: the lock is passed from one call to the next, so a call waits for the holders ahead of it, about a
+second each (measured at 14 seats started together, the longest turn was 25 seconds), and a wake with no other seat
+starting waits for no turn at all.
+
+A call holds the lock for at most 100 seconds (`WL_QUEUE_HOLD_MAX`), whatever limit it was given, because a lock held
+past 2 minutes is judged stale and outvoted: a raised `WAKE_SYNC_SECS` or `WL_SYNC_SECS` above 100 is cut to 100 while
+the call holds the queue, so two live holders never overlap. Files `wl-bd.t*.lock` left by a call killed mid-take are
+removed by the next take once they are over 2 minutes old.
 
 When the session ends, the seat's session-end hook runs the script again with `--end`. It only
 syncs what the session wrote: memory (`ynm sync`) and the work graph (`bd sync`), each skipped
