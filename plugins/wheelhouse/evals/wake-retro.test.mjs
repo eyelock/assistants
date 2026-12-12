@@ -140,3 +140,17 @@ test("the text block shows Your retro after Waiting for you, with the rule", () 
     "own retro leaked into Waiting for you",
   );
 });
+
+test("the work-graph skill's What's next states the retro-bead rule", () => {
+  const skill = readFileSync(join(dirname(wakeSrc), "..", "..", "work-graph", "SKILL.md"), "utf8");
+  const next = skill
+    .slice(skill.indexOf("## What's next"), skill.indexOf("## Keeping your claim"))
+    .replace(/\s+/g, " ");
+  assert.match(next, /Your own retro bead is never next work/);
+  assert.match(next, /labelled `retro:<your command>`/);
+  assert.match(next, /unassigned bead labelled `retro`/);
+  assert.match(next, /Your retro/);
+  assert.match(next, /assigned to you but is not your own retro/);
+  assert.match(next, /is ordinary work/);
+  assert.match(next, /never comes before the bead you were woken or asked for/);
+});
