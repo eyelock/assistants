@@ -36,6 +36,7 @@ from parts that work on any vendor:
 | `vet-skill` | vet and pin a skill someone else wrote before a seat includes it: publisher and license, every file read, a SkillSpector scan of the folder as included, a full commit SHA, a `pinned-skills.md` record; and the one-finding exception rule, accepted only by a human in their own message and never granted by a worker |
 | `wheelhouse-scripts` | the Wheelhouse's own rules for the plugin's shell scripts: one job per script, a size SkillSpector parses whole, source `wheelhouse-lib.sh`, a time limit (`limited`) on every outside call, and no temp files outside the repository; for general bash it points to the vetted `shellcheck-configuration` skill |
 | `diataxis` | write, restructure and review documentation with the Diataxis framework: tutorials, how-to guides, reference and explanation, each page exactly one kind; the framework text (Daniele Procida, CC-BY-SA 4.0) is pinned in the skill's `references/` |
+| `docs-conventions` | the house rules for documentation beside Diataxis: the main text is the working path, everything off it is a labelled panel (Note, Tip, Watch out, Danger, Known issue, Early access, Differs by version or vendor) sorted by the reader's question, terms said in words and linked on first use, reference pages facts only, no invented reasons; Early access is decided only by the roadmap's owner |
 
 ## Record sensors
 
