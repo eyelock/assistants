@@ -72,7 +72,10 @@ close     (alias: done) Closes a human's bead (<bead>, or --id) with a reason
 show      Prints {you, humans: [{name, command,
           role: you|anyone, beads: [{id, title, kind, askedBy, priority,
           ref: {short, url}, unblocks}] (reports last, then by priority), notes: [{memoryId, content}]}],
-          errors, empty, relay (what to do with it)}. --name is the human at
+          errors, empty, relay (what to do with it)}. A merge item whose pull request
+          is back in draft, closed, merged or conflicting (asked of gh) is not in beads: it
+          is in held, with why, and returns by itself when the pull request is ready.
+          Each human's entry has beads and held: [{id, title, why, ref, ...}]. --name is the human at
           the desk for this session ("it's me, <name>"): their inbox is the
           beads assigned to their command (the name in lowercase ASCII, [a-z0-9][a-z0-9-]*)
           and the notes memory.sh recalls for human <command>, with no roster entry. you is
@@ -202,6 +205,12 @@ case "$cmd" in
         echo "warning: couldn't ask gh whether $url is open and out of draft; carrying on" >&2
       fi
     fi
+    # A merge item says what happens if its pull request goes back to draft.
+    if [ "$kind" = merge ]; then
+      description="${description:+$description
+
+}If this pull request goes back to draft, closes or conflicts, inbox.sh show holds this item back from the human's queue (and lists it as held) until the pull request is ready again; the work bead stays blocked on it. Do not ask for the merge again."
+    fi
     # The repository: --repo (with or without its repo: prefix), else the
     # repo: label of the bead this one blocks. One name, never a list: bd
     # reads commas in --labels as more labels.
@@ -281,6 +290,21 @@ case "$cmd" in
       [ "$you" != "$dflt" ] || { you=""; name=""; }
     fi
 
+    # Why a merge item is not the human's to do now: its pull request went back to draft, was
+    # closed or merged, or conflicts with its base. Prints the reason, or nothing when the pull
+    # request is ready or gh can't tell (an unreadable state never hides an item).
+    hold_reason() {
+      command -v gh >/dev/null 2>&1 || return 0
+      local st
+      st=$(limited "$WL_GH_SECS" gh pr view "$1" --json state,isDraft,mergeable --jq '"\(.state) \(.isDraft) \(.mergeable)"' 2>/dev/null) || return 0
+      case "$st" in
+        MERGED* ) echo "its pull request has merged" ;;
+        CLOSED* ) echo "its pull request is closed" ;;
+        "OPEN true"*) echo "its pull request is back in draft" ;;
+        "OPEN false CONFLICTING") echo "its pull request conflicts with its base" ;;
+      esac
+    }
+
     # A web URL's short form, for a Markdown link: <repo> #<n> for a GitHub pull
     # request or issue, <repo> run <id> for a CI run, <repo> <sha> for a commit.
     short='def short: if . == null or . == "" then null
@@ -309,6 +333,20 @@ case "$cmd" in
         failed "bd ready failed: ${msg:-no readable output}"
         beads=null
       fi
+      # A merge item is the human's only while its pull request is open, out of draft and free of
+      # conflicts. Otherwise it is held back (listed in held, with why, never in beads) and comes
+      # back by itself once the pull request is ready again; nothing is written to the graph.
+      held='[]'
+      if [ "$beads" != null ]; then
+        local reasons='{}' u why
+        while IFS= read -r u; do
+          [ -n "$u" ] || continue
+          why=$(hold_reason "$u")
+          [ -z "$why" ] || reasons=$(jq -c --arg u "$u" --arg w "$why" '. + {($u): $w}' <<<"$reasons")
+        done < <(jq -r '.[] | select(.kind == "merge" and .ref != null) | .ref.url' <<<"$beads" | sort -u)
+        held=$(jq -c --argjson r "$reasons" '[.[] | select(.kind == "merge" and .ref != null and ($r[.ref.url] // null) != null) | . + {why: $r[.ref.url]}]' <<<"$beads")
+        beads=$(jq -c --argjson r "$reasons" 'map(select((.kind == "merge" and .ref != null and ($r[.ref.url] // null) != null) | not))' <<<"$beads")
+      fi
       if out=$(bash "$memory" recall --dir "$wroot" --human "$c" --kind note --limit 20 2>/dev/null) &&
         notes=$(jq -c 'map({memoryId: .id, content: (if .by then "From \(.by): \(.text)" else .text end), by, at})' <<<"$out" 2>/dev/null) &&
         [ -n "$notes" ]; then :; else
@@ -317,8 +355,8 @@ case "$cmd" in
         failed "${msg:-memory recall failed: no readable output}"
         notes=null
       fi
-      humans=$(jq -nc --arg n "$n" --arg c "$c" --arg role "$role" --argjson beads "$beads" --argjson notes "$notes" --argjson hs "$humans" \
-        '$hs + [{name: $n, command: $c, role: $role, beads: $beads, notes: $notes}]')
+      humans=$(jq -nc --arg n "$n" --arg c "$c" --arg role "$role" --argjson beads "$beads" --argjson held "$held" --argjson notes "$notes" --argjson hs "$humans" \
+        '$hs + [{name: $n, command: $c, role: $role, beads: $beads, held: $held, notes: $notes}]')
     }
     # One retire command for both backends: memory.sh knows which one holds the note.
     retire="bash $memory forget --id <its memoryId> --reason relayed"
@@ -336,6 +374,7 @@ case "$cmd" in
         empty: (if ($errors | length) > 0 then null
                 else ($humans | all((.beads | length) == 0 and (.notes | length) == 0)) end),
         relay: ("Relay this to the human first. Retire each note you relay, in the same turn: \($retire). Leave the beads to the human."
+                + (if ($humans | any((.held | length) > 0)) then " Items in held are merges whose pull request is not ready (draft, closed, merged or conflicting): do not ask the human for them; say they are held, and why, and leave them." else "" end)
                 + (if $you == null then " With no name given, this is the default human\u0027s inbox: always end by telling the human they can name themselves for this session (\"it\u0027s me, <name>\") to see their own; nothing is saved." else "" end))}'
     if [ "$errors" != '[]' ]; then
       jq -r '.[]' <<<"$errors" >&2
