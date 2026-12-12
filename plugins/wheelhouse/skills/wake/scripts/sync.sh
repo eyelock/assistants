@@ -26,12 +26,18 @@
 # pushed|skipped|failed|timeout}} and, when a sync did not push, errors {memory, work}: its exit
 # code and the first line it printed. With --no-sync it syncs neither and reports both as skipped.
 #
-# Usage: sync.sh [--end] [--no-sync] [--seat <name>] [--dir <wheelhouse repo>]
+# --no-work-sync, at a start, skips the work graph's part alone: no Dolt-remote check and no bd sync
+# (work: skipped, remote: no), and memory (ynm sync) still runs. wake.sh passes it for a worker's
+# wake, because the patrol's push and the session-end sync already keep the work graph's remote
+# current and bd's queue is the wake's slowest wait (ynw-8p27d: bd sync 22.6 s under load). With the
+# Beads backend memory and work are one database, so it skips that one sync for both. --end ignores it.
+#
+# Usage: sync.sh [--end] [--no-sync] [--no-work-sync] [--seat <name>] [--dir <wheelhouse repo>]
 # Exit codes: 0 printed, 1 bad args, 2 not a Wheelhouse, 3 a tool it needs (jq, bd, ynm) is missing.
 set -uo pipefail
 
 usage() {
-  echo "Usage: sync.sh [--end] [--no-sync] [--seat <name>] [--dir <wheelhouse repo>]"
+  echo "Usage: sync.sh [--end] [--no-sync] [--no-work-sync] [--seat <name>] [--dir <wheelhouse repo>]"
 }
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -43,12 +49,14 @@ type wl_loaded >/dev/null 2>&1 || { echo "wheelhouse-lib.sh not found beside $0 
 seat="${BEADS_ACTOR:-}"
 dir="."
 sync=1
+worksync_off=0
 end=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --seat) [ $# -ge 2 ] || { usage >&2; exit 1; }; seat="$2"; shift 2 ;;
     --dir) [ $# -ge 2 ] || { usage >&2; exit 1; }; dir="$2"; shift 2 ;;
     --no-sync) sync=0; shift ;;
+    --no-work-sync) worksync_off=1; shift ;;
     --end) end=1; shift ;;
     --help | -h) usage; exit 0 ;;
     *) echo "unknown argument: $1" >&2; usage >&2; exit 1 ;;
@@ -172,15 +180,19 @@ if [ "$sync" = 1 ]; then
     if wl_has_git_remote; then
       if limited "$sync_secs" ynm sync --quiet >/dev/null 2>&1; then memsync=synced; else memsync=failed; fi
     fi
-    remote=$(wl_dolt_remote "$sync_secs")
-    if [ "$remote" = busy ]; then worksync=failed; why="$busywhy"
+    remote=no
+    [ "$worksync_off" = 1 ] || remote=$(wl_dolt_remote "$sync_secs")
+    if [ "$worksync_off" = 1 ]; then :
+    elif [ "$remote" = busy ]; then worksync=failed; why="$busywhy"
     elif [ "$remote" = yes ]; then
       if startbdsync; then worksync=synced; else worksync=failed; fi
     fi
   else
     # Memory and work are one database: one sync, one result for both.
-    remote=$(wl_dolt_remote "$sync_secs")
-    if [ "$remote" = busy ]; then memsync=failed; why="$busywhy"
+    remote=no
+    [ "$worksync_off" = 1 ] || remote=$(wl_dolt_remote "$sync_secs")
+    if [ "$worksync_off" = 1 ]; then :
+    elif [ "$remote" = busy ]; then memsync=failed; why="$busywhy"
     elif [ "$remote" = yes ]; then
       if startbdsync; then memsync=synced; else memsync=failed; fi
     fi

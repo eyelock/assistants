@@ -46,13 +46,13 @@ const roster = {
   humans: [{ name: "Rook", command: "rook", pronouns: "they/them", default: true }],
 };
 const inProgress = [
-  { id: "w-1", title: "Real work", labels: [] },
-  { id: "r-1", title: "Hynde retro", labels: ["retro", "retro:hynde"] },
+  { id: "w-1", status: "in_progress", title: "Real work", labels: [] },
+  { id: "r-1", status: "in_progress", title: "Hynde retro", labels: ["retro", "retro:hynde"] },
 ];
 const assigned = [
-  { id: "w-2", title: "Assigned work", labels: [], issue_type: "task" },
-  { id: "r-2", title: "Hynde retro round 2", labels: ["retro", "retro:hynde"], issue_type: "task" },
-  { id: "r-3", title: "Review Hynde's retro", labels: ["retro"], issue_type: "task" },
+  { id: "w-2", assignee: "hynde", title: "Assigned work", labels: [], issue_type: "task" },
+  { id: "r-2", assignee: "hynde", title: "Hynde retro round 2", labels: ["retro", "retro:hynde"], issue_type: "task" },
+  { id: "r-3", assignee: "hynde", title: "Review Hynde's retro", labels: ["retro"], issue_type: "task" },
 ];
 const unassigned = [
   { id: "u-1", title: "Free work", labels: [], priority: 2, issue_type: "task" },
@@ -81,16 +81,12 @@ function wake(format) {
     mkdirSync(join(dir, "bin"));
     const bd = `#!/bin/sh
 case " $* " in
-  *" in_progress "*) cat <<'JSON'
+  *"in_progress"*) cat <<'JSON'
 ${JSON.stringify(inProgress)}
 JSON
 ;;
-  *" --unassigned "*) cat <<'JSON'
-${JSON.stringify(unassigned)}
-JSON
-;;
   *" ready "*) cat <<'JSON'
-${JSON.stringify(assigned)}
+${JSON.stringify([...assigned, ...unassigned])}
 JSON
 ;;
   *) echo '[]' ;;

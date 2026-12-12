@@ -46,10 +46,10 @@ const roster = {
   humans: [{ name: "Rook", command: "rook", pronouns: "they/them", default: true }],
 };
 const inProgress = [
-  { id: "b-1", title: "Waiting one", notes: "started\nPR: https://github.com/example/w/pull/1" },
-  { id: "b-2", title: "Merged one", notes: "PR: https://github.com/example/w/pull/2" },
-  { id: "b-3", title: "Unknown one", notes: "PR: https://github.com/example/w/pull/3" },
-  { id: "b-4", title: "Plain one", notes: null },
+  { id: "b-1", status: "in_progress", title: "Waiting one", notes: "started\nPR: https://github.com/example/w/pull/1" },
+  { id: "b-2", status: "in_progress", title: "Merged one", notes: "PR: https://github.com/example/w/pull/2" },
+  { id: "b-3", status: "in_progress", title: "Unknown one", notes: "PR: https://github.com/example/w/pull/3" },
+  { id: "b-4", status: "in_progress", title: "Plain one", notes: null },
 ];
 
 function wake(ghBody) {
@@ -66,7 +66,7 @@ function wake(ghBody) {
     writeFileSync(join(dir, "scripts", "memory.sh"), readFileSync(memorySrc));
     writeFileSync(join(dir, "scripts", "wheelhouse-lib.sh"), readFileSync(libSrc));
     mkdirSync(join(dir, "bin"));
-    const bd = `#!/bin/sh\ncase " $* " in *" in_progress "*) cat <<'JSON'\n${JSON.stringify(inProgress)}\nJSON\n;; *) echo '[]' ;; esac\n`;
+    const bd = `#!/bin/sh\ncase " $* " in *"in_progress"*) cat <<'JSON'\n${JSON.stringify(inProgress)}\nJSON\n;; *) echo '[]' ;; esac\n`;
     for (const [name, body] of [
       ["bd", bd],
       ["ynm", "#!/bin/sh\necho '[]'\n"],
