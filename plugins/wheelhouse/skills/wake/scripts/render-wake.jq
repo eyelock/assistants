@@ -19,6 +19,9 @@
        + (if .ref then ": [\(.ref.short // .ref.url)](\(.ref.url))" else "" end)
        + " (\(.id), asked by \(.askedBy // "unknown"), unblocks \(.unblocks))";
      def note: "- \(.content) (note \(.memoryId))";
+     def item(why): "- \(.title)"
+       + (if .ref then ": [\(.ref.short // .ref.url)](\(.ref.url))" else "" end)
+       + " (\(.id), asked by \(.askedBy // "unknown"), unblocks \(.unblocks)): \(why)";
      "## For the humans\n",
      (if ((.inbox.errors // []) | length) > 0
       then "**The inbox could not be read in full:** \(.inbox.errors | join("; ")). Don't say nothing is waiting: say what couldn't be read when you reply, and what could; the doctor skill can help.\n"
@@ -29,12 +32,15 @@
           "### \(.name) (\(.role))\n",
           (if .beads == null then "Their beads couldn't be read.\n" else empty end),
           (if .notes == null then "Their notes couldn't be read.\n" else empty end),
-          (if .beads != null and .notes != null and (.beads | length) == 0 and (.notes | length) == 0 then "Nothing waiting.\n"
+          (if .beads != null and .notes != null and (.beads | length) == 0 and (.notes | length) == 0 and ((.held // []) | length) == 0 and ((.merged // []) | length) == 0 and ((.closed // []) | length) == 0 then "Nothing waiting.\n"
            else
              ((.beads // []) | map(select(.kind != "report"))) as $todo
              | ((.beads // []) | map(select(.kind == "report"))) as $reports
              | (if ($todo | length) > 0 then ($todo | map(bead) | join("\n")) + "\n" else empty end),
              (if ($reports | length) > 0 then "Reports:\n" + ($reports | map(bead) | join("\n")) + "\n" else empty end),
+             (if ((.merged // []) | length) > 0 then "Done, close it (the pull request has merged; run `inbox.sh close <id> --reason \"pull request merged\"`, do not ask the human):\n" + (.merged | map(item("close it")) | join("\n")) + "\n" else empty end),
+             (if ((.closed // []) | length) > 0 then "Needs a decision (the pull request was closed without merging, so the work behind it is stuck; route it, do not leave it):\n" + (.closed | map(item("decide what happens next")) | join("\n")) + "\n" else empty end),
+             (if ((.held // []) | length) > 0 then "Held (not the human's to do yet; say so, and why):\n" + (.held | map(item(.why)) | join("\n")) + "\n" else empty end),
              (if (.notes // [] | length) > 0 then "Notes:\n" + (.notes | map(note) | join("\n")) + "\n" else empty end)
            end)),
         "Open your reply with this, before anything else (even who you are), naming each pull request or page by its short form as a Markdown link. Retire each note you relay, in the same turn, so it is not shown twice: `bash \($memsh) forget --id <its memoryId> --reason relayed`.\n"
