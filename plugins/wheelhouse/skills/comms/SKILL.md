@@ -61,8 +61,12 @@ Then stop, and wait for the answers before asking what depends on them.
 - **Every bead id has a synopsis:** "hq-12 (the changelog for api 1.4)", never a bare "hq-12".
 - **Web resources by their short form, as links:** `[api #12](https://github.com/<owner>/api/pull/12)`,
   never a bare `#12` or a bare URL.
-- **Local paths in full:** `/Users/<you>/<checkout>/AGENTS.md`, not a relative path, which
-  hides which checkout or worktree is meant.
+- **Local paths in full, only where they stay on the machine** (chat, beads, memory notes,
+  handoffs): `/Users/<you>/<checkout>/AGENTS.md`, not a relative path, which hides which
+  checkout or worktree is meant.
+- **On GitHub, repository-relative paths only** (pull request descriptions, reviews, comments,
+  issues, commit messages): `plugins/<name>/AGENTS.md`. Never a local path there: no `/Users/...`,
+  no `~/...` scratch or worktree path, no `/tmp/...`. Name the repository and the path in it.
 
 ## 4. Outcome first, briefly, and end in a fixed shape
 

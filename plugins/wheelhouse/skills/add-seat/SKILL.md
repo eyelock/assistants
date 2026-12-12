@@ -399,9 +399,11 @@ requests and issues):
 - Name a web resource (a pull request, issue, CI run, review, commit or page) by its short form,
   always as a link: `[<repository> #12](https://github.com/<owner>/<repository>/pull/12)`, never a
   bare `#12` or a bare URL.
-- Give a local path in full: `/Users/<you>/<checkout>/<wheelhouse>/AGENTS.md`, almost never a
-  relative one, which hides which checkout or worktree you mean. Code and config keep their
-  portable relative paths; this is about what you write for people.
+- Give a local path in full where it stays on the machine (chat, beads, notes, handoffs):
+  `/Users/<you>/<checkout>/<wheelhouse>/AGENTS.md`, almost never a relative one, which hides which
+  checkout or worktree you mean. On GitHub (pull requests, reviews, comments, issues, commit
+  messages) give only a repository-relative path, never a local one (no `/Users/...`, `~/...` or
+  `/tmp/...`). Code and config keep their portable relative paths.
 
 **Never change a shared checkout.** Never switch branches, check out, detach, commit, reset or
 stash in a repository checkout shared with the human and the other seats. Work in your own git
