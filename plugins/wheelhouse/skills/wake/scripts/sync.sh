@@ -81,6 +81,9 @@ if [ "$end" = 1 ]; then
   [ "$budget" -lt 1 ] && budget=1
   # limited() gives a command up to WL_KILL_GRACE seconds past its limit before SIGKILL, so the
   # limits below are the budget less the grace: budget 28 stays 28 in all, not 28 + 2 = the hook's 30.
+  # The queue (wl_retry waits its turn outside a call's limit, up to WL_QUEUE_SECS) is for starts
+  # that crowd bd; the end has a hard deadline and its calls are not in that crowd, so none waits.
+  export WL_QUEUE=0
   grace="${WL_KILL_GRACE:-2}"
   case "$grace" in '' | *[!0-9]*) grace=2 ;; esac
   [ "$grace" -ge "$budget" ] && grace=$(( budget / 3 ))

@@ -23,7 +23,7 @@ const plugin = join(dirname(fileURLToPath(import.meta.url)), "..");
 const wakeSrc = join(plugin, "skills", "wake", "scripts", "wake.sh");
 const memorySrc = join(plugin, "skills", "work-graph", "scripts", "memory.sh");
 
-function run(args, { mode, env = {}, remote = false } = {}) {
+function run(args, { mode, env = {}, remote = false, lockedBy } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-wake-bounded-"));
   try {
     mkdirSync(join(dir, "scripts"));
@@ -46,6 +46,11 @@ function run(args, { mode, env = {}, remote = false } = {}) {
       }),
     );
     mkdirSync(join(dir, "bin"));
+    if (lockedBy) {
+      // Another call holds bd's queue (a lock whose holder is alive): a call that queued would wait on it.
+      mkdirSync(join(dir, ".beads"));
+      writeFileSync(join(dir, ".beads", "wl-bd.g000000000001.lock"), `held ${lockedBy}\n`);
+    }
     const log = join(dir, "calls.log");
     const stubs = {
       // slow: every call sleeps 60s (a held lock); slowsync: the remote check is slow, the sync hangs; ok: answers at once. A Dolt remote exists only when asked.
@@ -155,4 +160,18 @@ test("--end: a slow Dolt-remote check leaves the sync only the rest of the budge
   assert.equal(r.status, 0, r.stderr);
   assert.ok(secs < 9.5, `took ${secs}s, over the 9s budget`);
   assert.equal(JSON.parse(r.stdout).push.work, "timeout");
+});
+
+test("--end does not queue behind another call: the session-end hook kills it at 30s", () => {
+  // A live holder of the queue's lock, a queue wait of 60s and a budget of 3s: a sync that queued
+  // would still be waiting when the hook kills the script, and never print its JSON.
+  const { r, secs } = run(["--end", "tess"], {
+    mode: "ok",
+    remote: true,
+    lockedBy: process.pid,
+    env: { WL_QUEUE_SECS: "60", WHEELHOUSE_END_SYNC_SECS: "3" },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(secs < 8, `took ${secs}s`);
+  assert.equal(JSON.parse(r.stdout).push.work, "pushed");
 });

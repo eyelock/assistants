@@ -539,9 +539,9 @@ test("every bd call is bounded: the whole process group is killed, so a child ho
   }
 });
 
-test("after bd fails, show calls it no more: one list call, and one dep list call when that fails", () => {
+test("after bd fails, show asks for nothing new: the failing list is tried 3 times and not again, and so is a failing dep list", () => {
   const log = (w) => readFileSync(join(w.dir, "calls.log"), "utf8").trim().split("\n");
-  // A failing list is run once, not again for its message.
+  // A failing list is tried again (3 tries in all, as the wake's reads are), not once more for its message.
   let w = world();
   try {
     writeFileSync(
@@ -551,7 +551,7 @@ test("after bd fails, show calls it no more: one list call, and one dep list cal
     const r = w.ask(["show", "--all"]);
     assert.equal(r.status, 3);
     assert.match(r.stderr, /bd list failed: dolt is down/);
-    assert.equal(log(w).length, 1);
+    assert.equal(log(w).length, 3);
   } finally {
     w.done();
   }
@@ -590,7 +590,7 @@ test("after bd fails, show calls it no more: one list call, and one dep list cal
       [null, null, null],
     );
     assert.equal(out.errors.length, 1);
-    assert.equal(log(w).filter((l) => l.startsWith("dep")).length, 1);
+    assert.equal(log(w).filter((l) => l.startsWith("dep")).length, 3);
   } finally {
     w.done();
   }
