@@ -97,8 +97,6 @@ gh pr create --base develop \
   --body "Brings release-branch changes and conflict resolutions back to develop."
 ```
 
-Keep `back-merge` in the branch name: the Check job skips its "Changeset status" step for a pull request into `develop` from such a branch, so the back-merge needs no empty changeset.
-
 Merge once CI passes, then delete the release branch:
 
 ```bash
