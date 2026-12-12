@@ -156,6 +156,63 @@
       "output": {
         "format": "text"
       }
+    },
+    "seat-skills-match-role": {
+      "category": "maintainability",
+      "tolerance": "blocking",
+      "source": {
+        "command": "\"$YNH_HARNESS_DIR/sensors/rules/seat-skills-match-role.sh\""
+      },
+      "reference": {
+        "path": "sensors/fixtures/seat-skills-match-role",
+        "expect": "fail"
+      },
+      "output": {
+        "format": "text"
+      }
+    },
+    "facts-single-source": {
+      "category": "maintainability",
+      "tolerance": "blocking",
+      "source": {
+        "command": "\"$YNH_HARNESS_DIR/sensors/rules/facts-single-source.sh\""
+      },
+      "reference": {
+        "path": "sensors/fixtures/facts-single-source",
+        "expect": "fail"
+      },
+      "output": {
+        "format": "text"
+      }
+    },
+    "prose-budget": {
+      "category": "maintainability",
+      "tolerance": "blocking",
+      "ratchet": "count",
+      "source": {
+        "command": "\"$YNH_HARNESS_DIR/sensors/rules/prose-budget.sh\""
+      },
+      "reference": {
+        "path": "sensors/fixtures/prose-budget",
+        "expect": "fail"
+      },
+      "output": {
+        "format": "text"
+      }
+    },
+    "guards-not-relaxed": {
+      "category": "maintainability",
+      "tolerance": "advisory",
+      "source": {
+        "command": "\"$YNH_HARNESS_DIR/sensors/rules/guards-not-relaxed.sh\""
+      },
+      "reference": {
+        "path": "sensors/fixtures/guards-not-relaxed",
+        "expect": "fail"
+      },
+      "output": {
+        "format": "text"
+      }
     }
   }
 }

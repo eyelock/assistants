@@ -222,6 +222,26 @@ exits 4 when there is none. **Launch with it:** pass `$(model.sh --seat <command
 model, so the roster is where it is declared, and the launcher or the Agent call is where it is
 applied. The `doctor` warns about a seat with no model.
 
+**Which skills a seat may pick.** The roster says, by role, which skills a seat's manifest may `pick`, so a
+worker is not seated with `add-seat` or a reviewer with `create-wheelhouse` by accident. The lists are
+per group, the same groups as `models.groups`, under `skills.groups`; a seat's optional `skills`
+names more for it alone (a specialist's third-party skill, say). A skill is named by its folder, so
+`skills/work-graph` is `work-graph`. A group with no list is not checked.
+
+```json
+"skills": {
+  "groups": {
+    "desk": ["add-seat", "refresh", "wake", "work-graph"],
+    "crew": ["comms", "wake", "work-graph"],
+    "standing": ["patrol", "wake", "work-graph"],
+    "workers": ["comms", "wake", "work-graph"]
+  }
+}
+```
+
+The `seat-skills-match-role` rule sensor fails when a seat's `pick` names a skill outside its list. When you
+seat a worker, pick only what its list names; to give a role a new skill, add it to the list in a reviewed change.
+
 **Name the session.** A seat's session is named `<wheelhouse>-<command>`, and the desk's is named
 just `<wheelhouse>` (`hq-okafor`, `hq-gore`, `hq`), so another session can find it by name. `scripts/session-name.sh --seat <command> [--vendor <vendor>] [--format value|flag]` (in
 this skill's folder) gives the name from the roster, and `--format flag` gives `--name=hq-okafor`
