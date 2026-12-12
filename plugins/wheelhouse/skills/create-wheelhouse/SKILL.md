@@ -207,7 +207,7 @@ the files it finds, and would commit the human's.
    and the patrol closes it after that. The desk closes each reported inbox item with `inbox.sh close`, with a reason saying what happened.
    It starts every seat on the model the roster gives it: the Agent tool's
    `model` parameter when it wakes a seat as a subagent, `--model` when it starts a launcher,
-   both from the `add-seat` skill's `model.sh --seat <command>`.
+   the model being what the `add-seat` skill says that seat starts on.
 
    And how the Wheelhouse cares for its seats, after Yegge's
    [model welfare](https://yegge.ai/essays/model-welfare/) principles:
@@ -255,7 +255,7 @@ the files it finds, and would commit the human's.
    `models` says which model each seat starts on, by tier (`fast`, `balanced`, `deep`), and the
    `add-seat` skill explains it: a seat's `model` overrides its group's default, `models.tiers`
    maps tiers to models per vendor, and the desk wakes its subagents with the Agent tool's
-   `model` parameter and starts launchers with `--model`, both from the `add-seat` skill's `model.sh`.
+   `model` parameter and starts launchers with `--model`, the model being what the `add-seat` skill says each seat starts on.
 
    `humans` holds only the default human, beside `seats` and never in it: `name`, `command` (the
    name in lowercase ASCII, which beads are assigned to), `pronouns` and `"default": true`
