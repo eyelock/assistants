@@ -3,7 +3,15 @@
 // checks that both backends answer in the same JSON: [{id, kind, text, at, by, bead}], newest first.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -614,5 +622,32 @@ test("ynm (real): memories round-trip exactly and an inbox note parses", {
     assert.deepEqual([ev.text, ev.bead], ["ynw-1: closed.", "ynw-1"]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("memory.sh makes no temp file: TMPDIR stays empty through remember, recall and a failure", () => {
+  for (const memory of ["-", "beads"]) {
+    const w = wheelhouse(memory);
+    try {
+      const tmp = join(w.dir, "tmp");
+      mkdirSync(tmp);
+      const env = { TMPDIR: tmp };
+      const args = ["--actor", "gahan", "--kind", "note", "--human", "stakker", "--text", "hello"];
+      assert.equal(w.run(["remember", ...args], env).status, 0);
+      assert.equal(w.run(["recall", "--human", "stakker", "--kind", "note"], env).status, 0);
+      const bad = w.run(["recall", "--human", "stakker"], {
+        ...env,
+        STUB_FAIL: memory === "-" ? "ynm" : "bd",
+      });
+      assert.equal(bad.status, 3);
+      assert.match(
+        bad.stderr,
+        /store locked|dolt is down/,
+        "the tool's own error still reaches the message",
+      );
+      assert.deepEqual(readdirSync(tmp), [], "memory.sh left a file in TMPDIR");
+    } finally {
+      w.done();
+    }
   }
 });
