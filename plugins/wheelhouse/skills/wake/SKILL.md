@@ -78,7 +78,7 @@ So a busy Wheelhouse costs a wait for each call, not one wait for the wake: a re
 succeeds has not given up. All the turns of one wake share a budget, `WAKE_QUEUE_BUDGET_SECS` (60): once it is spent, a
 call goes without the queue (as one whose own `WL_QUEUE_SECS` wait ran out does), so the wake's queue waits add up to
 at most 60 seconds. The worst case is then the Dolt-remote check (45), `bd sync` (45), the session bead's read and take
-(2 x 20) and the four reads (4 x 20) after that budget: 230 seconds of bd, plus the recalls and ynm sync (65) and, for
+(2 x 20) and the four reads (4 x 20) after that budget: 210 seconds of bd, plus the recalls and ynm sync (65) and, for
 the desk, the inbox (30) and the asks (90, each run twice if the first fails): 575 seconds for the desk, under the 600
 seconds Claude Code gives a session-start hook, past which the hook is killed and its whole block discarded. A raised
 `WAKE_QUEUE_BUDGET_SECS` or a raised limit moves that arithmetic; keep the sum under the hook's timeout. The usual wait
