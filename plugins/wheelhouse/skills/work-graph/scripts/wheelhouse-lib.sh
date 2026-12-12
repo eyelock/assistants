@@ -94,6 +94,8 @@ WL_BD_MIN=1.3.0
 WL_YNR_MIN=0.6.0
 WL_YNM_SECS="${WL_YNM_SECS:-30}"
 WL_GH_SECS="${WL_GH_SECS:-30}"
+# The one gh call that reads every merge item's pull request for inbox.sh show: well inside WAKE_INBOX_SECS.
+WL_INBOX_GH_SECS="${WL_INBOX_GH_SECS:-10}"
 WL_YNH_SECS="${WL_YNH_SECS:-30}"
 WL_YNR_SECS="${WL_YNR_SECS:-30}"
 WL_SYNC_SECS="${WL_SYNC_SECS:-45}"

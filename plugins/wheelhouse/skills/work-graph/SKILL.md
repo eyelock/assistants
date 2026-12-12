@@ -359,7 +359,7 @@ never do it yourself. Ask through the humans' inbox, with this skill's inbox scr
 
 `bash <skills>/work-graph/scripts/inbox.sh show` prints what is waiting for the humans, and the desk's wake opens with
 it. If bd or ynm fails, it exits 3 and names the failure in `errors`, still printing what the other
-returned: a broken tool never reads as an empty inbox. A merge item whose pull request is back in draft, closed, merged or conflicting is not the human's to do: `show` lists it under `held`, with why, and not in `beads`, and it returns by itself when the pull request is ready (an item gh cannot read is kept). Who is at the desk is per session: with no name, the desk shows the default
+returned: a broken tool never reads as an empty inbox. A merge item whose pull request is not ready is not the human's to do: `show` leaves it out of `beads` and lists it apart, with why, and the desk acts on it: `held` (draft or conflicting) waits and returns by itself; `merged` is done, so the desk closes the item with `inbox.sh close`; `closed` (without merging) needs the desk to route it, because its work is stuck. All the pull requests are read in one bounded gh call (`WL_INBOX_GH_SECS`, default 10); if it fails or runs out, every item is kept. Who is at the desk is per session: with no name, the desk shows the default
 human's inbox; when someone names themselves ("it's me, <name>"), the desk runs
 `bash <skills>/work-graph/scripts/inbox.sh show --name <Name>` for the rest of the session, which adds their inbox
 (the beads assigned to their lowercase name, and the ynm notes in `human/<command>`). Nothing is

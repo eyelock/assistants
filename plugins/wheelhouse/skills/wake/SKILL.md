@@ -168,7 +168,7 @@ the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and no
 
 | Section | Where it comes from |
 |---|---|
-| For the humans (the desk only) | the humans' inbox, from `<skills>/work-graph/scripts/inbox.sh show`: what seats asked of the human at the desk and of the default human, and the notes left for them |
+| For the humans (the desk only) | the humans' inbox, from `<skills>/work-graph/scripts/inbox.sh show`: what seats asked of the human at the desk and of the default human, and the notes left for them; a merge item whose pull request is not ready is listed apart, never dropped: **Done, close it** (merged), **Needs a decision** (closed without merging) and **Held** (draft or conflicting, with why) |
 | Wake first (the desk only) | the roster's seats with the role `ci-watcher` and `releaser`, right after the inbox: "Wake first: <CI watcher> (open PRs and CI), <releaser> (release in hand: next on the route)". Absent when the roster has neither role. In the JSON it is `wakeFirst` |
 | Record sensors (the desk only) | the patrol's last record-sensor counts, from `.wheelhouse/record-sensors.json`: one line per sensor above zero (with "rose from N" when it rose), one for a sensor that could not be counted, and a warning when the counts are older than twice the patrol's interval. Absent when every count is zero and fresh, or when no patrol has run. In the JSON it is `recordSensors`. Relay it to the human at the desk |
 | Asks between seats (the desk only) | every open ask, from `<skills>/work-graph/scripts/ask.sh show --all`: kind, asker, answering seat, age and what it blocks, oldest first. Say so in your reply when they couldn't be read (never "no open asks"); route a return and chase an old one. Bounded by `WAKE_ASK_SECS` (90) |
@@ -188,8 +188,8 @@ the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and no
 0. **For the humans** (the desk only): the desk's block opens with the humans' inbox, a
    section for the human at the desk (`<name> (you)`, only when they have named themselves this
    session) and one for the default human (`<name> (anyone)`): the ready beads assigned to them, each with who asked
-   and how many beads it unblocks, then any reports to read under `Reports:`, then the notes left
-   for them. Your reply opens with it, before
+   and how many beads it unblocks, then any reports to read under `Reports:`, then the merge items whose pull request is not ready, then the notes left
+   for them. Those items are not the human's to do, and each has a next action for you: **Done, close it** is a merged pull request, so close its inbox item yourself with `inbox.sh close <id> --reason "pull request merged" --from <your command>` and don't ask the human; **Needs a decision** is a pull request closed without merging, which leaves its work stuck, so say so and route it to the seat that should decide, or ask the human; **Held** is draft or conflicting, so say it is held and why, and leave it (it returns by itself once the pull request is ready). They count as waiting: the inbox is never empty while any is listed. Your reply opens with it, before
    anything else, even your own introduction, naming each pull request or page by its short form
    as a Markdown link. Your reply is how the human sees a note, so putting it there is relaying
    it, and the note's job is done: retire each note you relay in the same turn, before you

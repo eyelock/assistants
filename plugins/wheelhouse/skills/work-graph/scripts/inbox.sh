@@ -74,8 +74,11 @@ show      Prints {you, humans: [{name, command,
           ref: {short, url}, unblocks}] (reports last, then by priority), notes: [{memoryId, content}]}],
           errors, empty, relay (what to do with it)}. A merge item whose pull request
           is back in draft, closed, merged or conflicting (asked of gh) is not in beads: it
-          is in held, with why, and returns by itself when the pull request is ready.
-          Each human's entry has beads and held: [{id, title, why, ref, ...}]. --name is the human at
+          is in held (draft, conflicting: waits, returns by itself when ready), merged
+          (done: the desk closes the item with inbox.sh close) or closed (the desk
+          routes it: the work is stuck), with why. Each human's entry has beads, held,
+          merged and closed: [{id, title, why, ref, ...}]. All states are read in one
+          bounded gh call (WL_INBOX_GH_SECS, default 10); if it fails, every item is kept. --name is the human at
           the desk for this session ("it's me, <name>"): their inbox is the
           beads assigned to their command (the name in lowercase ASCII, [a-z0-9][a-z0-9-]*)
           and the notes memory.sh recalls for human <command>, with no roster entry. you is
@@ -290,18 +293,29 @@ case "$cmd" in
       [ "$you" != "$dflt" ] || { you=""; name=""; }
     fi
 
-    # Why a merge item is not the human's to do now: its pull request went back to draft, was
-    # closed or merged, or conflicts with its base. Prints the reason, or nothing when the pull
-    # request is ready or gh can't tell (an unreadable state never hides an item).
-    hold_reason() {
+    # The states of every pull request the merge items name, in ONE bounded gh call (a GraphQL
+    # query with an alias per pull request), so a slow GitHub costs the inbox one budget and never
+    # one per item. Prints {url: "STATE isDraft mergeable"} for the ones it could read; nothing is
+    # printed when gh is missing, slow or fails, and an item whose state is unknown is kept.
+    pr_states() {
       command -v gh >/dev/null 2>&1 || return 0
-      local st
-      st=$(limited "$WL_GH_SECS" gh pr view "$1" --json state,isDraft,mergeable --jq '"\(.state) \(.isDraft) \(.mergeable)"' 2>/dev/null) || return 0
-      case "$st" in
-        MERGED* ) echo "its pull request has merged" ;;
-        CLOSED* ) echo "its pull request is closed" ;;
-        "OPEN true"*) echo "its pull request is back in draft" ;;
-        "OPEN false CONFLICTING") echo "its pull request conflicts with its base" ;;
+      local urls="$1" q out
+      q=$(jq -Rrn '[inputs | capture("^https://github\\.com/(?<o>[A-Za-z0-9_.-]+)/(?<r>[A-Za-z0-9_.-]+)/pull/(?<n>[0-9]+)$")]
+        | to_entries | map("p\(.key): repository(owner: \"\(.value.o)\", name: \"\(.value.r)\") { pullRequest(number: \(.value.n)) { url state isDraft mergeable } }")
+        | if length == 0 then empty else "query { " + join(" ") + " }" end' <<<"$urls" 2>/dev/null) || return 0
+      [ -n "$q" ] || return 0
+      out=$(limited "$WL_INBOX_GH_SECS" gh api graphql -f query="$q" 2>/dev/null) || return 0
+      jq -c '[.data // {} | .[] | select(. != null and .pullRequest != null) | .pullRequest | {key: .url, value: "\(.state) \(.isDraft) \(.mergeable)"}] | from_entries' <<<"$out" 2>/dev/null || return 0
+    }
+    # What a merge item's pull request state means: held (draft, conflicting), merged (the desk
+    # closes the inbox item) or closed (the desk decides what happens to the work). Ready or
+    # unreadable prints nothing.
+    pr_class() {
+      case "$1" in
+        MERGED* ) echo "merged" ;;
+        CLOSED* ) echo "closed" ;;
+        "OPEN true"*) echo "held:its pull request is back in draft" ;;
+        "OPEN false CONFLICTING") echo "held:its pull request conflicts with its base" ;;
       esac
     }
 
@@ -334,18 +348,26 @@ case "$cmd" in
         beads=null
       fi
       # A merge item is the human's only while its pull request is open, out of draft and free of
-      # conflicts. Otherwise it is held back (listed in held, with why, never in beads) and comes
-      # back by itself once the pull request is ready again; nothing is written to the graph.
-      held='[]'
+      # conflicts. Otherwise it leaves beads: draft or conflicting is held (waits, comes back by
+      # itself); merged is done (the desk closes the inbox item); closed needs the desk's decision.
+      # Nothing is written to the graph.
+      held='[]'; merged='[]'; closed='[]'
       if [ "$beads" != null ]; then
-        local reasons='{}' u why
+        local states classes='{}' u st cl
+        states=$(pr_states "$(jq -r '.[] | select(.kind == "merge" and .ref != null) | .ref.url' <<<"$beads" | sort -u)")
+        [ -n "$states" ] || states='{}'
         while IFS= read -r u; do
           [ -n "$u" ] || continue
-          why=$(hold_reason "$u")
-          [ -z "$why" ] || reasons=$(jq -c --arg u "$u" --arg w "$why" '. + {($u): $w}' <<<"$reasons")
+          st=$(jq -r --arg u "$u" '.[$u] // empty' <<<"$states")
+          [ -n "$st" ] || continue
+          cl=$(pr_class "$st")
+          [ -z "$cl" ] || classes=$(jq -c --arg u "$u" --arg c "$cl" '. + {($u): $c}' <<<"$classes")
         done < <(jq -r '.[] | select(.kind == "merge" and .ref != null) | .ref.url' <<<"$beads" | sort -u)
-        held=$(jq -c --argjson r "$reasons" '[.[] | select(.kind == "merge" and .ref != null and ($r[.ref.url] // null) != null) | . + {why: $r[.ref.url]}]' <<<"$beads")
-        beads=$(jq -c --argjson r "$reasons" 'map(select((.kind == "merge" and .ref != null and ($r[.ref.url] // null) != null) | not))' <<<"$beads")
+        local cls='def cls: if .kind == "merge" and .ref != null then ($r[.ref.url] // "") else "" end;'
+        held=$(jq -c --argjson r "$classes" "$cls"' [.[] | select(cls | startswith("held:")) | . + {why: (cls | ltrimstr("held:"))}]' <<<"$beads")
+        merged=$(jq -c --argjson r "$classes" "$cls"' [.[] | select(cls == "merged") | . + {why: "its pull request has merged"}]' <<<"$beads")
+        closed=$(jq -c --argjson r "$classes" "$cls"' [.[] | select(cls == "closed") | . + {why: "its pull request was closed without merging"}]' <<<"$beads")
+        beads=$(jq -c --argjson r "$classes" "$cls"' map(select(cls == ""))' <<<"$beads")
       fi
       if out=$(bash "$memory" recall --dir "$wroot" --human "$c" --kind note --limit 20 2>/dev/null) &&
         notes=$(jq -c 'map({memoryId: .id, content: (if .by then "From \(.by): \(.text)" else .text end), by, at})' <<<"$out" 2>/dev/null) &&
@@ -355,8 +377,8 @@ case "$cmd" in
         failed "${msg:-memory recall failed: no readable output}"
         notes=null
       fi
-      humans=$(jq -nc --arg n "$n" --arg c "$c" --arg role "$role" --argjson beads "$beads" --argjson held "$held" --argjson notes "$notes" --argjson hs "$humans" \
-        '$hs + [{name: $n, command: $c, role: $role, beads: $beads, held: $held, notes: $notes}]')
+      humans=$(jq -nc --arg n "$n" --arg c "$c" --arg role "$role" --argjson beads "$beads" --argjson held "$held" --argjson merged "$merged" --argjson closed "$closed" --argjson notes "$notes" --argjson hs "$humans" \
+        '$hs + [{name: $n, command: $c, role: $role, beads: $beads, held: $held, merged: $merged, closed: $closed, notes: $notes}]')
     }
     # One retire command for both backends: memory.sh knows which one holds the note.
     retire="bash $memory forget --id <its memoryId> --reason relayed"
@@ -372,9 +394,11 @@ case "$cmd" in
       '{you: $you, humans: $humans,
         errors: $errors,
         empty: (if ($errors | length) > 0 then null
-                else ($humans | all((.beads | length) == 0 and (.notes | length) == 0)) end),
+                else ($humans | all((.beads | length) == 0 and (.held | length) == 0 and (.merged | length) == 0 and (.closed | length) == 0 and (.notes | length) == 0)) end),
         relay: ("Relay this to the human first. Retire each note you relay, in the same turn: \($retire). Leave the beads to the human."
-                + (if ($humans | any((.held | length) > 0)) then " Items in held are merges whose pull request is not ready (draft, closed, merged or conflicting): do not ask the human for them; say they are held, and why, and leave them." else "" end)
+                + (if ($humans | any((.held | length) > 0)) then " Items in held are merges whose pull request is draft or conflicting: do not ask the human for them; say they are held, and why, and leave them." else "" end)
+                + (if ($humans | any((.merged | length) > 0)) then " Items in merged are done: their pull request has merged. Close each yourself, with a reason saying so: bash <skills>/work-graph/scripts/inbox.sh close <id> --reason \"pull request merged\" --from <your command>." else "" end)
+                + (if ($humans | any((.closed | length) > 0)) then " Items in closed are merges whose pull request was closed without merging: the work behind them is stuck. Say so, and route each to the seat that should decide what happens next (or ask the human), rather than leaving it." else "" end)
                 + (if $you == null then " With no name given, this is the default human\u0027s inbox: always end by telling the human they can name themselves for this session (\"it\u0027s me, <name>\") to see their own; nothing is saved." else "" end))}'
     if [ "$errors" != '[]' ]; then
       jq -r '.[]' <<<"$errors" >&2
