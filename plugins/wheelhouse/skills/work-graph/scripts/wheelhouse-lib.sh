@@ -34,7 +34,8 @@
 #                            ynm when there is no file or no key; return 2 on any other value
 #   wl_conf KEY [DIR]        print the value of KEY (memory, tasks, shared_checkouts,
 #                            protected_branches, sanctioned_force, budgets or guards) from
-#                            DIR/wheelhouse.json as compact JSON, its default when the file or
+#                            DIR/wheelhouse.json as compact JSON (not telemetry: telemetry.sh and
+#                            check.sh read that key with jq, and wl_conf_problems still checks it), its default when the file or
 #                            key is missing (memory "ynm", tasks "beads", lists [], budgets {},
 #                            guards {"mode":"block","overrides":{}}); guards is merged over its
 #                            default, so a file with only overrides still has a mode. Returns
@@ -84,6 +85,7 @@ WL_ROSTER_REL=skills/roster/assets/roster.json
 WL_BD_SECS="${WL_BD_SECS:-20}"
 # shellcheck disable=SC2034  # read by check.sh, which sources this library
 WL_BD_MIN=1.3.0
+# shellcheck disable=SC2034  # read by check.sh, which sources this library
 WL_YNR_MIN=0.6.0
 WL_YNM_SECS="${WL_YNM_SECS:-30}"
 WL_GH_SECS="${WL_GH_SECS:-30}"

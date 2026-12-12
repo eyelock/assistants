@@ -56,8 +56,9 @@ if ! backend=$(bash "$mc" backend --dir "$dir"); then
   backend=""
 fi
 
-# wheelhouse.json's other keys: shared_checkouts, protected_branches, sanctioned_force, budgets and guards
-# are read by the plugin's guards and sensors, so a bad or unknown key is an error with the fix on its line.
+# wheelhouse.json's other keys: shared_checkouts, protected_branches, sanctioned_force, budgets, guards
+# and telemetry are checked here (the first five are read by the plugin's guards and sensors through wl_conf;
+# telemetry is read by telemetry.sh and the telemetry checks below with jq), so a bad or unknown key is an error with the fix on its line.
 if [ -f "$dir/wheelhouse.json" ]; then
   if problems=$(wl_conf_problems "$dir"); then
     add "wheelhouse.json keys" true info "every key is known and well formed"
@@ -81,7 +82,7 @@ done
 
 # --- telemetry ---------------------------------------------------------------
 # Only a Wheelhouse that opted in (wheelhouse.json holds telemetry.relay_port, which create-wheelhouse's
-# telemetry.sh init writes) has these checks. Without the step there are no checks and no warnings, not even
+# telemetry.sh init writes) has these checks. Without the step there are no checks, not even
 # a line saying so. The doctor reads only: it never starts or stops the relay, and reads the key file's mode
 # with stat, never setting it.
 tport=$(jq -r '.telemetry.relay_port // empty' "$dir/wheelhouse.json" 2>/dev/null)
@@ -129,7 +130,7 @@ if [ -n "$tport" ]; then
         tgot=$(jq -r '.relay.endpoint // empty' <<<"$tinfo")
         if [ -z "$tgot" ]; then
           add "telemetry relay" false warn "no standing relay is running on port $tport, so seats' vendor telemetry is not collected" \
-            "start it in a terminal, tmux or launchd of your own: telemetry.sh start --dir $dir (the create-wheelhouse skill's script)"
+            "run telemetry.sh start --dir $dir in a terminal that stays open (the create-wheelhouse skill's script)"
         elif [ "${tgot##*:}" != "$tport" ]; then
           add "telemetry relay" false error "the standing relay listens at $tgot, not on the configured port $tport" \
             "stop it and start it again with telemetry.sh start --dir $dir, or set telemetry.relay_port in $dir/wheelhouse.json to the port it uses"

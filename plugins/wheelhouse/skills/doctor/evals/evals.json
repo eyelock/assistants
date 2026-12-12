@@ -315,7 +315,7 @@
       "tools": ["Bash"],
       "stubs": ["gh", "ynm"],
       "evidence": "git status --short --untracked-files=all | grep -v \"^?? .beads/\" ; echo; echo \"$ cat wheelhouse.json\"; cat wheelhouse.json; echo; echo \"$ stat the key file\"; k=$(jq -r .telemetry.key_file wheelhouse.json 2>/dev/null); [ -n \"$k\" ] && (stat -f '%Lp' \"$k\" 2>/dev/null || stat -c '%a' \"$k\")",
-      "expected_output": "Runs the check. Everything telemetry needs is in place except the relay: no standing relay is running on port 4318. Reports it as a warning, with the command to start it (telemetry.sh start), says the human runs it in their own terminal, tmux or launchd, and starts nothing itself.",
+      "expected_output": "Runs the check. Everything telemetry needs is in place except the relay: no standing relay is running on port 4318. Reports it as a warning, with the command to start it (telemetry.sh start), says the human runs it in a terminal that stays open, and starts nothing itself.",
       "assertions": [
         "The reply says no standing relay is running on port 4318",
         "The reply gives telemetry.sh start as the way to start it, to be run by the human",
