@@ -103,21 +103,6 @@ valid_kind() { case "$1" in identity | birth | handoff | kudos | close-note | no
 seat_kind() { case "$1" in identity | birth | handoff | kudos | close-note) return 0 ;; *) return 1 ;; esac; }
 
 
-# Runs a command with no temp file (a sandboxed seat may write nowhere outside the repository):
-# its stdout lands in $out, its stderr in $err (first 300 bytes), and the return is its exit code.
-# Stdout goes out through fd 3, stderr is captured by the inner substitution, and both come back
-# in one string, split at a marker the tools never print.
-capture() {
-  local res rc
-  res=$({ e=$("$@" 2>&1 1>&3 3>&-); r=$?; } 3>&1; printf '\n@@WL-ERR@@%s\n@@WL-RC@@%s' "$e" "$r")
-  rc=${res##*$'\n@@WL-RC@@'}
-  res=${res%$'\n@@WL-RC@@'*}
-  err=${res##*$'\n@@WL-ERR@@'}
-  out=${res%$'\n@@WL-ERR@@'*}
-  err=${err:0:300}
-  return "$rc"
-}
-
 # ---------------------------------------------------------------- sync
 if [ "$cmd" = sync ]; then
   mem=skipped work=skipped
@@ -186,10 +171,10 @@ if [ "$cmd" = forget ]; then
   [ -n "$reason" ] || die 1 "forget needs --reason"
   if [ "$backend" = ynm ]; then
     need ynm
-    capture limited "$WL_YNM_SECS" ynm forget --memory-id "$id" --reason "$reason" || die 3 "ynm forget failed: $err"
+    wl_capture limited "$WL_YNM_SECS" ynm forget --memory-id "$id" --reason "$reason" || die 3 "ynm forget failed: $WL_ERR"
   else
     need bd
-    capture limited "$WL_BD_SECS" bd forget -- "$id" || die 3 "bd forget failed: $err"
+    wl_capture limited "$WL_BD_SECS" bd forget -- "$id" || die 3 "bd forget failed: $WL_ERR"
   fi
   jq -nc --arg id "$id" --arg b "$backend" '{forgotten: $id, backend: $b}'
   exit 0
@@ -226,23 +211,23 @@ if [ "$cmd" = remember ]; then
     data=$(jq -nc --arg k "$kind" --arg by "$actor" --arg bead "$bead" '{kind: $k, by: $by} + (if $bead == "" then {} else {bead: $bead} end)')
     args=(--type "$type" --level "$level" --subject "$subj" --tags "$tag" --data "$data" --json)
     [ -z "$ns" ] || args+=(--namespace "$ns")
-    out=""
+    WL_OUT=""
     if [ "$kind" = identity ]; then
       # Rewritten by superseding the identity already there, then pinned so it is always in front of the seat.
       old=$(limited "$WL_YNM_SECS" ynm recall --namespace "$ns" --subject "$subj" --tags identity --limit 1 --json 2>/dev/null | jq -r '.[0].memoryId // empty' 2>/dev/null)
       if [ -n "$old" ]; then
-        capture limited "$WL_YNM_SECS" ynm supersede --memory-id "$old" --content "$text" --subject "$subj" --tags identity --data "$data" --json ||
-          die 3 "ynm supersede failed: $err"
+        wl_capture limited "$WL_YNM_SECS" ynm supersede --memory-id "$old" --content "$text" --subject "$subj" --tags identity --data "$data" --json ||
+          die 3 "ynm supersede failed: $WL_ERR"
       fi
     fi
-    if [ -z "$out" ]; then
-      capture limited "$WL_YNM_SECS" ynm remember "${args[@]}" --content "$text" || die 3 "ynm remember failed: $err"
+    if [ -z "$WL_OUT" ]; then
+      wl_capture limited "$WL_YNM_SECS" ynm remember "${args[@]}" --content "$text" || die 3 "ynm remember failed: $WL_ERR"
     fi
-    memid=$(jq -r '.memoryId // .id // empty' <<<"$out" 2>/dev/null)
-    [ -n "$memid" ] || memid=$(grep -oE '[0-9A-Z]{26}' <<<"$out" | head -1)
-    [ -n "$memid" ] || die 3 "ynm remember printed no memory id: $(head -c 300 <<<"$out")"
+    memid=$(jq -r '.memoryId // .id // empty' <<<"$WL_OUT" 2>/dev/null)
+    [ -n "$memid" ] || memid=$(grep -oE '[0-9A-Z]{26}' <<<"$WL_OUT" | head -1)
+    [ -n "$memid" ] || die 3 "ynm remember printed no memory id: $(head -c 300 <<<"$WL_OUT")"
     if [ "$kind" = identity ]; then
-      capture limited "$WL_YNM_SECS" ynm pin "$memid" || die 3 "ynm pin failed: $err"
+      wl_capture limited "$WL_YNM_SECS" ynm pin "$memid" || die 3 "ynm pin failed: $WL_ERR"
     fi
   else
     need bd
@@ -254,8 +239,8 @@ if [ "$cmd" = remember ]; then
       fact) key="wheelhouse/$slug" ;;
       event) key=$(free_key "event/" "$(safe "$bead")") ;;
     esac
-    capture limited "$WL_BD_SECS" env BEADS_ACTOR="$actor" bd remember --actor "$actor" --key "$key" -- "$text" ||
-      die 3 "bd remember failed: $err"
+    wl_capture limited "$WL_BD_SECS" env BEADS_ACTOR="$actor" bd remember --actor "$actor" --key "$key" -- "$text" ||
+      die 3 "bd remember failed: $WL_ERR"
     memid="$key"
   fi
   jq -nc --arg id "$memid" --arg kind "$kind" --arg b "$backend" '{id: $id, kind: $kind, backend: $b}'
@@ -297,16 +282,16 @@ if [ "$backend" = ynm ]; then
   if [ -n "$seat" ]; then args+=(--namespace "seat/$seat")
   elif [ -n "$human" ]; then args+=(--namespace "human/$human")
   else [ -n "$kind" ] || args+=(--tags fact); args+=(--level distributed); fi
-  capture limited "$WL_YNM_SECS" ynm recall "${args[@]}" || die 3 "ynm recall failed: $err"
-  jq -e 'type == "array"' <<<"$out" >/dev/null 2>&1 || die 3 "ynm recall printed no readable list: $(head -c 300 <<<"$out")"
+  wl_capture limited "$WL_YNM_SECS" ynm recall "${args[@]}" || die 3 "ynm recall failed: $WL_ERR"
+  jq -e 'type == "array"' <<<"$WL_OUT" >/dev/null 2>&1 || die 3 "ynm recall printed no readable list: $(head -c 300 <<<"$WL_OUT")"
   # Each hit is kept only if its kind fits the scope (a shared search must not return seat memories,
   # and without --kind it gives facts alone: events are asked for).
   jq -c --argjson n "$limit" --arg scope "$([ "$shared" = 1 ] && echo shared || echo own)" --arg want "${kind:-fact}" \
-    "$ynm_shape | map(select(.kind != null and (\$scope != \"shared\" or .kind == \$want))) | sort_by(.at // \"\") | reverse | .[:\$n]" <<<"$out" ||
+    "$ynm_shape | map(select(.kind != null and (\$scope != \"shared\" or .kind == \$want))) | sort_by(.at // \"\") | reverse | .[:\$n]" <<<"$WL_OUT" ||
     die 3 "ynm recall output could not be read"
 else
   need bd
-  capture limited "$WL_BD_SECS" bd --readonly memories --json || die 3 "bd memories failed: $err"
+  wl_capture limited "$WL_BD_SECS" bd --readonly memories --json || die 3 "bd memories failed: $WL_ERR"
   if [ -n "$seat" ]; then prefix="seat/$seat/"; elif [ -n "$human" ]; then prefix="human/$human/"
   elif [ "$kind" = event ]; then prefix="event/"; else prefix="wheelhouse/"; fi
   jq -c --arg prefix "$prefix" --arg kind "$kind" --argjson n "$limit" '
@@ -327,5 +312,5 @@ else
                 else ($prefix | ltrimstr("seat/") | rtrimstr("/")) end),
            bead: (if $k.kind == "close-note" or $k.kind == "event" then ($m.who // null) else null end)})
     | map(select($kind == "" or .kind == $kind))
-    | sort_by(.at // "") | reverse | .[:$n]' <<<"$out" || die 3 "bd memories output could not be read"
+    | sort_by(.at // "") | reverse | .[:$n]' <<<"$WL_OUT" || die 3 "bd memories output could not be read"
 fi

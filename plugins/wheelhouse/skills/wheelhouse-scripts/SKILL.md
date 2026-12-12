@@ -35,8 +35,8 @@ skill and follow it, and do not repeat it here.
    missing.
 5. **No temp files outside the repository.** A seat may run sandboxed, with no write access beyond
    its folders. Do not `mktemp` into `TMPDIR` or `/tmp`. Hold output in a variable, and to keep
-   standard output and standard error apart, capture them in the one substitution (see `capture` in
-   `memory.sh`). Do not put one in the repository either: a script that needs two outputs of one command takes them from a variable or a pipe, never from a scratch file it must clean up.
+   standard output and standard error apart, capture them in the one substitution (see `wl_capture` in
+   `wheelhouse-lib.sh`). Do not put one in the repository either: a script that needs two outputs of one command takes them from a variable or a pipe, never from a scratch file it must clean up.
 
 ## Checking a script
 
