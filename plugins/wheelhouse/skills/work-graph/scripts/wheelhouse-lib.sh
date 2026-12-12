@@ -34,7 +34,8 @@
 #                            ynm when there is no file or no key; return 2 on any other value
 #   wl_conf KEY [DIR]        print the value of KEY (memory, tasks, shared_checkouts,
 #                            protected_branches, sanctioned_force, budgets or guards) from
-#                            DIR/wheelhouse.json as compact JSON, its default when the file or
+#                            DIR/wheelhouse.json as compact JSON (not telemetry: telemetry.sh and
+#                            check.sh read that key with jq, and wl_conf_problems still checks it), its default when the file or
 #                            key is missing (memory "ynm", tasks "beads", lists [], budgets {},
 #                            guards {"mode":"block","overrides":{}}); guards is merged over its
 #                            default, so a file with only overrides still has a mode. Returns
@@ -55,6 +56,8 @@
 #   WL_BD_MIN                the oldest bd the plugin's scripts work with (1.3.0: `bd update --if-assignee`
 #                            and `--if-status`, which exit 13 on a stale guard, session.sh and the claim
 #                            semantics rest on them); raise it with the first script that needs a newer bd
+#   WL_YNR_MIN               the oldest ynr whose relay a Wheelhouse's telemetry rests on (0.6.0: the standing
+#                            relay's holder record in `ynr info`, and the attribute-name report in `ynr doctor`)
 #   wl_version_ge A B        dotted version A is at least B (numeric parts compared in order; a missing
 #                            part is 0, and anything after a part's digits, such as -rc.1, is ignored)
 #   wl_born_by ROSTER C      print who births seat C: its seated-by, the dispatcher for a
@@ -69,8 +72,8 @@
 #                            use as: jq "$WL_JQ_MODELS"' ... ' roster.json
 #
 # Time limits, in seconds, each overridable by the environment: WL_BD_SECS (20), WL_YNM_SECS
-# (30), WL_GH_SECS (30), WL_YNH_SECS (30), WL_SYNC_SECS (45). Every outside call (bd, gh, ynh,
-# ynm) in a wheelhouse script goes through limited with one of them.
+# (30), WL_GH_SECS (30), WL_YNH_SECS (30), WL_YNR_SECS (30), WL_SYNC_SECS (45). Every outside call (bd, gh, ynh,
+# ynr, ynm) in a wheelhouse script goes through limited with one of them.
 
 # shellcheck shell=bash
 
@@ -82,9 +85,12 @@ WL_ROSTER_REL=skills/roster/assets/roster.json
 WL_BD_SECS="${WL_BD_SECS:-20}"
 # shellcheck disable=SC2034  # read by check.sh, which sources this library
 WL_BD_MIN=1.3.0
+# shellcheck disable=SC2034  # read by check.sh, which sources this library
+WL_YNR_MIN=0.6.0
 WL_YNM_SECS="${WL_YNM_SECS:-30}"
 WL_GH_SECS="${WL_GH_SECS:-30}"
 WL_YNH_SECS="${WL_YNH_SECS:-30}"
+WL_YNR_SECS="${WL_YNR_SECS:-30}"
 WL_SYNC_SECS="${WL_SYNC_SECS:-45}"
 
 die() { local c=$1; shift; echo "${WL_PREFIX}$*" >&2; exit "$c"; }
@@ -167,7 +173,7 @@ wl_conf() {
 WL_JQ_CONF_PROBLEMS='
 def strs: type == "array" and all(.[]; type == "string" and length > 0);
 def obj($allowed): type == "object" and (keys - $allowed | length == 0);
-(["memory","tasks","shared_checkouts","protected_branches","sanctioned_force","budgets","guards"]) as $known
+(["memory","tasks","shared_checkouts","protected_branches","sanctioned_force","budgets","guards","telemetry"]) as $known
 | ($known | join(", ")) as $list
 | (keys[] | select(. as $k | $known | index($k) | not)
     | "\(.): unknown key. Fix: remove it, or spell it as one of: \($list)"),
@@ -201,7 +207,15 @@ def obj($allowed): type == "object" and (keys - $allowed | length == 0);
              or (.guards.overrides | any(.[]; . != "log")))
       then "guards.overrides: must map a guard name to \"log\". Fix: write it as {\"guard-name\": \"log\"}"
       else empty end)
-   else empty end)
+   else empty end),
+  (if has("telemetry") and (
+      (.telemetry | obj(["relay_port","spool","key_file"]) | not)
+      or ((.telemetry.relay_port | type) != "number")
+      or (.telemetry.relay_port != (.telemetry.relay_port | floor))
+      or (.telemetry.relay_port < 1024) or (.telemetry.relay_port > 65535)
+      or (.telemetry | has("spool") and (((.spool | type) != "string") or .spool == ""))
+      or (.telemetry | has("key_file") and (((.key_file | type) != "string") or .key_file == "")))
+    then "telemetry: must be an object with relay_port (a whole number, 1024 to 65535) and optionally spool and key_file (paths as text), and no other keys. Fix: run telemetry.sh init again, or correct the values" else empty end)
 '
 
 wl_conf_problems() {

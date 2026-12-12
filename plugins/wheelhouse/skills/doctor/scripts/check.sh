@@ -56,8 +56,9 @@ if ! backend=$(bash "$mc" backend --dir "$dir"); then
   backend=""
 fi
 
-# wheelhouse.json's other keys: shared_checkouts, protected_branches, sanctioned_force, budgets and guards
-# are read by the plugin's guards and sensors, so a bad or unknown key is an error with the fix on its line.
+# wheelhouse.json's other keys: shared_checkouts, protected_branches, sanctioned_force, budgets, guards
+# and telemetry are checked here (the first five are read by the plugin's guards and sensors through wl_conf;
+# telemetry is read by telemetry.sh and the telemetry checks below with jq), so a bad or unknown key is an error with the fix on its line.
 if [ -f "$dir/wheelhouse.json" ]; then
   if problems=$(wl_conf_problems "$dir"); then
     add "wheelhouse.json keys" true info "every key is known and well formed"
@@ -78,6 +79,124 @@ for f in memory.sh inbox.sh; do
       "add \"skills/work-graph\" to the seat's include of the wheelhouse plugin (pick), then ynh update"
   fi
 done
+
+# --- telemetry ---------------------------------------------------------------
+# Only a Wheelhouse that opted in (wheelhouse.json holds telemetry.relay_port, which create-wheelhouse's
+# telemetry.sh init writes) has these checks. Without the step there are no checks, not even
+# a line saying so. The doctor reads only: it never starts or stops the relay, and reads the key file's mode
+# with stat, never setting it.
+tport=$(jq -r '.telemetry.relay_port // empty' "$dir/wheelhouse.json" 2>/dev/null)
+if [ -n "$tport" ]; then
+  tdir="${YNH_HOME:-$HOME/.ynh}"
+  twname=$(jq -r '.name // empty' "$dir/.agents/harness/plugin.json" 2>/dev/null)
+  [ -n "$twname" ] || twname=$(basename "$dir")
+  twname=$(printf '%s' "$twname" | tr -c 'A-Za-z0-9._-' '_')
+  tkey=$(jq -r '.telemetry.key_file // empty' "$dir/wheelhouse.json" 2>/dev/null)
+  [ -n "$tkey" ] || tkey="$tdir/telemetry/$twname/relay.key"
+  tspool=$(jq -r '.telemetry.spool // empty' "$dir/wheelhouse.json" 2>/dev/null)
+  [ -n "$tspool" ] || tspool="${XDG_STATE_HOME:-$HOME/.local/state}/ynr/spool/local"
+  tendpoint="http://127.0.0.1:$tport"
+  tfix_init="run telemetry.sh init --dir $dir (the create-wheelhouse skill's script)"
+
+  # ynr at a version with the relay changes.
+  ynr_ok=false
+  if ! command -v ynr >/dev/null 2>&1; then
+    add "telemetry ynr" false error "this Wheelhouse opted in to telemetry (relay port $tport) but ynr is not on PATH" \
+      "brew install eyelock/tap/ynr ($WL_YNR_MIN or later), or remove the telemetry object from $dir/wheelhouse.json to opt out"
+  else
+    ynrver=$(limited "$WL_YNR_SECS" ynr --version 2>/dev/null | sed -n 's/^v\{0,1\}\([0-9][0-9.]*\).*/\1/p' | head -1)
+    if [ -z "$ynrver" ]; then
+      add "telemetry ynr" false warn "ynr's version could not be read, so it cannot be compared with $WL_YNR_MIN, the first with the relay's holder record and attribute report" \
+        "run ynr --version and upgrade ynr to $WL_YNR_MIN or later (brew upgrade ynr)"
+    elif ! wl_version_ge "$ynrver" "$WL_YNR_MIN"; then
+      add "telemetry ynr" false error "ynr $ynrver is older than $WL_YNR_MIN, the first with the relay changes telemetry rests on" "brew upgrade ynr ($WL_YNR_MIN or later)"
+    else
+      ynr_ok=true
+      add "telemetry ynr" true info "ynr $ynrver ($WL_YNR_MIN or later)"
+    fi
+  fi
+
+  # The relay running on the configured port, as ynr info reports it. ynr looks for a standing relay only in
+  # <spool root>/local, so a spool folder with another name cannot be seen.
+  if [ "$ynr_ok" = true ]; then
+    if [ "$(basename "$tspool")" != local ]; then
+      add "telemetry relay" false warn "the spool $tspool is not a folder named local, and ynr info looks for a standing relay only in <spool root>/local, so it cannot say whether the relay on port $tport is running" \
+        "keep the relay's spool at <spool root>/local (telemetry.sh init --spool), or check the relay by hand"
+    else
+      tinfo=$(limited "$WL_YNR_SECS" ynr info -format json -spool "$(dirname "$tspool")" 2>/dev/null)
+      if ! jq -e 'type == "object"' >/dev/null 2>&1 <<<"$tinfo"; then
+        add "telemetry relay" false warn "ynr info did not answer, so the relay on port $tport could not be checked" "run ynr info -spool $(dirname "$tspool") and read what it says"
+      else
+        tgot=$(jq -r '.relay.endpoint // empty' <<<"$tinfo")
+        if [ -z "$tgot" ]; then
+          add "telemetry relay" false warn "no standing relay is running on port $tport, so seats' vendor telemetry is not collected" \
+            "run telemetry.sh start --dir $dir in a terminal that stays open (the create-wheelhouse skill's script)"
+        elif [ "${tgot##*:}" != "$tport" ]; then
+          add "telemetry relay" false error "the standing relay listens at $tgot, not on the configured port $tport" \
+            "stop it and start it again with telemetry.sh start --dir $dir, or set telemetry.relay_port in $dir/wheelhouse.json to the port it uses"
+        else
+          add "telemetry relay" true info "running at $tgot, pid $(jq -r '.relay.pid' <<<"$tinfo")"
+        fi
+      fi
+    fi
+  fi
+
+  # The key file: present, mode 0600, outside the spool and the repository. Its mode is read, never set.
+  tabs() { # a path made absolute, its deepest existing folder resolved, so /tmp and /private/tmp compare alike
+    local p="$1" t=""
+    case "$p" in /*) ;; *) p="$PWD/$p" ;; esac
+    while [ ! -d "$p" ] && [ "$p" != "/" ]; do t="/$(basename "$p")$t"; p=$(dirname "$p"); done
+    printf '%s%s' "$(cd "$p" && pwd -P)" "$t"
+  }
+  tinside() { case "$(tabs "$1")/" in "$(tabs "$2")"/*) return 0 ;; *) return 1 ;; esac; }
+  if [ ! -f "$tkey" ]; then
+    add "telemetry key file" false error "the relay's key file $tkey is missing, so the relay drops the account ids it would hash" "$tfix_init"
+  else
+    tmode=$(stat -c '%a' "$tkey" 2>/dev/null || stat -f '%Lp' "$tkey" 2>/dev/null)
+    tprob=""
+    [ "$tmode" = 600 ] || tprob="mode is ${tmode:-unreadable}, not 0600, so others on this machine can read it"
+    if tinside "$tkey" "$dir"; then tprob="${tprob:+$tprob; }it is inside the Wheelhouse repository, where it could be committed"; fi
+    if tinside "$tkey" "$tspool"; then tprob="${tprob:+$tprob; }it is inside the spool, which ynr ships"; fi
+    if [ -n "$tprob" ]; then
+      add "telemetry key file" false error "$tkey: $tprob" \
+        "move it outside the repository and the spool and tighten its mode yourself (the doctor only reads it); or remove the file and run telemetry.sh init --dir $dir to make a new one, which needs the relay restarted"
+    else
+      add "telemetry key file" true info "$tkey: mode 0600, outside the repository and the spool"
+    fi
+  fi
+
+  # ynh run's relay endpoint matches: the flag, then YNH_TELEMETRY_RELAY_ENDPOINT, then ynh's config.json decide, so the
+  # environment is read before the file.
+  if [ -n "${YNH_TELEMETRY_RELAY_ENDPOINT:-}" ]; then
+    tynh="$YNH_TELEMETRY_RELAY_ENDPOINT"; tsrc="YNH_TELEMETRY_RELAY_ENDPOINT in the environment"
+  else
+    tynh=$(jq -r '.telemetry_relay_endpoint // empty' "$tdir/config.json" 2>/dev/null); tsrc="telemetry_relay_endpoint in $tdir/config.json"
+  fi
+  if [ -z "$tynh" ]; then
+    add "telemetry ynh endpoint" false warn "ynh run is not pointed at the relay (no telemetry_relay_endpoint in $tdir/config.json, and YNH_TELEMETRY_RELAY_ENDPOINT is not set), so each run starts no relay and collects no vendor telemetry" \
+      "export YNH_TELEMETRY_RELAY_ENDPOINT=$tendpoint for the shell that starts the seats, or telemetry.sh configure-ynh --dir $dir (it sets the endpoint for every harness on the machine: do it only when you mean that)"
+  elif [ "${tynh%/}" != "$tendpoint" ]; then
+    add "telemetry ynh endpoint" false error "$tsrc is $tynh, not the relay's $tendpoint, so ynh run reports to the wrong place" \
+      "set it to $tendpoint (telemetry.sh configure-ynh --dir $dir, or export it)"
+  else
+    add "telemetry ynh endpoint" true info "$tsrc is $tendpoint"
+  fi
+
+  # ynr doctor's report of vendor attribute names the pinned list does not know: a warning, because the strip list
+  # fails open, so a new name may carry something it does not know to drop.
+  if [ "$ynr_ok" = true ]; then
+    tdoc=$(limited "$WL_YNR_SECS" ynr doctor -format json -spool "$(dirname "$tspool")" 2>/dev/null)
+    tvendor=$(jq -c '[.checks[]? | select(.name == "vendor")] | first // empty' 2>/dev/null <<<"$tdoc")
+    if [ -z "$tvendor" ]; then
+      add "telemetry attributes" false warn "ynr doctor did not report the vendor attribute check, so unknown attribute names could not be counted" "run ynr doctor and read what it says"
+    elif [ "$(jq -r '.status' <<<"$tvendor")" = ok ]; then
+      add "telemetry attributes" true info "$(jq -r '.detail' <<<"$tvendor")"
+    else
+      add "telemetry attributes" false warn "$(jq -r '.detail' <<<"$tvendor")" \
+        "check whether each name carries content, then add it to ynr's list or strip list; the record clears when the relay restarts"
+    fi
+  fi
+fi
 
 # --- ynm ---------------------------------------------------------------------
 if [ "$backend" != ynm ]; then
