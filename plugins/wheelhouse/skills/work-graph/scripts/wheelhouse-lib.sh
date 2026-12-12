@@ -246,6 +246,23 @@ wl_is_seat() {
 
 wl_default_humans() { jq '[(.humans // [])[] | select(.default == true)] | length' "$1"; }
 
+# wl_capture <command...>: runs it with no temp file. Its stdout lands in WL_OUT, its stderr in
+# WL_ERR (the first 300 bytes), and the return is its exit code. Stdout goes out through fd 3,
+# stderr is captured by the inner substitution, and both come back in one string, split at a
+# marker the tools never print.
+# shellcheck disable=SC2034  # WL_OUT and WL_ERR are for the caller
+wl_capture() {
+  local res rc
+  res=$({ e=$("$@" 2>&1 1>&3 3>&-); r=$?; } 3>&1; printf '\n@@WL-ERR@@%s\n@@WL-RC@@%s' "$e" "$r")
+  rc=${res##*$'\n@@WL-RC@@'}
+  res=${res%$'\n@@WL-RC@@'*}
+  WL_ERR=${res##*$'\n@@WL-ERR@@'}
+  WL_OUT=${res%$'\n@@WL-ERR@@'*}
+  WL_OUT=${WL_OUT%$'\n'}
+  WL_ERR=${WL_ERR:0:300}
+  return "$rc"
+}
+
 wl_has_git_remote() { git remote 2>/dev/null | grep -q .; }
 
 wl_dolt_remote() {

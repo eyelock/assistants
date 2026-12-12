@@ -85,19 +85,19 @@ if [ "$end" = 1 ]; then
   case "$grace" in '' | *[!0-9]*) grace=2 ;; esac
   [ "$grace" -ge "$budget" ] && grace=$(( budget / 3 ))
   export WL_KILL_GRACE="$grace"
-  tmp=$(mktemp -d "${TMPDIR:-/tmp}/wake-end.XXXXXX")
-  # Runs one sync for <secs> seconds and keeps its output in <tmp>/<name>.rc and .err: the exit
-  # code (142 when the alarm killed it) and "exit N: first line".
+  # Each sync prints one line, "<name> <exit code> <error text>" (142 when the alarm killed it),
+  # and the two run side by side in one substitution, so the lines come back through its pipe, not
+  # a file: a line this short is written whole.
   endsync() {
     local secs="$1" name="$2"; shift 2
-    local rc first
-    limited "$(( secs > grace ? secs - grace : 1 ))" "$@" >"$tmp/$name.out" 2>&1
-    rc=$?
-    echo "$rc" >"$tmp/$name.rc"
+    local rc first res
+    res=$(limited "$(( secs > grace ? secs - grace : 1 ))" "$@" 2>&1); rc=$?
+    first=
     if [ "$rc" != 0 ]; then
-      first=$(grep -m1 . "$tmp/$name.out" 2>/dev/null | cut -c1-200)
-      printf '%s' "exit $rc${first:+: $first}" >"$tmp/$name.err"
+      first=$(printf '%s\n' "$res" | grep -m1 . | cut -c1-200)
+      first="exit $rc${first:+: $first}"
     fi
+    printf '%s %s %s\n' "$name" "$rc" "$first"
   }
   # The work sync, with its Dolt-remote check in the same budget (at most a third for the check,
   # the sync gets what is left of it), run in the background beside the memory sync. A check that
@@ -110,36 +110,41 @@ if [ "$end" = 1 ]; then
     rest=$(( budget - (SECONDS - began) - 1 ))
     [ "$rest" -ge 1 ] || rest=1
     if [ "$remote" = busy ]; then
-      echo 142 >"$tmp/work.rc"; printf '%s' "exit 142: the Dolt-remote check gave up or failed (bd busy)" >"$tmp/work.err"
+      echo "work 142 exit 142: the Dolt-remote check gave up or failed (bd busy)"
     elif [ "$remote" = yes ]; then
       endsync "$rest" work bd sync
     fi
   }
   # With Beads, memory and work are one database: one bd sync, and its result is both.
-  if [ "$backend" = ynm ]; then
-    if [ "$sync" = 1 ] && wl_has_git_remote; then endsync "$budget" mem ynm sync --quiet & fi
-    if [ "$sync" = 1 ]; then endwork & fi
-  else
-    if [ "$sync" = 1 ]; then endwork & fi
-  fi
-  wait
-  if [ "$backend" = beads ]; then
-    for f in rc err; do [ -f "$tmp/work.$f" ] && cp "$tmp/work.$f" "$tmp/mem.$f"; done
-  fi
+  results=$(
+    if [ "$backend" = ynm ]; then
+      if [ "$sync" = 1 ] && wl_has_git_remote; then endsync "$budget" mem ynm sync --quiet & fi
+      if [ "$sync" = 1 ]; then endwork & fi
+    else
+      if [ "$sync" = 1 ]; then endwork & fi
+    fi
+    wait
+  )
+  memrc='' memtext='' workrc='' worktext=''
+  while read -r name rc text; do
+    case "$name" in
+      mem) memrc=$rc memtext=$text ;;
+      work) workrc=$rc worktext=$text ;;
+    esac
+  done <<<"$results"
+  if [ "$backend" = beads ]; then memrc=$workrc memtext=$worktext; fi
   # <var> becomes pushed, timeout or failed from the sync's exit code; <errvar> its error text.
   endresult() {
-    local name="$1" var="$2" errvar="$3" rc
-    [ -f "$tmp/$name.rc" ] || return 0
-    rc=$(cat "$tmp/$name.rc")
+    local rc="$1" text="$2" var="$3" errvar="$4"
+    [ -n "$rc" ] || return 0
     if [ "$rc" = 0 ]; then printf -v "$var" pushed
     else
       if [ "$rc" = 142 ]; then printf -v "$var" timeout; else printf -v "$var" failed; fi
-      printf -v "$errvar" '%s' "$(cat "$tmp/$name.err")"
+      printf -v "$errvar" '%s' "$text"
     fi
   }
-  endresult mem mempush memerr
-  endresult work workpush workerr
-  rm -rf "$tmp"
+  endresult "$memrc" "$memtext" mempush memerr
+  endresult "$workrc" "$worktext" workpush workerr
   jq -nc --arg seat "$seat" --arg m "$mempush" --arg w "$workpush" --arg me "$memerr" --arg we "$workerr" \
     '{seat: $seat, push: {memory: $m, work: $w}} + (if $me != "" or $we != "" then {errors: ({memory: $me, work: $we} | with_entries(select(.value != "")))} else {} end)'
   exit 0
