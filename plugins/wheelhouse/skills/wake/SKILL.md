@@ -56,14 +56,17 @@ Every call the script makes is bounded, so a wake never hangs when other seats h
 call that hangs is killed (with anything it started) after its limit: the syncs and the Dolt-remote
 check after `WAKE_SYNC_SECS` (default 45), each bd read after `WAKE_BD_SECS` (20), the memory
 recalls and each `gh pr view` after `WAKE_YNM_SECS` (10), and the desk's inbox after
-`WAKE_INBOX_SECS` (30) and open asks after `WAKE_ASK_SECS` (30). The first bd read that gives up ends the rest, so a busy bd costs one
+`WAKE_INBOX_SECS` (30) and open asks after `WAKE_ASK_SECS` (90: `ask.sh show` waits its turn in the queue below for each read). The first bd read that gives up ends the rest, so a busy bd costs one
 wait, not one per read. A Dolt-remote check that gives up counts as a failed sync (**Not synced**),
 never as "no remote". When bd is busy the block says so, as below.
 
 A call that fails fast, as bd does when another seat holds its write lock, is tried again before it counts as failed
 (`wl_retry`, in the work-graph skill's `wheelhouse-lib.sh`): up to 3 tries in all, pausing 1 second and then 2 between
-them, all inside the call's own limit above, so a retry never lengthens the wait. A try is made only if its pause fits
-before the limit. This covers the Dolt-remote check, the start's `bd sync`, the four bd reads and the session bead's
+them, each pause with up to a second of random jitter so seats that began together do not return together, all inside the
+call's own limit above. A try is made only if its pause fits before the limit. Before its first try a call also waits its
+turn in a queue of one lock folder per Wheelhouse (`.beads/wl-bd.lock`, ignored by git): bd lets one process in at a time and makes
+the rest wait, and at 10 seats starting together a read waited up to 42 seconds against the 20-second limit. The turn
+is awaited outside the limit, for at most `WL_QUEUE_SECS` (60), then the call runs without it; `WL_QUEUE=0` turns the queue off. This covers the Dolt-remote check, the start's `bd sync`, the four bd reads, the session bead's
 read and take. A call that gave up at its limit (exit 142) or a stale guard (exit 13) is never tried again.
 
 When the session ends, the seat's session-end hook runs the script again with `--end`. It only
@@ -155,7 +158,7 @@ the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and no
 | For the humans (the desk only) | the humans' inbox, from `<skills>/work-graph/scripts/inbox.sh show`: what seats asked of the human at the desk and of the default human, and the notes left for them |
 | Wake first (the desk only) | the roster's seats with the role `ci-watcher` and `releaser`, right after the inbox: "Wake first: <CI watcher> (open PRs and CI), <releaser> (release in hand: next on the route)". Absent when the roster has neither role. In the JSON it is `wakeFirst` |
 | Record sensors (the desk only) | the patrol's last record-sensor counts, from `.wheelhouse/record-sensors.json`: one line per sensor above zero (with "rose from N" when it rose), one for a sensor that could not be counted, and a warning when the counts are older than twice the patrol's interval. Absent when every count is zero and fresh, or when no patrol has run. In the JSON it is `recordSensors`. Relay it to the human at the desk |
-| Asks between seats (the desk only) | every open ask, from `<skills>/work-graph/scripts/ask.sh show --all`: kind, asker, answering seat, age and what it blocks, oldest first. Say so in your reply when they couldn't be read (never "no open asks"); route a return and chase an old one. Bounded by `WAKE_ASK_SECS` (30) |
+| Asks between seats (the desk only) | every open ask, from `<skills>/work-graph/scripts/ask.sh show --all`: kind, asker, answering seat, age and what it blocks, oldest first. Say so in your reply when they couldn't be read (never "no open asks"); route a return and chase an old one. Bounded by `WAKE_ASK_SECS` (90) |
 | What the Wheelhouse knows | the shared facts (`memory.sh recall --shared`), at most ten; shown when there are any |
 | Who you are | your identity, pinned in your namespace `seat/<command>`; or, when your memory couldn't be read, **Memory couldn't be read** in its place |
 | Your purpose | the mandate in your charter |

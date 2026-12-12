@@ -465,3 +465,75 @@ test("wl_conf_problems catches the other bad shapes", () => {
     });
   }
 });
+
+// bd lets one process in at a time and makes the rest wait inside the call. This stand-in does the
+// same with a gate folder: a call that cannot get in within 10s, as bd's own wait, fails.
+const gateBd = `if [ "$GATE_FAILS" = 1 ]; then echo "Error: database is busy" >&2; exit 1; fi
+for i in $(seq 100); do mkdir "$GATE" 2>/dev/null && break; sleep 0.1; done
+[ -d "$GATE" ] || exit 1
+sleep 1; rmdir "$GATE"; echo ok`;
+
+test("wl_retry: seats calling together each get their turn before the limit starts", () => {
+  const s = scratch();
+  try {
+    mkdirSync(join(s.dir, ".beads"));
+    stub(s.dir, "bd", gateBd);
+    const env = { GATE: join(s.dir, "gate"), WL_QUEUE_SECS: "30" };
+    // Four calls of 1s each against a limit of 2s: the last waits 3s on bd, so unqueued it is cut off.
+    const snippet = `for i in 1 2 3 4; do (wl_retry 2 bd read >"out$i"; echo $? >"rc$i") & done; wait`;
+    const r = run(s.dir, snippet, { env });
+    assert.equal(r.status, 0, r.stderr);
+    for (const i of [1, 2, 3, 4]) {
+      assert.equal(readFileSync(join(s.dir, `rc${i}`), "utf8").trim(), "0", `call ${i}`);
+      assert.equal(readFileSync(join(s.dir, `out${i}`), "utf8").trim(), "ok");
+    }
+    assert.equal(readdirSync(join(s.dir, ".beads")).includes("wl-bd.lock"), false, "lock released");
+    // The control: with the queue off the same calls run against the limit and the late ones give up.
+    const off = run(s.dir, snippet, { env: { ...env, WL_QUEUE: "0" } });
+    const rcs = [1, 2, 3, 4].map((i) => readFileSync(join(s.dir, `rc${i}`), "utf8").trim());
+    assert.ok(rcs.includes("142"), `without the queue some call gives up: ${rcs} ${off.stderr}`);
+  } finally {
+    s.done();
+  }
+});
+
+test("wl_retry: a lock left by a holder that has gone is cleared, not waited on", () => {
+  const s = scratch();
+  try {
+    mkdirSync(join(s.dir, ".beads", "wl-bd.lock"), { recursive: true });
+    writeFileSync(join(s.dir, ".beads", "wl-bd.lock", "pid"), "999999\n");
+    stub(s.dir, "bd", "echo ok");
+    const t0 = Date.now();
+    const r = run(s.dir, "wl_retry 5 bd read", { env: { WL_QUEUE_SECS: "30" } });
+    assert.equal(r.stdout.trim(), "ok");
+    assert.ok(Date.now() - t0 < 3000, "did not wait out the queue");
+  } finally {
+    s.done();
+  }
+});
+
+test("wl_retry: a lock held past WL_QUEUE_SECS is gone around, and left alone", () => {
+  const s = scratch();
+  try {
+    mkdirSync(join(s.dir, ".beads", "wl-bd.lock"), { recursive: true });
+    writeFileSync(join(s.dir, ".beads", "wl-bd.lock", "pid"), `${process.pid}\n`);
+    stub(s.dir, "bd", "echo ok");
+    const r = run(s.dir, "wl_retry 5 bd read", { env: { WL_QUEUE_SECS: "1" } });
+    assert.equal(r.stdout.trim(), "ok");
+    assert.equal(readdirSync(join(s.dir, ".beads")).includes("wl-bd.lock"), true, "the holder's lock stays");
+  } finally {
+    s.done();
+  }
+});
+
+test("wl_retry: with no .beads folder no lock is made, and a fast failure is still tried again", () => {
+  const s = scratch();
+  try {
+    stub(s.dir, "bd", `n=$(cat n 2>/dev/null || echo 0); echo $((n+1)) >n; [ "$n" -ge 1 ] && echo ok || { echo busy >&2; exit 1; }`);
+    const r = run(s.dir, "wl_retry 10 bd read");
+    assert.equal(r.stdout.trim(), "ok");
+    assert.equal(readdirSync(s.dir).includes(".beads"), false);
+  } finally {
+    s.done();
+  }
+});

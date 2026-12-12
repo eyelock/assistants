@@ -19,8 +19,11 @@
 #                            No perl: runs CMD unbounded and says so once.
 #   wl_retry SECS CMD...     as limited, but a command that fails fast is tried again, at most
 #                            WL_RETRIES (3) times in all, pausing WL_RETRY_PAUSE (1) seconds, then
-#                            twice that, between tries, all inside the SECS: a bd busy with another
-#                            seat's write often frees within a second or two. A command that gave up
+#                            twice that, plus up to a second of jitter, between tries, all inside the
+#                            SECS: a bd busy with another seat's write often frees within a second or
+#                            two. Each call first waits its turn in a per-Wheelhouse queue (WL_QUEUE_SECS,
+#                            60; WL_QUEUE=0 turns it off), outside the SECS, because bd makes seats
+#                            starting together wait on one another and the limit would cut the last off. A command that gave up
 #                            at the limit (142) or a stale guard (13) is not tried again. Prints the
 #                            last try's output and returns its exit code.
 #   die CODE MSG...          print "${WL_PREFIX}MSG" to stderr and exit CODE
@@ -123,19 +126,52 @@ limited() {
   fi
 }
 
+# wl_sleep_jitter SECS: sleeps SECS plus up to a second more, so seats that began together do not
+# come back together.
+wl_sleep_jitter() { sleep "$(printf '%d.%03d' "$1" $(( RANDOM % 1000 )))"; }
+
+# bd's embedded database lets one process in at a time and makes the rest wait, so seats waking
+# together queue inside bd, each read against its own limit, and the last in line is cut off
+# (measured: at 10 seats the reads waited up to 42s against a 20s limit). One lock folder per
+# Wheelhouse, in its .beads folder (git ignores *.lock there), puts that queue outside the limit:
+# a call waits for its turn first, then runs against its full limit.
+wl_queue_enter() {
+  [ "${WL_QUEUE:-1}" != 0 ] && [ -d "${WL_QUEUE_DIR:-.}/.beads" ] || return 1
+  local lock="${WL_QUEUE_DIR:-.}/.beads/wl-bd.lock" wait="${WL_QUEUE_SECS:-60}" end holder
+  case "$wait" in '' | *[!0-9]*) wait=60 ;; esac
+  end=$(( SECONDS + wait ))
+  while :; do
+    if mkdir "$lock" 2>/dev/null; then printf '%s\n' "$$" >"$lock/pid"; return 0; fi
+    holder=$(cat "$lock/pid" 2>/dev/null)
+    # A holder that has gone, or a lock older than any one call can take, is cleared.
+    if { [ -n "$holder" ] && ! ps -p "$holder" >/dev/null 2>&1; } || [ -n "$(find "$lock" -maxdepth 0 -mmin +2 2>/dev/null)" ]; then
+      rm -f "$lock/pid"; rmdir "$lock" 2>/dev/null
+      continue
+    fi
+    [ "$SECONDS" -lt "$end" ] || return 1
+    sleep "0.$(printf '%03d' $(( 100 + RANDOM % 400 )))"
+  done
+}
+wl_queue_leave() { rm -f "${WL_QUEUE_DIR:-.}/.beads/wl-bd.lock/pid"; rmdir "${WL_QUEUE_DIR:-.}/.beads/wl-bd.lock" 2>/dev/null; return 0; }
+
+# A call that waited its turn in vain (WL_QUEUE_SECS) runs without the lock: never worse than before.
 wl_retry() {
   local secs="$1"; shift
-  local deadline=$(( SECONDS + secs )) tries="${WL_RETRIES:-3}" pause="${WL_RETRY_PAUSE:-1}" n=1 left out rc
+  local deadline tries="${WL_RETRIES:-3}" pause="${WL_RETRY_PAUSE:-1}" n=1 left out rc held=0
   case "$tries" in '' | *[!0-9]*) tries=3 ;; esac
   case "$pause" in '' | *[!0-9]*) pause=1 ;; esac
+  # The limit starts when the call has its turn, not while it queues.
+  if wl_queue_enter; then held=1; fi
+  deadline=$(( SECONDS + secs ))
   while :; do
     left=$(( deadline - SECONDS )); [ "$left" -ge 1 ] || left=1
     out=$(limited "$left" "$@"); rc=$?
     case "$rc" in 0 | 13 | 142) break ;; esac
-    [ "$n" -lt "$tries" ] && [ $(( SECONDS + pause * n )) -lt "$deadline" ] || break
-    sleep $(( pause * n ))
+    [ "$n" -lt "$tries" ] && [ $(( SECONDS + pause * n + 1 )) -lt "$deadline" ] || break
+    wl_sleep_jitter $(( pause * n ))
     n=$(( n + 1 ))
   done
+  [ "$held" = 0 ] || wl_queue_leave
   printf '%s\n' "$out"
   return "$rc"
 }

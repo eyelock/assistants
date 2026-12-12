@@ -126,6 +126,8 @@ roster=$WL_ROSTER_REL
 bd_secs="${ASK_BD_TIMEOUT:-$WL_BD_SECS}"
 case "$bd_secs" in '' | *[!0-9]*) bd_secs=20 ;; esac
 bdb() { limited "$bd_secs" bd "$@"; }
+# show's reads wait their turn and try a busy bd again, as the wake's do (wl_retry).
+bdr() { wl_retry "$bd_secs" bd "$@"; }
 
 # The desk: the roster's one seat in the desk group. Its command is the Wheelhouse's name.
 desk=$(jq -r '[.seats[] | select(.group == "desk")][0].command // empty' "$roster")
@@ -292,7 +294,7 @@ case "$cmd" in
       fi
     }
     asks='[]'
-    wl_capture bdb "${largs[@]}"; rc=$?; out=$WL_OUT
+    wl_capture bdr "${largs[@]}"; rc=$?; out=$WL_OUT
     if [ "$rc" != 0 ]; then
       failed "$(why "bd list" "$rc")"; bdfail=1
     elif asks=$(bd_data <<<"$out" 2>/dev/null | jq -c 'if type == "array" then . else error("not a list") end' 2>/dev/null) && [ -n "$asks" ]; then :; else
@@ -323,7 +325,7 @@ case "$cmd" in
       aid=$(jq -r .id <<<"$row")
       bl=null
       if [ "$bdfail" = 0 ]; then
-        wl_capture bdb dep list "$aid" --direction up --json; rc=$?; out=$WL_OUT
+        wl_capture bdr dep list "$aid" --direction up --json; rc=$?; out=$WL_OUT
         if [ "$rc" != 0 ]; then
           failed "$(why "bd dep list $aid" "$rc")"; bdfail=1
         elif bl=$(bd_data <<<"$out" 2>/dev/null | jq -c 'map(select((.dependency_type // "blocks") == "blocks") | .id)' 2>/dev/null) && [ -n "$bl" ]; then :; else

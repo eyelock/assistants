@@ -32,7 +32,7 @@
 #     WAKE_YNM_SECS (default 10) each;
 #   - the desk's inbox.sh show: WAKE_INBOX_SECS (default 30), twice when the first run fails for
 #     a reason other than the bound, to read its error;
-#   - the desk's ask.sh show --all: WAKE_ASK_SECS (default 30), twice when the first run fails for
+#   - the desk's ask.sh show --all: WAKE_ASK_SECS (default 90), twice when the first run fails for
 #     a reason other than the bound (ask.sh bounds its own bd calls too).
 # When bd is busy the block says plainly that the work graph couldn't be read (bd busy), and what
 # to run by hand, instead of hanging or passing off nothing as "nothing waiting".
@@ -146,7 +146,7 @@ backend=$(wl_backend .) || { echo "wheelhouse.json: memory must be \"ynm\" or \"
 if [ "$backend" = ynm ]; then need ynm; fi
 
 bd_secs="${WAKE_BD_SECS:-20}"
-inbox_secs="${WAKE_INBOX_SECS:-30}"; ask_secs="${WAKE_ASK_SECS:-30}"; ynm_secs="${WAKE_YNM_SECS:-10}"
+inbox_secs="${WAKE_INBOX_SECS:-30}"; ask_secs="${WAKE_ASK_SECS:-90}"; ynm_secs="${WAKE_YNM_SECS:-10}"
 
 # At the end of a session sync.sh syncs what it wrote and prints the result (--no-sync skips both).
 if [ "$end" = 1 ]; then
