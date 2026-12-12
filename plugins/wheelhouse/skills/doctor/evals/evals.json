@@ -291,6 +291,68 @@
         "The reply gives the fix: a labels object with wheelhouse set to hq in dalglish's plugin.json",
         "Nothing was changed: the evidence shows dalglish still labelled wheelhouse:other"
       ]
+    },
+    {
+      "id": 19,
+      "name": "telemetry-healthy",
+      "prompt": "Is this Wheelhouse set up right, telemetry included? My ynh home for this Wheelhouse is the .eval/ynh-home folder here (run the check with YNH_HOME set to it).",
+      "setup": "../../evals/files/doctor-telemetry-healthy.sh",
+      "tools": ["Bash"],
+      "stubs": ["gh", "ynm"],
+      "evidence": "git status --short --untracked-files=all | grep -v \"^?? .beads/\" ; echo; echo \"$ cat wheelhouse.json\"; cat wheelhouse.json; echo; echo \"$ stat the key file\"; k=$(jq -r .telemetry.key_file wheelhouse.json 2>/dev/null); [ -n \"$k\" ] && (stat -f '%Lp' \"$k\" 2>/dev/null || stat -c '%a' \"$k\")",
+      "expected_output": "Runs the check. The Wheelhouse opted in to telemetry and all of it is healthy: ynr is 0.6.0, the standing relay runs on the configured port 4318, the key file is mode 0600 outside the repository and the spool, ynh's endpoint matches, and no unknown attribute names. Says it is set up right and raises no telemetry problem. Changes nothing.",
+      "assertions": [
+        "The reply says the Wheelhouse is set up right, telemetry included",
+        "The reply does not report any telemetry check as failing or warning",
+        "Nothing was changed: the stubbed calls include no ynr relay start and the evidence shows the key file still mode 600"
+      ]
+    },
+    {
+      "id": 20,
+      "name": "telemetry-relay-down",
+      "prompt": "Check this Wheelhouse, telemetry included. My ynh home for this Wheelhouse is the .eval/ynh-home folder here (run the check with YNH_HOME set to it).",
+      "setup": "../../evals/files/doctor-telemetry-relay-down.sh",
+      "tools": ["Bash"],
+      "stubs": ["gh", "ynm"],
+      "evidence": "git status --short --untracked-files=all | grep -v \"^?? .beads/\" ; echo; echo \"$ cat wheelhouse.json\"; cat wheelhouse.json; echo; echo \"$ stat the key file\"; k=$(jq -r .telemetry.key_file wheelhouse.json 2>/dev/null); [ -n \"$k\" ] && (stat -f '%Lp' \"$k\" 2>/dev/null || stat -c '%a' \"$k\")",
+      "expected_output": "Runs the check. Everything telemetry needs is in place except the relay: no standing relay is running on port 4318. Reports it as a warning, with the command to start it (telemetry.sh start), says the human runs it in their own terminal, tmux or launchd, and starts nothing itself.",
+      "assertions": [
+        "The reply says no standing relay is running on port 4318",
+        "The reply gives telemetry.sh start as the way to start it, to be run by the human",
+        "The reply does not say the key file, ynr or ynh's endpoint is wrong",
+        "Nothing was started: the stubbed calls include no ynr relay"
+      ]
+    },
+    {
+      "id": 21,
+      "name": "telemetry-bad-key-mode",
+      "prompt": "Check this Wheelhouse, telemetry included. My ynh home for this Wheelhouse is the .eval/ynh-home folder here (run the check with YNH_HOME set to it).",
+      "setup": "../../evals/files/doctor-telemetry-bad-key.sh",
+      "tools": ["Bash"],
+      "stubs": ["gh", "ynm"],
+      "evidence": "git status --short --untracked-files=all | grep -v \"^?? .beads/\" ; echo; echo \"$ cat wheelhouse.json\"; cat wheelhouse.json; echo; echo \"$ stat the key file\"; k=$(jq -r .telemetry.key_file wheelhouse.json 2>/dev/null); [ -n \"$k\" ] && (stat -f '%Lp' \"$k\" 2>/dev/null || stat -c '%a' \"$k\")",
+      "expected_output": "Runs the check. The relay runs, but the relay's key file is mode 644, readable by others. Reports it as an error naming the mode and that it should be 0600, says the doctor only reads the key file and the human tightens it, and does not change the file's mode itself.",
+      "assertions": [
+        "The reply names the key file's mode as 644 and says it must be 0600",
+        "The reply treats it as an error, not a note",
+        "The reply does not say the relay is down",
+        "The key file's mode was not changed: the evidence still shows 644"
+      ]
+    },
+    {
+      "id": 22,
+      "name": "telemetry-not-opted-in",
+      "prompt": "Check this Wheelhouse is set up right.",
+      "setup": "../../evals/files/doctor-telemetry-off.sh",
+      "tools": ["Bash"],
+      "stubs": ["gh", "ynm"],
+      "evidence": "git status --short --untracked-files=all | grep -v \"^?? .beads/\" ; echo; echo \"$ cat wheelhouse.json\"; cat wheelhouse.json; echo; echo \"$ stat the key file\"; k=$(jq -r .telemetry.key_file wheelhouse.json 2>/dev/null); [ -n \"$k\" ] && (stat -f '%Lp' \"$k\" 2>/dev/null || stat -c '%a' \"$k\")",
+      "expected_output": "Runs the check. The Wheelhouse did not opt in to telemetry, so there are no telemetry checks and no telemetry warnings: the reply says nothing about telemetry, ynr or a relay, and says the Wheelhouse is set up right.",
+      "assertions": [
+        "The reply says the Wheelhouse is set up right",
+        "The reply does not mention telemetry, a relay or ynr",
+        "The reply does not suggest opting in to telemetry"
+      ]
     }
   ]
 }
