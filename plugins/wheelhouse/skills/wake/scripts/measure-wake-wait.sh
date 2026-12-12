@@ -40,8 +40,8 @@ done
 case "$queue" in on | off | both) ;; *) die 2 "--queue is on, off or both" ;; esac
 case "$limit" in '' | *[!0-9]*) die 2 "--limit is a number of seconds" ;; esac
 for n in $seats; do case "$n" in '' | *[!0-9]*) die 2 "--seats is a list of counts" ;; esac; done
-need bd; need perl; need awk
 [ -d "$dir/.beads" ] || die 2 "$dir has no .beads: give the Wheelhouse with --dir"
+need bd; need perl; need awk
 cd "$dir" || exit 2
 
 now() { perl -MTime::HiRes=time -e 'printf "%.3f\n", time'; }

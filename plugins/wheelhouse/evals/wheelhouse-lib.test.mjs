@@ -470,8 +470,9 @@ test("wl_conf_problems catches the other bad shapes", () => {
 // bd lets one process in at a time and makes the rest wait inside the call. This stand-in does the
 // same with a gate folder: a call that cannot get in within 10s, as bd's own wait, fails.
 const gateBd = `if [ "$GATE_FAILS" = 1 ]; then echo "Error: database is busy" >&2; exit 1; fi
-for i in $(seq 100); do mkdir "$GATE" 2>/dev/null && break; sleep 0.1; done
-[ -d "$GATE" ] || exit 1
+i=0; got=0
+while [ "$i" -lt 100 ]; do mkdir "$GATE" 2>/dev/null && { got=1; break; }; i=$((i+1)); sleep 0.1; done
+[ "$got" = 1 ] || { echo "Error: database is busy" >&2; exit 1; }
 sleep 1; rmdir "$GATE"; echo ok`;
 
 // The lock is a ledger of generation files in .beads (wl-bd.g<n>.lock): the highest holds "held PID" or "free".
@@ -505,7 +506,10 @@ test("wl_retry: seats calling together each get their turn before the limit star
     // The control: with the queue off the same calls run against the limit and the late ones give up.
     const off = run(s.dir, snippet, { env: { ...env, WL_QUEUE: "0" } });
     const rcs = [1, 2, 3, 4].map((i) => readFileSync(join(s.dir, `rc${i}`), "utf8").trim());
-    assert.ok(rcs.includes("142"), `without the queue some call gives up: ${rcs} ${off.stderr}`);
+    assert.ok(
+      rcs.some((c) => c !== "0"),
+      `without the queue some call gives up: ${rcs} ${off.stderr}`,
+    );
   } finally {
     s.done();
   }

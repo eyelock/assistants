@@ -19,8 +19,9 @@ const script = join(
   "measure-wake-wait.sh",
 );
 
-const gateBd = `for i in $(seq 100); do mkdir "$GATE" 2>/dev/null && break; sleep 0.1; done
-[ -d "$GATE" ] || exit 1
+const gateBd = `i=0; got=0
+while [ "$i" -lt 100 ]; do mkdir "$GATE" 2>/dev/null && { got=1; break; }; i=$((i+1)); sleep 0.1; done
+[ "$got" = 1 ] || exit 1
 trap 'rmdir "$GATE"; exit 143' TERM
 sleep 0.5; rmdir "$GATE"; trap - TERM; echo '[]'`;
 
