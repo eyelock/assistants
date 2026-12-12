@@ -1,0 +1,19 @@
+[
+  {
+    "query": "draft the how-to page for the new delegate flag, with the caveats in the right place",
+    "should_trigger": true
+  },
+  {
+    "query": "which panel should this sandbox limitation go in: Note or Watch out?",
+    "should_trigger": true
+  },
+  {
+    "query": "this feature has never been run by anyone, label it Early access in the README",
+    "should_trigger": true
+  },
+  { "query": "review this tutorial page against our docs house style", "should_trigger": true },
+  { "query": "add a release manager seat to the wheelhouse", "should_trigger": false },
+  { "query": "write a commit message for this change", "should_trigger": false },
+  { "query": "what should I pick up next?", "should_trigger": false },
+  { "query": "split this page into a tutorial and a reference page", "should_trigger": false }
+]
