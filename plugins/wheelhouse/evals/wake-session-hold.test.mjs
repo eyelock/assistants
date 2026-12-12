@@ -238,7 +238,14 @@ test("a take's bd calls each get half of WAKE_BD_SECS, so up to 4 of them stay i
     const t0 = Date.now();
     const r = spawnSync(
       "bash",
-      [join(w.dir, "plugin", "skills", "wake", "scripts", "session.sh"), "take", "--seat", "hynde", "--dir", w.dir],
+      [
+        join(w.dir, "plugin", "skills", "wake", "scripts", "session.sh"),
+        "take",
+        "--seat",
+        "hynde",
+        "--dir",
+        w.dir,
+      ],
       {
         encoding: "utf8",
         env: {
