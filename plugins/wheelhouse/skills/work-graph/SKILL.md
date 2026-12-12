@@ -32,17 +32,23 @@ Add `--json` to every `bd` command and read the result, rather than parsing the 
    assigned to another seat, even when it is ready and yours would wait. If your roster seat
    lists `specialities`, take only beads carrying one of those labels, and leave the rest for
    the dispatcher, even when they are more urgent.
-3. Skip epics: they close when their children do. Take the task with the highest priority (`0` is
+3. **Retro beads are never next work.** A bead labelled `retro` is not taken from either list, even
+   when it is assigned to you and ready: it waits until your retro is opened for you (by the coach, or
+   by the human opening your session with `--focus retro`), and then the `retro` skill says what to do.
+   The wake shows your own retro bead under **Your retro**, apart from **Waiting for you**, and leaves
+   unassigned retro beads out of the ready list. A retro never comes before the bead you were woken or
+   asked for. Never release one with `bd unclaim`: to stop, reassign it to the coach.
+4. Skip epics: they close when their children do. Take the task with the highest priority (`0` is
    highest), and the oldest when priorities tie.
-4. Claim it: `bash <skills>/work-graph/scripts/claim.sh <id> --seat <your command>` (it runs
+5. Claim it: `bash <skills>/work-graph/scripts/claim.sh <id> --seat <your command>` (it runs
    `bd update <id> --claim --actor <your command> --json`, which is atomic). When the bead's
    `repo:` label is outside your roster seat's `specialities`, the claim still happens and a
    warning line follows it: "this bead is repo:assistants; your charter takes repo:ynh". Act on it:
    tell the desk or hand the bead back (`ask.sh return`) unless you were given it on purpose. An
    in-charter claim prints nothing extra.
-5. **If the claim is refused**, someone else holds it. Take the next ready bead. Never reassign,
+6. **If the claim is refused**, someone else holds it. Take the next ready bead. Never reassign,
    reopen or edit a bead another seat has claimed; if it looks stuck, tell the desk.
-6. Say which bead you claimed and what you are about to do. Keep the claim alive
+7. Say which bead you claimed and what you are about to do. Keep the claim alive
    ([Keeping your claim](#keeping-your-claim)).
 
 ## Keeping your claim
