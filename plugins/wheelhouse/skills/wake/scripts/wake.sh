@@ -43,7 +43,7 @@
 #     a reason other than the bound (ask.sh bounds its own bd calls too).
 # The worst case, with every turn waited out: the queue waits of the whole wake add up to at most
 # WAKE_QUEUE_BUDGET_SECS (default 60, WL_QUEUE_UNTIL for the calls), and each call's own limit comes on
-# top: the remote check (45), bd sync (45), the session bead (2 x 20) and the four reads (4 x 20), 230
+# top: the remote check (45), bd sync (45), the session bead (2 x 20) and the four reads (4 x 20), 210
 # seconds of bd, plus the recalls (20) and the ynm sync (45), and for the desk the inbox (30, or 60)
 # and the asks (90, or 180): 575 seconds for the desk, under the 600 the session-start hook is given
 # (Claude Code's default; a hook killed at its timeout has its output discarded, so the block would
