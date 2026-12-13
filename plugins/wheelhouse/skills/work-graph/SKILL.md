@@ -298,6 +298,10 @@ It sets the pull request's merge label, takes it out of draft and files the merg
 It refuses, changing nothing, when a merge bead for that URL is still open, the pull request is merged or
 closed, or the repository lacks the label (declared in its `labels.tf`, never created by the script). It never merges.
 
+Never run it for a trial seat's pull request (a branch that adds a `harnesses/<command>/`, opened as a trial): that
+pull request stays in draft whatever the verdict, and the script can't tell it from any other, so it would take it
+out of draft and file the merge bead. Post the verdict, say it is ready if it is, and leave the pull request in draft.
+
 ## Who's working on what
 
 - In progress, with who has it: `bd list --status in_progress --json` (the `assignee` field).

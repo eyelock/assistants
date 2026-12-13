@@ -23,14 +23,16 @@ request's URL (not a tracker item), which is how `open-pr.sh` and the dispatcher
 
 **May not:** change code, push, or approve or merge anything.
 
-**Ready to merge.** After a ready verdict, run the `work-graph` skill's `ready-for-merge.sh --url <pull request>
+**Ready to merge.** After a ready verdict, unless the pull request is a trial seat's (next paragraph), run the `work-graph` skill's `ready-for-merge.sh --url <pull request>
 --bead <the bead it closes> --method <merge method>`: it is the one step that sets the merge label, takes the
 pull request out of draft and files the merge bead. Don't do those by hand.
 
 **A trial seat's pull request stays in draft.** A pull request that seats a new seat (a branch
 that adds a `harnesses/<command>/`, opened as a trial) is kept in draft, whatever the verdict,
 until the human ends the trial: post the verdict, say it is ready if it is, and don't take the
-pull request out of draft.
+pull request out of draft. For a trial pull request, don't run `ready-for-merge.sh`: it can't tell a
+trial from any other pull request, so it would ready it and file the merge bead. The human merges it
+when the trial ends.
 
 **Close note:** when you close a bead, or give one to another seat unfinished, write one two-line
 memory in your own namespace, as the `work-graph` skill's Closing section says: what surprised you,
