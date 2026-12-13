@@ -33,6 +33,7 @@ const SENSORS = [
   "work-in-beads",
   "seat-skills-match-role",
   "facts-single-source",
+  "charter-dupes",
   "prose-budget",
   "guards-not-relaxed",
 ];
@@ -56,10 +57,16 @@ function bareBin() {
     "head",
     "cat",
     "wc",
+    "awk",
+    "paste",
   ]) {
-    const found = spawnSync("/usr/bin/env", ["bash", "-c", `command -v ${tool}`], {
-      encoding: "utf8",
-    }).stdout.trim();
+    const found = spawnSync(
+      "/usr/bin/env",
+      ["bash", "-c", `command -v ${tool}`],
+      {
+        encoding: "utf8",
+      },
+    ).stdout.trim();
     if (found) symlinkSync(found, join(bin, tool));
   }
   return bin;
@@ -90,12 +97,16 @@ test("the plugin declares each rule sensor as a command sensor with a tripping f
   const manifest = JSON.parse(
     readFileSync(join(plugin, ".agents", "harness", "plugin.json"), "utf8"),
   );
-  for (const name of SENSORS) assert.ok(name in manifest.sensors, `${name} is declared`);
+  for (const name of SENSORS)
+    assert.ok(name in manifest.sensors, `${name} is declared`);
   for (const name of SENSORS) {
     const s = manifest.sensors[name];
     assert.equal(s.tolerance, TOLERANCE[name] ?? "blocking", name);
     assert.equal(s.ratchet, RATCHET[name], name);
-    assert.equal(s.source.command, `"$YNH_HARNESS_DIR/sensors/rules/${name}.sh"`);
+    assert.equal(
+      s.source.command,
+      `"$YNH_HARNESS_DIR/sensors/rules/${name}.sh"`,
+    );
     assert.deepEqual(s.reference, {
       path: `sensors/fixtures/${name}`,
       expect: "fail",
@@ -162,7 +173,10 @@ test("includes-pinned.sh also reads a seat's delegates and the desk's own includ
 
 test("includes-pinned.sh reports a manifest that is not JSON", () => {
   const dir = scratch();
-  writeFileSync(join(dir, "harnesses/eno/.agents/harness/plugin.json"), "{not json");
+  writeFileSync(
+    join(dir, "harnesses/eno/.agents/harness/plugin.json"),
+    "{not json",
+  );
   const r = run("includes-pinned", dir);
   assert.equal(r.code, 1);
   assert.match(r.out, /not readable JSON/);
@@ -214,14 +228,20 @@ test("references-exist.sh accepts a skill picked by a manifest and a skill folde
   edit(dir, "harnesses/eno/.agents/harness/plugin.json", (t) =>
     t.replace('"skills/roster"]', '"skills/roster", "skills/ynm-memory"]'),
   );
-  appendFileSync(join(dir, "AGENTS.md"), "\nSee the ynm-memory skill and the roster skill.\n");
+  appendFileSync(
+    join(dir, "AGENTS.md"),
+    "\nSee the ynm-memory skill and the roster skill.\n",
+  );
   assert.equal(run("references-exist", dir).code, 0);
   rmSync(dir, { recursive: true });
 });
 
 test("roster-consistent.sh names the folder with no roster entry", () => {
   const r = run("roster-consistent", join(fixtures, "roster-consistent"));
-  assert.match(r.out, /^harnesses\/wick: no seat in the roster has this harness/m);
+  assert.match(
+    r.out,
+    /^harnesses\/wick: no seat in the roster has this harness/m,
+  );
 });
 
 test("roster-consistent.sh flags a roster seat with no folder, a stray delegate and a seat not started by its name", () => {
@@ -251,7 +271,10 @@ test("roster-consistent.sh flags a roster seat with no folder, a stray delegate 
 
 test("roster-consistent.sh requires exactly one default human", () => {
   for (const [humans, expected] of [
-    ['[{ "name": "A", "command": "a" }]', /default human: the roster has no default human/],
+    [
+      '[{ "name": "A", "command": "a" }]',
+      /default human: the roster has no default human/,
+    ],
     [
       '[{ "name": "A", "command": "a", "default": true }, { "name": "B", "command": "b", "default": true }]',
       /default human: the roster has 2 default humans/,
@@ -275,14 +298,26 @@ test("roster-consistent.sh flags a charter whose heading, identity line or bylin
       .replace("# Eno", "# Enoch")
       .replace("You are Eno, the eno seat", "You are Eno, the enoch seat"),
   );
-  appendFileSync(join(dir, "harnesses/eno/AGENTS.md"), "\nSign `**Hq** · fixture seat`.\n");
-  appendFileSync(join(dir, "AGENTS.md"), "\nSign `**Nobody** · fixture seat`.\n");
+  appendFileSync(
+    join(dir, "harnesses/eno/AGENTS.md"),
+    "\nSign `**Hq** · fixture seat`.\n",
+  );
+  appendFileSync(
+    join(dir, "AGENTS.md"),
+    "\nSign `**Nobody** · fixture seat`.\n",
+  );
   const r = run("roster-consistent", dir);
   assert.equal(r.code, 1);
   assert.match(r.out, /heading is "Enoch", but the roster names this seat Eno/);
-  assert.match(r.out, /says "You are Eno, the enoch seat", but the roster has Eno, command eno/);
+  assert.match(
+    r.out,
+    /says "You are Eno, the enoch seat", but the roster has Eno, command eno/,
+  );
   assert.match(r.out, /byline names Hq, but this is Eno's charter/);
-  assert.match(r.out, /AGENTS\.md: byline names Nobody, who is no seat in the roster/);
+  assert.match(
+    r.out,
+    /AGENTS\.md: byline names Nobody, who is no seat in the roster/,
+  );
   rmSync(dir, { recursive: true });
 });
 
@@ -331,12 +366,19 @@ test("work-in-beads.sh fails with no work graph, and on each piece of Beads' own
 });
 
 test("seat-skills-match-role.sh names the seat, its group and the skill, and reads only a pick", () => {
-  const r = run("seat-skills-match-role", join(fixtures, "seat-skills-match-role"));
+  const r = run(
+    "seat-skills-match-role",
+    join(fixtures, "seat-skills-match-role"),
+  );
   assert.match(
     r.out,
     /^harnesses\/wren\/\.agents\/harness\/plugin\.json: wren \(workers\) picks the skill add-seat/,
   );
-  assert.equal(r.out.trim().split("\n").length, 1, "work-graph is on the workers' list");
+  assert.equal(
+    r.out.trim().split("\n").length,
+    1,
+    "work-graph is on the workers' list",
+  );
   const dir = scratch();
   edit(dir, "harnesses/eno/.agents/harness/plugin.json", (t) =>
     t.replace('"pick": ["skills/roster"]', '"pick": []'),
@@ -352,17 +394,30 @@ test("seat-skills-match-role.sh takes a seat's own skills, skips a group with no
   );
   assert.equal(run("seat-skills-match-role", dir).code, 1);
   edit(dir, "skills/roster/assets/roster.json", (t) =>
-    t.replace('"command": "eno",', '"command": "eno", "skills": ["vet-skill"],'),
+    t.replace(
+      '"command": "eno",',
+      '"command": "eno", "skills": ["vet-skill"],',
+    ),
   );
   assert.equal(run("seat-skills-match-role", dir).code, 0);
   edit(dir, "skills/roster/assets/roster.json", (t) =>
-    t.replace('"skills": ["vet-skill"],', "").replace('"crew": ["roster", "wake"],', ""),
+    t
+      .replace('"skills": ["vet-skill"],', "")
+      .replace('"crew": ["roster", "wake"],', ""),
   );
-  assert.equal(run("seat-skills-match-role", dir).code, 0, "no list for crew, so not checked");
+  assert.equal(
+    run("seat-skills-match-role", dir).code,
+    0,
+    "no list for crew, so not checked",
+  );
   edit(dir, "skills/roster/assets/roster.json", (t) =>
     t.replace(/,\s*"skills": \{[\s\S]*\}\s*\}\s*$/, "}"),
   );
-  assert.equal(run("seat-skills-match-role", dir).code, 0, "no skills in the roster");
+  assert.equal(
+    run("seat-skills-match-role", dir).code,
+    0,
+    "no skills in the roster",
+  );
   rmSync(dir, { recursive: true });
 });
 
@@ -376,7 +431,10 @@ test("seat-skills-match-role.sh rejects a malformed skills key and a manifest th
   assert.match(r.out, /skills must be an object with groups/);
   rmSync(dir, { recursive: true });
   const bad = scratch();
-  writeFileSync(join(bad, "harnesses/eno/.agents/harness/plugin.json"), "{not json");
+  writeFileSync(
+    join(bad, "harnesses/eno/.agents/harness/plugin.json"),
+    "{not json",
+  );
   const b = run("seat-skills-match-role", bad);
   assert.equal(b.code, 1);
   assert.match(b.out, /not readable JSON/);
@@ -411,7 +469,10 @@ test("facts-single-source.sh catches a case's wording, leaves a pointer and a fe
   );
   const r = run("facts-single-source", dir);
   assert.equal(r.code, 1);
-  assert.match(r.out, /restates the sanctioned --force case "review-fix bead held by its author"/);
+  assert.match(
+    r.out,
+    /restates the sanctioned --force case "review-fix bead held by its author"/,
+  );
   rmSync(dir, { recursive: true });
 
   const ok = scratch();
@@ -422,22 +483,38 @@ test("facts-single-source.sh catches a case's wording, leaves a pointer and a fe
   assert.equal(run("facts-single-source", ok).code, 0);
   rmSync(join(ok, "wheelhouse.json"));
   appendFileSync(join(ok, "AGENTS.md"), "\nOne of the two sanctioned uses.\n");
-  assert.equal(run("facts-single-source", ok).code, 0, "nothing held, nothing restated");
+  assert.equal(
+    run("facts-single-source", ok).code,
+    0,
+    "nothing held, nothing restated",
+  );
   rmSync(ok, { recursive: true });
 });
 
 test("prose-budget.sh counts the constitution and each charter, passes at the budget and skips an unset one", () => {
   const r = run("prose-budget", join(fixtures, "prose-budget"));
-  assert.match(r.out, /^harnesses\/eno\/AGENTS\.md: 36 words, over its budget of 35/);
+  assert.match(
+    r.out,
+    /^harnesses\/eno\/AGENTS\.md: 36 words, over its budget of 35/,
+  );
   const dir = scratch();
   appendFileSync(join(dir, "AGENTS.md"), "\nOne more word.\n");
   const t = run("prose-budget", dir);
   assert.equal(t.code, 1);
-  assert.match(t.out, /^AGENTS\.md: 35 words, over its budget of 32 \(constitution_words/);
-  edit(dir, "wheelhouse.json", (x) => x.replace('"constitution_words": 32, ', ""));
+  assert.match(
+    t.out,
+    /^AGENTS\.md: 35 words, over its budget of 32 \(constitution_words/,
+  );
+  edit(dir, "wheelhouse.json", (x) =>
+    x.replace('"constitution_words": 32, ', ""),
+  );
   assert.equal(run("prose-budget", dir).code, 0, "no budget set, not checked");
   rmSync(join(dir, "wheelhouse.json"));
-  assert.equal(run("prose-budget", dir).code, 0, "no wheelhouse.json, nothing to check against");
+  assert.equal(
+    run("prose-budget", dir).code,
+    0,
+    "no wheelhouse.json, nothing to check against",
+  );
   rmSync(dir, { recursive: true });
 });
 
@@ -456,7 +533,11 @@ test("guards-not-relaxed.sh reports guards.mode log and each override in log mod
   assert.equal(t.out.trim().split("\n").length, 3);
   assert.match(t.out, /guards\.mode is "log"/);
   rmSync(join(dir, "wheelhouse.json"));
-  assert.equal(run("guards-not-relaxed", dir).code, 0, "no wheelhouse.json means block");
+  assert.equal(
+    run("guards-not-relaxed", dir).code,
+    0,
+    "no wheelhouse.json means block",
+  );
   rmSync(dir, { recursive: true });
 });
 
@@ -469,4 +550,45 @@ test("every sensor answers --help without a Wheelhouse", () => {
     assert.equal(r.status, 0, name);
     assert.match(r.stdout, new RegExp(`Usage: ${name}\\.sh`));
   }
+});
+
+test("charter-dupes.sh names both charters sharing a rule sentence, and the skill a charter copied from", () => {
+  const r = run("charter-dupes", join(fixtures, "charter-dupes"));
+  assert.equal(r.code, 1, r.out);
+  assert.match(
+    r.out,
+    /harnesses\/eno\/AGENTS\.md, harnesses\/hynde\/AGENTS\.md: repeats the rule sentence "Always close a bead/,
+  );
+  assert.match(
+    r.out,
+    /harnesses\/hynde\/AGENTS\.md, skill:seat-conduct: repeats the rule sentence "Never switch branches/,
+  );
+  assert.equal(
+    r.out.trim().split("\n").length,
+    2,
+    "the pointer lines are not counted",
+  );
+});
+
+test("charter-dupes.sh reads the conduct skills' names from wheelhouse.json", () => {
+  const dir = scratch();
+  mkdirSync(join(dir, "harnesses", "hynde"), { recursive: true });
+  for (const seat of ["eno", "hynde"]) {
+    writeFileSync(
+      join(dir, "harnesses", seat, "AGENTS.md"),
+      `# ${seat}\n\n**Conduct.** You act as \`${seat}\`. Shared conduct is in the \`house-rules\` skill, which covers every seat's habits here.\n`,
+    );
+  }
+  assert.equal(
+    run("charter-dupes", dir).code,
+    1,
+    "an unnamed skill's pointer sentence repeats",
+  );
+  writeFileSync(
+    join(dir, "wheelhouse.json"),
+    JSON.stringify({ conduct_skills: ["house-rules"] }),
+  );
+  const r = run("charter-dupes", dir);
+  assert.equal(r.code, 0, r.out);
+  rmSync(dir, { recursive: true });
 });
