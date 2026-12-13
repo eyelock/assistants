@@ -263,8 +263,9 @@ else
   add tools workspace fail "no $plugin"
 fi
 
+bead_sections=$("$here/health-beads.sh" "$seat" "$beads_since")
 # shellcheck disable=SC2016  # jq source, not shell
-json=$(jq -n --arg seat "$seat" --arg week "$week" --argjson weeks "$weeks" --arg since "$beads_since" --argjson b "$("$here/health-beads.sh" "$seat" "$beads_since")" --argjson checks "$checks" \
+json=$(jq -n --arg seat "$seat" --arg week "$week" --argjson weeks "$weeks" --arg since "$beads_since" --argjson b "$bead_sections" --argjson checks "$checks" \
   '{seat: $seat, week: $week, weeks: $weeks, since: $since} + $b + {ok: ([$checks[] | select(.status == "fail")] | length == 0), checks: $checks}')
 if [ "$format" = json ]; then
   echo "$json"
