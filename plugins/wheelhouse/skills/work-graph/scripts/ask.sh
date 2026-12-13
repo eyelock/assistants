@@ -157,13 +157,9 @@ session_of() {
   echo "$addr"
 }
 
-# Reads a bead as one JSON object, or refuses.
+# Reads a bead as one JSON object, or refuses: a missing bead and a bd that failed or is busy are told apart.
 read_bead() {
-  local out bead
-  out=$(bdb show "$1" --json 2>/dev/null) || die 1 "no bead $1"
-  bead=$(bd_first <<<"$out" 2>/dev/null)
-  [ -n "$bead" ] && [ "$bead" != null ] || die 1 "no bead $1"
-  printf '%s\n' "$bead"
+  wl_read_bead "$1" "$bd_secs" || exit $?
 }
 
 case "$cmd" in
