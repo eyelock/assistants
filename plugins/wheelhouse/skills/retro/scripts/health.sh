@@ -2,7 +2,7 @@
 # The scripted half of a seat's fortnightly health check-in: checks the seat's record (claims, the
 # patrol's record-sensor counts, handoff, close notes) and its tools (harness, ynm, bd, workspace)
 # without model time, and lists the seat's recent beads and review fixes. Read-only. What each check
-# means is in references/health-checks.md beside SKILL.md.
+# means is in the health-checks page of the retro skill's references folder.
 # Needs ynm memory: it refuses, exit 3, on a Wheelhouse whose wheelhouse.json says memory: beads.
 # Run it from the Wheelhouse repository's root, or pass --dir. JSON on stdout, or Markdown with
 # --format text (rendered by health-text.jq); diagnostics on stderr. Its beads and review-fix sections come from health-beads.sh.
