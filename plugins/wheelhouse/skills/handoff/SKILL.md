@@ -87,8 +87,8 @@ off and nobody is left to restart it.
   or exit while a seat you woke as a subagent is still running. Wait for its report first, or ask
   the human to let it finish. If the human insists, say plainly which seats would be lost.
 - **A subagent seat:** you don't hand off and you don't ask to be restarted, because there is no
-  session of your own to restart. You end by running `bash <skills>/wake/scripts/wake.sh --seat <command> --end` (it releases the session hold you took at your
-  wake, and syncs), then returning your report to the seat that woke you (with a close note, if a bead closed). Anything the next run needs goes in the
+  session of your own to restart. You end by running `bash <skills>/wake/scripts/wake.sh --seat <command> --end` (for a native Agent-tool subagent it releases the session hold you took at your
+  wake and syncs; a ynh delegate run took no hold, so its `--end` reports `session: headless` and only syncs), then returning your report to the seat that woke you (with a close note, if a bead closed). Anything the next run needs goes in the
   report or on the bead.
 
 A seat in a session of its own (started by the human, with `ynh run`) hands off as above.
