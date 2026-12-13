@@ -165,6 +165,7 @@ fi
 memsync=skipped
 worksync=skipped
 why=""
+memwhy=""
 # Runs bd sync (tried again when bd is busy, inside the limit) and sets why to its first line when it fails.
 startbdsync() {
   local out rc first
@@ -178,7 +179,12 @@ busywhy="the Dolt-remote check gave up or failed: bd is busy or cannot be reache
 if [ "$sync" = 1 ]; then
   if [ "$backend" = ynm ]; then
     if wl_has_git_remote; then
-      if limited "$sync_secs" ynm sync --quiet >/dev/null 2>&1; then memsync=synced; else memsync=failed; fi
+      mout=$(limited "$sync_secs" ynm sync --quiet 2>&1); mrc=$?
+      if [ "$mrc" = 0 ]; then memsync=synced; else
+        memsync=failed
+        mfirst=$(printf '%s\n' "$mout" | grep -m1 . | cut -c1-200)
+        if [ "$mrc" = 142 ]; then memwhy="ynm sync gave up after ${sync_secs}s${mfirst:+: $mfirst}"; else memwhy="ynm sync exit $mrc${mfirst:+: $mfirst}"; fi
+      fi
     fi
     remote=no
     [ "$worksync_off" = 1 ] || remote=$(wl_dolt_remote "$sync_secs")
@@ -199,4 +205,5 @@ if [ "$sync" = 1 ]; then
     worksync=$memsync
   fi
 fi
+[ -z "$memwhy" ] || why="$memwhy${why:+; $why}"
 jq -nc --arg m "$memsync" --arg w "$worksync" --arg r "$remote" --arg why "$why" '{memory: $m, work: $w, remote: $r} + (if $why != "" then {why: $why} else {} end)'
