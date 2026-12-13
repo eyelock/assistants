@@ -10,7 +10,8 @@
 #
 # At a start the Dolt-remote check and bd sync are tried again when bd is busy (wl_retry, inside
 # WAKE_SYNC_SECS), and a sync that still fails says why in "why" (the check gave up, or bd sync's exit
-# code and first line), which the wake block shows beside "Not synced".
+# code and first line, or, with ynm, ynm sync's limit or exit code and first line, which comes first,
+# joined to the work reason with "; "), which the wake block shows beside "Not synced".
 #
 # At a start it prints {memory, work, remote[, why]}: each of memory and work is synced, skipped or
 # failed, and remote is yes, no or busy (a Dolt-remote check that gave up or failed is not "no
