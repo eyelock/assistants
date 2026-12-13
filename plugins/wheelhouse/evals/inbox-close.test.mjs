@@ -39,7 +39,7 @@ case "$1" in
 ${Object.entries(beads)
   .map(([k, v]) => `    ${k}) echo '${JSON.stringify([v])}'; exit 0 ;;`)
   .join("\n")}
-    *) exit 1 ;; esac ;;
+    *) echo "Issue $2 not found" >&2; exit 1 ;; esac ;;
   close) echo closed; exit 0 ;;
 esac
 exit 1
