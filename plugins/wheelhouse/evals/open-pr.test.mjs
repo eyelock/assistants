@@ -805,6 +805,7 @@ test("nothing in the script names ynw", () => {
     "open-pr-signer.sh",
     "open-pr-siblings.sh",
     "open-pr-base.sh",
+    "open-pr-body.sh",
     "no-local-paths.sh",
   ])
     assert.ok(!/ynw/i.test(readFileSync(join(scriptsDir, f), "utf8")), f);
@@ -836,5 +837,32 @@ test("open-pr-siblings.sh counts the other open beads on the item, so only the l
   const dry1 = dry(h);
   assert.equal(dry1.status, 0, dry1.stderr);
   assert.ok(["closes", "part-of"].includes(dry1.json.relation));
+  h.done();
+});
+
+test("open-pr-body.sh signs a body file unless it already opens with the byline, and refuses an empty one", () => {
+  const h = harness();
+  const body = (file, text) => {
+    const f = join(h.dir, "body.md");
+    writeFileSync(f, text);
+    return spawnSync(
+      "bash",
+      [
+        join(h.scripts, "open-pr-body.sh"),
+        "**Page** · hq pm seat",
+        file ? f : "",
+        "b-1",
+        "Closes #1",
+      ],
+      {
+        encoding: "utf8",
+        input: '{"title":"T","description":"D"}',
+      },
+    );
+  };
+  assert.equal(body(true, "text\n").stdout, "**Page** · hq pm seat\n\ntext\n\nCloses #1");
+  assert.match(body(true, "**Page** · mine\n\ntext").stdout, /^\*\*Page\*\* · mine/);
+  assert.equal(body(false, "").stdout, "**Page** · hq pm seat\n\nBead: b-1\n\nT\n\nD\n\nCloses #1");
+  assert.equal(body(true, "  \n").status, 1);
   h.done();
 });
