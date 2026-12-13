@@ -84,6 +84,14 @@ if [ -f "$dir/worktrees.json" ]; then
   layout=$(jq -er '.layout | select(type == "string" and length > 0)' "$dir/worktrees.json" 2>/dev/null) \
     || die 2 "$dir/worktrees.json needs a non-empty \"layout\" string"
 fi
+# A layout that starts with the home directory (a tilde or $HOME) is absolute from there.
+# shellcheck disable=SC2088,SC2016  # the literal text "~" and "$HOME" is what is matched
+case "$layout" in
+  "~") layout=$HOME ;;
+  "~/"*) layout="$HOME/${layout#"~/"}" ;;
+  '$HOME') layout=$HOME ;;
+  '$HOME/'*) layout="$HOME/${layout#'$HOME/'}" ;;
+esac
 
 # expand SEAT REPO BRANCH: the layout with its placeholders filled, made absolute.
 expand() {
