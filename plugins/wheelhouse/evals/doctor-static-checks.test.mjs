@@ -56,7 +56,10 @@ test("a session-start hook that runs another wake.sh is an error: it never takes
     const manifest = join(dir, "harnesses", "eno", ".agents", "harness", "plugin.json");
     writeFileSync(
       manifest,
-      readFileSync(manifest, "utf8").replace(".claude/skills/wake/scripts/wake.sh", "scripts/wake.sh"),
+      readFileSync(manifest, "utf8").replace(
+        ".claude/skills/wake/scripts/wake.sh",
+        "scripts/wake.sh",
+      ),
     );
     const check = json("bash", [join(doctor, "static-checks.sh"), "--dir", dir]).find(
       (c) => c.name === "wake hooks take the session hold",
