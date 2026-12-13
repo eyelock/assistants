@@ -6,7 +6,8 @@ allowed-tools: Read Grep Glob Bash
 
 # Coach
 
-This is the coach's side of the retro cycle. The coach is the seat the roster gives `"role": "coach"`;
+This is the coach's side of the retro cycle. It needs ynm memory: the gathering below uses `ynm`
+commands, so on a Wheelhouse whose `wheelhouse.json` says `memory: beads` the retro cannot run. The coach is the seat the roster gives `"role": "coach"`;
 below, `<coach>` is its command and `<desk>` the desk's. The seat's side is the retro skill, also in
 your harness: read it once, so you know what each seat is asked to do. If you are the desk holding
 the coach's own retro, skip to [The coach's own retro](#the-coachs-own-retro) and act as `<desk>`.
@@ -125,8 +126,11 @@ Reassign each retro bead not taken, or declined, to `<coach>` and close it as yo
 not taken in its window` or `skipped: offer declined`. A retro already started waits up to 3 more
 days; then ask the seat, through the desk, to finish it or hand the bead to `<coach>`, and close a
 handed-over one as `skipped: unfinished at cutoff`. A retro bead whose seat is gone and whose
-lease expired long ago: reassign it with `--force`, saying why on the bead (the constitution's
-third sanctioned `--force`). Never close a seat's retro bead any other way.
+lease expired long ago: reassign it with `--force`, saying why on the bead. Only where the
+Wheelhouse allows it: the constitution `create-wheelhouse` writes allows one forced close (the desk's
+inbox close), so a Wheelhouse seating a coach must first name this reassignment as sanctioned, in its
+constitution and in `wheelhouse.json`'s `sanctioned_force`. Where it is not named, hand the bead to
+the desk (an `ask:request`) rather than forcing it. Never close a seat's retro bead any other way.
 
 ## Gathering and the report
 

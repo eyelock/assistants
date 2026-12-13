@@ -15,6 +15,9 @@ or `references/worker.md`.
 
 ## Before you start
 
+- The retro needs ynm memory: round 2 and `scripts/health.sh` use `ynm` commands, and `health.sh`
+  refuses (exit 3) on a Wheelhouse whose `wheelhouse.json` says `memory: beads`. Tell the desk and stop.
+
 - A retro never comes before the bead you were woken or asked for. Finish that bead's step first.
 - Your retro is opened for you: the coach wakes you for it, or a human opens your session with
   `--focus retro`. Never start one yourself.
@@ -186,7 +189,9 @@ close the bead and file the review bead. No round 2, no dream.
 
 ## Asking for a 1:1
 
-You may ask the coach for a 1:1 at any time (the constitution, 'Being heard'). In a retro, ask in a
+You may ask the coach for a 1:1 at any time, where the Wheelhouse's constitution gives its seats that
+right (ynw's does, as 'Being heard'; the template `create-wheelhouse` writes does not, so add it when
+you seat a coach). In a retro, ask in a
 comment on your retro bead: `1:1 requested`. Outside one, file a bead `1:1 with <coach's name>`, labelled
 with the Wheelhouse's own `repo:` label, assigned to `<coach>`. A human then opens your session and the coach's, interactively, and you
 talk live, by direct message. Nothing of it is recorded on a bead but that it was held, and the

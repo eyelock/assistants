@@ -290,5 +290,9 @@ reset; BEADS_ACTOR=tess bash "$health" --dir "$wh" >/dev/null 2>&1; c3=$?
 bash "$health" --seat nobody --dir "$wh" >/dev/null 2>&1; [ $? = 1 ] && echo "ok   unknown seat: exit 1" || { echo "FAIL unknown seat"; fails=$((fails+1)); }
 bash "$health" --seat tess --dir "$tmp" >/dev/null 2>&1; [ $? = 2 ] && echo "ok   not a Wheelhouse: exit 2" || { echo "FAIL not a wheelhouse"; fails=$((fails+1)); }
 bash "$health" --seat tess --dir "$wh" --week nonsense >/dev/null 2>&1; [ $? = 1 ] && echo "ok   bad --week: exit 1" || { echo "FAIL bad week"; fails=$((fails+1)); }
+reset; echo '{"memory": "beads"}' >"$wh/wheelhouse.json"
+msg=$(bash "$health" --seat tess --dir "$wh" 2>&1 >/dev/null); c4=$?
+rm -f "$wh/wheelhouse.json"
+{ [ "$c4" = 3 ] && [[ "$msg" == *"needs ynm memory"* ]]; } && echo "ok   beads memory: exit 3 saying the retro needs ynm" || { echo "FAIL beads memory: exit $c4: $msg"; fails=$((fails+1)); }
 
 [ "$fails" = 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }
