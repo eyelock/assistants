@@ -14,6 +14,19 @@ a scratchpad is temporary and per session, so a worktree left there is lost. `sc
 Run it from the Wheelhouse root, or pass `--dir`. It finds the checkouts the constitution
 (`AGENTS.md`) names under "What it reaches" as `../<name>`, or take `--repo-path <name>=<dir>`.
 
+## Find your scratch home
+
+```bash
+bash <skills>/worktrees/scripts/worktree.sh root
+bash <skills>/worktrees/scripts/worktree.sh home --seat <you>
+```
+
+- `root` prints the scratch root: `scratch_root` in `worktrees.json` (a leading `~` is your home folder), else
+  `~/.ynw/scratch`. Set `WORKTREE_SCRATCHPAD` to it when the layout uses `{scratchpad}`:
+  `export WORKTREE_SCRATCHPAD=$(bash <skills>/worktrees/scripts/worktree.sh root)`.
+- `home --seat <you>` prints `<root>/<you>` and makes it. It is outside every checkout, so a headless seat
+  with no scratchpad of its own has a place to work. A `--seat` that is not a lower-case command name is refused.
+
 ## Make a worktree
 
 ```bash
@@ -67,4 +80,5 @@ kept: `feat/x` is `.../feat/x`), `{scratchpad}` the scratchpad (`$WORKTREE_SCRAT
 the example puts a worktree in `<checkout>/.worktrees/<seat>/<branch>`. With no file the layout is
 `{scratchpad}/{repo}/{branch}`. A layout inside a checkout needs `.worktrees/` in that repository's
 `.gitignore`; `git check-ignore .worktrees` says. Without `{seat}` in the layout a worktree's owner
-cannot be told, so any seat may remove one.
+cannot be told, so any seat may remove one. The same file may hold `"scratch_root": "~/.ynw/scratch"`, read by
+`root` and `home` (the layout itself cannot expand `~`).
