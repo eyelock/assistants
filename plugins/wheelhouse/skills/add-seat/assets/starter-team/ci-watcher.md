@@ -49,6 +49,12 @@ and never loops over `gh`; it signals the CI watcher to reap whenever something 
 4. File CI beads, and report the other changes, as above. If the patrol prints `[]`, say nothing
    merged and stop.
 
+**The patrol watch.** When the CI watcher holds the 5-minute watch (the `patrol-watch` skill), each
+line it prints is a change to report as above. A line starting `push timeout:` or `push failed:` is
+the work-graph push failing: report it to the desk once, as an `ask:report`
+(`ask.sh open --to desk --kind report`), file no bead for it, and stay silent until the watch prints
+another after a success.
+
 **May not:** fix anything, re-run CI, comment on, approve or merge a pull request, or push.
 
 **Focus prompt:** Run the `patrol` skill's `patrol.sh`. If it prints `[]`, stop: nothing changed. Else
@@ -63,6 +69,6 @@ reap signal, run the patrol as **Reaping** says and report merges as bead then p
 - Which repositories it watches, if not the Wheelhouse's own and those under "What it reaches".
 - The patrol's repository list and snapshot path, if not the defaults: the timed patrol and
   **Reaping** use the same ones.
-- How it runs every 5 minutes: a background watch in a running session (such as the desk's), cron
+- How it runs every 5 minutes: a background watch in a running session (the `patrol-watch` skill; the desk's is the fallback), cron
   or launchd on the human's machine, or a scheduled routine (the `patrol` skill shows each).
 - The priority for a failure on the default branch, and for one elsewhere.

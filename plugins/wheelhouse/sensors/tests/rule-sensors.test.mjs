@@ -33,6 +33,7 @@ const SENSORS = [
   "work-in-beads",
   "seat-skills-match-role",
   "facts-single-source",
+  "charter-dupes",
   "prose-budget",
   "guards-not-relaxed",
 ];
@@ -56,6 +57,8 @@ function bareBin() {
     "head",
     "cat",
     "wc",
+    "awk",
+    "paste",
   ]) {
     const found = spawnSync("/usr/bin/env", ["bash", "-c", `command -v ${tool}`], {
       encoding: "utf8",
@@ -469,4 +472,34 @@ test("every sensor answers --help without a Wheelhouse", () => {
     assert.equal(r.status, 0, name);
     assert.match(r.stdout, new RegExp(`Usage: ${name}\\.sh`));
   }
+});
+
+test("charter-dupes.sh names both charters sharing a rule sentence, and the skill a charter copied from", () => {
+  const r = run("charter-dupes", join(fixtures, "charter-dupes"));
+  assert.equal(r.code, 1, r.out);
+  assert.match(
+    r.out,
+    /harnesses\/eno\/AGENTS\.md, harnesses\/hynde\/AGENTS\.md: repeats the rule sentence "Always close a bead/,
+  );
+  assert.match(
+    r.out,
+    /harnesses\/hynde\/AGENTS\.md, skill:seat-conduct: repeats the rule sentence "Never switch branches/,
+  );
+  assert.equal(r.out.trim().split("\n").length, 2, "the pointer lines are not counted");
+});
+
+test("charter-dupes.sh reads the conduct skills' names from wheelhouse.json", () => {
+  const dir = scratch();
+  mkdirSync(join(dir, "harnesses", "hynde"), { recursive: true });
+  for (const seat of ["eno", "hynde"]) {
+    writeFileSync(
+      join(dir, "harnesses", seat, "AGENTS.md"),
+      `# ${seat}\n\n**Conduct.** You act as \`${seat}\`. Shared conduct is in the \`house-rules\` skill, which covers every seat's habits here.\n`,
+    );
+  }
+  assert.equal(run("charter-dupes", dir).code, 1, "an unnamed skill's pointer sentence repeats");
+  writeFileSync(join(dir, "wheelhouse.json"), JSON.stringify({ conduct_skills: ["house-rules"] }));
+  const r = run("charter-dupes", dir);
+  assert.equal(r.code, 0, r.out);
+  rmSync(dir, { recursive: true });
 });
