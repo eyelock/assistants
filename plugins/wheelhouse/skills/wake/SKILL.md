@@ -203,6 +203,7 @@ the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and no
 | What the Wheelhouse knows | the shared facts (`memory.sh recall --shared`), at most ten; shown when there are any |
 | Who you are | your identity, pinned in your namespace `seat/<command>`; or, when your memory couldn't be read, **Memory couldn't be read** in its place |
 | Your purpose | the mandate in your charter |
+| Your scratch home | `Your scratch home: <path>`, right after your purpose: `<scratch_root>/<command>`, where the Wheelhouse's `worktrees.json` names a `scratch_root` (`~` and `$HOME` expand), so a headless seat with no Claude scratchpad knows where to put its worktrees and scratch files. Absent when `worktrees.json` has no `scratch_root`; the folder is only named, never made. In the JSON it is `scratchHome` (null without one) |
 | Where you left off | your latest handoff notes; **Memory couldn't be read** when your memory couldn't be read |
 | What you have been thanked for | your Kudos |
 | Your record | the beads you closed most recently |
