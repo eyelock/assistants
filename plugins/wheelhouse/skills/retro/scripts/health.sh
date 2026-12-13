@@ -120,6 +120,7 @@ for tool in jq ynm bd; do
 done
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 for lib in "$here/wheelhouse-lib.sh" "$here/../../work-graph/scripts/wheelhouse-lib.sh"; do
+  # shellcheck source=/dev/null
   [ -f "$lib" ] && { . "$lib"; break; }
 done
 type wl_loaded >/dev/null 2>&1 || { echo "wheelhouse-lib.sh not found" >&2; exit 3; }

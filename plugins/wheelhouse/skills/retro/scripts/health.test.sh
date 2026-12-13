@@ -113,7 +113,7 @@ reset; jq -nc --arg t "$(ago 1)" '[{id: "hq-u1", closed_at: $t, close_reason: "d
 check "beads with an unknown closer are listed on their own closer-unknown line, both ids" 0 '[.checks[] | select(.name == "closer-unknown" and (.reason | contains("hq-u1") and contains("hq-u2")))] | length == 1'
 check "bd records no closer, so the close-notes check never warns" 0 '[.checks[] | select(.name == "close-notes" and .status == "warn")] | length == 0'
 check "closer-unknown never fails the check-in" 0 '.ok == true'
-bash "$health" --seat tess --dir "$wh" --format text 2>/dev/null | grep -q "closer-unknown" && echo "ok   the text format shows the closer-unknown line" || { echo "FAIL text closer-unknown"; fails=$((fails+1)); }
+grep -q "closer-unknown" <(bash "$health" --seat tess --dir "$wh" --format text 2>/dev/null) && echo "ok   the text format shows the closer-unknown line" || { echo "FAIL text closer-unknown"; fails=$((fails+1)); }
 jq -nc --arg t "$(ago 1)" '[{id: "hq-u1", closed_at: $t, close_reason: "done"}]' >"$fix/bd_closed.json"; echo '[{"subject":"hq-u1"}]' >"$fix/notes.json"; run
 check "an unknown-closer bead the seat wrote a close note for is its own, not unknown; no other bead is listed" 0 '[.checks[] | select(.name == "closer-unknown")] | length == 0'
 
