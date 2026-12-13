@@ -202,8 +202,8 @@ Failed to add marketplace: Invalid marketplace.json: plugins.2.source: Invalid i
   plugins.5.source: Invalid input, plugins.12.source: Invalid input, ...
 ```
 
-One `git-subdir` entry therefore makes every plugin in the marketplace uninstallable from
-Copilot CLI. Same fail-whole-file behaviour for a non-kebab-case plugin name:
+One entry whose type the user's Copilot version rejects (`git-subdir` on v1.0.80; `npm`/`command` on every probed version)
+therefore makes every plugin in the marketplace uninstallable from Copilot CLI. Same fail-whole-file behaviour for a non-kebab-case plugin name:
 
 ```
 plugins.120.name: Plugin name must be kebab-case (letters, numbers, and hyphens)
@@ -218,8 +218,10 @@ half of the same problem).
 **Portability rules:**
 
 1. Prefer relative-path sources for plugins living in the marketplace repo — universally supported.
-2. Never emit `git-subdir`, `npm`, `archive`, or `command` in a file that Copilot may read.
-   For `git-subdir` the capability is available to
+2. Never emit `npm` or `command` in a file that Copilot may read (rejected on every probed version, up to v1.0.125).
+   `git-subdir` (rejected on v1.0.80, accepted on v1.0.117+) and `archive` (accepted only on v1.0.125) are
+   version-dependent: emit them only if you will require a minimum Copilot version, otherwise keep them out of
+   anything Copilot reads. For `git-subdir` the capability is available to
    Copilot as `{"source": "github", "repo": "owner/repo", "path": "tools/plugin"}` — it is the
    `git-subdir` *discriminator* Copilot rejects, not the subdirectory concept. Claude Code does
    not accept `path` on its `github`/`url` types, so a single file cannot express a git

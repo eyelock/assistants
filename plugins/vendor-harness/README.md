@@ -339,8 +339,9 @@ overlapping paths, but accept different `source` discriminators:
         │
         ├──► Claude Code   accepts: "./path", github, url, git-subdir, npm, archive, command
         │
-        └──► Copilot CLI   accepts: "./path", github, url
-                           rejects: git-subdir, npm, archive, command
+        └──► Copilot CLI   accepts: "./path", github, url  (every probed version)
+                           version-dependent: git-subdir (1.0.117+), archive (1.0.125 only)
+                           rejects: npm, command  (every probed version, up to 1.0.125)
                                     ↓
                    Failed to add marketplace: Invalid marketplace.json:
                      plugins.2.source: Invalid input, plugins.5.source: ...
