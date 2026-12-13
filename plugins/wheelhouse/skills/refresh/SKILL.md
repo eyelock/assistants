@@ -76,7 +76,9 @@ One JSON object. `--dry-run` fills `install`, `trust`, `restart` and the rest, a
 - `install`, `ran`: the installs planned, and each one run with its outcome. A failed install
   doesn't stop the rest; `failed` is true and the exit code is 3.
 - `trust`: `ynh trust accept local/<seat>` commands for the human to run themselves. `ynh trust accept` records that they read what
-  the harness executes; a seat doing it for them defeats it.
+  the harness executes; a seat doing it for them defeats it. When `ynh trust ls` times out (limit `WL_TRUST_SECS`, 120) or
+  its output does not parse, `failed` is also true and the exit code is 3, and `trust` is empty because trust was not
+  checked, not because nothing changed: `notes` says which, and only a timeout is helped by raising `WL_TRUST_SECS`.
 - `restart`: the seats to restart, so the new install and scripts take effect.
 - `seatsNotReady`: any roster seat not installed (with the exact `install` command) or not born
   (a pinned identity in `seat/<command>`, read from ynm or, when `wheelhouse.json`
