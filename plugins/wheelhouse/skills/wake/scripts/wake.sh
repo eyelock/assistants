@@ -434,8 +434,8 @@ scratchhome=""
 if [ -f worktrees.json ]; then
   sroot=$(jq -r '.scratch_root // empty' worktrees.json 2>/dev/null)
   case "$sroot" in
-    "~") sroot=$HOME ;;
-    "~/"*) sroot="$HOME/${sroot#"~/"}" ;;
+    \~) sroot=$HOME ;;
+    \~/*) sroot="$HOME/${sroot#\~/}" ;;
     '$HOME') sroot=$HOME ;;
     '$HOME/'*) sroot="$HOME/${sroot#'$HOME/'}" ;;
   esac

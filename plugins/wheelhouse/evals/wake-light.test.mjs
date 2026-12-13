@@ -210,7 +210,10 @@ test("the wake prints the seat's scratch home when worktrees.json has scratch_ro
     const want = root.startsWith("/abs") ? "/abs/root/tess" : `${home}/.scratch-x/tess`;
     assert.equal(j.scratchHome, want);
   }
-  const text = run(["tess", "--format", "text"], { worktrees: { scratch_root: "~/s" }, env: { HOME: home } }).r.stdout;
+  const text = run(["tess", "--format", "text"], {
+    worktrees: { scratch_root: "~/s" },
+    env: { HOME: home },
+  }).r.stdout;
   assert.ok(text.includes(`Your scratch home: \`${home}/s/tess\``), text);
 });
 
