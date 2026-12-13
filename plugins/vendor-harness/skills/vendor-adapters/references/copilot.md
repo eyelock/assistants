@@ -46,6 +46,25 @@ Component pointers in manifest (all optional):
 | `mcpServers` | string \| object | — | path to `.mcp.json`, or inline server map |
 | `lspServers` | string \| object | — | path to `lsp.json`, or inline server map |
 
+### Agent Plugins 1.0 form (doc-level, 2026-12-13; not probed against a binary)
+
+Per the plugin reference, an Agent Plugins 1.0 `plugin.json` is a **closed schema**: it requires `$schema`
+(v1.0.0 or v1.1.0) and `name`, and the component fields in the table above (`agents`, `skills`, `hooks`,
+`mcpServers`, `lspServers`) are **not valid in it**. The table describes the legacy form, so treat it as
+legacy-only until a probe says otherwise.
+- Copilot-specific components go under a `com.github.copilot/` namespace directory:
+  `com.github.copilot/hooks/hooks.json` and `com.github.copilot/agents/`.
+- Skills are only immediate subdirectories of `skills/` containing `SKILL.md`; there is no root fallback.
+- Names: lowercase, dots allowed, no `--` or `..`.
+- ynh's Agent Plugins export already writes this layout (see `com.github.copilot/agents/` in
+  ynh's `internal/marketplace/agentplugin_build_test.go`).
+
+Hook details from hooks-reference, to check against the stored hook notes (not probed): `exec` plus `args`
+for command entries; `http` hooks on `preToolUse` and `permissionRequest` require `https://`; a top-level
+`disableAllHooks`; `timeoutSec` defaults to 30; a bad `version` or invalid JSON rejects the whole file,
+while malformed individual items are dropped. The docs list 14 events and types `command`, `http` and
+`prompt` (`prompt` only on `sessionStart`).
+
 ## Plugin Directory Structure
 
 ```

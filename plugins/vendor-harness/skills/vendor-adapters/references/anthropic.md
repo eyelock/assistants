@@ -5,7 +5,9 @@
 - CLI Reference: https://code.claude.com/docs/en/cli-reference
 - Plugins Overview: https://code.claude.com/docs/en/plugins
 - Plugins Reference: https://code.claude.com/docs/en/plugins-reference
-- Plugin Marketplaces: https://code.claude.com/docs/en/plugin-marketplaces
+- Plugin Marketplaces: https://code.claude.com/docs/en/plugin-marketplaces (as of 2026-12-13 this page links out to the split pages below)
+- Marketplace Reference: https://code.claude.com/docs/en/plugins/marketplace-reference.md (entry fields, source types, reserved names)
+- Create a Marketplace: https://code.claude.com/docs/en/plugins/create-marketplace.md
 - Hooks Guide: https://code.claude.com/docs/en/hooks-guide
 - MCP Servers: https://code.claude.com/docs/en/mcp
 - Settings: https://code.claude.com/docs/en/settings
@@ -107,6 +109,16 @@ not just hooks.json/settings.json.
   ]
 }
 ```
+
+Added or clarified as of 2026-12-13 (doc-level, from plugins/marketplace-reference.md; not tested):
+- Names: marketplace and plugin names allow `.`, `_` and `-`. The reserved-name list has grown.
+- Entry fields: `engines` (`claude-code` semver range, v2.1.323+; Claude Code 2.0.15 to 2.1.75 **reject** a
+  marketplace that has it), `defaultEnabled`, `displayName`, `relevance`, `dependencies`, `headers`, `headersHelper`.
+- Top-level fields: `renames`, `forceRemoveDeletedPlugins`, `allowCrossMarketplaceDependenciesOn`.
+- Source objects: `sha` is a full 40-char lowercase SHA and wins over `ref`. `archive` needs HTTPS.
+  `npm` refuses git addresses and `file:` paths. Submodule-aware clone needs v2.1.295+.
+- A marketplace-entry `hooks` field must be an inline object, not a file path.
+- Source types are unchanged: relative path, `github`, `url`, `git-subdir`, `npm`, `archive`, `command`.
 
 ## Key CLI Flags
 
