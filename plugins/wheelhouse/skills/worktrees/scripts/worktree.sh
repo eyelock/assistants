@@ -16,8 +16,9 @@
 #   {"layout": "{repo}/.worktrees/{seat}/{branch}"}
 # {repo} is the repository name, {seat} the seat command, {branch} the branch (slashes kept), {scratchpad}
 # the seat's scratchpad ($WORKTREE_SCRATCHPAD, else ${TMPDIR:-/tmp}/worktrees).
-# A relative layout is relative to the folder that holds the repositories' checkouts (the parent of
-# the Wheelhouse root), so the layout above is <checkout>/.worktrees/<seat>/<branch>. With no
+# A layout starting with ~ or $HOME (bare, or followed by a slash) expands from the home directory.
+# Any other relative layout is relative to the folder that holds the repositories' checkouts (the
+# parent of the Wheelhouse root), so the layout above is <checkout>/.worktrees/<seat>/<branch>. With no
 # worktrees.json the layout is {scratchpad}/{repo}/{branch}. Checkouts are the sibling folders the
 # constitution (AGENTS.md) names under "What it reaches" as `../<name>`, or --repo-path name=dir.
 #
@@ -90,6 +91,14 @@ if [ -f "$dir/worktrees.json" ] && [ "$cmd" != root ] && [ "$cmd" != home ]; the
   layout=$(jq -er '.layout | select(type == "string" and length > 0)' "$dir/worktrees.json" 2>/dev/null) \
     || die 2 "$dir/worktrees.json needs a non-empty \"layout\" string"
 fi
+# A layout that starts with the home directory (a tilde or $HOME) is absolute from there.
+# shellcheck disable=SC2088,SC2016  # the literal text "~" and "$HOME" is what is matched
+case "$layout" in
+  "~") layout=$HOME ;;
+  "~/"*) layout="$HOME/${layout#"~/"}" ;;
+  '$HOME') layout=$HOME ;;
+  '$HOME/'*) layout="$HOME/${layout#'$HOME/'}" ;;
+esac
 
 # expand SEAT REPO BRANCH: the layout with its placeholders filled, made absolute.
 expand() {

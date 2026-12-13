@@ -6,7 +6,7 @@
   ([if .sync.memory == "failed" then (if .backend == "beads" then "memory and the work graph (bd sync)" else "memory (ynm sync)" end) else empty end,
     if .sync.work == "failed" and .backend != "beads" then "the work graph (bd sync)" else empty end] as $failed
    | if ($failed | length) > 0
-     then "**Not synced:** \($failed | join(" and ")) failed\(if (.sync.why // "") != "" then " (\(.sync.why))" else "" end), so what follows may be out of date. Say so when you reply, and run the sync by hand before relying on it.\n"
+     then "**Not synced:** \($failed | join(" and ")) failed\(if (.sync.why // "") != "" then " (\(.sync.why))" else "" end). Sync failed, showing local state, so what follows may be out of date. Say so when you reply, and run the sync by hand before relying on it.\n"
      else empty end),
   (if .session.state == "forced" then "**Forced start:** you took this seat over from \(.session.replaced.label)" + (if .session.replaced.started then " (started \(.session.replaced.started))" else "" end) + ". The session bead says so. Say so in your reply.\n"
    elif .session.state == "unknown" then "**Live-session check not made:** \(.session.why). Nothing stopped this start, so another session of you may be live: say so in your reply, and check before you change anything.\n"
@@ -77,6 +77,8 @@
   "## Who you are\n",
   (if .memoryRead == false
     then "**Memory couldn't be read** (ynm or Beads was slow or failed): your identity, handoff notes and Kudos are missing, not empty. Do not use the birth skill and do not write a new identity: you may be an established seat. Say so when you reply, and run `\($memsh) recall --seat \(.seat) --kind identity --limit 1` yourself, or ask the desk to check memory with the doctor skill, before relying on what follows.\n"
+  elif .firstWake and .sync.memory == "failed"
+    then "**Memory sync failed, showing local state:** nothing about you is in the local copy, which may only mean it has not synced yet. This may not be your first session: do not use the birth skill and do not write a new identity. Say so when you reply, and run `\($memsh) recall --seat \(.seat) --kind identity --limit 1` after a sync by hand, or ask the desk to check memory with the doctor skill, before relying on what follows.\n"
   elif .firstWake
     then "This is your first session as \(.seat): your birth. Before anything else, use the birth skill: read your charter, meet the team, and write who you are, in your own words, pinned in your own namespace, seat/\(.seat).\n"
     else "\(.identity)\n" end),

@@ -76,7 +76,7 @@ bash <skills>/worktrees/scripts/worktree.sh remove <path> --seat <you>
 
 `{repo}` is the repository's name, `{seat}` the seat's command, `{branch}` the branch (a slash is
 kept: `feat/x` is `.../feat/x`), `{scratchpad}` the scratchpad (`$WORKTREE_SCRATCHPAD`, else
-`${TMPDIR:-/tmp}/worktrees`). A relative layout starts at the folder that holds the checkouts, so
+`${TMPDIR:-/tmp}/worktrees`). A layout that starts with `~/` or `$HOME/` is expanded from the home directory (so it can name a scratch root outside every checkout); any other relative layout starts at the folder that holds the checkouts, so
 the example puts a worktree in `<checkout>/.worktrees/<seat>/<branch>`. With no file the layout is
 `{scratchpad}/{repo}/{branch}`. A layout inside a checkout needs `.worktrees/` in that repository's
 `.gitignore`; `git check-ignore .worktrees` says. Without `{seat}` in the layout a worktree's owner
