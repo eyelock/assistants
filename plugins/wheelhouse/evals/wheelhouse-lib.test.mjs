@@ -470,9 +470,8 @@ test("wl_conf_problems catches the other bad shapes", () => {
 
 // bd lets one process in at a time and makes the rest wait inside the call. This stand-in does the
 // same with a gate folder: a call that cannot get in within 10s, as bd's own wait, fails. It holds
-// the gate for 1.5s, so of four calls only the first can finish inside a 2s limit however the
-// scheduler delays them: lateness can only cut more calls off, never fewer. Only the call that made
-// the gate removes it, and it removes it however it ends (a call cut off by its limit is sent TERM).
+// the gate for $HOLD seconds (1.5 by default). Only the call that made the gate removes it, and it
+// removes it however it ends (a call cut off by its limit is sent TERM).
 // Every step goes to $GATELOG with the stand-in's pid and the time, so a failure can show who held
 // the gate and when.
 const gateBd = `if [ "$GATE_FAILS" = 1 ]; then echo "Error: database is busy" >&2; exit 1; fi
@@ -482,7 +481,7 @@ while [ "$i" -lt 100 ]; do mkdir "$GATE" 2>/dev/null && { got=1; break; }; i=$((
 [ "$got" = 1 ] || { L busy; echo "Error: database is busy" >&2; exit 1; }
 L gate-taken
 trap 'L cut-off; rmdir "$GATE" 2>/dev/null; exit 143' TERM
-sleep 1.5 & wait $!
+sleep "\${HOLD:-1.5}" & wait $!
 trap - TERM
 if rmdir "$GATE"; then L gate-released; else L GATE-MISSING-AT-RELEASE; fi
 echo ok`;
@@ -505,7 +504,7 @@ test("wl_retry: seats calling together each get their turn before the limit star
     mkdirSync(join(s.dir, ".beads"));
     stub(s.dir, "bd", gateBd);
     const env = { GATE: join(s.dir, "gate"), GATELOG: join(s.dir, "gatelog"), WL_QUEUE_SECS: "30" };
-    // Four calls of 1.5s each against a limit of 2s: the last waits 4.5s on bd, so unqueued it is cut off.
+    // Four calls of 1.5s each against a limit of 2s: queued, each gets its turn before its limit starts.
     const snippet = `for i in 1 2 3 4; do (wl_retry 2 bd read >"out$i"; echo $? >"rc$i") & done; wait`;
     const results = () =>
       [1, 2, 3, 4].map((i) => {
@@ -528,32 +527,38 @@ test("wl_retry: seats calling together each get their turn before the limit star
     }
     assert.equal(headText(s.dir), "free", "the lock is released");
     assert.equal(gens(s.dir).length, 1, "only the head is left, no private files");
-    // The control: with the queue off the same calls run against the limit and the late ones give up.
-    // Start it clean: no exit code or gate log of the queued half may stand in for the control's.
-    for (const i of [1, 2, 3, 4]) {
-      rmSync(join(s.dir, `rc${i}`), { force: true });
-      rmSync(join(s.dir, `out${i}`), { force: true });
-    }
-    rmSync(join(s.dir, "gatelog"), { force: true });
-    const off = run(s.dir, snippet, { env: { ...env, WL_QUEUE: "0" } });
-    const rcs = results();
-    const log = gateLog();
-    assert.equal(off.status, 0, `control half: shell failed: ${off.stderr}`);
-    assert.ok(
-      !rcs.includes("missing"),
-      `control half (queue off): a call left no exit code; exit codes ${rcs}\n${log}${off.stderr}`,
-    );
-    assert.ok(
-      !log.includes("GATE-MISSING-AT-RELEASE"),
-      `control half (queue off): the stand-in's gate vanished under the call holding it; exit codes ${rcs}\n${log}${off.stderr}`,
-    );
-    assert.ok(
-      rcs.some((c) => c === "142"),
-      `control half (queue off): no call was cut off by its limit (142); exit codes ${rcs}\n${log}${off.stderr}`,
-    );
   } finally {
     s.done();
   }
+});
+
+// The control for the queue: the same two calls, once with the queue on and once off. The first call
+// takes the stand-in's gate and holds it 3s; only once it has the gate does the second start, with a
+// 1s limit and a bd that needs no time once it is in. Queue off, the second waits on the gate inside its
+// limit and is cut off (142). Queue on, it waits in the queue before its limit starts, so it runs and
+// finishes (0). A broken queue would make the "on" half return 142, so this fails without the queue.
+test("wl_retry: the queue is what lets a late call outlast a held bd (control)", () => {
+  const half = (queue) => {
+    const s = scratch();
+    try {
+      mkdirSync(join(s.dir, ".beads"));
+      stub(s.dir, "bd", gateBd);
+      const gate = join(s.dir, "gate");
+      const env = { GATE: gate, WL_QUEUE: queue, WL_QUEUE_SECS: "30" };
+      const snippet = `(HOLD=3 wl_retry 10 bd read >out1; echo $? >rc1) &
+i=0; while [ ! -d "${gate}" ] && [ "$i" -lt 100 ]; do i=$((i+1)); sleep 0.1; done
+[ -d "${gate}" ] || { echo "first call never took the gate" >&2; exit 3; }
+(HOLD=0 wl_retry 1 bd read >out2; echo $? >rc2) &
+wait`;
+      const r = run(s.dir, snippet, { env });
+      assert.equal(r.status, 0, r.stderr);
+      return [1, 2].map((i) => readFileSync(join(s.dir, `rc${i}`), "utf8").trim());
+    } finally {
+      s.done();
+    }
+  };
+  assert.deepEqual(half("1"), ["0", "0"], "queue on: the late call waits its turn and finishes");
+  assert.deepEqual(half("0"), ["0", "142"], "queue off: the late call is cut off by its limit");
 });
 
 // A stand-in bd that fails the test's mutual-exclusion check if two calls are inside at once.
