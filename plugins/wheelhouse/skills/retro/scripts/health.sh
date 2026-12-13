@@ -5,7 +5,7 @@
 # means is in references/health-checks.md beside SKILL.md.
 # Needs ynm memory: it refuses, exit 3, on a Wheelhouse whose wheelhouse.json says memory: beads.
 # Run it from the Wheelhouse repository's root, or pass --dir. JSON on stdout, or Markdown with
-# --format text (rendered by health-text.jq); diagnostics on stderr.
+# --format text (rendered by health-text.jq); diagnostics on stderr. Its beads and review-fix sections come from health-beads.sh.
 # Exit codes: 0 nothing failed, 1 bad args or no seat named, 2 not a Wheelhouse, 3 a tool it needs
 # (jq, bd, ynm) is missing or the memory is not ynm, 4 at least one check failed.
 # HEALTH_NOW (epoch seconds) replaces the clock, for tests.
