@@ -16,7 +16,7 @@ const libSrc = join(plugin, "skills", "work-graph", "scripts", "wheelhouse-lib.s
 const memorySrc = join(plugin, "skills", "work-graph", "scripts", "memory.sh");
 
 // fails: how many times each distinct bd call fails fast before it answers; syncFails: bd sync never answers.
-function run(args, { fails = 0, syncFails = false } = {}) {
+function run(args, { fails = 0, syncFails = false, ynmSyncFails = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-wake-retry-"));
   try {
     mkdirSync(join(dir, "scripts"));
@@ -52,7 +52,10 @@ case "$*" in
   *) echo '[]' ;;
 esac
 `,
-      ynm: "#!/bin/sh\necho '[]'\n",
+      ynm: `#!/bin/sh
+case "$*" in *sync*) [ "$YNM_SYNC_FAILS" = 1 ] && { echo "fatal: could not read Username (no terminal)" >&2; exit 1; } ;; esac
+echo '[]'
+`,
       gh: "#!/bin/sh\nexit 1\n",
     };
     for (const [name, body] of Object.entries(stubs)) {
@@ -60,6 +63,8 @@ esac
       chmodSync(join(dir, "bin", name), 0o755);
     }
     spawnSync("git", ["init", "-q"], { cwd: dir });
+    if (ynmSyncFails)
+      spawnSync("git", ["remote", "add", "origin", "https://example.invalid/x.git"], { cwd: dir });
     return spawnSync("bash", [join(dir, "scripts", "wake.sh"), ...args], {
       cwd: dir,
       encoding: "utf8",
@@ -69,6 +74,7 @@ esac
         PATH: `${join(dir, "bin")}:${process.env.PATH}`,
         FAILS: String(fails),
         SYNC_FAILS: syncFails ? "1" : "0",
+        YNM_SYNC_FAILS: ynmSyncFails ? "1" : "0",
         WAKE_BD_SECS: "10",
         WAKE_SYNC_SECS: "10",
         WAKE_YNM_SECS: "2",
@@ -102,4 +108,15 @@ test("a bd sync that still fails says why in the block", () => {
     r.stdout,
     /Not synced:\*\* the work graph \(bd sync\) failed \(bd sync exit 1: Error: bd sync: database is locked\)/,
   );
+});
+
+test("a ynm sync that fails says why, and an empty local memory is not a first session", () => {
+  const r = run(["tess", "--format", "text"], { ynmSyncFails: true });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(
+    r.stdout,
+    /Not synced:\*\* memory \(ynm sync\) failed \(ynm sync exit 1: fatal: could not read Username \(no terminal\)\)\. Sync failed, showing local state/,
+  );
+  assert.match(r.stdout, /Memory sync failed, showing local state/);
+  assert.doesNotMatch(r.stdout, /This is your first session/);
 });

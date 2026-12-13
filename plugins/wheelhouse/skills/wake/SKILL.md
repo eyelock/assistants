@@ -49,7 +49,7 @@ gives one result for both. On either backend the block shows the shared facts (n
 (at most ten) as **What the Wheelhouse knows**. The command to retire your handoff note is the same on
 either backend, `bash <skills>/work-graph/scripts/memory.sh forget --id <id> --reason "picked up"`. A sync never stops the wake. If one fails, the block opens with
 **Not synced**, which names the cause in parentheses after "failed": the Dolt-remote check gave up or failed (bd busy
-or out of reach), or `bd sync` gave up at its limit, or `bd sync` exited with its code and first line of output. Say so in your reply, and run that
+or out of reach), or `bd sync` gave up at its limit, or `bd sync` exited with its code and first line of output, or `ynm sync` gave up at its limit or exited with its code and first line of output (the JSON's `sync.why` holds the same text; both reasons are joined when both syncs fail). Say so in your reply, and run that
 sync yourself before relying on what the block shows. `--no-sync` skips both.
 A worker's wake (a seat in the `workers` group) leaves the work graph's sync out: the patrol's push and every
 session's end sync keep the remote current, and `bd sync` was the slowest wait under load (22.6 s measured, ynw-8p27d).
@@ -201,7 +201,7 @@ the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and no
 | Record sensors (the desk only) | the patrol's last record-sensor counts, from `.wheelhouse/record-sensors.json`: one line per sensor above zero (with "rose from N" when it rose), one for a sensor that could not be counted, and a warning when the counts are older than twice the patrol's interval. Absent when every count is zero and fresh, or when no patrol has run. In the JSON it is `recordSensors`. Relay it to the human at the desk |
 | Asks between seats (the desk only) | every open ask, from `<skills>/work-graph/scripts/ask.sh show --all`: kind, asker, answering seat, age and what it blocks, oldest first. Say so in your reply when they couldn't be read (never "no open asks"); route a return and chase an old one. Bounded by `WAKE_ASK_SECS` (90) |
 | What the Wheelhouse knows | the shared facts (`memory.sh recall --shared`), at most ten; shown when there are any |
-| Who you are | your identity, pinned in your namespace `seat/<command>`; or, when your memory couldn't be read, **Memory couldn't be read** in its place |
+| Who you are | your identity, pinned in your namespace `seat/<command>`; or, when your memory couldn't be read, **Memory couldn't be read** in its place; or, when the memory sync failed and the local copy holds no identity, **Memory sync failed, showing local state** in place of the birth line (the identity may exist on the remote) |
 | Your purpose | the mandate in your charter |
 | Your scratch home | `Your scratch home: <path>`, right after your purpose: `<scratch_root>/<command>`, where the Wheelhouse's `worktrees.json` names a `scratch_root` (`~` and `$HOME` expand), so a headless seat with no Claude scratchpad knows where to put its worktrees and scratch files. Absent when `worktrees.json` has no `scratch_root`; the folder is only named, never made. In the JSON it is `scratchHome` (null without one) |
 | Where you left off | your latest handoff notes; **Memory couldn't be read** when your memory couldn't be read |
@@ -236,6 +236,7 @@ the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and no
    already live, and ask for what its role is for: the CI watcher for the open pull requests and CI, the releaser for the release in
    hand. Relay both reports together with the inbox, and don't check GitHub yourself.
 1. **Memory couldn't be read?** If the block says **Memory couldn't be read** (the JSON has `memoryRead: false`), your identity, handoff notes and Kudos are missing, not empty: say so in your reply, don't use the `birth` skill, and run the recalls under "If there is no wake script" yourself before deciding you have no identity.
+   **Memory sync failed, showing local state?** If the block says so, nothing about you is in the local copy, which may only mean it has not synced: this may not be your first session, so don't use the `birth` skill and don't write a new identity. Run `ynm sync` by hand and recall your identity again, or ask the desk to check memory with the `doctor` skill. A `--format json` reader checks `sync.memory` first: `firstWake: true` with `sync.memory: "failed"` is this case, not a birth.
    **First session?** Otherwise, if the block says you have no identity yet, this is your birth: use the
    `birth` skill before anything else. It ends with your identity written in `seat/<command>`
    and kept in front of you (`memory.sh` pins it), so you see it every time you wake.
