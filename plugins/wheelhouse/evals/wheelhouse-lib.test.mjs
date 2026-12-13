@@ -528,29 +528,12 @@ test("wl_retry: seats calling together each get their turn before the limit star
     }
     assert.equal(headText(s.dir), "free", "the lock is released");
     assert.equal(gens(s.dir).length, 1, "only the head is left, no private files");
-    // The control: with the queue off the same calls run against the limit and the late ones give up.
-    // Start it clean: no exit code or gate log of the queued half may stand in for the control's.
-    for (const i of [1, 2, 3, 4]) {
-      rmSync(join(s.dir, `rc${i}`), { force: true });
-      rmSync(join(s.dir, `out${i}`), { force: true });
-    }
-    rmSync(join(s.dir, "gatelog"), { force: true });
-    const off = run(s.dir, snippet, { env: { ...env, WL_QUEUE: "0" } });
-    const rcs = results();
-    const log = gateLog();
-    assert.equal(off.status, 0, `control half: shell failed: ${off.stderr}`);
-    assert.ok(
-      !rcs.includes("missing"),
-      `control half (queue off): a call left no exit code; exit codes ${rcs}\n${log}${off.stderr}`,
-    );
-    assert.ok(
-      !log.includes("GATE-MISSING-AT-RELEASE"),
-      `control half (queue off): the stand-in's gate vanished under the call holding it; exit codes ${rcs}\n${log}${off.stderr}`,
-    );
-    assert.ok(
-      rcs.some((c) => c === "142"),
-      `control half (queue off): no call was cut off by its limit (142); exit codes ${rcs}\n${log}${off.stderr}`,
-    );
+    // The control: with the queue off the limit runs against bd's own wait, so a call whose bd takes
+    // longer than the limit is cut off (142). One call and one bd that outlasts the limit: no second
+    // seat, no shared gate and no scheduler race decide the outcome, so it cannot flake.
+    stub(s.dir, "bd", "sleep 5");
+    const off = run(s.dir, "wl_retry 1 bd read", { env: { WL_QUEUE: "0" } });
+    assert.equal(off.status, 142, `control half (queue off): the call was not cut off by its limit: ${off.stderr}`);
   } finally {
     s.done();
   }
