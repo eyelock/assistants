@@ -32,7 +32,7 @@ case "$cmd" in
     upd --arg i "$id" '.log += ["unclaim " + $i] | .in_progress |= map(if .id == $i then .assignee = "" else . end)' ;;
   close)
     id="$1"; shift; r="$(flag --reason "$@")"; a="$(flag --actor "$@")"
-    holder=$(jq -r --arg i "$id" '[.in_progress[] | select(.id == $i) | .assignee][0] // ""' "$S")
+    holder=$(jq -r --arg i "$id" '[(.open + .in_progress)[] | select(.id == $i) | .assignee][0] // ""' "$S")
     [ -z "$holder" ] || [ "$holder" = "$a" ] || { echo "cannot close $id: assignee is \\"$holder\\", actor is \\"$a\\"; reclaim or use --force to override" >&2; exit 1; }
     jq -e --arg i "$id" '.refuse | index($i)' "$S" >/dev/null && { echo "cannot close $id: refused" >&2; exit 1; }
     upd --arg i "$id" --arg r "$r" --arg a "$a" '.log += ["close " + $i + " as " + $a]
@@ -209,6 +209,26 @@ test("a review fix, a blocked bead, an inbox bead and a session bead are named a
   );
   assert.deepEqual(w.graph().log, []);
   assert.equal(w.graph().in_progress.length, 4);
+});
+
+test("an open bead assigned but not claimed is named and left alone, with no error, so the patrol stays quiet", () => {
+  const w = world(
+    {
+      open: [
+        bead("acc", 1, { status: "open", assignee: "may" }),
+        bead("free", 2, { status: "open", assignee: "" }),
+      ],
+    },
+    { [pr(1)]: MERGED, [pr(2)]: MERGED },
+  );
+  const r = closeMerged(w);
+  assert.equal(r.code, 0, r.err);
+  assert.equal(r.out[0].bead, "acc");
+  assert.equal(r.out[0].result, "skipped");
+  assert.match(r.out[0].why, /assigned to may but not claimed/);
+  assert.deepEqual(r.out[1], { bead: "free", pr: pr(2), result: "closed", sha: SHA });
+  assert.deepEqual(w.graph().log, ["close free as patrol"]);
+  assert.equal(w.graph().open.length, 1);
 });
 
 test("a close bd refuses is an error, the claim is put back, and the other beads still close", () => {
