@@ -45,7 +45,7 @@ echo '{"id":"x-1"}'
 `;
 
 // Runs the script in a scratch copy; returns {status, out, log}.
-const run = (args, { env = {}, conf } = {}) => {
+const run = (args, { env = {}, conf, from = "hannett" } = {}) => {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-rfm-"));
   try {
     mkdirSync(join(dir, "bin"));
@@ -69,14 +69,14 @@ const run = (args, { env = {}, conf } = {}) => {
         join(dir, "wh", "scripts", "ready-for-merge.sh"),
         "--dir",
         join(dir, "wh"),
-        "--from",
-        "hannett",
+        ...(from ? ["--from", from] : []),
         ...args,
       ],
       {
         encoding: "utf8",
         env: {
           ...process.env,
+          BEADS_ACTOR: "",
           ...env,
           LOG: log,
           PATH: `${join(dir, "bin")}:${process.env.PATH}`,
@@ -168,4 +168,18 @@ test("merge_labels in wheelhouse.json sets the methods and their labels", () => 
   const no = run([...base, "--method", "squash"], { conf });
   assert.equal(no.status, 1);
   assert.match(no.out, /'rebase'/);
+});
+
+test("with no --from and no BEADS_ACTOR it refuses before any gh call", () => {
+  const r = run([...base, "--method", "squash"], { from: "" });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /--from <seat>, or set BEADS_ACTOR/);
+  assert.doesNotMatch(r.log, /gh /);
+  assert.doesNotMatch(r.log, /pr edit|pr ready/);
+});
+
+test("BEADS_ACTOR stands in for --from", () => {
+  const r = run([...base, "--method", "squash"], { from: "", env: { BEADS_ACTOR: "rev" } });
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.log, /inbox assign .*--from rev /);
 });

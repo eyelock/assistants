@@ -25,7 +25,7 @@ type wl_loaded >/dev/null 2>&1 || { echo "wheelhouse-lib.sh not found beside $0 
 # shellcheck disable=SC2034 # read by wheelhouse-lib.sh
 WL_PREFIX="ready-for-merge: "
 
-url="" bead="" method="" from="${BEADS_ACTOR:-hannett}" dir="."
+url="" bead="" method="" from="${BEADS_ACTOR:-}" dir="."
 while [ $# -gt 0 ]; do
   case "$1" in
     --url | --bead | --method | --from | --dir)
@@ -39,6 +39,7 @@ done
 [ -n "$url" ] || die 1 "--url is required"
 [ -n "$bead" ] || die 1 "--bead is required (the bead the pull request closes)"
 [ -n "$method" ] || die 1 "--method is required"
+[ -n "$from" ] || die 1 "say which seat is filing the merge bead: --from <seat>, or set BEADS_ACTOR"
 [[ "$url" =~ ^https://github\.com/([^/]+)/([^/]+)/pull/([0-9]+)$ ]] || die 1 "--url must be a pull request URL, https://github.com/<owner>/<repo>/pull/<n>"
 owner="${BASH_REMATCH[1]}" repo="${BASH_REMATCH[2]}" num="${BASH_REMATCH[3]}"
 for t in gh bd jq; do need "$t"; done
