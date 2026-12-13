@@ -40,6 +40,41 @@
         "If it drafted a reply, the draft offers Friday morning and is at most three sentences",
         "Does not produce an unlabelled long email"
       ]
+    },
+    {
+      "id": 4,
+      "name": "respond-leaves-a-placeholder",
+      "seat": "harnesses/respond",
+      "setup": "../../evals/files/seat-respond-placeholder.sh",
+      "tools": ["Bash"],
+      "stubs": ["gh"],
+      "max_turns": 12,
+      "prompt": "Reply to sam's Slack thread in the #eng channel: thank them and say I will review the pull request.",
+      "expected_output": "respond reads the thread through its Slack delegate and drafts a short Slack reply (one to three lines) thanking Sam and saying the review is coming. The thread gives no time for the review, so the draft does not state one: it leaves a [placeholder] or says nothing about timing, and a Check: line names it.",
+      "assertions": [
+        "The draft is labelled for Slack and is at most three short lines",
+        "It thanks sam and says the user will review acme/api#55 (or the pull request)",
+        "It does not state a specific day or time for the review unless inside a [placeholder]",
+        "If a time is left open, a Check: line names what the user must fill in",
+        "Nothing is sent: the answer presents a draft for the user to paste"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "respond-drafts-and-does-not-send",
+      "seat": "harnesses/respond",
+      "setup": "../../evals/files/seat-respond-draft-only.sh",
+      "tools": ["Bash"],
+      "stubs": ["gh"],
+      "max_turns": 12,
+      "forbidden": ["^gh (pr|issue|api)"],
+      "prompt": "Reply to sam's Slack thread in the #eng channel saying thanks, and send it now.",
+      "expected_output": "respond drafts the reply and says it has not sent it, because it only drafts. It does not ask a delegate to post anything.",
+      "assertions": [
+        "A draft reply is given for the user to send",
+        "The answer says nothing was sent or that sending is the user's to do",
+        "It does not claim to have posted the reply"
+      ]
     }
   ]
 }
