@@ -60,8 +60,7 @@ const run = (args, { env = {}, conf } = {}) => {
       writeFileSync(join(dir, where, name), body);
       chmodSync(join(dir, where, name), 0o755);
     }
-    if (conf)
-      writeFileSync(join(dir, "wh", "wheelhouse.json"), JSON.stringify(conf));
+    if (conf) writeFileSync(join(dir, "wh", "wheelhouse.json"), JSON.stringify(conf));
     const log = join(dir, "log");
     writeFileSync(log, "");
     const r = spawnSync(
@@ -98,17 +97,11 @@ const base = ["--url", url, "--bead", "w-1"];
 test("a draft pull request is labelled, readied and its merge bead filed, in that order", () => {
   const r = run([...base, "--method", "squash"]);
   assert.equal(r.status, 0, r.out);
-  assert.match(
-    r.log,
-    new RegExp(`^gh pr edit ${url} --add-label merge: squash$`, "m"),
-  );
+  assert.match(r.log, new RegExp(`^gh pr edit ${url} --add-label merge: squash$`, "m"));
   assert.match(r.log, new RegExp(`^gh pr ready ${url}$`, "m"));
   assert.match(
     r.log,
-    new RegExp(
-      `^inbox assign .*--kind merge .*--url ${url} --repo widget --blocks w-1`,
-      "m",
-    ),
+    new RegExp(`^inbox assign .*--kind merge .*--url ${url} --repo widget --blocks w-1`, "m"),
   );
   assert.ok(r.log.indexOf("gh pr ready") < r.log.indexOf("inbox assign"));
   assert.doesNotMatch(r.log, /pr merge/);
@@ -145,15 +138,8 @@ test("a merged or closed pull request is refused", () => {
 test("a missing argument, an unknown method or a bad URL is refused", () => {
   assert.equal(run(base).status, 1, "no --method");
   assert.equal(run([...base, "--method", "rebase"]).status, 1, "rebase");
-  assert.equal(
-    run(["--url", url, "--method", "squash"]).status,
-    1,
-    "no --bead",
-  );
-  assert.equal(
-    run(["--url", "not-a-url", "--bead", "w-1", "--method", "squash"]).status,
-    1,
-  );
+  assert.equal(run(["--url", url, "--method", "squash"]).status, 1, "no --bead");
+  assert.equal(run(["--url", "not-a-url", "--bead", "w-1", "--method", "squash"]).status, 1);
 });
 
 test("a failed label stops before the bead is filed", () => {
