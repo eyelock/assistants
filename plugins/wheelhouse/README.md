@@ -73,7 +73,7 @@ Run the `doctor` skill to check all of this.
 
 ## Rule sensors
 
-The plugin declares nine `command` sensors in `.agents/harness/plugin.json`, eight blocking and one advisory (`guards-not-relaxed`), one script each under `sensors/rules/`. They are plain bash and `jq`, run in the root of a Wheelhouse repository (the tree under test), read nothing from ynh and print one line per violation, exiting 1 if there is any. Each has a fixture built to trip it under `sensors/fixtures/<name>/`, and `sensors/fixtures/clean/` is a Wheelhouse that passes all nine.
+The plugin declares ten `command` sensors in `.agents/harness/plugin.json`, nine blocking and one advisory (`guards-not-relaxed`), one script each under `sensors/rules/`. They are plain bash and `jq`, run in the root of a Wheelhouse repository (the tree under test), read nothing from ynh and print one line per violation, exiting 1 if there is any. Each has a fixture built to trip it under `sensors/fixtures/<name>/`, and `sensors/fixtures/clean/` is a Wheelhouse that passes all ten.
 
 | Sensor | Fails when |
 |---|---|
@@ -84,6 +84,7 @@ The plugin declares nine `command` sensors in `.agents/harness/plugin.json`, eig
 | `work-in-beads` | The Wheelhouse has no `.beads/`, or carries Beads' own agent setup |
 | `seat-skills-match-role` | A seat's manifest `pick`s a skill that the roster's `skills` list for its group (desk, crew, standing, workers) does not name, nor the seat's own `skills` in its roster entry. A group with no list is not checked |
 | `facts-single-source` | The constitution or a charter restates the sanctioned `--force` cases that `wheelhouse.json` holds in `sanctioned_force`: a count of them ("one of the two sanctioned uses") or the wording of a case (its `on` text). Nothing else in `wheelhouse.json` is read yet |
+| `charter-dupes` | A sentence of 60 characters or more is held by two or more charters, or by a charter and a skill (the plugin's own or the Wheelhouse's `skills/`), so a rule has been copied instead of pointed at. A charter's title, "You are" line, **Mandate:**, **You may:** and **You may not:** paragraphs and its pointer line to the conduct skills are not counted, nor two skills sharing a sentence, nor the constitution. The conduct skills are `conduct_skills` in `wheelhouse.json` (default `seat-conduct` and `worker-conduct`) |
 | `prose-budget` | The constitution has more words than `budgets.constitution_words`, or a charter more than `budgets.charter_words`, in `wheelhouse.json`. A budget not set is not checked. Declared with `ratchet: count` |
 | `guards-not-relaxed` | `guards.mode` is `log`, or `guards.overrides` puts a guard in `log`. **Advisory**: it reports a guard left relaxed and does not block, as a Wheelhouse starts its guards in `log` |
 

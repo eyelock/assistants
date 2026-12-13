@@ -70,7 +70,7 @@ close     (alias: done) Closes a human's bead (<bead>, or --id) with a reason
           makes of a bead it does not hold, which is why it is limited to inbox
           beads. Prints {id, closedBy, note}.
 show      Prints {you, humans: [{name, command,
-          role: you|anyone, beads: [{id, title, kind, askedBy, priority,
+          role: you|anyone, beads: [{id, title, kind, askedBy, priority, createdAt,
           ref: {short, url}, unblocks}] (reports last, then by priority), notes: [{memoryId, content}]}],
           errors, empty, relay (what to do with it)}. A merge item whose pull request
           (asked of gh) is not open and ready is not in beads. It is in held (back in
@@ -340,7 +340,7 @@ case "$cmd" in
         map(select(.issue_type != "epic"))
         | map(. + {kind: ([(.labels // [])[] | select(startswith("inbox:")) | ltrimstr("inbox:")][0] // null)})
         | sort_by([(.kind == "report"), .priority])
-        | map({id, title, kind, askedBy: (.created_by // null), priority,
+        | map({id, title, kind, askedBy: (.created_by // null), priority, createdAt: (.created_at // null),
                ref: (if (.external_ref // "") == "" then null else {short: (.external_ref | short), url: .external_ref} end),
                unblocks: (.dependent_count // 0)})' 2>/dev/null) && [ -n "$beads" ]; then :; else
         msg=$(limited "$WL_BD_SECS" bd ready --assignee "$c" --json 2>&1 | head -1)

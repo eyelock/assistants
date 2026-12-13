@@ -291,7 +291,7 @@ wl_backend() {
 
 # wheelhouse.json: every key a Wheelhouse may set, with the default a script gets without it.
 # shellcheck disable=SC2016  # jq source, not shell
-WL_CONF_DEFAULTS='{"memory":"ynm","tasks":"beads","shared_checkouts":[],"protected_branches":[],"sanctioned_force":[],"budgets":{},"merge_labels":{"merge commit":"merge: merge commit","squash":"merge: squash"},"guards":{"mode":"block","overrides":{}}}'
+WL_CONF_DEFAULTS='{"memory":"ynm","tasks":"beads","shared_checkouts":[],"protected_branches":[],"sanctioned_force":[],"conduct_skills":["seat-conduct","worker-conduct"],"budgets":{},"merge_labels":{"merge commit":"merge: merge commit","squash":"merge: squash"},"guards":{"mode":"block","overrides":{}}}'
 
 wl_conf() {
   local key="${1:?key}" file="${2:-.}/wheelhouse.json" cfg="{}"
@@ -307,7 +307,7 @@ wl_conf() {
 WL_JQ_CONF_PROBLEMS='
 def strs: type == "array" and all(.[]; type == "string" and length > 0);
 def obj($allowed): type == "object" and (keys - $allowed | length == 0);
-(["memory","tasks","shared_checkouts","protected_branches","sanctioned_force","budgets","merge_labels","guards","telemetry"]) as $known
+(["memory","tasks","shared_checkouts","protected_branches","sanctioned_force","conduct_skills","budgets","merge_labels","guards","telemetry"]) as $known
 | ($known | join(", ")) as $list
 | (keys[] | select(. as $k | $known | index($k) | not)
     | "\(.): unknown key. Fix: remove it, or spell it as one of: \($list)"),
@@ -327,6 +327,8 @@ def obj($allowed): type == "object" and (keys - $allowed | length == 0);
            or ((.on | type) != "string") or (.on == "")
            or (has("via") and (((.via | type) != "string") or .via == "")))))
     then "sanctioned_force: must be a list of {\"who\": ..., \"on\": ..., \"via\": ...} with who and on as text and via optional. Fix: give each entry its who and on, and no other keys" else empty end),
+  (if has("conduct_skills") and (.conduct_skills | strs | not)
+    then "conduct_skills: must be a list of skill names. Fix: write it as [\"seat-conduct\", \"worker-conduct\"]" else empty end),
   (if has("budgets") and (
       (.budgets | type) != "object"
       or (.budgets | any(.[]; (type == "number" | not) or . < 0 or . != floor)))
