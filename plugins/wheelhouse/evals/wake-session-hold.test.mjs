@@ -86,6 +86,8 @@ function run(dir, token, args, env = {}) {
         PATH: `${join(dir, "bin")}:${process.env.PATH}`,
         BEADS_ACTOR: "",
         CLAUDE_CODE_SESSION_ID: "",
+        YNH_DELEGATION_RECORD: "",
+        WAKE_HEADLESS: "",
         TMPDIR: dir,
         WAKE_SESSION_TOKEN: token,
         ...env,
@@ -140,6 +142,32 @@ test("a second wake is refused, names the holder and when it started, and change
     assert.match(text.stdout, /do not run wake\.sh --force yourself/);
     assert.deepEqual(sessionBead(w).notes, before.notes, "the holder is still the first session");
     assert.doesNotMatch(text.stdout, /Who you are/, "a refused wake reads nothing else");
+  } finally {
+    rmSync(w.dir, { recursive: true, force: true });
+  }
+});
+
+test("headless delegate runs take no hold: two run at once, and an interactive session is unaffected", {
+  skip: !hasBd,
+}, () => {
+  const w = wheelhouse();
+  const headless = { YNH_DELEGATION_RECORD: "/tmp/record.json" };
+  try {
+    const a = run(w.dir, "aaa", ["--format", "json"], headless);
+    const b = run(w.dir, "bbb", ["--format", "json"], headless);
+    assert.equal(a.status, 0, a.stderr);
+    assert.equal(b.status, 0, b.stderr);
+    assert.equal(JSON.parse(a.stdout).session.state, "headless");
+    assert.equal(JSON.parse(b.stdout).session.state, "headless");
+    assert.equal(sessionBead(w), undefined, "a headless run makes and takes no session bead");
+    // An interactive session still takes the hold and refuses a second interactive one.
+    assert.equal(JSON.parse(wake(w.dir, "ccc").stdout).session.state, "held");
+    assert.equal(wake(w.dir, "ddd").status, 4);
+    // A headless run neither is refused by that hold nor releases it.
+    assert.equal(run(w.dir, "eee", ["--format", "json"], headless).status, 0);
+    assert.equal(JSON.parse(run(w.dir, "eee", ["--end"], headless).stdout).session, "headless");
+    assert.equal(sessionBead(w).status, "in_progress", "the interactive hold is still held");
+    assert.equal(JSON.parse(end(w.dir, "ccc").stdout).session, "released");
   } finally {
     rmSync(w.dir, { recursive: true, force: true });
   }
