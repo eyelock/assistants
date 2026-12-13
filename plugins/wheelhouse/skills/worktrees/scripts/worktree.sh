@@ -14,8 +14,9 @@
 #   {"layout": "{repo}/.worktrees/{seat}/{branch}"}
 # {repo} is the repository name, {seat} the seat command, {branch} the branch (slashes kept), {scratchpad}
 # the seat's scratchpad ($WORKTREE_SCRATCHPAD, else ${TMPDIR:-/tmp}/worktrees).
-# A relative layout is relative to the folder that holds the repositories' checkouts (the parent of
-# the Wheelhouse root), so the layout above is <checkout>/.worktrees/<seat>/<branch>. With no
+# A layout starting with ~ or $HOME (bare, or followed by a slash) expands from the home directory.
+# Any other relative layout is relative to the folder that holds the repositories' checkouts (the
+# parent of the Wheelhouse root), so the layout above is <checkout>/.worktrees/<seat>/<branch>. With no
 # worktrees.json the layout is {scratchpad}/{repo}/{branch}. Checkouts are the sibling folders the
 # constitution (AGENTS.md) names under "What it reaches" as `../<name>`, or --repo-path name=dir.
 #
