@@ -37,8 +37,9 @@
 #
 # Only a human, answering the refused seat's question, or the desk, after checking that the seat's
 # named session (<wheelhouse>-<command>) is absent from ListAgents, may pass --force. A seat never forces
-# on its own. A take's bd calls (up to 4, see call_secs below) each get half of WAKE_BD_SECS (default 20, so
-# 10), 40 seconds at most in all, kill grace not counted (WL_KILL_GRACE, 2, comes on top of a call that
+# on its own. A take's bd calls (up to 6, see call_secs below) each get half of WAKE_BD_SECS (default 20, so
+# 10), 60 seconds at most in all (the first-use path that finds another hold: read, create, re-find, take,
+# re-find, then the stand-down's update and close), kill grace not counted (WL_KILL_GRACE, 2, comes on top of a call that
 # reaches its limit); a release shares WAKE_BD_SECS between its read and its update. The read of the session
 # bead and the take are tried again when bd is busy (wl_retry), never on a stale guard (exit 13).
 # Exit codes: 0 done (see state), 1 bad args, 2 not a Wheelhouse, 3 a tool it needs is missing.
@@ -83,10 +84,12 @@ for tool in jq bd; do need "$tool"; done
 cd "$dir" || exit 2
 
 bd_secs="${WAKE_BD_SECS:-20}"
-# A take can make up to 4 bd calls (the read and the take, then the re-read after a lost race; or the
-# read, the create, the take and the re-read on first use; a first use then looks once more when it has the
-# hold (assistants #408), only while the 2 x WAKE_BD_SECS is not yet spent, so the 40 seconds stand; or the read, the forced update and its comment),
-# so each gets half of WAKE_BD_SECS: the four together stay within 2 x WAKE_BD_SECS, the 40 seconds the
+# A take can make up to 6 bd calls: the read and the take, then the re-read after a lost race (4); or the
+# read, the create, the take and the re-read on first use (4), then, when it has the hold, one more re-find
+# (assistants #408, only while 2 x WAKE_BD_SECS is not yet spent) and, if that finds another hold, the
+# stand-down's update back to open and close (6 in all; a surplus-bead close before the take, then a re-find
+# after a lost take, is also within 6); or the read, the forced update and its comment (3).
+# Each gets half of WAKE_BD_SECS, so the worst case is 6 x half = 3 x WAKE_BD_SECS, the 60 seconds the
 # wake's worst case counts for the session bead. A release makes the read and an update loop that share
 # WAKE_BD_SECS.
 call_secs=$bd_secs
@@ -207,7 +210,10 @@ if wl_retry "$call_secs" bd update "$id" --status in_progress --assignee "$seat"
     # both stand down, which is the safe side: the next start makes a fresh bead.
     other=$(jq -c --arg me "$id" '[.[] | select(.id != $me and .status == "in_progress")] | .[0] // empty' <<<"$beads")
     if [ -n "$other" ]; then
-      # The release and the close are best effort: a bead left behind is held by nobody and is found as open.
+      # The release and the close are best effort. If the update succeeds and the close fails, the bead is
+      # left open, held by nobody, and found as open. If the update fails, the bead stays in progress with
+      # this wake's notes and may sort first, so a later wake is refused naming a session that has gone: a
+      # human or the desk forces it (--force).
       limited "$call_secs" bd update "$id" --status open --assignee "" --notes "" --if-assignee "$seat" --actor "$seat" >/dev/null 2>&1 &&
         limited "$call_secs" bd close "$id" --reason "A surplus session bead: two wakes of $seat made one at once, and another held its own. Closed by the wake that made this one." --actor "$seat" >/dev/null 2>&1
       id=$(jq -r '.id // empty' <<<"$other")
