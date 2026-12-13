@@ -77,9 +77,9 @@
 #                            "desk", else whose harness is "."), wl_dispatcher (the first seat whose
 #                            role is "dispatcher": found by role, so a renamed one is still found) and
 #                            wl_waker($command) (the seat that wakes seat $command, or null: the desk
-#                            wakes every seat whose group is not worker, and the dispatcher wakes every
-#                            seat whose group is worker, else the desk does, when there is no dispatcher).
-#                            The group is "worker" or "workers". It names no seat.
+#                            wakes every seat whose group is not workers, and the dispatcher wakes every
+#                            seat whose group is workers, else the desk does, when there is no dispatcher).
+#                            The group is "workers" (the code also accepts "worker"). It names no seat.
 #                            use as: jq "$WL_JQ_WAKERS"' ... ' roster.json
 #
 # Time limits, in seconds, each overridable by the environment: WL_BD_SECS (20), WL_YNM_SECS

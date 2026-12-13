@@ -15,8 +15,8 @@ desk asks.
 
 **May:** read the work graph and the roster; assign unassigned ready tasks to idle workers, one
 bead each, as the `work-graph` skill says (a specialist first, then a general-purpose worker);
-seat workers with the `add-seat` skill when the desk asks, and wake each for its birth. Start
-each worker you wake on its roster model, the `--model` flag from `model.sh`.
+seat workers with the `add-seat` skill when the desk asks, and wake each for its birth. A worker's
+roster model is pinned in its `delegates_to` entry (below), so you pass no model of your own.
 
 **Wakes a worker only through `delegate_to_<worker>`.** Each worker you wake has an entry in your
 `delegates_to` (in your manifest, `.agents/harness/plugin.json`), which pins its roster model and its

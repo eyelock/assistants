@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Finds who wakes a seat, by role and never by name, and writes its delegates_to entry.
 #
-# The roster says who wakes whom: the desk wakes every seat whose group is not worker; the seat whose role
-# is dispatcher wakes every seat whose group is worker (the desk does, when there is no dispatcher). A
+# The roster says who wakes whom: the desk wakes every seat whose group is not workers; the seat whose role
+# is dispatcher wakes every seat whose group is workers (the desk does, when there is no dispatcher). A
 # renamed dispatcher is found by its role. Read the roster's seat, never a name.
 #
 # Usage:

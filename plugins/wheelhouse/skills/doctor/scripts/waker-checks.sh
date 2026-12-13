@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The doctor's check that every seat has its waker's delegates_to entry, and that every entry names a seat on
 # the roster. Who wakes whom comes from the roster's group and role, never a name (WL_JQ_WAKERS in the
-# work-graph skill's wheelhouse-lib.sh): the desk wakes every seat whose group is not worker, the seat whose
+# work-graph skill's wheelhouse-lib.sh): the desk wakes every seat whose group is not workers, the seat whose
 # role is dispatcher wakes every worker, and the desk wakes them when there is no dispatcher. A seat on trial
 # (its harness on the checked-out branch, no roster entry yet) has no entry yet and is not flagged missing.
 # Read-only; changes nothing.

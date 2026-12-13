@@ -441,7 +441,7 @@ with; a standing role or a worker hands it back to the desk.
    install: the seat reads and writes memory through `<skills>/work-graph/scripts/memory.sh`.
 2. Add the seat to its waker's `delegates_to`, in the waker's `.agents/harness/plugin.json`. The roster
    says who wakes whom, by group and role, never by name: the desk wakes every seat whose group is not
-   `worker`; the seat whose `role` is `dispatcher` wakes every seat whose group is `worker` (found by its
+   `workers`; the seat whose `role` is `dispatcher` wakes every seat whose group is `workers` (found by its
    role, so a renamed dispatcher is found the same); with no dispatcher, the desk wakes the workers. Do step 3 first (the roster entry, which holds the model), then run `bash <skills>/add-seat/scripts/waker.sh write --seat <command> --harness harnesses/<command>`:
    it finds the waker, and adds `{ "git": ".", "path": "harnesses/<command>", "model": "<roster model>" }`
    to the desk (`"git": "../.."` in a dispatcher's), and the full-permission setting (`all`) for a worker, so a wake
