@@ -148,26 +148,10 @@ if [ -n "$actor" ] && [ "$who" != "$actor" ]; then
 elif [ -z "$who" ] && ! $dry; then
   refuse "no roster seat to sign the PR with: pass --actor <seat>, or set BEADS_ACTOR (tried --actor '${actor}', BEADS_ACTOR '${BEADS_ACTOR:-}', delegation record '${rec_seat}')"
 fi
-if [ -n "$body_file" ]; then
-  body=$(cat "$body_file")
-  [ -n "$(printf '%s' "$body" | tr -d '[:space:]')" ] || refuse "the body file $body_file is empty"
-  first=$(printf '%s\n' "$body" | sed -n '/[^[:space:]]/{p;q;}')
-  case "$first" in "${byline%% ·*}"*) ;; *) [ -z "$byline" ] || body="$byline"$'\n\n'"$body" ;; esac
-else
-  bead_title=$(jq -r '.title // ""' <<<"$shown")
-  bead_desc=$(jq -r '.description // ""' <<<"$shown")
-  body="Bead: $bead"$'\n\n'"$bead_title"
-  [ -z "$bead_desc" ] || body="$body"$'\n\n'"$bead_desc"
-  [ -z "$byline" ] || body="$byline"$'\n\n'"$body"
-fi
-[ -z "$closing" ] || body="$body"$'\n\n'"$closing"
+body=$(bash "$here/open-pr-body.sh" "$byline" "$body_file" "$bead" "$closing" <<<"$shown" 2>&1) || refuse "$body"
 
 # Never post a local machine path: the title and body are checked whatever their source.
-for part in title body; do
-  # Line numbers count the title or body as sent (the byline is line 1), not the worker's own file.
-  out=$(printf '%s\n' "${!part}" | bash "$here/no-local-paths.sh" "PR $part as sent (byline first)" 2>&1) ||
-    refuse "$(printf '%s' "$out" | tr '\n' ' ')"
-done
+out=$(printf '%s\n%s\n' "$title" "$body" | bash "$here/no-local-paths.sh" "PR title and body as sent (title, then byline)" 2>&1) || refuse "$out"
 
 # The base: --base, else the hotfix branch, the hotfix label (main) or the default branch.
 if [ -z "$base" ]; then
