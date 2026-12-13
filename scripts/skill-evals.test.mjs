@@ -39,7 +39,8 @@ const EXEMPT_FILE = join(ROOT, "scripts", "skills-without-evals.txt");
 function findSkills(dir) {
   const found = [];
   for (const name of readdirSync(dir)) {
-    if (name === "node_modules" || name.startsWith(".")) continue;
+    // A `fixtures` folder holds sample skills for the sensors to read; they are not the plugin's skills.
+    if (name === "node_modules" || name === "fixtures" || name.startsWith(".")) continue;
     const path = join(dir, name);
     if (!statSync(path).isDirectory()) continue;
     if (existsSync(join(path, "SKILL.md"))) found.push(relative(ROOT, path));

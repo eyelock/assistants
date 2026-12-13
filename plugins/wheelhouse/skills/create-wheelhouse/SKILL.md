@@ -195,7 +195,9 @@ the files it finds, and would commit the human's.
    the humans as the `comms` skill says, asking what waits on them through the question tool
    with options, never as a list in prose. The desk starts every session
    with its wake (the `wake` skill's `wake.sh --seat <desk> --format text`, which its session-start hook
-   runs; run it yourself if the hook didn't), whose block opens with the humans' inbox. Who is at
+   runs; run it yourself if the hook didn't), whose block opens with the humans' inbox. After the inbox the
+   desk runs the `report` skill's `report.sh --map`, which the wake does not run: the board, then the
+   initiative map, shown to the human as the picture of what is waiting, blocked and stalled. Who is at
    the desk is per session: with no name, the wake shows the default human's inbox; when a person names
    themselves ("it's me, <name>"), it runs the `work-graph` skill's `inbox.sh show --name <Name>`, so it shows
    their own inbox for that session as well as the default human's, and seats can assign work to them by their lowercase name.
@@ -234,6 +236,7 @@ the files it finds, and would commit the human's.
 
    ```json
    {
+     "wheelhouse": "<name>",
      "pools": {
        "crew": { "theme": "<theme>", "names": ["..."] },
        "workers": { "theme": "<theme>", "names": ["..."] },
@@ -253,6 +256,10 @@ the files it finds, and would commit the human's.
    ```
 
    The desk is the first seat: it wakes from the roster like the others.
+
+   `wheelhouse` is optional: the Wheelhouse's name, which `open-pr.sh` puts in each pull request's byline
+   (`**Name** · <wheelhouse> <role> seat`). Leave it out and the byline uses the name of the folder
+   `--dir` points at, so set it when that folder's name isn't the one you want shown.
 
    `models` says which model each seat starts on, by tier (`fast`, `balanced`, `deep`), and the
    `add-seat` skill explains it: a seat's `model` overrides its group's default, `models.tiers`
@@ -319,10 +326,12 @@ the files it finds, and would commit the human's.
 6. `wheelhouse.json` at the Wheelhouse root, beside `tracker.json`, from questions 10 and 11:
    `{ "tasks": "beads", "memory": "ynm" }` or `{ "tasks": "beads", "memory": "beads" }`. Nothing in
    it is run. Without the file, or without the `memory` key, the scripts assume ynm. The file may also
-   hold `shared_checkouts`, `protected_branches`, `sanctioned_force`, `budgets`, `merge_labels` and `guards`, read by
+   hold `shared_checkouts`, `protected_branches`, `sanctioned_force`, `conduct_skills`, `budgets`, `merge_labels` and `guards`, read by
    the plugin's scripts and checked by the doctor; each is optional and has a default. `merge_labels` maps a merge
    method to the label that names it on a pull request, `{ "merge commit": "merge: merge commit", "squash": "merge: squash" }`
    by default; `ready-for-merge.sh` reads it, and the label must exist in the repository (its `labels.tf`).
+   `conduct_skills` lists the shared conduct skills, `["seat-conduct", "worker-conduct"]` by default; the `charter-dupes`
+   sensor reads it and flags a charter that repeats a rule those skills hold.
    When the human said yes to question 12 (telemetry), `telemetry.sh init` adds a `telemetry` object
    to this file in step 5.4: the relay's port, plus the spool and key file paths only when they are not the defaults, never the key.
 7. `tracker.json`, the tracker config (question 8), in the shape of the `work-graph` skill's
