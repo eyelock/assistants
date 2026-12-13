@@ -800,7 +800,13 @@ esac
 });
 
 test("nothing in the script names ynw", () => {
-  for (const f of ["open-pr.sh", "open-pr-signer.sh", "open-pr-siblings.sh", "no-local-paths.sh"])
+  for (const f of [
+    "open-pr.sh",
+    "open-pr-signer.sh",
+    "open-pr-siblings.sh",
+    "open-pr-base.sh",
+    "no-local-paths.sh",
+  ])
     assert.ok(!/ynw/i.test(readFileSync(join(scriptsDir, f), "utf8")), f);
 });
 
@@ -809,9 +815,16 @@ test("open-pr-signer.sh names the first source that is a roster seat, and its ro
   const run = (actor, env) =>
     spawnSync(
       "bash",
-      [join(h.scripts, "open-pr-signer.sh"), actor, join(h.dir, "wh", "skills", "roster", "assets", "roster.json")],
-      { encoding: "utf8", env: { ...process.env, BEADS_ACTOR: "", YNH_DELEGATION_RECORD: "", ...env } },
-    ).stdout.split("\t")[0];
+      [
+        join(h.scripts, "open-pr-signer.sh"),
+        actor,
+        join(h.dir, "wh", "skills", "roster", "assets", "roster.json"),
+      ],
+      {
+        encoding: "utf8",
+        env: { ...process.env, BEADS_ACTOR: "", YNH_DELEGATION_RECORD: "", ...env },
+      },
+    ).stdout.split("|")[0];
   assert.equal(run("page", {}), "page");
   assert.equal(run("nobody", { BEADS_ACTOR: "albarn" }), "albarn");
   assert.equal(run("nobody", {}), "");

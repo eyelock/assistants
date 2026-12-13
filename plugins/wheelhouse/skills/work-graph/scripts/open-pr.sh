@@ -1,17 +1,10 @@
 #!/usr/bin/env bash
-# Opens a draft pull request for a bead, with the bead's tracker item and release.
-#
-# The only way a worker opens a PR: reads the bead's external_ref, checks it against
-# <wheelhouse>/tracker.json (see references/tracker.md), reads the item's release, asks the tracker
-# adapter (tracker-<kind>.sh: closing, pr-flags, release, canon, state) for the closing link and release
-# flags, and runs `gh pr create --draft` in the current directory. Run with --help for the options.
-# It REFUSES (exit 1, nothing opened) a bead with no external_ref (unless housekeeping or in an
-# exempt_repos repository), a ref not matching item.pattern, an item with no release, a title or body
-# holding a local machine path (even on a dry run), and a bead whose external_ref is a pull request URL
-# (a review fix: push to that PR). No signing seat refuses too, except on a dry run.
-#
-# Exit codes: 0 done, 1 bad args or refused, 2 not a Wheelhouse or the bead not found,
-# 3 a tool (jq, bd, gh) is missing or failed.
+# Opens a draft pull request for a bead with its tracker item and release: the only way a worker opens
+# one (see references/tracker.md; --help for the options). It REFUSES (exit 1, nothing opened) a bead
+# with no external_ref (unless housekeeping or in an exempt_repos repository), a ref not matching
+# item.pattern, an item with no release, a title or body holding a local machine path (even on a dry
+# run), a review fix (external_ref is a PR URL: push to that PR) and, unless a dry run, no signing seat.
+# Exit codes: 0 done, 1 bad args or refused, 2 not a Wheelhouse or no bead, 3 a tool or adapter failed.
 set -uo pipefail
 
 usage() {
@@ -71,9 +64,7 @@ shown=$(bd_first <<<"$shown")
 ref=$(jq -r '.external_ref // ""' <<<"$shown")
 housekeeping=$(jq -r '[(.labels // [])[] | select(. == "housekeeping")] | length' <<<"$shown")
 
-# A review fix: its external_ref is the URL of the pull request it fixes, not a tracker item. It
-# pushes to that PR and opens none, so there is nothing to link: a dry run reports it, and a real
-# run refuses (push to the existing pull request instead).
+# A review fix: its external_ref is its pull request, which it pushes to; it opens none.
 if grep -Eq '^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+$' <<< "$ref"; then
   if $dry; then
     jq -n --arg pr "$ref" '{dry_run: true, review_fix: true, pr: $pr, exempt: true, item: "", release: "", closing: "", relation: "", gh: []}'
@@ -133,14 +124,11 @@ if [ "$kind" != none ] && ! $exempt && { [ -n "$ref" ] || [ "$housekeeping" -eq 
   while IFS= read -r f; do [ -n "$f" ] && flags+=("$f"); done < <(bash "$adapter" pr-flags "$release")
 fi
 
-# The title defaults to the bead's own.
 if [ -z "$title" ]; then
   title=$(jq -r '.title // ""' <<<"$shown")
   $dry || [ -n "$title" ] || { usage >&2; exit 1; }
 fi
-# The head: when the local branch's upstream has another name (a seat pushed another seat's branch
-# from its own worktree), gh would look for the local name on the remote and fail. Name the
-# upstream's branch instead.
+# The head: a local branch whose upstream has another name is named by its upstream.
 if [ -z "$head" ]; then
   up=$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null) || up=""
   cur=$(git symbolic-ref --quiet --short HEAD 2>/dev/null) || cur=""
@@ -150,33 +138,21 @@ if [ -z "$head" ]; then
   fi
 fi
 
-# The body. A body file is the seat's own text; without one the body is built from the bead (its id,
-# title and description), never left as the closing link alone. A body file that is empty is a fault.
-# The byline is the body's first line, whichever way the body is made, unless a body file already opens
-# with a byline of its own. The seat is never guessed and a PR is never opened unsigned: it is the first
-# of --actor, BEADS_ACTOR and the delegate in the delegation record (YNH_DELEGATION_RECORD, whose
-# "delegate" is "<source>/<seat>") that is a seat in the roster; with none, the script refuses.
-roster="$dir/$WL_ROSTER_REL"
-IFS=$'\t' read -r who role rec_seat < <(bash "$here/open-pr-signer.sh" "$actor" "$roster")
-# A typo'd --actor is refused, not quietly replaced by BEADS_ACTOR or the record.
+# The body: the body file, else built from the bead (id, title, description); a byline first unless
+# the file opens with one. The signer is the first roster seat of --actor, BEADS_ACTOR, the delegation record.
+IFS='|' read -r who byline rec_seat < <(bash "$here/open-pr-signer.sh" "$actor" "$dir/$WL_ROSTER_REL" "$dir")
+# A typo'd --actor is refused, not quietly replaced by BEADS_ACTOR or the record. A dry run with no
+# seat goes on unsigned and reports signer: none; a real run refuses.
 if [ -n "$actor" ] && [ "$who" != "$actor" ]; then
   refuse "--actor '$actor' is not a seat in the roster"
-fi
-# A dry run posts nothing, so there is nothing to sign: with no seat it goes on unsigned and reports signer: none.
-byline=""; cap=""
-if [ -n "$who" ]; then
-  cap="$(printf '%s' "$who" | cut -c1 | tr '[:lower:]' '[:upper:]')$(printf '%s' "$who" | cut -c2-)"
-  wname=$(jq -r '.wheelhouse // empty' "$roster" 2>/dev/null) || wname=""
-  [ -n "$wname" ] || wname=$(basename "$(cd "$dir" && pwd)")
-  if [ -n "$role" ]; then byline="**$cap** · $wname $role seat"; else byline="**$cap**"; fi
-elif ! $dry; then
+elif [ -z "$who" ] && ! $dry; then
   refuse "no roster seat to sign the PR with: pass --actor <seat>, or set BEADS_ACTOR (tried --actor '${actor}', BEADS_ACTOR '${BEADS_ACTOR:-}', delegation record '${rec_seat}')"
 fi
 if [ -n "$body_file" ]; then
   body=$(cat "$body_file")
   [ -n "$(printf '%s' "$body" | tr -d '[:space:]')" ] || refuse "the body file $body_file is empty"
   first=$(printf '%s\n' "$body" | sed -n '/[^[:space:]]/{p;q;}')
-  case "$first" in "**$cap**"*) ;; *) [ -z "$byline" ] || body="$byline"$'\n\n'"$body" ;; esac
+  case "$first" in "${byline%% ·*}"*) ;; *) [ -z "$byline" ] || body="$byline"$'\n\n'"$body" ;; esac
 else
   bead_title=$(jq -r '.title // ""' <<<"$shown")
   bead_desc=$(jq -r '.description // ""' <<<"$shown")
@@ -186,31 +162,17 @@ else
 fi
 [ -z "$closing" ] || body="$body"$'\n\n'"$closing"
 
-# Never post a local machine path to GitHub: the title and the body are checked, whatever their source
-# (the bead's own text, --title or --body-file). The refusal names the offending line.
+# Never post a local machine path: the title and body are checked whatever their source.
 for part in title body; do
   # Line numbers count the title or body as sent (the byline is line 1), not the worker's own file.
   out=$(printf '%s\n' "${!part}" | bash "$here/no-local-paths.sh" "PR $part as sent (byline first)" 2>&1) ||
     refuse "$(printf '%s' "$out" | tr '\n' ' ')"
 done
 
-# The base. Without --base, the PR targets the repository's default branch (gh's choice), except a
-# hotfix: the repository has a branch hotfix/<release> (the PR targets it) or the bead carries the
-# label hotfix (the PR targets main). A patch release alone is not a hotfix.
+# The base: --base, else the hotfix branch, the hotfix label (main) or the default branch.
 if [ -z "$base" ]; then
-  if [ -n "$release" ]; then
-    hrepo="$repo"; [ -n "$hrepo" ] || hrepo=$(limited "$WL_GH_SECS" gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null)
-    if [ -n "$hrepo" ] && limited "$WL_GH_SECS" gh api "repos/$hrepo/branches/hotfix/$release" >/dev/null 2>&1; then
-      base="hotfix/$release"
-    fi
-  fi
-  if [ -z "$base" ] && [ "$(jq -r '[(.labels // [])[] | select(. == "hotfix")] | length' <<<"$shown")" -gt 0 ]; then
-    base=main
-  fi
-fi
-# Name the default branch, so the dry run reports what the PR will target.
-if [ -z "$base" ]; then
-  base=$(limited "$WL_GH_SECS" gh repo view ${repo:+"$repo"} --json defaultBranchRef --jq .defaultBranchRef.name 2>/dev/null) || base=""
+  hot=false; [ "$(jq -r '[(.labels // [])[] | select(. == "hotfix")] | length' <<<"$shown")" -gt 0 ] && hot=true
+  base=$(bash "$here/open-pr-base.sh" "$repo" "$release" "$hot")
 fi
 
 args=(pr create --draft --title "$title" --body "$body")
@@ -227,14 +189,11 @@ if $dry; then
     '{dry_run: true, signer: $signer, exempt: $exempt, base: $base, body: $body, item: $item, item_name: $iname, release: $release, release_name: $rname, relation: $relation, closing: $closing, gh: $gh}'
   exit 0
 fi
-# Say what is being sent, so a body that is not the seat's own shows at once.
 { echo "open-pr: opening a draft PR${base:+ into $base}; body (${#body} characters)${body_file:+ from $body_file}:"; printf '%s\n' "$body" | sed 's/^/  | /'; } >&2
 url=$(limited "$WL_GH_SECS" gh "${args[@]}") || die 3 "gh pr create failed"
 grep -Eq '^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+$' <<<"$url" ||
   die 3 "gh pr create printed no pull request URL (got: $url); check the repository for a PR it may have opened, then run: bd note $bead \"PR: <url>\""
-# Note the PR on the bead, so the dispatcher, the wake and the dead-claim check all find an open
-# pull request the same way: a note line "PR: <url>". Retried, because bd can be locked by another
-# seat; if it still fails the script exits 3 (after printing the result), never quietly.
+# Note "PR: <url>" on the bead (retried: bd can be locked); a failure exits 3 after the result.
 noted=false
 for _try in 1 2 3; do
   if (cd "$dir" && limited "$WL_BD_SECS" bd note "$bead" "PR: $url" >/dev/null 2>&1); then noted=true; break; fi
