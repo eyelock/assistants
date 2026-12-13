@@ -80,5 +80,16 @@ kept: `feat/x` is `.../feat/x`), `{scratchpad}` the scratchpad (`$WORKTREE_SCRAT
 the example puts a worktree in `<checkout>/.worktrees/<seat>/<branch>`. With no file the layout is
 `{scratchpad}/{repo}/{branch}`. A layout inside a checkout needs `.worktrees/` in that repository's
 `.gitignore`; `git check-ignore .worktrees` says. Without `{seat}` in the layout a worktree's owner
-cannot be told, so any seat may remove one. The same file may hold `"scratch_root": "~/.ynw/scratch"`, read by
-`root` and `home` (the layout itself cannot expand `~`).
+cannot be told, so any seat may remove one.
+
+The file may also hold `scratch_root`, the folder under which each seat has its scratch home,
+`<scratch_root>/<seat>`:
+
+```json
+{"layout": "{repo}/.worktrees/{seat}/{branch}", "scratch_root": "~/.ynw/scratch"}
+```
+
+A leading `~` or `$HOME` expands. Put it outside every checkout. The `wake` skill reads it and prints
+"Your scratch home" in a seat's wake block, so a headless seat with no scratchpad knows where to work;
+it is only named, never made, and without the key the wake prints no line.
+The `root` and `home --seat <seat>` subcommands of `worktree.sh` read the same key.
