@@ -1,9 +1,9 @@
 ---
 name: vendor-adapters
-description: Master cross-vendor reference for Claude Code, Cursor, Codex and Copilot CLI harness formats — support matrix, manifest and marketplace paths, marketplace source types, documentation URLs, and the verified known-gaps table (including where a vendor's own docs are wrong). Use when comparing vendors, porting a plugin from one vendor to another, or keeping the references current.
+description: Master cross-vendor reference for Claude Code, Codex, Copilot CLI and OpenCode (Cursor deprecated) harness formats — support matrix, manifest and marketplace paths, marketplace source types, documentation URLs, and the verified known-gaps table (including where a vendor's own docs are wrong). Use when comparing vendors, porting a plugin from one vendor to another, or keeping the references current.
 ---
 
-This is the single source of truth for how harness artifacts map across Claude Code, Cursor, Codex, and GitHub Copilot CLI. Use it when comparing vendor behavior, checking format compatibility, or running a vendor sync update.
+This is the single source of truth for how harness artifacts map across Claude Code, Codex, GitHub Copilot CLI and OpenCode. Cursor is deprecated (it is being renamed Grok Build) and is no longer actively tracked; see references/cursor.md. OpenCode is a supported *run target* with no plugin manifest or marketplace, so only the matrix applies to it. Use it when comparing vendor behavior, checking format compatibility, or running a vendor sync update.
 
 ## Vendor Documentation URLs
 
@@ -82,18 +82,18 @@ Quick-lookup: what each vendor supports. For format details see references/.
 
 Provenance: cells reflect vendor documentation read on 2026-12-13, not binary probes. Only the Copilot CLI
 behaviour recorded in references/copilot.md "Verified Behaviour" was probed (v1.0.80, 2026-08-24, now stale), and
-references/known-gaps.md says which rows still need a re-probe. Cursor was not re-checked.
+references/known-gaps.md says which rows still need a re-probe. Cursor is deprecated and its column is from a doc-level scan only. OpenCode (v2.5.1) was probed model-free against a local binary; what needs a model call is marked unverified in references/opencode.md.
 
-| Artifact | Claude Code | Cursor | Codex | Copilot CLI |
-|----------|-------------|--------|-------|-------------|
-| Skills | ✓ full | ✓ full | ✓ full | ✓ full (also reads `.claude/skills`) |
-| SubAgents | ✓ full | ✓ full (`name`+`description`) | ✗ not in plugins | ✓ full (`agents/*.md` or `*.agent.md`) |
-| MCP | ✓ stdio + HTTP + WS (SSE deprecated) | ✓ stdio + SSE + OAuth | ✓ stdio; HTTP documented in `config.toml`, unconfirmed in plugin `mcp.json` | ✓ stdio/local + HTTP + SSE |
-| Hooks | ✓ 35 events, 5 types | ✓ 21 events, flat format | ✓ 14 events, `command` + `mcp_tool` | ✓ 14 events, 3 types, `version: 1` |
-| Startup Context | ✓ CLAUDE.md + rules/ | ✓ .cursor/rules/*.mdc | ✓ AGENTS.md only | ✓ AGENTS.md + CLAUDE.md + copilot-instructions.md |
-| Rules in plugins | ✓ .claude/rules/*.md | ✓ .mdc with frontmatter | ✗ not supported | ~ `*.instructions.md` with `applyTo` |
-| Commands | ✓ legacy (prefer skills) | ✓ commands/*.md | ✗ not supported | ~ manifest field only, format undocumented |
-| LSP | ✓ .lsp.json | ✗ | ✗ | ✓ lsp.json / .github/lsp.json |
+| Artifact | Claude Code | Cursor (deprecated) | Codex | Copilot CLI | OpenCode 2.x |
+|----------|-------------|--------|-------|-------------|-------------|
+| Skills | ✓ full | ✓ full | ✓ full | ✓ full (also reads `.claude/skills`) | ✓ `skills/`; also reads `.claude/skills`, `.agents/skills` |
+| SubAgents | ✓ full | ✓ full (`name`+`description`) | ✗ not in plugins | ✓ full (`agents/*.md` or `*.agent.md`) | ✓ `agents/*.md`, strict frontmatter (`model` must be `provider/model`, comma-string `tools:` skips the agent) |
+| MCP | ✓ stdio + HTTP + WS (SSE deprecated) | ✓ stdio + SSE + OAuth | ✓ stdio; HTTP documented in `config.toml`, unconfirmed in plugin `mcp.json` | ✓ stdio/local + HTTP + SSE | ✓ `mcp.servers` local + remote (Streamable HTTP); Code Mode by default |
+| Hooks | ✓ 35 events, 5 types | ✓ 21 events, flat format | ✓ 14 events, `command` + `mcp_tool` | ✓ 14 events, 3 types, `version: 1` | ✗ no declarative hooks; TypeScript plugin API (`.opencode/plugins/`) |
+| Startup Context | ✓ CLAUDE.md + rules/ | ✓ .cursor/rules/*.mdc | ✓ AGENTS.md only | ✓ AGENTS.md + CLAUDE.md + copilot-instructions.md | ✓ AGENTS.md (CLAUDE.md fallback) + `instructions` key |
+| Rules in plugins | ✓ .claude/rules/*.md | ✓ .mdc with frontmatter | ✗ not supported | ~ `*.instructions.md` with `applyTo` | ✗ no rules concept |
+| Commands | ✓ legacy (prefer skills) | ✓ commands/*.md | ✗ not supported | ~ manifest field only, format undocumented | ✓ `commands/*.md` |
+| LSP | ✓ .lsp.json | ✗ | ✗ | ✓ lsp.json / .github/lsp.json | not checked |
 
 ## Manifest and Marketplace Path Resolution
 
@@ -106,6 +106,7 @@ often installs into Copilot unchanged.
 | Cursor | `.cursor-plugin/plugin.json` | `.cursor-plugin/marketplace.json` |
 | Codex | root `plugin.json` (Agent Plugins; `.codex-plugin/plugin.json` is a non-merged fallback) | `.agents/plugins/marketplace.json` (`.claude-plugin/marketplace.json` accepted as a legacy fallback) |
 | Copilot CLI | `.plugin/` → `plugin.json` → `.github/plugin/` → `.claude-plugin/` | `marketplace.json` → `.plugin/` → `.github/plugin/` → `.claude-plugin/` |
+| OpenCode 2.x | none (no manifest; a config directory via `OPENCODE_CONFIG_DIR` or `.opencode/`; plugin *code* installs with `opencode plugin add`) | none; does not read Agent Plugins |
 
 ## Marketplace Source Types — the Claude ↔ Copilot trap
 
@@ -138,7 +139,7 @@ See references/copilot.md for the full detail and the upstream issues.
 
 ## Format Mapping Tables
 
-(See references/ directory for full format details — anthropic.md, cursor.md, codex.md, copilot.md)
+(See references/ directory for full format details — anthropic.md, cursor.md (deprecated), codex.md, copilot.md, opencode.md)
 
 ## Known Gaps
 

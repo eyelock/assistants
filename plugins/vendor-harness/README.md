@@ -50,14 +50,17 @@ Each artifact type influences the harness differently and has distinct spec, for
 Vendor support varies significantly — and changes on vendor timelines:
 
 ```
-                     Claude Code    Cursor        Codex          Copilot CLI
-                     ───────────    ──────        ─────          ───────────
-Skills               ✓ full         ✓ full        ✓ full         ✓ full
-SubAgents            ✓ full         ✓ full        ✗ none         ✓ .md or .agent.md
-MCP                  ✓ full         ✓ full        ✓ stdio only   ✓ full
-Hooks                ✓ 35 events    ✓ 18+ events  ✓ 14 events    ✓ 14 events
-Startup Context      ✓ CLAUDE.md    ✓ .mdc        ✓ AGENTS.md    ✓ AGENTS.md + CLAUDE.md
-LSP                  ✓ .lsp.json    ✗             ✗              ✓ lsp.json
+                     Claude Code    Cursor (dep.) Codex          Copilot CLI           OpenCode 2.x
+                     ───────────    ───────────── ─────          ───────────           ────────────
+Skills               ✓ full         ✓ full        ✓ full         ✓ full                ✓ full
+SubAgents            ✓ full         ✓ full        ✗ none         ✓ .md or .agent.md    ✓ strict frontmatter
+MCP                  ✓ full         ✓ full        ✓ stdio        ✓ full                ✓ local + remote
+Hooks                ✓ 35 events    ✓ 18+ events  ✓ 14 events    ✓ 14 events           ✗ TS plugin API only
+Startup Context      ✓ CLAUDE.md    ✓ .mdc        ✓ AGENTS.md    ✓ AGENTS.md + CLAUDE  ✓ AGENTS.md (+CLAUDE.md)
+LSP                  ✓ .lsp.json    ✗             ✗              ✓ lsp.json            not checked
+
+Cursor is deprecated (renamed Grok Build; no longer actively tracked). OpenCode is a run target
+with no plugin manifest or marketplace. Cells are doc-level except where references/ says probed.
 ```
 
 Copilot CLI is the closest thing to a Claude Code superset among the non-Anthropic vendors —
