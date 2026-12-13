@@ -222,8 +222,8 @@ case "$cmd" in
       die 1 "$repo is not a repository name: one name, of letters, digits, '.', '_' and '-'"
     fi
     if [ -n "$blocks" ]; then
-      out=$(limited "$WL_BD_SECS" bd show "$blocks" --json 2>/dev/null) || die 1 "no bead $blocks to block"
-      [ -n "$repo" ] || repo=$(bd_first <<<"$out" 2>/dev/null | jq -r '[(.labels // [])[] | select(startswith("repo:"))][0] // "" | ltrimstr("repo:")' 2>/dev/null)
+      out=$(wl_read_bead "$blocks") || exit $?
+      [ -n "$repo" ] || repo=$(jq -r '[(.labels // [])[] | select(startswith("repo:"))][0] // "" | ltrimstr("repo:")' <<<"$out" 2>/dev/null)
     fi
     if [ -z "$repo" ] && { [ "$kind" = merge ] || [ "$kind" = review ]; }; then
       die 1 "a $kind needs --repo: the repository its pull request is in (or --blocks a bead with a repo: label)"
@@ -264,9 +264,7 @@ case "$cmd" in
     check_from
     jq -e --arg c "$from" '.seats | any(.command == $c and .group == "desk")' "$roster" >/dev/null ||
       die 1 "$from is not the desk: only the desk closes a human's bead (hand it to the desk)"
-    out=$(limited "$WL_BD_SECS" bd show "$id" --json 2>/dev/null) || die 1 "no bead $id"
-    bead=$(bd_first <<<"$out" 2>/dev/null)
-    [ -n "$bead" ] && [ "$bead" != null ] || die 1 "no bead $id"
+    bead=$(wl_read_bead "$id") || exit $?
     jq -e '(.labels // []) | index("inbox")' <<<"$bead" >/dev/null ||
       die 1 "$id is not an inbox bead (no inbox label): close it with bd close, not through the inbox"
     owner=$(jq -r '.assignee // ""' <<<"$bead")
