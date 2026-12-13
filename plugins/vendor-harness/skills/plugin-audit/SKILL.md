@@ -7,7 +7,7 @@ Use this skill when you want to know: "is this plugin ready to ship to every ven
 
 ## Walk Order
 
-1. **Manifests** — check for `.claude-plugin/plugin.json`, `.cursor-plugin/plugin.json`, `.agents/harness/plugin.json` (ynh; the deprecated `.ynh-plugin/plugin.json` still loads, with a warning), `.codex-plugin/plugin.json`. Note any missing vendor manifests. Check required fields per vendor.
+1. **Manifests** — check for `.claude-plugin/plugin.json`, `.cursor-plugin/plugin.json`, `.agents/harness/plugin.json` (ynh; the deprecated `.ynh-plugin/plugin.json` still loads, with a warning), a root `plugin.json` (Agent Plugins, which Codex now treats as primary; `.codex-plugin/plugin.json` is a non-merged fallback). Note any missing vendor manifests, and treat a Codex package with neither form as missing. Check required fields per vendor.
 
    Copilot CLI needs no dedicated manifest directory — it falls back to `.claude-plugin/plugin.json` (after `.plugin/`, root `plugin.json`, and `.github/plugin/`). Verify the plugin `name` is kebab-case with no dots, or Copilot rejects it.
 

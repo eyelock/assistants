@@ -80,12 +80,16 @@ This is the single source of truth for how harness artifacts map across Claude C
 
 Quick-lookup: what each vendor supports. For format details see references/.
 
+Provenance: cells reflect vendor documentation read on 2026-12-13, not binary probes. Only the Copilot CLI
+behaviour recorded in references/copilot.md "Verified Behaviour" was probed (v1.0.80, 2026-08-24, now stale), and
+references/known-gaps.md says which rows still need a re-probe. Cursor was not re-checked.
+
 | Artifact | Claude Code | Cursor | Codex | Copilot CLI |
 |----------|-------------|--------|-------|-------------|
 | Skills | ✓ full | ✓ full | ✓ full | ✓ full (also reads `.claude/skills`) |
 | SubAgents | ✓ full | ✓ full (`name`+`description`) | ✗ not in plugins | ✓ full (`agents/*.md` or `*.agent.md`) |
-| MCP | ✓ stdio + HTTP | ✓ stdio + SSE + OAuth | ✓ stdio only | ✓ stdio/local + HTTP + SSE |
-| Hooks | ✓ ~30 events, 5 types | ✓ 21 events, flat format | ✓ 11 events, command only | ✓ 14 events, 3 types, `version: 1` |
+| MCP | ✓ stdio + HTTP + WS (SSE deprecated) | ✓ stdio + SSE + OAuth | ✓ stdio; HTTP documented in `config.toml`, unconfirmed in plugin `mcp.json` | ✓ stdio/local + HTTP + SSE |
+| Hooks | ✓ 35 events, 5 types | ✓ 21 events, flat format | ✓ 14 events, `command` + `mcp_tool` | ✓ 14 events, 3 types, `version: 1` |
 | Startup Context | ✓ CLAUDE.md + rules/ | ✓ .cursor/rules/*.mdc | ✓ AGENTS.md only | ✓ AGENTS.md + CLAUDE.md + copilot-instructions.md |
 | Rules in plugins | ✓ .claude/rules/*.md | ✓ .mdc with frontmatter | ✗ not supported | ~ `*.instructions.md` with `applyTo` |
 | Commands | ✓ legacy (prefer skills) | ✓ commands/*.md | ✗ not supported | ~ manifest field only, format undocumented |
@@ -100,7 +104,7 @@ often installs into Copilot unchanged.
 |--------|-----------------|-------------------|
 | Claude Code | `.claude-plugin/plugin.json` | `.claude-plugin/marketplace.json` |
 | Cursor | `.cursor-plugin/plugin.json` | `.cursor-plugin/marketplace.json` |
-| Codex | `.codex-plugin/plugin.json` | `.agents/plugins/marketplace.json` |
+| Codex | root `plugin.json` (Agent Plugins; `.codex-plugin/plugin.json` is a non-merged fallback) | `.agents/plugins/marketplace.json` (`.claude-plugin/marketplace.json` accepted as a legacy fallback) |
 | Copilot CLI | `.plugin/` → `plugin.json` → `.github/plugin/` → `.claude-plugin/` | `marketplace.json` → `.plugin/` → `.github/plugin/` → `.claude-plugin/` |
 
 ## Marketplace Source Types — the Claude ↔ Copilot trap

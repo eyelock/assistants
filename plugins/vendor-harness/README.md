@@ -55,7 +55,7 @@ Vendor support varies significantly — and changes on vendor timelines:
 Skills               ✓ full         ✓ full        ✓ full         ✓ full
 SubAgents            ✓ full         ✓ full        ✗ none         ✓ .md or .agent.md
 MCP                  ✓ full         ✓ full        ✓ stdio only   ✓ full
-Hooks                ✓ ~30 events   ✓ 18+ events  ✓ 11 events    ✓ 14 events
+Hooks                ✓ 35 events    ✓ 18+ events  ✓ 14 events    ✓ 14 events
 Startup Context      ✓ CLAUDE.md    ✓ .mdc        ✓ AGENTS.md    ✓ AGENTS.md + CLAUDE.md
 LSP                  ✓ .lsp.json    ✗             ✗              ✓ lsp.json
 ```

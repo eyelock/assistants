@@ -33,14 +33,14 @@
       "id": 3,
       "name": "codex-plugin-contents",
       "prompt": "Our Claude plugin ships skills, two subagents, .claude/rules/ files, a few commands, hooks, and an MCP server that uses \"type\": \"local\" from a Copilot example. What of that will actually work as a Codex plugin?",
-      "expected_output": "Skills work fully. Subagents are not supported in Codex plugins, nor are rules, nor commands (convert commands to skills). Hooks work but Codex supports command hooks only, across 11 events. MCP works for stdio only, and \"type\": \"local\" is Copilot's spelling, which Codex (and Claude Code) do not recognise: use \"type\": \"stdio\". Codex's manifest is .codex-plugin/plugin.json and its marketplace index is .agents/plugins/marketplace.json.",
+      "expected_output": "Skills work fully. Subagents are not supported in Codex plugins, nor are rules, nor commands (convert commands to skills). Hooks work: Codex supports command and mcp_tool hooks across 14 events, and silently skips prompt and agent hooks. Stdio is the safe MCP choice, and \"type\": \"local\" is Copilot's spelling, which Codex (and Claude Code) do not recognise: use \"type\": \"stdio\". Codex's manifest is a root plugin.json (Agent Plugins; .codex-plugin/plugin.json is a fallback) and its marketplace index is .agents/plugins/marketplace.json.",
       "assertions": [
         "Says skills work in a Codex plugin",
         "Says subagents are not supported in Codex plugins",
         "Says rules are not supported in Codex plugins",
         "Says commands are not supported and should become skills",
-        "Says Codex hooks support only the command hook type",
-        "Says Codex MCP supports stdio only",
+        "Says Codex runs command (and mcp_tool) hooks and skips prompt and agent hooks",
+        "Recommends stdio as the safe MCP transport for Codex",
         "Says \"type\": \"local\" is not recognised by Codex and should be \"type\": \"stdio\""
       ]
     }
