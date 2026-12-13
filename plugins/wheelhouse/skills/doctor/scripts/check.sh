@@ -409,6 +409,10 @@ if [ -f "$roster" ]; then
     fi
   fi
 
+  # Every seat is reachable: its waker (by roster group and role, never a name) has its delegates_to entry,
+  # and no entry names a seat off the roster (waker-checks.sh).
+  checks=$(jq -c --argjson m "$(bash "$here/waker-checks.sh" --dir "$dir" 2>/dev/null || echo '[]')" '. + $m' <<<"$checks")
+
   # Born: an identity pinned in the seat's namespace. ynm is read only with the project mount.
   if { [ "$backend" = ynm ] && [ "${projectmount:-0}" = 1 ]; } || [ "$backend" = beads ]; then
     unborn=""

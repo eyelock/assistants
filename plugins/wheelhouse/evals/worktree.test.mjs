@@ -142,6 +142,25 @@ test("with no worktrees.json the worktree goes under the scratchpad", () => {
   }
 });
 
+test("a layout starting with a tilde or $HOME expands from the home directory", () => {
+  for (const start of ["~", "$HOME"]) {
+    const w = world({ policy: { layout: `${start}/.wt-scratch/{seat}/{repo}/{branch}` } });
+    try {
+      const home = join(w.root, "home");
+      mkdirSync(home);
+      const r = w.run(["add", "--seat", "albarn", "--repo", "widget", "--branch", "albarn/h"], {
+        HOME: home,
+      });
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal(r.stdout, `${join(home, ".wt-scratch", "albarn", "widget", "albarn", "h")}\n`);
+      const l = w.run(["list"], { HOME: home });
+      assert.match(l.stdout, /albarn/);
+    } finally {
+      done(w);
+    }
+  }
+});
+
 test("add refuses to create a branch outside the seat's prefix, and a bad branch name", () => {
   const w = world();
   try {

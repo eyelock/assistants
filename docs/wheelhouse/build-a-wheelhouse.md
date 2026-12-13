@@ -468,9 +468,9 @@ workers are Anderson's to wake. Either way, each seat writes who it is in its ow
 
 **This tutorial skips the trial,** under the `add-seat` skill's throwaway-sandbox exception. In a real Wheelhouse the `add-seat` skill seats one seat at a
 time: it writes the seat on a `seat/<command>` branch with a draft pull request, you try it in the
-shared checkout, and the roster entry and the desk's `delegates_to` come only when you make it
+shared checkout, and the roster entry and its waker's `delegates_to` entry (the desk's, or Anderson's for a worker) come only when you make it
 official. This sandbox is throwaway and has no pull requests, so the prompts below say so: they
-tell the desk to skip the trial, and to write each seat, with its roster entry and the delegate,
+tell the desk to skip the trial, and to write each seat, with its roster entry and its delegates_to entry in the manifest of the seat that wakes it,
 on the current branch, one after another. Seating a real Wheelhouse's team, do it one seat at a
 time instead.
 
@@ -494,7 +494,7 @@ This function writes a seat's harness. Each seat's harness includes:
   grant it with `ynh trust accept` once it's installed;
 - **ynm**, added by `ynm client install ynh` in the seat's folder.
 
-`connect` then adds the seat to the desk's `delegates_to` and to the roster's `seats`:
+`connect` then adds the seat to the roster's `seats` (with a `role` when it has one, which is how the dispatcher is found) and has the `add-seat` skill's `waker.sh` write its `delegates_to` entry in the manifest of the seat that wakes it: the desk wakes the crew and the standing roles, and the seat whose role is `dispatcher` wakes the workers:
 
 ```bash
 seat() { # seat <command> <description> <focus> <focus prompt> [extra include as JSON] [workspace as JSON]
@@ -516,12 +516,11 @@ seat() { # seat <command> <description> <focus> <focus prompt> [extra include as
   } + (if $ws then {workspace: $ws} else {} end)' > "harnesses/$1/.agents/harness/plugin.json"
   (cd "harnesses/$1" && ynm client install ynh > /dev/null)
 }
-connect() { # connect <Name> <group> <mandate>
+connect() { # connect <Name> <group> <mandate> [role]
   c=$(echo "$1" | tr '[:upper:]' '[:lower:]')
-  jq --arg c "$c" '.delegates_to += [{"git": ".", "path": "harnesses/\($c)"}]' .agents/harness/plugin.json > desk.json
-  mv desk.json .agents/harness/plugin.json
-  jq --arg n "$1" --arg c "$c" --arg g "$2" --arg m "$3" '.seats += [{name: $n, group: $g, command: $c, harness: "harnesses/\($c)", mandate: $m}]' skills/roster/assets/roster.json > roster.json
+  jq --arg n "$1" --arg c "$c" --arg g "$2" --arg m "$3" --arg r "${4:-}" '.seats += [{name: $n, group: $g, command: $c, harness: "harnesses/\($c)", mandate: $m} + (if $r != "" then {role: $r} else {} end)]' skills/roster/assets/roster.json > roster.json
   mv roster.json skills/roster/assets/roster.json
+  bash "$ASSISTANTS/plugins/wheelhouse/skills/add-seat/scripts/waker.sh" write --seat "$c" --harness "harnesses/$c" --dir . > /dev/null
 }
 ```
 
@@ -623,7 +622,7 @@ commits it, and leaves their births to you:
 tower --model=sonnet --permission-mode=bypassPermissions -- "$(cat << 'EOF'
 Seat the standing roles with the add-seat skill, one after another, exactly as follows. This
 sandbox is a throwaway tutorial, so the add-seat skill's throwaway-sandbox exception applies: skip the trial, with no branch or pull request. Write each seat on
-the current branch with its roster entry and your delegates_to entry. Every harness includes the
+the current branch with its roster entry, its role where it has one (Anderson's is dispatcher) and its delegates_to entry in the manifest of the seat that wakes it (yours). Every harness includes the
 wheelhouse plugin as the JSON in $WHEELHOUSE. The code for a repo:widget bead is in ../widget.
 
 - Anderson, the dispatcher. Mandate: keep the workers busy: assign ready work to idle workers,
@@ -701,7 +700,7 @@ You are Tharg, the `tharg` seat: a standing seat of the tower Wheelhouse.
 
 You act in the work graph as `tharg`: pass `--actor tharg` on every `bd` command that changes it.
 EOF
-connect Anderson standing "Dispatches ready work to idle workers, and seats them."
+connect Anderson standing "Dispatches ready work to idle workers, and seats them." dispatcher
 connect Dredd standing "Watches CI and files a bead for each failure."
 connect Tharg standing "Plans and cuts releases, and never publishes without the human."
 git add -A
@@ -767,7 +766,7 @@ the desk for workers; it asks Anderson, who seats each one and wakes it for its 
 tower --model=sonnet --permission-mode=bypassPermissions -- "$(cat << 'EOF'
 We need three workers: Dalglish, McCoist and Strachan. This sandbox is a throwaway tutorial, so
 tell Anderson to skip the trial, as add-seat's throwaway-sandbox exception allows (no branch or pull request) and to seat them one after another,
-each with its roster entry and your delegates_to entry, on the current branch. Ask Anderson:
+each with its roster entry and its delegates_to entry in Anderson's manifest (the roster says the dispatcher wakes the workers, by its role), on the current branch. Ask Anderson:
 anderson --model=sonnet --permission-mode=bypassPermissions -- "<your request>"
 Each worker builds one bead at a time, first one assigned to it, else one nobody holds. It may
 change code for the bead it holds, leaving it uncommitted for review, and close the bead with
@@ -827,18 +826,20 @@ Expected: no output.
 
 </details>
 
-The desk delegates to every seat, and the roster records who holds which, whoever seated them:
+The roster records who holds which seat, whoever seated them. Who wakes whom follows from the roster, by group and role and never by name: the desk wakes every seat whose group is not `workers`, and the seat whose role is `dispatcher` wakes the workers. So the desk delegates to five seats and Anderson to the three workers:
 
 ```bash
 jq -r '[.seats[].command] | sort | join(" ")' skills/roster/assets/roster.json
 jq -r '[.delegates_to[].path] | length' .agents/harness/plugin.json
+jq -r '[.delegates_to[].path | sub("harnesses/"; "")] | sort | join(" ")' harnesses/anderson/.agents/harness/plugin.json
 ```
 
 Expected:
 
 ```text
 anderson dalglish dredd gahan gore mccoist strachan tharg tower
-8
+5
+dalglish mccoist strachan
 ```
 
 ## Check it
@@ -853,7 +854,7 @@ inbox script, and every open bead assigned to someone in the roster.
 tower --model=sonnet --permission-mode=bypassPermissions -- "Is the Wheelhouse healthy?"
 ```
 
-Expected: the desk reports it healthy, with every seat wired to wake by its own name.
+Expected: the desk reports it healthy, with every seat wired into the `delegates_to` of the seat that wakes it.
 
 **What it did:** ran the doctor's check script, which reports in JSON.
 
@@ -1577,7 +1578,7 @@ terminal; nothing is left there to run.
 
 | Layer | In `tower` |
 |---|---|
-| The desk | `.agents/harness/plugin.json`, delegating to every seat; the `tower` command |
+| The desk | `.agents/harness/plugin.json`, delegating to the crew and the standing roles (Anderson's own manifest delegates to the workers); the `tower` command |
 | Seats as commands | `ynh install` made a command for every seat, from `gahan` to `tharg` |
 | Crew | `harnesses/gahan` designs, `harnesses/gore` reviews |
 | Workers | `harnesses/dalglish`, `harnesses/mccoist` and `harnesses/strachan`: one mandate, three selves |

@@ -261,6 +261,14 @@ the files it finds, and would commit the human's.
    (`**Name** · <wheelhouse> <role> seat`). Leave it out and the byline uses the name of the folder
    `--dir` points at, so set it when that folder's name isn't the one you want shown.
 
+   **Who wakes whom** is read from the roster by group and role, never by name: the desk wakes every seat
+   whose group is not `workers`, and the seat whose `role` is `dispatcher` wakes every seat whose group is
+   `workers` (the desk wakes them when there is no dispatcher). The desk's `delegates_to` starts empty, and
+   the starter team fills it with no hand edit: the `add-seat` skill's `scripts/waker.sh write` adds each
+   seat to its waker's `delegates_to` as it is seated (a worker to the dispatcher's, with its delegate permission level set to
+   `all`), and the dispatcher's charter template carries the waking and clean-ending rules. The `doctor`
+   warns on a seat with no waker entry, and on an entry for a seat off the roster.
+
    `models` says which model each seat starts on, by tier (`fast`, `balanced`, `deep`), and the
    `add-seat` skill explains it: a seat's `model` overrides its group's default, `models.tiers`
    maps tiers to models per vendor, and the desk wakes its subagents with the Agent tool's
