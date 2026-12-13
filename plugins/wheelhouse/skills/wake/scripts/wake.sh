@@ -77,7 +77,7 @@
 # Its session-end hook runs it with --end, which hands over to sync.sh --end: it syncs what the
 # session wrote and prints {seat, push {memory, work: pushed|skipped|failed|timeout}} and, when a
 # sync did not push, errors {memory, work}; see sync.sh for its budget. It first releases the seat's
-# session hold (session.sh), and the JSON gains session: released|not-held|not-yours|unknown|none. With --no-sync it syncs
+# session hold (session.sh), and the JSON gains session: released|not-held|not-yours|unknown|headless|none. With --no-sync it syncs
 # neither and reports both as skipped.
 #
 # Output: JSON on stdout by default, {seat, group, backend, firstWake, identity, mandate,
@@ -117,11 +117,16 @@ session-end hook, only syncs memory and work, and prints the result as JSON;
 A seat holds one live session: the wake takes the seat's session bead and stops (exit 4) when another
 session holds it, naming the holder. --end lets go of it. --force takes a hold over: only for a human
 answering the refused seat's question, or the desk after checking the seat's session is not live; a seat
-never forces on its own.
+never forces on its own. A headless delegate run (ynh sets YNH_DELEGATION_RECORD, or set
+WAKE_HEADLESS=1) neither takes the hold nor is refused by it, and its --end releases nothing.
 EOF
 }
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# A headless delegate run (ynh's launch mode delegate) holds no seat: several of one seat run at once
+# (the desk's parallel reviews, the dispatcher's parallel workers). ynh marks one with YNH_DELEGATION_RECORD.
+headless=0
+{ [ -n "${YNH_DELEGATION_RECORD:-}" ] || [ "${WAKE_HEADLESS:-}" = 1 ]; } && headless=1
 for lib in "$here/wheelhouse-lib.sh" "$here/../../work-graph/scripts/wheelhouse-lib.sh"; do
   # shellcheck source=../../work-graph/scripts/wheelhouse-lib.sh
   [ -f "$lib" ] && { . "$lib"; break; }
@@ -190,7 +195,9 @@ if [ "$end" = 1 ]; then
   budget="${WHEELHOUSE_END_SYNC_SECS:-25}"
   case "$budget" in '' | *[!0-9]*) budget=25 ;; esac
   [ "$budget" -gt 28 ] && budget=28
-  if [ -f "$here/session.sh" ]; then
+  if [ "$headless" = 1 ]; then
+    sessionstate=headless
+  elif [ -f "$here/session.sh" ]; then
     relsecs=$(( budget / 3 )); [ "$relsecs" -ge 1 ] || relsecs=1
     relbegan=$SECONDS
     sessionstate=$(WAKE_BD_SECS="$relsecs" bash "$here/session.sh" release --seat "$seat" --dir . 2>/dev/null | jq -r '.state // "unknown"' 2>/dev/null)
@@ -238,7 +245,9 @@ syncwhy=$(jq -r '.why // ""' <<<"$syncjson")
 # One live session per seat: take the seat's session bead, or stop when another session holds it. A
 # hold that cannot be read (bd busy or failing) never stops a wake: the block says it was not checked.
 sessionjson='{"state":"unchecked"}'
-if [ -f "$here/session.sh" ]; then
+if [ "$headless" = 1 ]; then
+  sessionjson='{"state":"headless"}'
+elif [ -f "$here/session.sh" ]; then
   forceflag=""; [ "$force" = 1 ] && forceflag=--force
   sessionjson=$(bash "$here/session.sh" take --seat "$seat" --dir . $forceflag 2>/dev/null | jq -c . 2>/dev/null) || sessionjson=""
   [ -n "$sessionjson" ] || sessionjson='{"state":"unknown","why":"session.sh gave no answer"}'

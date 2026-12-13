@@ -160,6 +160,12 @@ the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and no
   prints a block naming the holding session and when it started, and the wake exits 4. Stop there: read nothing,
   write nothing, work as nobody. The desk, when its subagent is refused, opens an ask on that seat and nudges its
   live session by name instead (the work-graph skill's asks); a seat started by a human asks that human.
+- **A headless delegate run takes no hold and is never refused.** A run ynh launched as a delegate (its launch mode
+  `delegate`, which sets `YNH_DELEGATION_RECORD`; `WAKE_HEADLESS=1` says the same by hand) skips the hold: the block
+  reports `session.state: headless`, and its `--end` releases nothing (`session: headless`). So the desk's parallel
+  reviews and the dispatcher's parallel worker runs of one seat all proceed, and an interactive session of the seat
+  still takes the hold and refuses a second interactive one. A shell run from inside a delegate inherits the variable,
+  so it is exempt too.
 - **A subagent that finds no hold takes it**, and releases it when it finishes: its last step is
   `bash <skills>/wake/scripts/wake.sh --seat <command> --end`, as a seat in its own session has a hook run it.
 - **The hold is released by the handoff.** The session-end hook's `--end` lets go of it before it syncs, so the
