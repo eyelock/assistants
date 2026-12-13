@@ -25,10 +25,7 @@ for m in harnesses/*/.agents/harness/plugin.json; do [ -f "$m" ] && manifests+=(
 
 pins=$(for m in "${manifests[@]}"; do
   if [[ "$m" == harnesses/* ]]; then seat="${m#harnesses/}"; seat="${seat%%/*}"; else seat=desk; fi
-  jq -r --arg seat "$seat" --arg m "$m" '.. | objects | select(has("git") and has("ref"))
-    | select((.git | type == "string") and (.ref | type == "string"))
-    | select((.git | test("^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")) and (.ref | test("^[0-9a-f]{40}$")))
-    | [.git, .ref, $seat, $m] | @tsv' "$m" 2>/dev/null
+  jq -r --arg seat "$seat" --arg m "$m" -f "$here/patrol-pins-select.jq" "$m" 2>/dev/null
 done | sort -u)
 [ -n "$pins" ] || exit 0
 
@@ -45,14 +42,11 @@ while IFS= read -r url; do
     hit=$(jq -Rsc --arg pin "$pin" -f "$here/patrol-pins.jq" <<<"$tags" 2>/dev/null) || continue
     [ -n "$hit" ] && [ "$hit" != null ] || continue
     while IFS=$'\t' read -r seat m; do
-      rows="$rows$(jq -nc --arg seat "$seat" --arg repo "$repo" --arg pin "$pin" --arg m "$m" --argjson hit "$hit" \
+      row=$(jq -nc --arg seat "$seat" --arg repo "$repo" --arg pin "$pin" --arg m "$m" --argjson hit "$hit" \
         '{seat: $seat, repo: $repo, pinned: $pin, pinned_tag: $hit.pinned_tag, tag: $hit.tag, commit: $hit.commit, manifest: $m}')
-"
+      rows="$rows$row"$'\n'
     done < <(awk -F'\t' -v u="$url" -v p="$pin" '$1 == u && $2 == p {print $3 "\t" $4}' <<<"$pins")
   done < <(awk -F'\t' -v u="$url" '$1 == u {print $2}' <<<"$pins" | sort -u)
 done < <(cut -f1 <<<"$pins" | sort -u)
 
-[ -z "$rows" ] || jq -sc 'group_by([.repo, .pinned, .tag])[]
-  | {kind: "pin-bump-due", repo: .[0].repo, url: ("https://github.com/" + .[0].repo), pinned: .[0].pinned,
-     pinned_tag: .[0].pinned_tag, tag: .[0].tag, commit: .[0].commit,
-     seats: (map(.seat) | unique), manifests: (map(.manifest) | unique), title: ("Bump " + .[0].repo + " pin to " + .[0].tag)}' <<<"$rows"
+[ -z "$rows" ] || jq -sc -f "$here/patrol-pins-group.jq" <<<"$rows"

@@ -1,0 +1,10 @@
+[
+  { "query": "arm the 5-minute patrol watch for this session", "should_trigger": true },
+  { "query": "no CI watcher is live, start the patrol watch from the desk", "should_trigger": true },
+  { "query": "the patrol watch expired, re-arm it", "should_trigger": true },
+  { "query": "is the patrol watch still running?", "should_trigger": true },
+  { "query": "what changed in the repositories since the last patrol?", "should_trigger": false },
+  { "query": "merge pull request 12 for me", "should_trigger": false },
+  { "query": "write the weekly roadmap report", "should_trigger": false },
+  { "query": "add a cron entry that runs a backup every night", "should_trigger": false }
+]

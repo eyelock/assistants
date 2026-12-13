@@ -4,7 +4,9 @@
 # failed; a push that succeeds prints nothing, and a run of failed pushes prints one line per watch, when it starts
 # (not each tick). The memory lives in the watch process, so a re-armed watch (every 30 minutes) or a --once run
 # prints a continuing failure again. So the work graph's Dolt remote lags the local graph by no fixed bound while a watch
-# runs: a write can wait out the push already in flight (up to 120s), the sleep (300s), the next patrol (its own run time) and the next push (up to 120s), and longer while a watch has expired (every 30 minutes) and is not yet re-armed.
+# runs: a write can wait out the push already in flight (up to 120s), the sleep (300s), the next patrol
+# (its own run time) and the next push (up to 120s), and longer while a watch has expired (every 30
+# minutes) and is not yet re-armed.
 # Usage: watch.sh [--dir <wheelhouse>] [--interval <seconds>] [--once]
 #   (PATROL_SH overrides patrol.sh and BD_PUSH_SH overrides bd-push.sh, for tests)
 set -uo pipefail
@@ -63,7 +65,7 @@ failure_reason() { # <stdout> <first line of stderr>
   local out="$1" err="$2" reason
   [ -z "$err" ] || { printf '%s' "$err"; return; }
   if printf '%s' "$out" | jq -e 'type == "array"' >/dev/null 2>&1; then
-    reason=$(printf '%s' "$out" | jq -r '[.[] | select(.kind == "error") | (.detail // .repo // "error")] | join("; ")')
+    reason=$(printf '%s' "$out" | jq -r -f "$here/watch-errors.jq")
     printf '%s' "${reason:-no error given, see the lines above}" | cut -c1-200
   else
     printf '%s' "$out" | head -n1 | cut -c1-200
