@@ -445,7 +445,7 @@ test("an unreadable trust listing is a failure, not a note", () => {
     const r = w.run(diff);
     assert.equal(r.status, 3, r.stderr);
     assert.equal(r.json.failed, true);
-    assert.match(r.json.notes.join("\n"), /ynh trust ls gave no usable listing/);
+    assert.match(r.json.notes.join("\n"), /not a JSON array \(raising WL_TRUST_SECS will not help\)/);
   } finally {
     w.done();
   }
