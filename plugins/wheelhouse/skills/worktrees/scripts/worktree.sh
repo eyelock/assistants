@@ -91,14 +91,19 @@ if [ -f "$dir/worktrees.json" ] && [ "$cmd" != root ] && [ "$cmd" != home ]; the
   layout=$(jq -er '.layout | select(type == "string" and length > 0)' "$dir/worktrees.json" 2>/dev/null) \
     || die 2 "$dir/worktrees.json needs a non-empty \"layout\" string"
 fi
-# A layout that starts with the home directory (a tilde or $HOME) is absolute from there.
-# shellcheck disable=SC2088,SC2016  # the literal text "~" and "$HOME" is what is matched
-case "$layout" in
-  "~") layout=$HOME ;;
-  "~/"*) layout="$HOME/${layout#"~/"}" ;;
-  '$HOME') layout=$HOME ;;
-  '$HOME/'*) layout="$HOME/${layout#'$HOME/'}" ;;
-esac
+# expand_home PATH: a path that starts with the home directory (a tilde or $HOME, bare or followed by a
+# slash) is absolute from there; anything else, ~user included, is left as it is.
+expand_home() {
+  # shellcheck disable=SC2088,SC2016  # the literal text "~" and "$HOME" is what is matched
+  case "$1" in
+    "~") printf '%s\n' "$HOME" ;;
+    "~/"*) printf '%s\n' "$HOME/${1#"~/"}" ;;
+    '$HOME') printf '%s\n' "$HOME" ;;
+    '$HOME/'*) printf '%s\n' "$HOME/${1#'$HOME/'}" ;;
+    *) printf '%s\n' "$1" ;;
+  esac
+}
+layout=$(expand_home "$layout")
 
 # expand SEAT REPO BRANCH: the layout with its placeholders filled, made absolute.
 expand() {
@@ -182,7 +187,7 @@ scratch_root() {
   local r=''
   [ -f "$dir/worktrees.json" ] && r=$(jq -r '.scratch_root // empty | select(type == "string")' "$dir/worktrees.json" 2>/dev/null)
   [ -n "$r" ] || r="$HOME/.ynw/scratch"
-  r=${r/#\~/$HOME}; printf '%s\n' "${r%/}"
+  r=$(expand_home "$r"); printf '%s\n' "${r%/}"
 }
 
 do_root() { scratch_root; }
