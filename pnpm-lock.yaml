@@ -127,11 +127,26 @@ importers:
         specifier: workspace:*
         version: link:../../skills/dev
 
+  ynh/respond:
+    dependencies:
+      '@eyelock-assistants/triage-skills':
+        specifier: workspace:*
+        version: link:../../skills/triage
+      '@eyelock-assistants/voice-skills':
+        specifier: workspace:*
+        version: link:../../skills/voice
+
   ynh/slack:
     dependencies:
       '@eyelock-assistants/platform-skills':
         specifier: workspace:*
         version: link:../../skills/platforms
+      '@eyelock-assistants/triage-skills':
+        specifier: workspace:*
+        version: link:../../skills/triage
+
+  ynh/sweep:
+    dependencies:
       '@eyelock-assistants/triage-skills':
         specifier: workspace:*
         version: link:../../skills/triage

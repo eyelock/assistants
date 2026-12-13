@@ -1,0 +1,55 @@
+{
+  "$schema": "https://eyelock.github.io/ynh/schema/plugin.schema.json",
+  "name": "respond",
+  "version": "0.1.0",
+  "description": "Drafts replies in the voices you define, composed as you need them, shaped for each platform. Drafts only: nothing is sent.",
+  "default_vendor": "claude",
+  "keywords": ["reply", "voice", "drafting", "delegation", "example"],
+  "includes": [
+    {
+      "git": "https://github.com/eyelock/assistants",
+      "path": "skills/voice",
+      "ref": "@eyelock-assistants/voice-skills@0.2.0"
+    },
+    {
+      "git": "https://github.com/eyelock/assistants",
+      "path": "skills/triage",
+      "ref": "@eyelock-assistants/triage-skills@0.2.1",
+      "pick": ["skills/triage-report"]
+    }
+  ],
+  "delegates_to": [
+    {
+      "git": "https://github.com/eyelock/assistants",
+      "path": "ynh/github"
+    },
+    {
+      "git": "https://github.com/eyelock/assistants",
+      "path": "ynh/slack"
+    },
+    {
+      "git": "https://github.com/eyelock/assistants",
+      "path": "ynh/gmail"
+    },
+    {
+      "git": "https://github.com/eyelock/assistants",
+      "path": "ynh/google-calendar"
+    },
+    {
+      "git": "https://github.com/eyelock/assistants",
+      "path": "ynh/google-drive"
+    }
+  ],
+  "agent": {
+    "max_turns": 40,
+    "effort": "medium"
+  },
+  "focuses": {
+    "draft-now": {
+      "prompt": "Delegate to every platform harness you can, in parallel, asking each for action-now. For each item, ask its platform harness for the full thread, then draft a reply using the voice and reply-styles skills in the default voice. Give the drafts in the order of the merged action-now list."
+    },
+    "new-voice": {
+      "prompt": "Help me create a new voice. Follow the voice skill: ask me for two or three replies I was happy with, then draft the voice-<name> skill and show it to me before saving."
+    }
+  }
+}

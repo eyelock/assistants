@@ -59,7 +59,7 @@
         "repo": "github.com/eyelock/assistants",
         "path": "ynh/ynh-dev"
       },
-      "description": "Development harness for the ynh project — Gitflow workflow with Go language support",
+      "description": "Development harness for the ynh project \u2014 Gitflow workflow with Go language support",
       "version": "0.3.3",
       "keywords": ["ynh", "go", "development", "gitflow"]
     },
@@ -70,7 +70,7 @@
         "repo": "github.com/eyelock/assistants",
         "path": "ynh/termq-dev"
       },
-      "description": "Development harness for the TermQ project — Gitflow workflow with Swift/SwiftUI language support",
+      "description": "Development harness for the TermQ project \u2014 Gitflow workflow with Swift/SwiftUI language support",
       "version": "0.3.3",
       "keywords": ["termq", "swift", "swiftui", "macos", "development", "gitflow"]
     },
@@ -103,7 +103,7 @@
         "repo": "github.com/eyelock/assistants",
         "path": "plugins/vendor-harness"
       },
-      "description": "Lifecycle management for LLM vendor harness artifacts — validate, diagnose, feedback, and keep current across Claude Code, Cursor, Codex, and Copilot CLI.",
+      "description": "Lifecycle management for LLM vendor harness artifacts \u2014 validate, diagnose, feedback, and keep current across Claude Code, Cursor, Codex, and Copilot CLI.",
       "version": "0.3.1",
       "keywords": [
         "vendor",
@@ -281,6 +281,28 @@
       "description": "Language-specific development skills: Go, Java, Swift, and SwiftUI workflows, tooling, and patterns.",
       "version": "0.2.1",
       "keywords": ["skills"]
+    },
+    {
+      "name": "sweep",
+      "source": {
+        "type": "github",
+        "repo": "github.com/eyelock/assistants",
+        "path": "ynh/sweep"
+      },
+      "description": "Sweeps every platform harness for what is waiting on you and what you are waiting on, and merges the answers into one list. An example of composing platform harnesses by delegation.",
+      "version": "0.1.0",
+      "keywords": ["triage", "delegation", "inbox", "example"]
+    },
+    {
+      "name": "respond",
+      "source": {
+        "type": "github",
+        "repo": "github.com/eyelock/assistants",
+        "path": "ynh/respond"
+      },
+      "description": "Drafts replies in the voices you define, composed as you need them, shaped for each platform. Drafts only: nothing is sent.",
+      "version": "0.1.0",
+      "keywords": ["reply", "voice", "drafting", "delegation", "example"]
     }
   ]
 }
