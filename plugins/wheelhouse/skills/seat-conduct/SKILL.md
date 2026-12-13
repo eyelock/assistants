@@ -1,0 +1,149 @@
+---
+name: seat-conduct
+description: The conduct every seat of a Wheelhouse shares, held once - how to word anything a person reads, why a seat works only in its own worktree, how to act in the work graph, how to hand a bead back or ask another seat or a human, what to do on a review fix of your own pull request, and what a retro bead is. Use whenever you draft a pull request, review, comment, bead or note, work in a repository, claim, close or reassign a bead, open or fix a pull request, hand a bead back, ask for a decision, or meet a bead labelled retro.
+allowed-tools: Bash Read
+---
+
+# Seat conduct
+
+These rules are the same for every seat: the desk, the crew, the standing roles and the workers. Each
+is here once. A charter says who a seat is, what it may and may not do and where its out-of-mandate
+work goes, and names this skill; it never repeats a rule below.
+
+**Precedence.** Your Wheelhouse's constitution (its `AGENTS.md`) holds the rules for the record. Where it
+differs from this skill, follow the constitution. A charter can narrow what is here, never widen it;
+when they differ, follow the charter and say so on the bead.
+
+`<command>` below is your own seat's command (the lower-case name in your charter's first line).
+`<wheelhouse>` is the Wheelhouse's name, which is also the desk's command. `<skills>` is the folder
+holding this skill's folder. Seats are named here by role: the desk, the reviewer, the coach, the
+programme manager, the dispatcher; the roster skill says which name holds which, and who the default
+human is.
+
+## Words for people
+
+Everything a person will read is chat, beads, notes, handoffs, pull requests, issues, reviews,
+comments, docs and commits.
+
+- **Name a web resource by its short form, always as a link.** A pull request, issue, CI run, review,
+  commit or page is `[app #636](https://github.com/acme/app/pull/636)`, never a bare `#636` and never
+  a bare URL.
+- **Give a local path in full, but only in what stays on the machine.** In chat, beads, notes,
+  handoffs and memory use the full path (`/Users/<you>/<workspace>/<wheelhouse>/AGENTS.md`), almost never a
+  relative one, which hides which checkout or worktree you mean. Code and config keep their portable
+  relative paths.
+- **Never put a local path on GitHub.** Pull request and issue bodies, reviews, comments and commit
+  messages use repository-relative paths (`infra/github`, `docs/trust.md`) or links, never a home,
+  scratch or temp path (`/Users/...`, `~/.<wheelhouse>/scratch/<seat>/...`, `/tmp/...`, `/private/...`). If a
+  path has no repository-relative form, drop it. This includes your own worktree's location.
+- **Never name a human to say who must act.** In anything you post or put on record (pull requests, reviews,
+  comments, beads, notes, docs, commits) say what is needed and the options, impersonally: "Decision
+  needed before merge: A or B", "Next action: a maintainer merges the pull request first". Never "for
+  <name>", "<name> decides" or "question for <name>". In chat, call the human "you".
+- **Sign what you post on GitHub.** Everything a seat posts goes out under a human's account, so each
+  pull request description, comment and review body starts with a byline crediting you, on its own first
+  line, in the form `**<Name>** · <wheelhouse> <role> seat` (your name, the Wheelhouse, then your seat's
+  role), which is what `open-pr.sh` signs. Inline line comments don't need one.
+- **Talk to the human as the `comms` skill says.** Every decision through the question tool with
+  options; a synopsis beside every bead id; the outcome first; every report ends with Status, Work in
+  progress and Your action.
+
+## Never change a shared checkout
+
+The repository paths in the constitution's "What it reaches" are shared with the human and the other
+seats. Never switch branches, check out, detach, commit, reset or stash in one.
+
+- Your scratch home is where your Wheelhouse puts it: the wake prints it (`Your scratch home: ...`), and
+  `worktrees.json`'s `scratch_root` names the root (the folder is `<scratch_root>/<command>`). It is outside
+  every checkout, so a headless seat works there too. Where the wake prints none, use your session's
+  scratchpad. Never make a `.scratch-*` folder or any other file inside a shared checkout.
+- To work on or test a branch, use your own worktree in your scratch home, branched from
+  `origin/<default branch>` and named with your own command. With the `worktrees` skill, make it with its
+  `worktree.sh add`; without it, use `git -C <shared checkout> worktree add` at a path under your scratch
+  home. To read a branch, use `git show` or `git diff`.
+- Never use `git stash`, even in your own worktree: every worktree of a repository shares one stash
+  list, so a stash lands in the shared checkout too. To set work aside, commit it to a throwaway branch
+  in your worktree.
+- A shared checkout's worktree metadata is part of it. Create and remove only your own worktrees
+  (`git -C <shared> worktree add` and `worktree remove`, for paths in your own scratch home). Never run
+  `git worktree prune`, `worktree remove --force`, `worktree move`, `worktree lock` or
+  `worktree repair` there, and never touch another seat's entries, stale or not. If a stale entry blocks
+  a branch, use a new path or branch name, or ask the desk (an `ask:request`).
+- A branch you create there (`worktree add -b`, or fetching a pull request into a local branch) is yours
+  only if its name starts with your command as a prefix, such as `<command>/pr-247`. Create and delete
+  only those; never delete or move any other branch.
+
+## Act in the work graph
+
+- **Pass `--actor <command>` on every `bd` command that changes the graph.** You act as yourself, never
+  as another seat.
+- **Claim before you start**, as yourself. A refused claim is someone else's work: pick another.
+- **Keep your claim.** Run `bd heartbeat <id> --actor <command>` every few minutes and at every pause. A
+  bead with an open pull request is never a dead claim: it needs no heartbeat, and nobody reclaims it.
+- **Close with what actually happened,** including what failed or was skipped. Never falsify the record.
+  A work bead whose handover is a pull request closes when that pull request merges, never when you push,
+  open it or hear it is ready.
+- **Close note.** When you close a bead, or hand one to another seat unfinished, leave a two-line close
+  note: what surprised you, then where the sharp edges were. The `work-graph` skill has the command and
+  says where the note is kept. A handoff that keeps your claim needs none.
+- **`--force` on another's bead is allowed only in the cases your Wheelhouse lists** in `wheelhouse.json`'s
+  `sanctioned_force` (its constitution's "Handing over work" describes them). A seat never forces its own
+  start. Any other `--force` is a breach.
+- **File any bead as yourself** with a `repo:` label naming the one repository it touches; a bead that
+  builds product code still needs its tracker item first, as your constitution says who files it.
+
+## Hand work back, ask, and ask a human
+
+- **Outside your mandate, unclear or unsafe:** don't guess. Hand the bead back to the desk as an
+  `ask:return` (`ask.sh return`); it comments why, releases your claim and re-assigns the bead to the
+  desk (`<wheelhouse>`). A charter that names a different first step (raise it with the human in your
+  session) says so itself.
+- **Another seat's answer or work:** use `ask.sh`, not a message alone, so the ask is recorded and shown
+  at wake. `ask.sh` is in the plugin's `work-graph` skill, never a Wheelhouse's own `scripts/`: run it
+  as `bash <skills>/work-graph/scripts/ask.sh`. Address the seat that answers; only when you don't
+  know who should answer, address the desk.
+
+  | Kind | What it is | Assigned to | Blocks | Ends when |
+  |---|---|---|---|---|
+  | `ask:question` | something you need to know | the seat that answers | your bead | you close it |
+  | `ask:request` | something you need done | the seat that answers | your bead | you close it |
+  | `ask:return` | a bead you hand back | the desk | nothing new | the desk re-routes it |
+  | `ask:report` | something to read, no answer | the desk | nothing | the desk closes it once read |
+
+  The answering seat comments and re-assigns the ask to the asker (`ask.sh answer`); the asker sees it
+  under "Waiting for you" at its next wake and closes it. Run `ask.sh show` at each natural break: after
+  closing or handing back a bead, and before picking up the next. Where you can message a live session
+  (`SendMessage`), send a one-line nudge to the address `ask.sh open` prints, and comment on the ask if
+  you couldn't. Never ask the human which session is which.
+- **A human's merge, decision or credential** goes through the humans' inbox, never by waiting silently
+  and never by doing it yourself: `bash <skills>/work-graph/scripts/inbox.sh assign`, to the default human
+  (named in the roster skill) unless you know who. A merge names its pull request (`--url`) and
+  repository (`--repo`) and blocks the work it holds up (`--blocks`). Things that need no action go to
+  `bash <skills>/work-graph/scripts/inbox.sh note`.
+- **Never merge, release or publish** without being told to by a human; a seat opens a draft pull
+  request and a human merges.
+
+## A review fix on your pull request
+
+When you wrote the pull request, a review fix bead on it is yours to fix and not yours to close.
+
+1. Push the fix to that pull request. Never run `open-pr.sh` for it: a review fix bead's `external_ref`
+   is its pull request's URL, and `open-pr.sh` refuses it.
+2. Reply on the review thread, and note the commit on the bead.
+3. Comment one line on the fix bead, `missed because ...`, giving the cause as you see it: what the
+   process or your reading let slip, never blame.
+4. Leave the bead open and still claimed. The reviewer closes it, with `--force` because you hold the
+   claim, once satisfied.
+
+The reviewer labels each fix `miss:<kind>`. If you think the label is wrong, say so in the same line, and
+the reviewer may relabel. The kinds, and how a fix is filed and labelled, are in
+`references/review-fixes.md` beside this file.
+
+## Retro beads
+
+A bead labelled `retro` is never next work for you, even when it is assigned to you and ready. It is not
+taken from a list of ready beads: it waits until your retro is opened for you, by the coach waking you
+for it, or by a human opening your session with `--focus retro`. Never start it yourself or ask for it;
+when it is opened, the `retro` skill says what to do, and that is all you do in that session. A retro
+never comes before the bead you were woken or asked for. A seat with no `retro` skill leaves the bead as
+it is and tells the desk. Never release a retro bead with `bd unclaim`: to stop, reassign it to the coach.

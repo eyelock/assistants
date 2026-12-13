@@ -1,0 +1,57 @@
+---
+name: worker-conduct
+description: How a worker seat of a Wheelhouse (and any seat that builds a bead into a handover, such as a tutor for a docs bead) hands over work - hand over as the constitution's Handing over work says (a draft pull request only through open-pr.sh, never gh pr create by hand, keeping the bead open until it merges; or uncommitted changes, closing the bead once handed over), close a build bead with what actually happened, end a headless run with a report to the desk, and who owns a review fix. Use whenever you commit and are about to open, update or describe a pull request, when you are about to close a build bead, or when a review fix bead arrives for a pull request you wrote. Load seat-conduct as well.
+allowed-tools: Bash Read
+---
+
+# Worker conduct
+
+What a seat that builds beads shares beyond `seat-conduct` (which it also loads, and whose precedence
+rule holds here too: the constitution wins where it differs). A seat's charter says which beads it may
+take and what it may not do; this is only how a build is handed over. `<command>` is your seat's
+command, `<wheelhouse>` the Wheelhouse's name and `<skills>` the folder holding this skill's folder.
+
+## Handing over
+
+Hand over as your constitution's "Handing over work" says. It names one of two modes:
+
+- **A draft pull request.** Open it only with the `work-graph` skill's `open-pr.sh`
+  (`bash <skills>/work-graph/scripts/open-pr.sh --dir <the Wheelhouse's root> --bead <id>`, from the
+  repository's worktree), never `gh pr create` by hand. It links the bead's tracker item, sets its
+  release and writes the closing link, and refuses a bead with no item unless the bead is labelled
+  `housekeeping` or its `repo:` label names a repository in `tracker.json`'s `exempt_repos`. It signs the
+  body for you: your byline (`**<Name>** · <wheelhouse> <role> seat`) goes first in the body, whether it
+  builds the body or you give it a `--body-file`, and a file you already signed is not doubled. It knows
+  who you are from `--actor <command>`, else `BEADS_ACTOR`, else the delegation record of a headless run,
+  and refuses, opening nothing, when none names a seat in the roster (a `--dry-run` posts nothing, so it
+  is not refused for want of a seat and reports `signer: none`). It also refuses, even on a dry run, a
+  title or body holding a local machine path (it names the line), so write repository-relative paths. It
+  notes the pull request on the bead (`PR: <url>`, which is how the dispatcher and your wake know it is
+  open). The pull request is a draft; a human merges. Keep the bead open until it merges.
+- **Uncommitted changes.** Leave the work in your worktree as the constitution says and close the bead
+  with what actually happened once it is handed over.
+
+## Closing
+
+For a pull request, keep a build bead open until it merges, then close it with what actually happened,
+linking the pull request. A review fix is a bead for the pull request's author, so if you wrote the pull
+request, the fix bead is yours; the steps are in `seat-conduct`, "A review fix on your pull request". A
+review fix bead is not yours to close: the reviewer closes it, with `--force` because you hold the claim,
+once satisfied.
+
+## Ending a headless run
+
+A headless run ends with no one listening for its result, so the last thing a worker does, once its pull
+request is open (or its review fix pushed) and noted on the bead, is file one report to the desk:
+`bash <skills>/work-graph/scripts/ask.sh open --kind report --to <wheelhouse> --from <command> --repo <repo> --title <title> --description <text>`
+(a report goes to the desk, whose command is `<wheelhouse>`), the title naming the bead and the
+description naming the bead, the pull request as a link and its head commit (the short SHA you pushed).
+Do it once, and not for a run that opened nothing. Where the Wheelhouse's patrol runs a finished-work
+sensor, it flags the same finish from the record within one patrol tick, so this report is the worker's
+own word, not the only signal.
+
+## Asks
+
+At each natural break (after closing or handing back a bead, and before picking up the next) run
+`bash <skills>/work-graph/scripts/ask.sh show`. `ask.sh` lives in the `work-graph` skill, never a
+Wheelhouse's own `scripts/`. `seat-conduct` says what each kind of ask is.
