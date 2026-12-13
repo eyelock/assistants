@@ -413,3 +413,60 @@ test("the script has no way to force, prune, move, lock or repair", () => {
     done(w);
   }
 });
+
+test("root prints scratch_root with ~ expanded, and defaults to ~/.ynw/scratch", () => {
+  const home = "/home/x";
+  let w = world({ policy: { layout: "{scratchpad}/{repo}", scratch_root: "~/my/scratch/" } });
+  try {
+    const r = w.run(["root"], { HOME: home });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout, `${home}/my/scratch\n`);
+  } finally {
+    done(w);
+  }
+  w = world({ policy: null });
+  try {
+    assert.equal(w.run(["root"], { HOME: home }).stdout, `${home}/.ynw/scratch\n`);
+  } finally {
+    done(w);
+  }
+});
+
+test("scratch_root expands ~, ~/x, $HOME and $HOME/x from the home directory and leaves ~user alone", () => {
+  const home = "/home/x";
+  const cases = [
+    ["~", home],
+    ["~/s/", `${home}/s`],
+    ["$HOME", home],
+    ["$HOME/s", `${home}/s`],
+    ["~other/s", "~other/s"],
+  ];
+  for (const [root, want] of cases) {
+    const w = world({ policy: { layout: "{scratchpad}/{repo}", scratch_root: root } });
+    try {
+      const r = w.run(["root"], { HOME: home });
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal(r.stdout, `${want}\n`, root);
+    } finally {
+      done(w);
+    }
+  }
+});
+
+test("home makes and prints <root>/<seat>, and refuses a missing or bad seat", () => {
+  const w = world({ policy: { layout: "{scratchpad}/{repo}", scratch_root: join(tmpdir(), "x") } });
+  const root = join(w.root, "sr");
+  writeFileSync(join(w.wh, "worktrees.json"), JSON.stringify({ scratch_root: root }));
+  try {
+    const r = w.run(["home", "--seat", "ryder"]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout, `${join(root, "ryder")}\n`);
+    assert.ok(existsSync(join(root, "ryder")));
+    assert.equal(w.run(["home"]).status, 1);
+    const bad = w.run(["home", "--seat", "../x"]);
+    assert.equal(bad.status, 1);
+    assert.ok(!existsSync(join(root, "..", "x")));
+  } finally {
+    done(w);
+  }
+});

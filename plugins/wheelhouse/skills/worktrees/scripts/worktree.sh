@@ -4,6 +4,8 @@
 #   add     make a worktree for a branch at the policy path; print that absolute path and nothing
 #           else; append the line "Worktree: <path>" to the bead's notes as the acting seat (list finds the bead
 #           by that line, with one bd call).
+#   root    print the scratch root (scratch_root in worktrees.json, default ~/.ynw/scratch).
+#   home    print, and make, a seat's scratch home <root>/<seat>, outside every checkout.
 #   list    every worktree of every repository the Wheelhouse reaches, with seat, repo, branch,
 #           bead and path, and whether it is stale (bead closed, or branch merged).
 #   remove  remove one worktree: its own seat's, or any seat's whose bead is closed. Never --force,
@@ -36,6 +38,8 @@ WL_PREFIX="worktree.sh: "
 usage() {
   cat <<'EOT'
 Usage: worktree.sh add --seat <command> --repo <name> --branch <branch> [--bead <id>] [--base <ref>]
+       worktree.sh root
+       worktree.sh home --seat <command>
        worktree.sh list [--repo <name>] [--stale]
        worktree.sh remove <path> --seat <command>
 
@@ -44,6 +48,8 @@ Common: --dir <Wheelhouse root> (default: the current directory),
 
 add     --branch must exist, or start with "<seat>/" (then it is created from --base,
         default origin/develop, else origin/main). Prints the absolute path of the worktree.
+root    Prints the scratch root: "scratch_root" in worktrees.json (a leading ~ is your home), else ~/.ynw/scratch.
+home    Prints <root>/<seat> and makes it, so a headless seat knows where to work.
 list    Prints a JSON list of {seat, repo, branch, bead, path, stale, why}. --stale keeps those
         whose bead is closed or whose branch is merged (its upstream gone, or already in the
         default branch of a pushed branch).
@@ -71,7 +77,7 @@ while [ $# -gt 0 ]; do
     *) [ -z "$target" ] || die 1 "one path only"; target=$1; shift ;;
   esac
 done
-case "$cmd" in add|list|remove) ;; -h|--help|help) usage; exit 0 ;; *) usage >&2; exit 1 ;; esac
+case "$cmd" in add|list|remove|root|home) ;; -h|--help|help) usage; exit 0 ;; *) usage >&2; exit 1 ;; esac
 
 need jq; need git
 dir=$(cd "$dir" 2>/dev/null && pwd) || die 2 "no such directory"
@@ -81,18 +87,23 @@ scratch=${WORKTREE_SCRATCHPAD:-${TMPDIR:-/tmp}/worktrees}; scratch=${scratch%/}
 
 # --- the policy -------------------------------------------------------------------------------
 layout='{scratchpad}/{repo}/{branch}'
-if [ -f "$dir/worktrees.json" ]; then
+if [ -f "$dir/worktrees.json" ] && [ "$cmd" != root ] && [ "$cmd" != home ]; then
   layout=$(jq -er '.layout | select(type == "string" and length > 0)' "$dir/worktrees.json" 2>/dev/null) \
     || die 2 "$dir/worktrees.json needs a non-empty \"layout\" string"
 fi
-# A layout that starts with the home directory (a tilde or $HOME) is absolute from there.
-# shellcheck disable=SC2088,SC2016  # the literal text "~" and "$HOME" is what is matched
-case "$layout" in
-  "~") layout=$HOME ;;
-  "~/"*) layout="$HOME/${layout#"~/"}" ;;
-  '$HOME') layout=$HOME ;;
-  '$HOME/'*) layout="$HOME/${layout#'$HOME/'}" ;;
-esac
+# expand_home PATH: a path that starts with the home directory (a tilde or $HOME, bare or followed by a
+# slash) is absolute from there; anything else, ~user included, is left as it is.
+expand_home() {
+  # shellcheck disable=SC2088,SC2016  # the literal text "~" and "$HOME" is what is matched
+  case "$1" in
+    "~") printf '%s\n' "$HOME" ;;
+    "~/"*) printf '%s\n' "$HOME/${1#"~/"}" ;;
+    '$HOME') printf '%s\n' "$HOME" ;;
+    '$HOME/'*) printf '%s\n' "$HOME/${1#'$HOME/'}" ;;
+    *) printf '%s\n' "$1" ;;
+  esac
+}
+layout=$(expand_home "$layout")
 
 # expand SEAT REPO BRANCH: the layout with its placeholders filled, made absolute.
 expand() {
@@ -169,6 +180,25 @@ branch_merged() { # checkout branch
     return 1
   done
   return 1
+}
+
+# --- root, home -------------------------------------------------------------------------------
+scratch_root() {
+  local r=''
+  [ -f "$dir/worktrees.json" ] && r=$(jq -r '.scratch_root // empty | select(type == "string")' "$dir/worktrees.json" 2>/dev/null)
+  [ -n "$r" ] || r="$HOME/.ynw/scratch"
+  r=$(expand_home "$r"); printf '%s\n' "${r%/}"
+}
+
+do_root() { scratch_root; }
+
+do_home() {
+  local r
+  [ -n "$seat" ] || { usage >&2; die 1 "home needs --seat"; }
+  valid_seat "$seat" || die 1 "'$seat' is not a command name"
+  r=$(scratch_root)/$seat
+  mkdir -p "$r" || die 3 "could not make $r"
+  printf '%s\n' "$r"
 }
 
 # --- add --------------------------------------------------------------------------------------
@@ -260,4 +290,4 @@ do_remove() {
   echo "removed $target" >&2
 }
 
-case "$cmd" in add) do_add ;; list) do_list ;; remove) do_remove ;; esac
+case "$cmd" in root) do_root ;; home) do_home ;; add) do_add ;; list) do_list ;; remove) do_remove ;; esac
