@@ -63,7 +63,8 @@ echo '[]'
       chmodSync(join(dir, "bin", name), 0o755);
     }
     spawnSync("git", ["init", "-q"], { cwd: dir });
-    if (ynmSyncFails) spawnSync("git", ["remote", "add", "origin", "https://example.invalid/x.git"], { cwd: dir });
+    if (ynmSyncFails)
+      spawnSync("git", ["remote", "add", "origin", "https://example.invalid/x.git"], { cwd: dir });
     return spawnSync("bash", [join(dir, "scripts", "wake.sh"), ...args], {
       cwd: dir,
       encoding: "utf8",
