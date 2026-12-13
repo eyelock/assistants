@@ -473,7 +473,9 @@ test("a hold whose ynh session is gone is taken back with nobody forcing it; a l
   }
 });
 
-test("when liveness cannot be told, the hold is refused and --force stays", { skip: !hasBd }, () => {
+test("when liveness cannot be told, the hold is refused and --force stays", {
+  skip: !hasBd,
+}, () => {
   const w = wheelhouse();
   try {
     stubYnh(w.dir, []);
