@@ -36,7 +36,7 @@
 #   wl_backend [DIR]         print the memory backend (ynm or beads) from DIR/wheelhouse.json,
 #                            ynm when there is no file or no key; return 2 on any other value
 #   wl_conf KEY [DIR]        print the value of KEY (memory, tasks, shared_checkouts,
-#                            protected_branches, sanctioned_force, budgets or guards) from
+#                            protected_branches, sanctioned_force, budgets, merge_labels or guards) from
 #                            DIR/wheelhouse.json as compact JSON (not telemetry: telemetry.sh and
 #                            check.sh read that key with jq, and wl_conf_problems still checks it), its default when the file or
 #                            key is missing (memory "ynm", tasks "beads", lists [], budgets {},
@@ -283,7 +283,7 @@ wl_backend() {
 
 # wheelhouse.json: every key a Wheelhouse may set, with the default a script gets without it.
 # shellcheck disable=SC2016  # jq source, not shell
-WL_CONF_DEFAULTS='{"memory":"ynm","tasks":"beads","shared_checkouts":[],"protected_branches":[],"sanctioned_force":[],"budgets":{},"guards":{"mode":"block","overrides":{}}}'
+WL_CONF_DEFAULTS='{"memory":"ynm","tasks":"beads","shared_checkouts":[],"protected_branches":[],"sanctioned_force":[],"budgets":{},"merge_labels":{"merge commit":"merge: merge commit","squash":"merge: squash"},"guards":{"mode":"block","overrides":{}}}'
 
 wl_conf() {
   local key="${1:?key}" file="${2:-.}/wheelhouse.json" cfg="{}"
@@ -299,7 +299,7 @@ wl_conf() {
 WL_JQ_CONF_PROBLEMS='
 def strs: type == "array" and all(.[]; type == "string" and length > 0);
 def obj($allowed): type == "object" and (keys - $allowed | length == 0);
-(["memory","tasks","shared_checkouts","protected_branches","sanctioned_force","budgets","guards","telemetry"]) as $known
+(["memory","tasks","shared_checkouts","protected_branches","sanctioned_force","budgets","merge_labels","guards","telemetry"]) as $known
 | ($known | join(", ")) as $list
 | (keys[] | select(. as $k | $known | index($k) | not)
     | "\(.): unknown key. Fix: remove it, or spell it as one of: \($list)"),
@@ -323,6 +323,10 @@ def obj($allowed): type == "object" and (keys - $allowed | length == 0);
       (.budgets | type) != "object"
       or (.budgets | any(.[]; (type == "number" | not) or . < 0 or . != floor)))
     then "budgets: must be an object of whole numbers, 0 or more, such as {\"charter_words\": 1715}. Fix: make each value a whole number" else empty end),
+  (if has("merge_labels") and (
+      (.merge_labels | type) != "object" or (.merge_labels | length) == 0
+      or (.merge_labels | any(.[]; (type == "string" | not) or . == "")))
+    then "merge_labels: must be an object mapping each merge method to the pull request label that names it, such as {\"squash\": \"merge: squash\"}. Fix: give each method a non-empty label" else empty end),
   (if has("guards") then
      (if (.guards | obj(["mode","overrides"]) | not)
       then "guards: must be an object with only mode and overrides. Fix: remove other keys"

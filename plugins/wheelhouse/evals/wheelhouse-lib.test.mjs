@@ -44,7 +44,11 @@ const run = (dir, snippet, { path, input, env } = {}) =>
     cwd: dir,
     input,
     encoding: "utf8",
-    env: { ...process.env, PATH: path ?? `${join(dir, "bin")}:${process.env.PATH}`, ...env },
+    env: {
+      ...process.env,
+      PATH: path ?? `${join(dir, "bin")}:${process.env.PATH}`,
+      ...env,
+    },
   });
 
 test("limited passes the command's output and exit code through", () => {
@@ -270,11 +274,19 @@ test("WL_JQ_MODELS resolves a seat's model from its tier, group default or per-v
   const s = scratch();
   try {
     const roster = {
-      models: { groups: { workers: "fast" }, tiers: { deep: { claude: "big" } } },
+      models: {
+        groups: { workers: "fast" },
+        tiers: { deep: { claude: "big" } },
+      },
       seats: [
         { command: "a", group: "workers" },
         { command: "b", group: "crew", model: "deep" },
-        { command: "c", group: "crew", model: "deep", models: { claude: "haiku" } },
+        {
+          command: "c",
+          group: "crew",
+          model: "deep",
+          models: { claude: "haiku" },
+        },
         { command: "d", group: "crew" },
       ],
     };
@@ -315,7 +327,10 @@ test("every script finds the library from an installed seat layout of picked ski
       );
     assert.ok(scripts.length >= 10, `found ${scripts.length} scripts that source the library`);
     for (const script of scripts) {
-      const r = spawnSync("/bin/bash", [script, "--help"], { cwd: dir, encoding: "utf8" });
+      const r = spawnSync("/bin/bash", [script, "--help"], {
+        cwd: dir,
+        encoding: "utf8",
+      });
       assert.notEqual(r.status, 3, `${script} could not find the library: ${r.stderr}`);
       assert.doesNotMatch(r.stderr, /wheelhouse-lib\.sh not found/, script);
     }
@@ -448,6 +463,27 @@ test("wl_conf_problems names each bad key with how to fix it", () => {
   });
 });
 
+test("wl_conf reads merge_labels, with a default, and wl_conf_problems checks its shape", () => {
+  withConf({}, (dir) => {
+    const r = conf(dir, "merge_labels");
+    assert.equal(r.status, 0);
+    assert.equal(JSON.parse(r.stdout).squash, "merge: squash");
+  });
+  withConf({ merge_labels: { rebase: "land: rebase" } }, (dir) => {
+    assert.deepEqual(JSON.parse(conf(dir, "merge_labels").stdout), {
+      rebase: "land: rebase",
+    });
+    assert.equal(run(dir, `wl_conf_problems "${dir}"`).status, 0);
+  });
+  for (const bad of [{}, { squash: "" }, { squash: 1 }, ["squash"]]) {
+    withConf({ merge_labels: bad }, (dir) => {
+      const r = run(dir, `wl_conf_problems "${dir}"`);
+      assert.equal(r.status, 1, JSON.stringify(bad));
+      assert.match(r.stdout, /^merge_labels: .*Fix: /m);
+    });
+  }
+});
+
 test("wl_conf_problems catches the other bad shapes", () => {
   const cases = [
     [{ budgets: { a: 1.5 } }, /^budgets:/],
@@ -569,7 +605,11 @@ test("wl_retry: waiters that all judge a dead holder gone take the lock one at a
   try {
     mkdirSync(join(s.dir, ".beads"));
     stub(s.dir, "bd", exclusiveBd);
-    const env = { IN: join(s.dir, "in"), LOG: join(s.dir, "log"), WL_QUEUE_SECS: "60" };
+    const env = {
+      IN: join(s.dir, "in"),
+      LOG: join(s.dir, "log"),
+      WL_QUEUE_SECS: "60",
+    };
     // Each round starts with a lock whose holder has gone and eight callers all finding it so.
     for (let round = 0; round < 4; round++) {
       gen(s.dir, 1 + round * 100, "held 999999\n");
@@ -631,7 +671,9 @@ test("wl_retry: an unreadable or empty lock (what an interrupted holder used to 
     for (const text of ["", "garbage\n", "held\n", "held abc\n", "held -1\n"]) {
       gen(s.dir, 1, text);
       const t0 = Date.now();
-      const r = run(s.dir, "wl_retry 5 bd read", { env: { WL_QUEUE_SECS: "30" } });
+      const r = run(s.dir, "wl_retry 5 bd read", {
+        env: { WL_QUEUE_SECS: "30" },
+      });
       assert.equal(r.stdout.trim(), "ok", JSON.stringify(text));
       assert.ok(Date.now() - t0 < 3000, `did not wait out the queue for ${JSON.stringify(text)}`);
       assert.equal(headText(s.dir), "free");
@@ -650,7 +692,9 @@ test("wl_retry: a lock left by a holder that has gone is cleared, not waited on"
     gen(s.dir, 3, "held 999999\n");
     stub(s.dir, "bd", "echo ok");
     const t0 = Date.now();
-    const r = run(s.dir, "wl_retry 5 bd read", { env: { WL_QUEUE_SECS: "30" } });
+    const r = run(s.dir, "wl_retry 5 bd read", {
+      env: { WL_QUEUE_SECS: "30" },
+    });
     assert.equal(r.stdout.trim(), "ok");
     assert.ok(Date.now() - t0 < 3000, "did not wait out the queue");
     assert.equal(gens(s.dir).join(), "wl-bd.g000000000005.lock", "taken as 4, released as 5");
@@ -668,7 +712,9 @@ test("wl_retry: a lock held for over two minutes is cleared even when its pid is
     utimesSync(join(s.dir, ".beads", "wl-bd.g000000000001.lock"), old, old);
     stub(s.dir, "bd", "echo ok");
     const t0 = Date.now();
-    const r = run(s.dir, "wl_retry 5 bd read", { env: { WL_QUEUE_SECS: "30" } });
+    const r = run(s.dir, "wl_retry 5 bd read", {
+      env: { WL_QUEUE_SECS: "30" },
+    });
     assert.equal(r.stdout.trim(), "ok");
     assert.ok(Date.now() - t0 < 3000, "did not wait out the queue");
   } finally {
@@ -701,7 +747,9 @@ test("wl_queue_enter: a take removes temp files a killed caller left over two mi
     const past = new Date(Date.now() - 5 * 60 * 1000);
     utimesSync(old, past, past);
     stub(s.dir, "bd", "echo ok");
-    const r = run(s.dir, "wl_retry 5 bd read", { env: { WL_QUEUE_SECS: "30" } });
+    const r = run(s.dir, "wl_retry 5 bd read", {
+      env: { WL_QUEUE_SECS: "30" },
+    });
     assert.equal(r.stdout.trim(), "ok", r.stderr);
     assert.deepEqual(
       readdirSync(join(s.dir, ".beads")).filter((f) => f.startsWith("wl-bd.t")),
@@ -720,11 +768,15 @@ test("wl_retry: the queue's wait ends at WL_QUEUE_UNTIL, and a spent budget goes
     stub(s.dir, "bd", "echo ok");
     const until = (secs) => `export WL_QUEUE_UNTIL=$(( $(date +%s) + ${secs} )); `;
     const t0 = Date.now();
-    const spent = run(s.dir, `${until(-5)}wl_retry 5 bd read`, { env: { WL_QUEUE_SECS: "30" } });
+    const spent = run(s.dir, `${until(-5)}wl_retry 5 bd read`, {
+      env: { WL_QUEUE_SECS: "30" },
+    });
     assert.equal(spent.stdout.trim(), "ok");
     assert.ok(Date.now() - t0 < 1500, "a spent budget did not wait");
     const t1 = Date.now();
-    const short = run(s.dir, `${until(2)}wl_retry 5 bd read`, { env: { WL_QUEUE_SECS: "30" } });
+    const short = run(s.dir, `${until(2)}wl_retry 5 bd read`, {
+      env: { WL_QUEUE_SECS: "30" },
+    });
     assert.equal(short.stdout.trim(), "ok");
     assert.ok(Date.now() - t1 < 6000, "waited past the budget");
     assert.equal(headText(s.dir), `held ${process.pid}`, "the holder's lock stays");
@@ -785,7 +837,10 @@ test("wl_retry: where the lock cannot be made (no ln) a call runs without it, at
     mkdirSync(join(s.dir, ".beads"));
     const path = narrowBin(s.dir, ["rm", "perl"]);
     const t0 = Date.now();
-    const r = run(s.dir, "wl_retry 5 bd read", { path, env: { WL_QUEUE_SECS: "30" } });
+    const r = run(s.dir, "wl_retry 5 bd read", {
+      path,
+      env: { WL_QUEUE_SECS: "30" },
+    });
     assert.equal(r.stdout, "ok\n", r.stderr);
     assert.ok(Date.now() - t0 < 3000, "did not wait for a lock it cannot make");
   } finally {
