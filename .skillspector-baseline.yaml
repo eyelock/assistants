@@ -197,6 +197,16 @@ rules:
     reason: "static_parse_limit on the media skills' own shell scripts."
 
   - id: "AE1"
+    path: "plugins/wheelhouse/skills/patrol-watch/SKILL.md"
+    message: "*scripts/watch.sh*"
+    reason: "static_parse_limit on the skill's own shell script. Every interval it runs patrol.sh, which reads pull requests, issues and CI runs with gh, release tags with git ls-remote, and the local graph with bd, and the work-graph skill's bd-push.sh, which pushes the work graph to its Dolt remote (bd dolt push); it prints only news. The only thing it writes outside the machine is that push."
+
+  - id: "AE1"
+    path: "plugins/wheelhouse/skills/patrol/SKILL.md"
+    message: "*scripts/patrol-pins.sh*"
+    reason: "static_parse_limit on the skill's own shell script. It reads the Wheelhouse's plugin.json pins and runs git ls-remote --tags on each pinned GitHub repository, printing JSON."
+
+  - id: "AE1"
     path: "skills/triage/skills/add-triage-question/SKILL.md"
     message: "*scripts/triage-questions.mjs*"
     reason: "static_parse_limit on the repository's triage-questions script."
