@@ -30,7 +30,9 @@ skill and follow it, and do not repeat it here.
 4. **A time limit on every outside call.** Every call to `bd`, `gh`, `ynh` or `ynm` goes through
    `limited <secs> <command>`, so a busy tool cannot hang a seat's start or the session-end hook. Use
    the library's limit for each tool, not a number of your own: `WL_BD_SECS` for `bd`, `WL_GH_SECS`
-   for `gh`, `WL_YNH_SECS` for `ynh` and `WL_YNM_SECS` for `ynm` (`WL_SYNC_SECS` for a sync). Never call
+   for `gh`, `WL_YNH_SECS` for `ynh` and `WL_YNM_SECS` for `ynm` (`WL_SYNC_SECS` for a sync). The one exception is
+   `ynh trust ls`, which digests every harness and takes about 35s with 42 of them: it has its own limit,
+   `WL_TRUST_SECS` (120), so use that for it and `WL_YNH_SECS` for every other `ynh` call. Never call
    `timeout` (macOS has none). `limited` kills the whole process group and says so when perl is
    missing.
 5. **No temp files outside the repository.** A seat may run sandboxed, with no write access beyond
