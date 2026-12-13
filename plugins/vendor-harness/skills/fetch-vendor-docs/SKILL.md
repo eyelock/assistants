@@ -8,7 +8,7 @@ Use this skill when you need current vendor documentation — during a vendor sy
 **Canonical URLs by vendor:**
 
 Claude Code: https://code.claude.com/docs/en/plugins, https://code.claude.com/docs/en/plugins-reference, https://code.claude.com/docs/en/plugins/marketplace-reference.md, https://code.claude.com/docs/en/hooks (very large: fetch in sections), https://code.claude.com/docs/en/mcp, https://code.claude.com/docs/en/sub-agents, https://code.claude.com/docs/en/skills, https://code.claude.com/docs/en/settings-reference, https://code.claude.com/docs/en/cli-reference
-Note: the `/settings` page no longer holds the settings keys (they moved to `/settings-reference`), and `/plugin-marketplaces` now links out to `/plugins/marketplace-reference`. The pages are large; saving them with curl into a scratch directory and reading sections works better than a summarising fetch.
+Note: the `/settings` page no longer holds the settings keys (they moved to `/settings-reference`), and `/plugin-marketplaces` now links out to `/plugins/marketplace-reference`. The pages are large; saving them with curl into a scratch directory and reading sections works better than a summarizing fetch.
 
 Cursor (DEPRECATED, fetch only on request; cursor.com/docs/* now 308-redirects to docs.grok.com, branded Grok Build): https://github.com/cursor/plugin-template (README), https://cursor.com/docs/reference/plugins, https://cursor.com/docs/context/mcp, https://cursor.com/docs/context/rules, https://cursor.com/docs/hooks, https://cursor.com/docs/subagents
 Note: the old docs.cursor.com/advanced/* URLs redirect to cursor.com/docs/*, and Cursor's docs rate-limit programmatic access. Try GitHub sources first. Manual browsing may be needed.

@@ -23,7 +23,7 @@
 `opencode-v2` (`brew install anomalyco/tap/opencode-v2`); `opencode --version` prints `opencode v2.5.1` [probe].
 Other installs [docs]: curl, npm, bun, pnpm, mise (needs 2026.10.9+ or it installs 1.x), AUR `opencode-beta`, Docker
 `ghcr.io/anomalyco/opencode:2.x`. 1.x and 2.x are "no longer installed side by side by default" and the 2.x curl
-installer replaces the 1.x binary [docs]. V1 plugins do not run in V2; V2 reads V1-shaped config and normalises it
+installer replaces the 1.x binary [docs]. V1 plugins do not run in V2; V2 reads V1-shaped config and normalizes it
 [docs]. A preview Rust client, `opencode-native`, bundles the 2.5.1 server but is not the `opencode` binary [docs].
 
 ## Config directory and precedence
@@ -38,7 +38,7 @@ installer replaces the 1.x binary [docs]. V1 plugins do not run in V2; V2 reads 
   (macOS `/Library/Application Support/opencode`, Linux `/etc/opencode`, Windows `%ProgramData%\opencode`) has the
   highest precedence. Substitution is `{env:NAME}` and `{file:path}`; `$NAME` is **not** expanded.
 - Top-level keys include `policies`, `providers`, `commands`, `plugins`, `references`, `instructions`; V1's
-  `permission`, `agent` and `mcp.<name>` are normalised, not removed [docs].
+  `permission`, `agent` and `mcp.<name>` are normalized, not removed [docs].
 - **The shared background service.** By default commands go through one per-user background service that owns
   sessions and configuration; `--standalone` runs a private server instead [docs, probe: help text]. A non-standalone
   command with a different env collided with an existing service [probe], which fits "the service does not take the
