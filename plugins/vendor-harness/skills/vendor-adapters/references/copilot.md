@@ -152,11 +152,22 @@ source schema changed).
 marketplace file format and Copilot will happily read `.claude-plugin/marketplace.json` —
 but their `source` discriminated unions are **not** the same set.
 
-All rows below are tested against Copilot CLI v1.0.80, not inferred from docs.
+All rows below are tested, not inferred from docs: the `Copilot CLI` column is v1.0.80 (2026-08-24) unless a row says
+otherwise. **Re-probed 2026-12-13 on v1.0.117** (see the note below): `git-subdir` is now accepted.
 
-> **HIGH — possibly stale; re-probe on 1.0.125.** Docs (2026-12-13) still document only relative path,
+> **2026-12-13 re-probe on v1.0.117 (local `copilot`, `marketplace add` + `marketplace browse` only, isolated
+> `COPILOT_HOME`, no install attempted):** relative path, `github`, `url` and **`git-subdir` were accepted**;
+> `npm`, `archive` and `command` were rejected (`plugins.0.source: Invalid input`). `git-subdir` with `ref` was also
+> accepted, and a `git-subdir` entry in a `.claude-plugin/`-only index loaded. A mixed index (relative path +
+> `git-subdir` + `npm`) still failed as a whole at the `npm` entry. So **`git-subdir` was rejected on 1.0.80 and
+> is accepted by 1.0.117**; the release that changed it was not identified, and whether a `git-subdir` plugin
+> then *installs* was not tested. The `archive` probe used `{url, sha256}`; 1.0.117 predates changelog 1.0.121, so
+> it does not answer whether ZIP-archive installs changed the discriminator. Still unprobed: v1.0.125.
+>
+> **HIGH — still possibly stale on newer versions.** Docs (2026-12-13) still document only relative path,
 > `github` (`repo`, `ref`, `path`, `sha`) and `url` (optional `sha`/`ref`), and say nothing about rejecting
-> the others. But changelog **1.0.121** says "Install marketplace plugins from HTTPS ZIP archives, with optional
+> the others, and the docs list no `git-subdir`, which the 1.0.117 probe shows is accepted — so the docs list is not
+> a reliable guide to the accepted set. Changelog **1.0.121** says "Install marketplace plugins from HTTPS ZIP archives, with optional
 > SHA-256 verification" — no discriminator name is given, so `archive` (and possibly the others) may now be
 > accepted. The probe-based results below stand until re-probed.
 
@@ -165,12 +176,12 @@ All rows below are tested against Copilot CLI v1.0.80, not inferred from docs.
 | relative path string (`"./plugins/x"`) | ✓ | ✓ tested |
 | `{"source": "github", "repo": …}` | ✓ (no `path`) | ✓ tested (**`path` supported**, tested) |
 | `{"source": "url", "url": …}` | ✓ (no `path`) | ✓ tested |
-| `{"source": "git-subdir", "url": …, "path": …}` | ✓ (only Claude type with `path`) | ✗ **rejected** (tested) |
+| `{"source": "git-subdir", "url": …, "path": …}` | ✓ (only Claude type with `path`) | ✗ **rejected on v1.0.80**; ✓ **accepted on v1.0.117** (add + browse only; install untested) |
 | `{"source": "npm", "package": …}` | ✓ | ✗ **rejected** (tested) |
 | `{"source": "archive", "url": …, "sha256": …}` | ✓ | ✗ **rejected** (tested) |
 | `{"source": "command", "command": …}` | ✓ | ✗ **rejected** (tested) |
 
-Copilot's accepted set is exactly three: relative path, `github`, `url`. Every other Claude
+On v1.0.80 Copilot's accepted set was exactly three: relative path, `github`, `url`; on v1.0.117 it is those plus `git-subdir` (2026-12-13 probe). Every other Claude
 source type fails the whole index. Note `npm` in particular — it is widely repeated as
 Copilot-supported (including in anthropics/claude-plugins-official#1205), and it is not:
 `{"source":"npm","package":"@scope/x"}` yields `plugins.N.source: Invalid input` like the rest.
@@ -432,7 +443,7 @@ of these contradict the published documentation.
 |-------|--------|
 | `copilot plugin marketplace add <absolute-local-path>` | ✓ works. `marketplace add --help` documents "owner/repo for GitHub, URL, or local path"; the web docs only show `owner/repo`. Registers as `Local: /abs/path`. The best way to test a marketplace index before pushing. |
 | `.github/plugin/marketplace.json` wins over `.claude-plugin/marketplace.json` | ✓ confirmed. With a `git-subdir` entry present in `.claude-plugin/` only, the add succeeded and listed the Copilot index's plugins — the Claude index was never parsed. |
-| `git-subdir` fails the whole index | ✓ confirmed. With `.github/plugin/` removed so it fell back: `Failed to add marketplace: Error: Invalid marketplace.json: plugins.8.source: Invalid input`, exit code 1. No plugins registered. Removing that one entry made the same file load all 8 plugins. |
+| `git-subdir` fails the whole index | ✓ confirmed on v1.0.80 (**no longer reproduces for `git-subdir` on v1.0.117**, which accepts it; the whole-index failure itself still reproduces on 1.0.117 with an `npm` entry). With `.github/plugin/` removed so it fell back: `Failed to add marketplace: Error: Invalid marketplace.json: plugins.8.source: Invalid input`, exit code 1. No plugins registered. Removing that one entry made the same file load all 8 plugins. |
 | `.claude-plugin/plugin.json` resolves with no root `plugin.json` | ✓ confirmed — a plugin carrying only `.claude-plugin/plugin.json` installed and registered its skills. |
 | Bare `agents/<name>.md` registers | ✓ **yes** — contrary to earlier assumption. A probe plugin with both `plain-style.md` and `suffixed-style.agent.md` registered *both*. Bare-`.md` plugin agents also ran successfully via `--agent`. |
 | Agent addressing | Namespaced `plugin-name:agent-name`. A bare name is rejected with `No such agent: X, available: ...` listing the qualified names. |

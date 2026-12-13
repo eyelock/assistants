@@ -118,12 +118,12 @@ that entry, so one bad row makes every plugin in the marketplace uninstallable f
 | relative path string | ✓ | ✓ |
 | `github` object | ✓ (no `path`) | ✓ (supports `path`) |
 | `url` object | ✓ (no `path`) | ✓ |
-| `git-subdir` object | ✓ (only Claude type with `path`) | ✗ **rejected — fails whole file** |
+| `git-subdir` object | ✓ (only Claude type with `path`) | ✗ **rejected — fails whole file** on v1.0.80; ✓ accepted on v1.0.117 (add/browse only, 2026-12-13) |
 | `npm` object | ✓ | ✗ **rejected** |
 | `archive` object | ✓ | ✗ **rejected** |
 | `command` object | ✓ | ✗ **rejected** |
 
-Copilot accepts exactly three: relative path, `github`, `url`.
+Copilot accepted exactly three on v1.0.80: relative path, `github`, `url`. On v1.0.117 it also accepts `git-subdir`; `npm`, `archive` and `command` were still rejected (2026-12-13, add/browse only).
 
 Plugin names must be kebab-case for Copilot; a dot (e.g. `wordpress.com`) also fails the whole
 index unless the plugin opts into Open Plugin Spec via `$schema`.
