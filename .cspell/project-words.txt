@@ -183,3 +183,4 @@ readarray
 readlink
 HMAC
 undefer
+hynde

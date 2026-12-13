@@ -1,0 +1,48 @@
+---
+name: patrol-watch
+description: Arm the 5-minute patrol watch from inside a live session - a background watch that runs the patrol skill's patrol.sh and pushes the work graph every 300 seconds, printing only news and a failed push, re-armed on every expiry - so patrolling travels with the seat to any machine or session and dies with nobody's terminal. Use when a live CI-watcher session wakes, when the desk wakes and no CI-watcher session is live, or when asked to start, re-arm or check the patrol watch.
+allowed-tools: Read Bash Monitor
+---
+
+# Patrol watch
+
+The patrol runs only while something runs it. A watch armed in a session dies with that session, so
+the session that patrols arms it itself, from this skill, and arms it again when it expires. No
+path is typed by hand: `scripts/watch.sh` finds `patrol.sh` in the patrol skill installed beside this
+skill, and `bd-push.sh` in the work-graph skill beside it, and the Wheelhouse from
+`--dir` or the nearest folder above the working directory holding `.beads/`. The repositories come
+from the Wheelhouse's constitution (`## What it reaches`), which `patrol.sh` reads.
+
+## Arm it (Claude Code)
+
+Start the Monitor tool with the command below and `timeout_ms` 1800000 (30 minutes), persistent
+off. Run from the Wheelhouse, `<skills>` being the folder holding this skill's folder:
+
+```bash
+bash <skills>/patrol-watch/scripts/watch.sh --interval 300
+```
+
+Each tick it also pushes the work graph (the work-graph skill's `bd-push.sh`, bounded to 120s) and prints
+`push timeout: ...` or `push failed: ...` once for each watch, when a run of failed pushes starts (silent until a push
+succeeds again). The memory is the watch's own, so a watch re-armed every 30 minutes (or a `--once` run) prints a continuing failure again. The CI watcher's charter says to report it to the desk as an `ask:report`; when the desk holds
+the watch (the fallback), its charter says what to do with the line. Each line it prints is one change (a JSON object with `kind`, `repo`, `number`, `url`), or
+`patrol failed (exit N): <reason>`. When patrol.sh exits non-zero it still prints the changes it found (and saves its snapshot), so the watch prints each of those changes first, one line each, and then the failure line (stdout and stderr are kept apart so the JSON parses). The reason is the first line of patrol.sh's stderr; when it wrote none, it is the detail of the list's `error` items (a repository or pin it could not read), or "no error given, see the lines above" when the list has none, never the whole list again. Quiet patrols print nothing. Act on a line as your charter says.
+
+**Re-arm on every expiry.** The Monitor ends after 30 minutes; the moment you are told it has,
+start it again, the same way. Before arming, check you haven't a watch already running (the Monitor
+list), so there is never a second one: two would race on one snapshot, and the loser reports
+nothing.
+
+## A vendor with no background watch
+
+Say so to the desk with an `ask:report`:
+`bash <skills>/work-graph/scripts/ask.sh open --to desk --kind report --title "the patrol watch can't be armed here" --from <you>`
+(`ask.sh` is in the work-graph skill's `scripts/` folder, beside `inbox.sh`; its subcommand is `open`, with `--kind report`). The desk falls back, as its charter says. Don't poll by hand in a loop.
+
+## Stop it
+
+Stop the Monitor (TaskStop). The desk does this when a CI-watcher session goes live.
+
+## Check it by hand
+
+`bash <skills>/patrol-watch/scripts/watch.sh --once` runs one patrol and one real push of the work graph (`bd dolt push`), printing news and a `push timeout`/`push failed` line only. Its tests are `plugins/wheelhouse/evals/patrol-watch.test.mjs`.

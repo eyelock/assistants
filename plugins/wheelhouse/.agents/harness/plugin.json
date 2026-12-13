@@ -185,6 +185,20 @@
         "format": "text"
       }
     },
+    "charter-dupes": {
+      "category": "maintainability",
+      "tolerance": "blocking",
+      "source": {
+        "command": "\"$YNH_HARNESS_DIR/sensors/rules/charter-dupes.sh\""
+      },
+      "reference": {
+        "path": "sensors/fixtures/charter-dupes",
+        "expect": "fail"
+      },
+      "output": {
+        "format": "text"
+      }
+    },
     "prose-budget": {
       "category": "maintainability",
       "tolerance": "blocking",
