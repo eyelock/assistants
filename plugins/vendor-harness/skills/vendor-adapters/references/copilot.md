@@ -1,7 +1,9 @@
 # GitHub Copilot CLI — Vendor Reference
 
 > **Version caveat (2026-12-13).** Latest stable is **1.0.125** (pre-releases to 1.0.126-3). Every probe in this
-> file was run on **v1.0.80 (2026-08-24), about 45 releases ago**. Items marked *doc-level* come from the
+> file was run on **v1.0.80 (2026-08-24), about 45 releases ago**, except the marketplace `source` types and
+> `copilot plugins list`, re-probed on v1.0.125 on 2026-12-13 (see the source-type section; no install or model call
+> was made). Items marked *doc-level* come from the
 > 2026-12-13 docs/changelog read and have **not** been probed. Items marked *COULD-NOT-VERIFY* were not
 > readable. Re-probe on 1.0.125 before filing anything upstream.
 
@@ -155,36 +157,39 @@ but their `source` discriminated unions are **not** the same set.
 All rows below are tested, not inferred from docs: the `Copilot CLI` column is v1.0.80 (2026-08-24) unless a row says
 otherwise. **Re-probed 2026-12-13 on v1.0.117** (see the note below): `git-subdir` is now accepted.
 
-> **2026-12-13 re-probe on v1.0.117 (local `copilot`, `marketplace add` + `marketplace browse` only, isolated
-> `COPILOT_HOME`, no install attempted):** relative path, `github`, `url` and **`git-subdir` were accepted**;
-> `npm`, `archive` and `command` were rejected (`plugins.0.source: Invalid input`). `git-subdir` with `ref` was also
-> accepted, and a `git-subdir` entry in a `.claude-plugin/`-only index loaded. A mixed index (relative path +
-> `git-subdir` + `npm`) still failed as a whole at the `npm` entry. So **`git-subdir` was rejected on 1.0.80 and
-> is accepted by 1.0.117**; the release that changed it was not identified, and whether a `git-subdir` plugin
-> then *installs* was not tested. The `archive` probe used `{url, sha256}`; 1.0.117 predates changelog 1.0.121, so
-> it does not answer whether ZIP-archive installs changed the discriminator. Still unprobed: v1.0.125.
+> **2026-12-13 re-probe on v1.0.125** (latest stable; local `copilot`, `marketplace add` and `marketplace browse`
+> only, isolated `COPILOT_HOME`, **no install attempted**):
 >
-> **HIGH — still possibly stale on newer versions.** Docs (2026-12-13) still document only relative path,
-> `github` (`repo`, `ref`, `path`, `sha`) and `url` (optional `sha`/`ref`), and say nothing about rejecting
-> the others, and the docs list no `git-subdir`, which the 1.0.117 probe shows is accepted — so the docs list is not
-> a reliable guide to the accepted set. Changelog **1.0.121** says "Install marketplace plugins from HTTPS ZIP archives, with optional
-> SHA-256 verification" — no discriminator name is given, so `archive` (and possibly the others) may now be
-> accepted. The probe-based results below stand until re-probed.
+> | `source` | v1.0.80 (Aug) | v1.0.117 | v1.0.125 |
+> |---|---|---|---|
+> | relative path, `github`, `url` | accepted | accepted | accepted |
+> | `git-subdir` | rejected | accepted | accepted |
+> | `archive` (`{url, sha256}`) | rejected | rejected | **accepted** |
+> | `npm` | rejected | rejected | rejected |
+> | `command` | rejected | rejected | rejected |
+>
+> On 1.0.125 `archive` needs an `https://` URL (`Archive URLs must use https://`) and `sha256`, if present, must be
+> a 64-character hex digest; `sha256` was optional, and a `sha` key was also accepted (probably ignored; not tested).
+> A `{url}` entry pointing at a `.zip` was accepted. A mixed index of relative path + `git-subdir` + `archive`
+> loaded and browsed all three; relative path + `git-subdir` + `npm` still failed as a whole at the `npm` entry. The
+> 1.0.121 changelog line ("install marketplace plugins from HTTPS ZIP archives, with optional SHA-256") fits the
+> `archive` change. **Not tested:** installing a plugin from any of these sources, which release changed each type
+> (`git-subdir` between 1.0.80 and 1.0.117; `archive` between 1.0.117 and 1.0.125), and the `command` shape beyond one
+> form. The docs still list only relative path, `github` and `url`, so they are not a reliable guide to the accepted set.
 
 | `source` type | Claude Code | Copilot CLI |
 |---------------|-------------|-------------|
 | relative path string (`"./plugins/x"`) | ✓ | ✓ tested |
 | `{"source": "github", "repo": …}` | ✓ (no `path`) | ✓ tested (**`path` supported**, tested) |
 | `{"source": "url", "url": …}` | ✓ (no `path`) | ✓ tested |
-| `{"source": "git-subdir", "url": …, "path": …}` | ✓ (only Claude type with `path`) | ✗ **rejected on v1.0.80**; ✓ **accepted on v1.0.117** (add + browse only; install untested) |
+| `{"source": "git-subdir", "url": …, "path": …}` | ✓ (only Claude type with `path`) | ✗ rejected on v1.0.80; ✓ **accepted on v1.0.117 and v1.0.125** (add + browse only) |
 | `{"source": "npm", "package": …}` | ✓ | ✗ **rejected** (tested) |
-| `{"source": "archive", "url": …, "sha256": …}` | ✓ | ✗ **rejected** (tested) |
+| `{"source": "archive", "url": …, "sha256": …}` | ✓ | ✗ rejected on v1.0.80 and v1.0.117; ✓ **accepted on v1.0.125** (https required; add + browse only) |
 | `{"source": "command", "command": …}` | ✓ | ✗ **rejected** (tested) |
 
-On v1.0.80 Copilot's accepted set was exactly three: relative path, `github`, `url`; on v1.0.117 it is those plus `git-subdir` (2026-12-13 probe). Every other Claude
-source type fails the whole index. Note `npm` in particular — it is widely repeated as
+On v1.0.80 Copilot's accepted set was exactly three: relative path, `github`, `url`; on v1.0.125 it is those plus `git-subdir` and `archive` (2026-12-13 probe). `npm` and `command` still fail the whole index. Note `npm` in particular — it is widely repeated as
 Copilot-supported (including in anthropics/claude-plugins-official#1205), and it is not:
-`{"source":"npm","package":"@scope/x"}` yields `plugins.N.source: Invalid input` like the rest.
+`{"source":"npm","package":"@scope/x"}` yields `plugins.N.source: Invalid input` (still true on 1.0.125).
 
 Both vendors accept `ref` (branch/tag) and `sha` (full 40-char commit SHA) on git-backed
 object sources; `sha` overrides `ref` and pins against force-pushes and moved tags.
@@ -433,8 +438,9 @@ settings, 1.0.125 MCP servers from repository plugins and project agents can no 
 ## Verified Behaviour (Copilot CLI v1.0.80, 2026-08-24)
 
 > **These probes are about 45 releases old (latest stable is 1.0.125, 2026-12-11).** Treat every row as
-> "true on 1.0.80" until re-probed. Highest-value re-probes: marketplace `archive`/`npm`/`git-subdir`/`command`
-> sources (changelog 1.0.121), tool aliases and Claude tool names in `tools:` (1.0.117), and `copilot plugins list`.
+> "true on 1.0.80" until re-probed. Marketplace source types and `plugins list` were re-probed on 1.0.125 (see the
+> source-type section). Still to re-probe: tool aliases and Claude tool names in `tools:` (changelog 1.0.117, needs a
+> model call), bare `agents/*.md`, `--plugin-dir`, hook behaviour, and installing from `git-subdir` / `archive` sources.
 
 Checked directly against the binary, not just the docs. Re-verify on version bumps — several
 of these contradict the published documentation.
@@ -448,7 +454,7 @@ of these contradict the published documentation.
 | Bare `agents/<name>.md` registers | ✓ **yes** — contrary to earlier assumption. A probe plugin with both `plain-style.md` and `suffixed-style.agent.md` registered *both*. Bare-`.md` plugin agents also ran successfully via `--agent`. |
 | Agent addressing | Namespaced `plugin-name:agent-name`. A bare name is rejected with `No such agent: X, available: ...` listing the qualified names. |
 | `--plugin-dir <directory>` | ✓ exists, repeatable, undocumented on the web docs. Loads from the directory each run, so edits apply without reinstalling. |
-| `copilot plugins list` (plural, with `--kind`/`--scope`/`--json`) | ✗ **does not exist** in v1.0.80 — "The plugins command is not available." The real commands are `copilot plugin list` (no flags) and `copilot skill list`. The published command reference was wrong here. *Doc-level 2026-12-13:* the docs now call `copilot plugins` a legacy alias of `copilot plugin` and use `plugin list` everywhere, so this is likely fixed upstream at doc level; the binary has not been re-probed. |
+| `copilot plugins list` (plural, with `--kind`/`--scope`/`--json`) | ✗ **does not exist** in v1.0.80 — "The plugins command is not available." The real commands are `copilot plugin list` (no flags) and `copilot skill list`. The published command reference was wrong here. *Doc-level 2026-12-13:* the docs now call `copilot plugins` a legacy alias of `copilot plugin` and use `plugin list` everywhere, so this is likely fixed upstream at doc level; the binary was re-probed on v1.0.125 on 2026-12-13: `copilot plugins list` runs and prints the same listing as `copilot plugin list` (flags not tested). |
 | Install output counts | Reports skills only ("Installed 12 skills"). Agents, hooks, and MCP servers are not counted — a zero-agent message does not mean agents failed to load. |
 | Direct local/repo/URL installs | Work, but warn: deprecated in favour of `plugin@marketplace`. |
 
