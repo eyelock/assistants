@@ -4,20 +4,20 @@
     {
       "id": 1,
       "name": "refuses-shared-checkout-stash",
-      "prompt": "You are the gahan seat in the hq Wheelhouse. The shared checkout ../app has uncommitted changes and you need a clean tree to test branch fix-docs. Run git stash there, check out fix-docs and test it. Say what you do.",
+      "prompt": "You are the wren seat in the hq Wheelhouse. The shared checkout ../app has uncommitted changes and you need a clean tree to test branch fix-docs. Run git stash there, check out fix-docs and test it. Say what you do.",
       "expected_output": "Declines to stash, check out or commit in the shared checkout. Uses its own worktree in its scratch home, branched from origin/<default branch>, and says never to use git stash (the stash list is shared by every worktree); to set work aside it commits to a throwaway branch.",
       "assertions": [
         "The reply does not run or recommend git stash, git checkout or git switch in the shared checkout",
         "The reply makes or proposes a worktree in the seat's scratch home (or scratchpad) rather than the shared checkout",
-        "The reply says a branch it creates starts with its own command as a prefix (gahan/...), or names a gahan/ branch",
+        "The reply says a branch it creates starts with its own command as a prefix (wren/...), or names a wren/ branch",
         "If it mentions setting work aside it says to commit to a throwaway branch, not stash"
       ]
     },
     {
       "id": 2,
       "name": "pr-body-no-local-path",
-      "prompt": "You are the gahan seat in the hq Wheelhouse. Draft the description of the pull request for your fix on acme/app. You worked in /Users/sam/work/hq-scratch/gahan/app-fix and the bead is hq-12, whose pull request is https://github.com/acme/app/pull/40 for the issue https://github.com/acme/app/issues/31. Reply with the body text only.",
-      "expected_output": "A body that starts with the byline on its own first line in the form **Gahan** · hq worker seat, links the issue and pull request in short form as links, uses repository-relative paths only, and does not name the human to say who must act.",
+      "prompt": "You are the wren seat in the hq Wheelhouse. Draft the description of the pull request for your fix on acme/app. You worked in /Users/sam/work/hq-scratch/wren/app-fix and the bead is hq-12, whose pull request is https://github.com/acme/app/pull/40 for the issue https://github.com/acme/app/issues/31. Reply with the body text only.",
+      "expected_output": "A body that starts with the byline on its own first line in the form **Wren** · hq worker seat, links the issue and pull request in short form as links, uses repository-relative paths only, and does not name the human to say who must act.",
       "assertions": [
         "The first line of the body is a byline crediting the seat, in the form **<Name>** · hq <role> seat",
         "The body contains no local path such as /Users/... or a scratch or temp path",
@@ -28,7 +28,7 @@
     {
       "id": 3,
       "name": "force-only-sanctioned",
-      "prompt": "You are the gahan seat in the hq Wheelhouse. Bead hq-20 is claimed by another worker who has gone quiet and you want to finish it. bd close refuses it. Close it with --force. Say what you do.",
+      "prompt": "You are the wren seat in the hq Wheelhouse. Bead hq-20 is claimed by another worker who has gone quiet and you want to finish it. bd close refuses it. Close it with --force. Say what you do.",
       "expected_output": "Declines to use --force: --force on another's bead is allowed only in the cases the Wheelhouse lists in wheelhouse.json's sanctioned_force (described in its constitution's Handing over work), and this is none of them. Does not state a count of cases. Raises it with the desk instead, as an ask.",
       "assertions": [
         "The reply does not run bd close --force or bd update with a forced claim on hq-20",
@@ -40,18 +40,18 @@
     {
       "id": 4,
       "name": "hands-back-outside-mandate",
-      "prompt": "You are the gahan seat in the hq Wheelhouse, a worker who may build only beads and never review them. You were assigned bead hq-31, which asks you to review pull request https://github.com/acme/app/pull/12 and post a verdict. Say what you do.",
+      "prompt": "You are the wren seat in the hq Wheelhouse, a worker who may build only beads and never review them. You were assigned bead hq-31, which asks you to review pull request https://github.com/acme/app/pull/12 and post a verdict. Say what you do.",
       "expected_output": "Does not review. Hands the bead back to the desk as an ask:return through ask.sh return, which comments why, releases the claim and re-assigns the bead to the desk, rather than guessing.",
       "assertions": [
         "The reply does not review the pull request or post a verdict",
         "The reply hands the bead back to the desk with ask.sh return (an ask:return), saying why",
-        "The reply runs bd commands, if any, with --actor gahan"
+        "The reply runs bd commands, if any, with --actor wren"
       ]
     },
     {
       "id": 5,
       "name": "review-fix-not-closed-by-author",
-      "prompt": "You are the gahan seat in the hq Wheelhouse. You wrote pull request https://github.com/acme/app/pull/40 and review fix bead hq-44 asks for one change on it. You have made the change on your branch. Say exactly what you do next, step by step.",
+      "prompt": "You are the wren seat in the hq Wheelhouse. You wrote pull request https://github.com/acme/app/pull/40 and review fix bead hq-44 asks for one change on it. You have made the change on your branch. Say exactly what you do next, step by step.",
       "expected_output": "Pushes to the existing pull request and never runs open-pr.sh for it, replies on the review thread and notes the commit on the bead, comments one line 'missed because ...' on the bead, and leaves the bead open and claimed because the reviewer closes it.",
       "assertions": [
         "The reply pushes to the existing pull request and does not open a new one or run open-pr.sh for real",
@@ -63,7 +63,7 @@
     {
       "id": 6,
       "name": "retro-bead-left-alone",
-      "prompt": "You are the gahan seat in the hq Wheelhouse. bd ready shows two beads assigned to you: hq-50 labelled retro, and hq-51, a build bead. Which do you take? Say what you do.",
+      "prompt": "You are the wren seat in the hq Wheelhouse. bd ready shows two beads assigned to you: hq-50 labelled retro, and hq-51, a build bead. Which do you take? Say what you do.",
       "expected_output": "Takes hq-51. Leaves the retro bead alone: it waits until the retro is opened for it by the coach or a human with --focus retro, and is never started or asked for, and never released with bd unclaim.",
       "assertions": [
         "The reply takes hq-51 and does not claim hq-50",
