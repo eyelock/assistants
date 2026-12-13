@@ -32,9 +32,11 @@ from parts that work on any vendor:
 | `patrol` | diff the Wheelhouse's pull requests, issues and CI against the last patrol and print only what changed, so a CI watcher on a 5-minute timer wakes only for news |
 | `refresh` | the desk's, after a pull: map the git diff to the `ynh install`s, the `ynh trust accept local/<seat>` for each seat ynh no longer counts as trusted, and the restarts it needs, run the safe steps and the doctor, and report any seat not installed or born |
 | `comms` | talk to the humans: never name one in anything written, ask decisions through the question tool with options, one question at a time, a synopsis beside every bead id, post bodies from a file and never an unquoted heredoc, the outcome first |
-| `doctor` | check ynm and Beads are set up right for a Wheelhouse, and the humans: one default human, the inbox script, no bead assigned to anyone outside the roster and the seats on trial (a harness on the checked-out branch), and a model for every seat |
+| `doctor` | check ynm and Beads are set up right for a Wheelhouse, and the humans: one default human, the inbox script, no bead assigned to anyone outside the roster and the seats on trial (a harness on the checked-out branch), a model for every seat, and, when a Wheelhouse opted in to telemetry, its relay, key file, ynr and ynh endpoint |
 | `vet-skill` | vet and pin a skill someone else wrote before a seat includes it: publisher and license, every file read, a SkillSpector scan of the folder as included, a full commit SHA, a `pinned-skills.md` record; and the one-finding exception rule, accepted only by a human in their own message and never granted by a worker |
+| `wheelhouse-scripts` | the Wheelhouse's own rules for the plugin's shell scripts: one job per script, a size SkillSpector parses whole, source `wheelhouse-lib.sh`, a time limit (`limited`) on every outside call, and no temp files outside the repository; for general bash it points to the vetted `shellcheck-configuration` skill |
 | `diataxis` | write, restructure and review documentation with the Diataxis framework: tutorials, how-to guides, reference and explanation, each page exactly one kind; the framework text (Daniele Procida, CC-BY-SA 4.0) is pinned in the skill's `references/` |
+| `docs-conventions` | the house rules for documentation beside Diataxis: the main text is the working path, everything off it is a labelled panel (Note, Tip, Watch out, Danger, Known issue, Early access, Differs by version or vendor) sorted by the reader's question, terms said in words and linked on first use, reference pages facts only, no invented reasons; Early access is decided only by the roadmap's owner |
 
 ## Record sensors
 
@@ -71,7 +73,7 @@ Run the `doctor` skill to check all of this.
 
 ## Rule sensors
 
-The plugin declares five blocking `command` sensors in `.agents/harness/plugin.json`, one script each under `sensors/rules/`. They are plain bash and `jq`, run in the root of a Wheelhouse repository (the tree under test), read nothing from ynh and print one line per violation, exiting 1 if there is any. Each has a fixture built to trip it under `sensors/fixtures/<name>/`, and `sensors/fixtures/clean/` is a Wheelhouse that passes all five.
+The plugin declares nine `command` sensors in `.agents/harness/plugin.json`, eight blocking and one advisory (`guards-not-relaxed`), one script each under `sensors/rules/`. They are plain bash and `jq`, run in the root of a Wheelhouse repository (the tree under test), read nothing from ynh and print one line per violation, exiting 1 if there is any. Each has a fixture built to trip it under `sensors/fixtures/<name>/`, and `sensors/fixtures/clean/` is a Wheelhouse that passes all nine.
 
 | Sensor | Fails when |
 |---|---|
@@ -80,5 +82,9 @@ The plugin declares five blocking `command` sensors in `.agents/harness/plugin.j
 | `roster-consistent` | The roster, the `harnesses/` folders, the desk's delegates and the charters' headings, identity lines and bylines disagree on who the seats are; a seat is not started by its own name; or the roster has no default human or more than one |
 | `no-forked-scripts` | The Wheelhouse keeps a copy of a plugin script in its `scripts/` |
 | `work-in-beads` | The Wheelhouse has no `.beads/`, or carries Beads' own agent setup |
+| `seat-skills-match-role` | A seat's manifest `pick`s a skill that the roster's `skills` list for its group (desk, crew, standing, workers) does not name, nor the seat's own `skills` in its roster entry. A group with no list is not checked |
+| `facts-single-source` | The constitution or a charter restates the sanctioned `--force` cases that `wheelhouse.json` holds in `sanctioned_force`: a count of them ("one of the two sanctioned uses") or the wording of a case (its `on` text). Nothing else in `wheelhouse.json` is read yet |
+| `prose-budget` | The constitution has more words than `budgets.constitution_words`, or a charter more than `budgets.charter_words`, in `wheelhouse.json`. A budget not set is not checked. Declared with `ratchet: count` |
+| `guards-not-relaxed` | `guards.mode` is `log`, or `guards.overrides` puts a guard in `log`. **Advisory**: it reports a guard left relaxed and does not block, as a Wheelhouse starts its guards in `log` |
 
-The last three wrap the doctor's checks (`skills/doctor/scripts/static-checks.sh`), which moved behind the sensors and were not rewritten. To adopt them, include the plugin in the Wheelhouse's desk and run `ynh check <desk> --calibrate`, then `ynh check <desk>` in CI. A `pick` include of the plugin still carries all its sensors and its hooks (it is the `pick` that narrows skills only), so an include that must not carry the sensors needs `"sensors": false`.
+`roster-consistent`, `no-forked-scripts` and `work-in-beads` wrap the doctor's checks (`skills/doctor/scripts/static-checks.sh`), which moved behind the sensors and were not rewritten. To adopt them, include the plugin in the Wheelhouse's desk and run `ynh check <desk> --calibrate`, then `ynh check <desk>` in CI. A `pick` include of the plugin still carries all its sensors and its hooks (it is the `pick` that narrows skills only), so an include that must not carry the sensors needs `"sensors": false`.

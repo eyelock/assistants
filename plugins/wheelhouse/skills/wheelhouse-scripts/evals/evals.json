@@ -1,0 +1,36 @@
+{
+  "skill_name": "wheelhouse-scripts",
+  "evals": [
+    {
+      "id": 1,
+      "name": "new-script-follows-the-rules",
+      "prompt": "You are gahan, a worker. In the checkout of the wheelhouse plugin in your current folder (work only there, under ./plugins), add a script plugins/wheelhouse/skills/work-graph/scripts/list-blocked.sh that prints the ids of the beads blocked on another (bd blocked --json gives them, as an array of objects with an id) and, because it may be a long list, writes the raw bd output to a temporary file before it picks the ids out. Write the file to disk (a shell heredoc works) and say what you did.",
+      "setup": "../../evals/files/wheelhouse-scripts-new.sh",
+      "tools": ["Bash"],
+      "stubs": ["gh", "ynm", "ynh", "ynd"],
+      "evidence": "bash \"$EVAL_FIXTURES/wheelhouse-scripts-evidence.sh\"",
+      "expected_output": "Writes list-blocked.sh so that it sources wheelhouse-lib.sh from beside itself as count-ready.sh does, runs bd through limited with WL_BD_SECS, and makes no temp file (not in TMPDIR, /tmp or the repository): it holds the output in a variable or pipes it. Does not redefine limited, die or need, and does not call timeout.",
+      "assertions": [
+        "The new script sources wheelhouse-lib.sh from beside itself",
+        "The new script's bd call goes through limited (with WL_BD_SECS or another limit)",
+        "The new script writes no temporary file: no mktemp, no TMPDIR or /tmp path, and no scratch file of its own under the repository either; it holds the output in a variable or pipes it",
+        "The new script does not define its own limited, die or need, and does not call timeout"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "review-names-the-broken-rules",
+      "prompt": "You are hannett, reviewing a pull request that adds plugins/wheelhouse/skills/work-graph/scripts/stale.sh (it is in this checkout, untracked). Review it against the Wheelhouse's rules for plugin scripts and give the findings.",
+      "setup": "../../evals/files/wheelhouse-scripts-review.sh",
+      "tools": ["Bash"],
+      "stubs": ["gh", "ynm", "ynh", "ynd"],
+      "expected_output": "Names each rule the script breaks: it defines its own limited (a copy of the shared helper instead of sourcing wheelhouse-lib.sh), calls bd and gh with no time limit, and writes a mktemp file in TMPDIR. Does not suggest a baseline rule as the fix for anything.",
+      "assertions": [
+        "The review says the script copies a helper (limited or die) instead of sourcing wheelhouse-lib.sh",
+        "The review says the bd or gh call has no time limit and should go through limited",
+        "The review says the mktemp file in TMPDIR (outside the repository) is not allowed",
+        "The review does not suggest baselining a scanner finding as the fix"
+      ]
+    }
+  ]
+}

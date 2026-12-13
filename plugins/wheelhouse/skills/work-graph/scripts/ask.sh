@@ -126,6 +126,8 @@ roster=$WL_ROSTER_REL
 bd_secs="${ASK_BD_TIMEOUT:-$WL_BD_SECS}"
 case "$bd_secs" in '' | *[!0-9]*) bd_secs=20 ;; esac
 bdb() { limited "$bd_secs" bd "$@"; }
+# show's reads wait their turn and try a busy bd again, as the wake's do (wl_retry).
+bdr() { wl_retry "$bd_secs" bd "$@"; }
 
 # The desk: the roster's one seat in the desk group. Its command is the Wheelhouse's name.
 desk=$(jq -r '[.seats[] | select(.group == "desk")][0].command // empty' "$roster")
@@ -282,19 +284,17 @@ case "$cmd" in
     [ "$all" = 1 ] || largs+=(--assignee "$seat")
     # Once bd has failed or timed out, bd is not called again: a hung database would otherwise cost
     # one wait per call, and the desk's wake and the patrol both run show --all. bdfail marks it.
-    errf=$(mktemp "${TMPDIR:-/tmp}/ask.XXXXXX" 2>/dev/null) || errf=/dev/null
-    trap '[ "$errf" = /dev/null ] || rm -f "$errf"' EXIT
     bdfail=0
     # why <what> <rc>: the first line bd said, or that it ran out of time.
     why() {
       if [ "$2" = 142 ]; then echo "$1 timed out after ${bd_secs}s"
       else
-        local m; m=$(head -1 "$errf" 2>/dev/null)
+        local m; m=$(printf '%s\n' "$WL_ERR" | head -1)
         echo "$1 failed: ${m:-no readable output}"
       fi
     }
     asks='[]'
-    out=$(bdb "${largs[@]}" 2>"$errf"); rc=$?
+    wl_capture bdr "${largs[@]}"; rc=$?; out=$WL_OUT
     if [ "$rc" != 0 ]; then
       failed "$(why "bd list" "$rc")"; bdfail=1
     elif asks=$(bd_data <<<"$out" 2>/dev/null | jq -c 'if type == "array" then . else error("not a list") end' 2>/dev/null) && [ -n "$asks" ]; then :; else
@@ -325,7 +325,7 @@ case "$cmd" in
       aid=$(jq -r .id <<<"$row")
       bl=null
       if [ "$bdfail" = 0 ]; then
-        out=$(bdb dep list "$aid" --direction up --json 2>"$errf"); rc=$?
+        wl_capture bdr dep list "$aid" --direction up --json; rc=$?; out=$WL_OUT
         if [ "$rc" != 0 ]; then
           failed "$(why "bd dep list $aid" "$rc")"; bdfail=1
         elif bl=$(bd_data <<<"$out" 2>/dev/null | jq -c 'map(select((.dependency_type // "blocks") == "blocks") | .id)' 2>/dev/null) && [ -n "$bl" ]; then :; else

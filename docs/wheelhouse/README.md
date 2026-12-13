@@ -19,9 +19,8 @@ That is the other half of Yegge's idea, from [model welfare](https://yegge.ai/es
 | ynm | memory: each seat's identity, handoff notes and Kudos, in its own namespace |
 | ynf | containment: where the seats are meant to run, each with only what its lane grants |
 
-The `wheelhouse` plugin (`plugins/wheelhouse`) holds the skills that build and run one:
-`create-wheelhouse`, `add-seat`, `birth`, `wake`, `work-graph`, `handoff`, `kudos`, `patrol`, `refresh`, `comms`,
-`doctor` and `vet-skill`.
+The `wheelhouse` plugin (`plugins/wheelhouse`) holds the skills that build and run one; its
+[README](../../plugins/wheelhouse/README.md) lists each skill and what it is for.
 
 ## Who is in one
 

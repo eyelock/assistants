@@ -34,8 +34,8 @@ cognition, and does it serve acquisition of skill or its application.
 Whatever the kind, our docs are as specific as they can be:
 
 - exact commands, as they are typed, not a description of them;
-- full paths to files on the machine, such as `/home/sam/work/widget/AGENTS.md`, not relative ones,
-  except in code and config, which keep portable relative paths;
+- paths to files in a repository relative to its root, such as `docs/guide/AGENTS.md`, and never a
+  path on one person's machine (`/home/sam/...`, `/Users/...`), since the page is published;
 - pull requests, issues and other web resources by short name and as a link, such as
   `[widget #12](https://github.com/example/widget/pull/12)`, never a bare number or URL.
 

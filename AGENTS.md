@@ -105,6 +105,9 @@ Version Packages pull request merge like any other. The back-merge of `main` int
 release must land as a merge commit, which the `develop` ruleset allows, so it merges like any pull
 request with that method chosen; the admin bypass is needed only when All Clear is outstanding:
 `gh pr merge <number> --repo eyelock/assistants --merge` (with `--admin` for that case).
+Its branch is named `chore/back-merge-<version>` (the gitflow release skill's name): CI skips the Check job's
+`changeset status` step for a pull request into `develop` from a branch with that prefix, so the back-merge
+needs no empty changeset.
 
 ## Working with this repo
 

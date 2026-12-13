@@ -1,6 +1,6 @@
 ---
 name: comms
-description: How a Wheelhouse seat talks to the humans - every question or decision put to a human goes through the vendor's question tool with options (Claude Code's AskUserQuestion, or a numbered list where there is none), independent decisions together in one call; every report or update ends with Status, Work in progress and Your action; never naming a human in anything written, a synopsis beside every bead id, linked short ids and full paths, posting bodies from a file, the outcome first in plain words. Use whenever a seat (the desk or crew) asks a human anything, puts a decision to them, reports or updates them, or writes a pull request, review, comment, bead, note or doc a human will read, and when a seat needs another seat's answer or work and must reach its live session (the session address, the nudge, never asking the human which session is which).
+description: How a Wheelhouse seat talks to the humans - every question or decision put to a human goes through the vendor's question tool with options (Claude Code's AskUserQuestion, or a numbered list where there is none), independent decisions together in one call; every report or update ends with Status, Work in progress and Your action; never naming a human in anything written, a synopsis beside every bead id, linked short ids, full local paths in chat and notes and repository-relative paths on GitHub, posting bodies from a file, the outcome first in plain words. Use whenever a seat (the desk or crew) asks a human anything, puts a decision to them, reports or updates them, or writes a pull request, review, comment, bead, note or doc a human will read, and when a seat needs another seat's answer or work and must reach its live session (the session address, the nudge, never asking the human which session is which).
 ---
 
 # Comms
@@ -61,8 +61,12 @@ Then stop, and wait for the answers before asking what depends on them.
 - **Every bead id has a synopsis:** "hq-12 (the changelog for api 1.4)", never a bare "hq-12".
 - **Web resources by their short form, as links:** `[api #12](https://github.com/<owner>/api/pull/12)`,
   never a bare `#12` or a bare URL.
-- **Local paths in full:** `/Users/<you>/<checkout>/AGENTS.md`, not a relative path, which
-  hides which checkout or worktree is meant.
+- **Local paths in full, only where they stay on the machine** (chat, beads, memory notes,
+  handoffs): `/Users/<you>/<checkout>/AGENTS.md`, not a relative path, which hides which
+  checkout or worktree is meant.
+- **On GitHub, repository-relative paths only** (pull request descriptions, reviews, comments,
+  issues, commit messages): `plugins/<name>/AGENTS.md`. Never a local path there: no `/Users/...`,
+  no `~/...` scratch or worktree path, no `/tmp/...`. Name the repository and the path in it.
 
 ## 4. Outcome first, briefly, and end in a fixed shape
 

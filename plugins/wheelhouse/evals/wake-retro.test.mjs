@@ -46,13 +46,25 @@ const roster = {
   humans: [{ name: "Rook", command: "rook", pronouns: "they/them", default: true }],
 };
 const inProgress = [
-  { id: "w-1", title: "Real work", labels: [] },
-  { id: "r-1", title: "Hynde retro", labels: ["retro", "retro:hynde"] },
+  { id: "w-1", status: "in_progress", title: "Real work", labels: [] },
+  { id: "r-1", status: "in_progress", title: "Hynde retro", labels: ["retro", "retro:hynde"] },
 ];
 const assigned = [
-  { id: "w-2", title: "Assigned work", labels: [], issue_type: "task" },
-  { id: "r-2", title: "Hynde retro round 2", labels: ["retro", "retro:hynde"], issue_type: "task" },
-  { id: "r-3", title: "Review Hynde's retro", labels: ["retro"], issue_type: "task" },
+  { id: "w-2", assignee: "hynde", title: "Assigned work", labels: [], issue_type: "task" },
+  {
+    id: "r-2",
+    assignee: "hynde",
+    title: "Hynde retro round 2",
+    labels: ["retro", "retro:hynde"],
+    issue_type: "task",
+  },
+  {
+    id: "r-3",
+    assignee: "hynde",
+    title: "Review Hynde's retro",
+    labels: ["retro"],
+    issue_type: "task",
+  },
 ];
 const unassigned = [
   { id: "u-1", title: "Free work", labels: [], priority: 2, issue_type: "task" },
@@ -81,16 +93,12 @@ function wake(format) {
     mkdirSync(join(dir, "bin"));
     const bd = `#!/bin/sh
 case " $* " in
-  *" in_progress "*) cat <<'JSON'
+  *"in_progress"*) cat <<'JSON'
 ${JSON.stringify(inProgress)}
 JSON
 ;;
-  *" --unassigned "*) cat <<'JSON'
-${JSON.stringify(unassigned)}
-JSON
-;;
   *" ready "*) cat <<'JSON'
-${JSON.stringify(assigned)}
+${JSON.stringify([...assigned, ...unassigned])}
 JSON
 ;;
   *) echo '[]' ;;
@@ -139,4 +147,18 @@ test("the text block shows Your retro after Waiting for you, with the rule", () 
     !text.slice(waiting, retro).includes("Hynde retro"),
     "own retro leaked into Waiting for you",
   );
+});
+
+test("the work-graph skill's What's next states the retro-bead rule", () => {
+  const skill = readFileSync(join(dirname(wakeSrc), "..", "..", "work-graph", "SKILL.md"), "utf8");
+  const next = skill
+    .slice(skill.indexOf("## What's next"), skill.indexOf("## Keeping your claim"))
+    .replace(/\s+/g, " ");
+  assert.match(next, /Your own retro bead is never next work/);
+  assert.match(next, /labelled `retro:<your command>`/);
+  assert.match(next, /unassigned bead labelled `retro`/);
+  assert.match(next, /Your retro/);
+  assert.match(next, /assigned to you but is not your own retro/);
+  assert.match(next, /is ordinary work/);
+  assert.match(next, /never comes before the bead you were woken or asked for/);
 });

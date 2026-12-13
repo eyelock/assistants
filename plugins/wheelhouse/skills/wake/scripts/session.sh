@@ -37,8 +37,10 @@
 #
 # Only a human, answering the refused seat's question, or the desk, after checking that the seat's
 # named session (<wheelhouse>-<command>) is absent from ListAgents, may pass --force. A seat never forces
-# on its own. Every bd call is bounded by WAKE_BD_SECS (default 20); the read of the session bead and
-# the take are tried again when bd is busy (wl_retry), never on a stale guard (exit 13).
+# on its own. A take's bd calls (up to 4, see call_secs below) each get half of WAKE_BD_SECS (default 20, so
+# 10), 40 seconds at most in all, kill grace not counted (WL_KILL_GRACE, 2, comes on top of a call that
+# reaches its limit); a release shares WAKE_BD_SECS between its read and its update. The read of the session
+# bead and the take are tried again when bd is busy (wl_retry), never on a stale guard (exit 13).
 # Exit codes: 0 done (see state), 1 bad args, 2 not a Wheelhouse, 3 a tool it needs is missing.
 set -uo pipefail
 
@@ -81,6 +83,13 @@ for tool in jq bd; do need "$tool"; done
 cd "$dir" || exit 2
 
 bd_secs="${WAKE_BD_SECS:-20}"
+# A take can make up to 4 bd calls (the read and the take, then the re-read after a lost race; or the
+# read, the create, the take and the re-read on first use; or the read, the forced update and its comment),
+# so each gets half of WAKE_BD_SECS: the four together stay within 2 x WAKE_BD_SECS, the 40 seconds the
+# wake's worst case counts for the session bead. A release makes the read and an update loop that share
+# WAKE_BD_SECS.
+call_secs=$bd_secs
+if [ "$cmd" = take ]; then call_secs=$(( bd_secs / 2 )); [ "$call_secs" -ge 1 ] || call_secs=1; fi
 began=$SECONDS
 label="session:$seat"
 
@@ -106,7 +115,7 @@ unknown() { owe; jq -nc --arg why "$1" '{state: "unknown", why: $why}'; exit 0; 
 bead=""
 find_bead() {
   local out
-  out=$(wl_retry "$bd_secs" bd list --label "$label" --all --json 2>/dev/null) || return 1
+  out=$(wl_retry "$call_secs" bd list --label "$label" --all --json 2>/dev/null) || return 1
   out=$(bd_data <<<"$out" 2>/dev/null) || return 1
   bead=$(jq -c '[.[]?] | sort_by(.created_at) | .[0] // {}' <<<"$out" 2>/dev/null) || return 1
 }
@@ -141,7 +150,7 @@ fi
 
 # take
 if [ -z "$id" ]; then
-  new=$(limited "$bd_secs" bd create "Session: $seat" --labels "$label" --type task --priority 4 \
+  new=$(limited "$call_secs" bd create "Session: $seat" --labels "$label" --type task --priority 4 \
     --description "The live session of $seat. Held (in progress, assigned to $seat) from its wake to its handoff, so a second start finds it and stops. Not work: nothing here is ever picked up, closed or reclaimed. wake.sh --force takes it over (see the wake skill)." \
     --silent --actor "$seat" 2>/dev/null) || unknown "bd could not create the session bead"
   id=$(printf '%s' "$new" | tail -n1)
@@ -154,7 +163,7 @@ refused() { [ -n "$token" ] || echo refused >>"$marker" 2>/dev/null; jq -nc --ar
 if [ "$status" = in_progress ]; then
   # This token's own earlier run said it could not release (see the header): the hold is its own.
   if [ "$force" = 0 ] && [ -n "$token" ] && [ "$(jq -r .token <<<"$holder")" = "$token" ] && [ "$(cat "$owed" 2>/dev/null)" = "$token" ]; then
-    if limited "$bd_secs" bd update "$id" --assignee "$seat" --notes "$mynotes" --if-assignee "$seat" --actor "$seat" >/dev/null 2>&1; then
+    if limited "$call_secs" bd update "$id" --assignee "$seat" --notes "$mynotes" --if-assignee "$seat" --actor "$seat" >/dev/null 2>&1; then
       rm -f "$owed" 2>/dev/null
       jq -nc --arg b "$id" '{state: "held", bead: $b, resumed: true}'; exit 0
     fi
@@ -162,15 +171,15 @@ if [ "$status" = in_progress ]; then
   fi
   [ "$force" = 1 ] || refused
   # A forced start: reassign the bead over the old hold and say which session it replaced.
-  limited "$bd_secs" bd update "$id" --assignee "$seat" --notes "$mynotes" --force --actor "$seat" >/dev/null 2>&1 || unknown "bd would not let the hold be taken over"
+  limited "$call_secs" bd update "$id" --assignee "$seat" --notes "$mynotes" --force --actor "$seat" >/dev/null 2>&1 || unknown "bd would not let the hold be taken over"
   old=$(jq -r '"\(.label)" + (if .started then ", started \(.started)" else "" end)' <<<"$holder")
-  limited "$bd_secs" bd comments add "$id" "Forced start at $now: $mylabel took over this hold from $old." --actor "$seat" >/dev/null 2>&1 || true
+  limited "$call_secs" bd comments add "$id" "Forced start at $now: $mylabel took over this hold from $old." --actor "$seat" >/dev/null 2>&1 || true
   jq -nc --arg b "$id" --argjson h "$holder" '{state: "forced", bead: $b, replaced: {label: $h.label, started: $h.started}}'
   exit 0
 fi
 
 # Free (open): take it in one step that fails if another session took it first.
-if wl_retry "$bd_secs" bd update "$id" --status in_progress --assignee "$seat" --notes "$mynotes" --if-status "$status" --actor "$seat" >/dev/null 2>&1; then
+if wl_retry "$call_secs" bd update "$id" --status in_progress --assignee "$seat" --notes "$mynotes" --if-status "$status" --actor "$seat" >/dev/null 2>&1; then
   held
 fi
 # It changed under us: read it again, and refuse if a session holds it now.

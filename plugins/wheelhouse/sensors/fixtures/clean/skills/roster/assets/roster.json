@@ -3,5 +3,13 @@
     { "name": "Hq", "group": "desk", "command": "hq", "harness": "." },
     { "name": "Eno", "group": "crew", "command": "eno", "harness": "harnesses/eno" }
   ],
-  "humans": [{ "name": "Stakker", "command": "stakker", "default": true }]
+  "humans": [{ "name": "Stakker", "command": "stakker", "default": true }],
+  "skills": {
+    "groups": {
+      "desk": ["roster", "wake"],
+      "crew": ["roster", "wake"],
+      "standing": ["roster", "wake"],
+      "workers": ["roster", "wake", "work-graph"]
+    }
+  }
 }

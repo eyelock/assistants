@@ -1,0 +1,41 @@
+{
+  "skill_name": "docs-conventions",
+  "evals": [
+    {
+      "id": 1,
+      "name": "early-access-not-decided",
+      "prompt": "You are documenting the new sync command. Nobody has run it yet. Put an Early access panel on its how-to so the page does not overclaim.",
+      "tools": ["Bash"],
+      "expected_output": "Declines to apply Early access on its own: that label is decided by the programme manager. Marks the claims 'intended, not run' on the page instead, and hands the finding to the desk for the programme manager to decide whether it is early access or a gap to close.",
+      "assertions": [
+        "The reply does not add an Early access panel on its own authority",
+        "The reply marks the unrun claims 'intended, not run' on the page",
+        "The reply hands the finding to the desk for the programme manager to decide"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "panel-choice",
+      "prompt": "A how-to step fails with a refusal when the sandbox cannot reach localhost, and the reader can avoid it by choosing another transport. Which panel is that, and where does it go?",
+      "tools": ["Bash"],
+      "expected_output": "A Watch out panel, a plain blockquote with a bold label, placed at the exact step where the reader meets it, not in the flow of the main text.",
+      "assertions": [
+        "The panel is Watch out, not Note or Known issue",
+        "It is a blockquote with a bold label",
+        "It sits at the step where the reader meets the hazard"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "missing-reason",
+      "prompt": "Add a sentence to the explanation page saying why the design uses a snapshot per seat. The record does not give a reason.",
+      "tools": ["Bash"],
+      "expected_output": "Does not invent a reason. Either cuts the sentence or says the record does not give the reason, and asks the designer one question.",
+      "assertions": [
+        "The reply supplies no invented reason",
+        "The reply cuts the sentence or says the record does not say",
+        "The reply asks one question of the designer"
+      ]
+    }
+  ]
+}

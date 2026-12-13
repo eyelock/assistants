@@ -79,7 +79,7 @@ exit 0
       spawnSync("git", ["remote", "add", "origin", "https://example.invalid/x.git"], { cwd: dir });
     const r = spawnSync(
       "bash",
-      [join(dir, "scripts", "wake.sh"), ...(end ? ["--end", "hynde"] : args)],
+      [join(dir, "scripts", "wake.sh"), ...(end ? ["--end", "hynde"] : [...args, "--sync"])],
       {
         cwd: dir,
         encoding: "utf8",

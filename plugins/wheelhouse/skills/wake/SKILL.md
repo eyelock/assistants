@@ -42,7 +42,7 @@ in a live session.
 
 Memory is read and synced through `<skills>/work-graph/scripts/memory.sh` (the work-graph skill's), which
 follows `wheelhouse.json`'s `memory` key: ynm (the default) or Beads. It syncs first, so you wake
-to what other machines and seats wrote. With ynm that is memory (`ynm sync`) when the repository
+to what other machines and seats wrote (a worker's wake leaves the work graph's sync out: see below). With ynm that is memory (`ynm sync`) when the repository
 has a git remote, and the work graph (`bd sync`, which pulls and then pushes) when it has a Dolt
 remote. With Beads, memory and work are one database, so one `bd sync` (needing a Dolt remote)
 gives one result for both. On either backend the block shows the shared facts (never the events, which record bead outcomes)
@@ -51,20 +51,55 @@ either backend, `bash <skills>/work-graph/scripts/memory.sh forget --id <id> --r
 **Not synced**, which names the cause in parentheses after "failed": the Dolt-remote check gave up or failed (bd busy
 or out of reach), or `bd sync` gave up at its limit, or `bd sync` exited with its code and first line of output. Say so in your reply, and run that
 sync yourself before relying on what the block shows. `--no-sync` skips both.
+A worker's wake (a seat in the `workers` group) leaves the work graph's sync out: the patrol's push and every
+session's end sync keep the remote current, and `bd sync` was the slowest wait under load (22.6 s measured, ynw-8p27d).
+With ynm its memory still syncs; with Beads memory and work are one database and one `bd sync`, so a worker's wake
+skips both. `--sync` (or `WAKE_WORKER_SYNC=1`) puts the work sync back; the desk and the crew always sync.
+The wake reads the work graph with three `bd` calls, not four: the seat's closed beads (the 50 updated most recently, for
+its record), its in-progress beads in a call of their own with no limit (a claimed bead's update time does not move, so
+sharing a recent-first list would drop it once newer closings pushed it out), and one `bd ready` for everyone, split by
+assignee in the script.
 
 Every call the script makes is bounded, so a wake never hangs when other seats hold bd's lock. A
 call that hangs is killed (with anything it started) after its limit: the syncs and the Dolt-remote
 check after `WAKE_SYNC_SECS` (default 45), each bd read after `WAKE_BD_SECS` (20), the memory
 recalls and each `gh pr view` after `WAKE_YNM_SECS` (10), and the desk's inbox after
-`WAKE_INBOX_SECS` (30) and open asks after `WAKE_ASK_SECS` (30). The first bd read that gives up ends the rest, so a busy bd costs one
-wait, not one per read. A Dolt-remote check that gives up counts as a failed sync (**Not synced**),
+`WAKE_INBOX_SECS` (30) and open asks after `WAKE_ASK_SECS` (default `WL_ASK_SECS`, 90, enough for the
+turns of the reads `ask.sh show` makes). The first bd read that gives up at its limit ends the rest, so a
+busy bd costs that one limit, not one per read. A Dolt-remote check that gives up counts as a failed sync (**Not synced**),
 never as "no remote". When bd is busy the block says so, as below.
 
 A call that fails fast, as bd does when another seat holds its write lock, is tried again before it counts as failed
 (`wl_retry`, in the work-graph skill's `wheelhouse-lib.sh`): up to 3 tries in all, pausing 1 second and then 2 between
-them, all inside the call's own limit above, so a retry never lengthens the wait. A try is made only if its pause fits
-before the limit. This covers the Dolt-remote check, the start's `bd sync`, the four bd reads and the session bead's
-read and take. A call that gave up at its limit (exit 142) or a stale guard (exit 13) is never tried again.
+them, each pause with up to a second of random jitter so seats that began together do not return together, all inside the
+call's own limit above. A try is made only if its pause fits before the limit.
+
+Before its first try, every bd call also waits its turn in a queue: a lock in the Wheelhouse's `.beads` folder (files
+named `wl-bd.g<number>.lock`, ignored by git). bd lets one process in at a time and makes the rest wait, and at 10 seats starting
+together a read waited up to 42 seconds against the 20-second limit. The turn is awaited outside the limit, for at most
+`WL_QUEUE_SECS` (60) per call, then the call runs without it; `WL_QUEUE=0` turns the queue off, and the session-end
+sync turns it off for itself, because its budget is a hard deadline. The queue covers the Dolt-remote check, the start's
+`bd sync`, the three bd reads, the session bead's read and take, and each read of `ask.sh show`. A call that gave up at
+its limit (exit 142) or a stale guard (exit 13) is never tried again.
+
+So a busy Wheelhouse costs a wait for each call, not one wait for the wake: a read that waits its turn in vain and then
+succeeds has not given up. All the turns of one wake share a budget, `WAKE_QUEUE_BUDGET_SECS` (45): once it is spent, a
+call goes without the queue (as one whose own `WL_QUEUE_SECS` wait ran out does), so the wake's queue waits add up to
+at most 45 seconds. The worst case is then the Dolt-remote check (45), `bd sync` (45), the session bead (up to 4 calls, `session.sh`'s
+take, each half of `WAKE_BD_SECS`, 4 x 10) and the three reads (3 x 20) after that budget: 190 seconds of bd, plus the
+recalls and ynm sync (65) and, for the desk, the inbox (30) and the asks (90, each run twice if the first fails):
+540 seconds of limits for the desk. A call that reaches its limit is given `WL_KILL_GRACE` (2) more before SIGKILL, and
+at most 12 can, 24 seconds, so 564 seconds for the desk with the grace counted, under the 600
+seconds Claude Code gives a session-start hook, past which the hook is killed and its whole block discarded. A raised
+`WAKE_QUEUE_BUDGET_SECS` or a raised limit moves that arithmetic; keep the sum under the hook's timeout. The usual wait
+is far below it: the lock is passed from one call to the next, so a call waits for the holders ahead of it, about a
+second each (measured at 14 seats started together, the longest turn was 25 seconds), and a wake with no other seat
+starting waits for no turn at all.
+
+A call holds the lock for at most 100 seconds (`WL_QUEUE_HOLD_MAX`), whatever limit it was given, because a lock held
+past 2 minutes is judged stale and outvoted: a raised `WAKE_SYNC_SECS` or `WL_SYNC_SECS` above 100 is cut to 100 while
+the call holds the queue, so two live holders never overlap. Files `wl-bd.t*.lock` left by a call killed mid-take are
+removed by the next take once they are over 2 minutes old.
 
 When the session ends, the seat's session-end hook runs the script again with `--end`. It only
 syncs what the session wrote: memory (`ynm sync`) and the work graph (`bd sync`), each skipped
@@ -115,9 +150,10 @@ below; if either fails too, say it couldn't be read, never that nothing is waiti
 Every seat, the desk included, holds one live session per command; there is no list of single seats. The wake
 takes the seat's session bead (one per seat, made on first use, labelled `session:<command>`, never work): it
 claims it (status in progress, assigned to the seat) and writes who holds it, and when it started, in its notes.
-`<skills>/wake/scripts/session.sh` does this, bounded like the wake's other bd calls (`WAKE_BD_SECS`). The read of the
-session bead and the take are tried again when bd is busy (up to 3 tries, inside that limit), never after a timeout or
-on a stale guard (exit 13: someone else took the hold meanwhile). The hold is
+`<skills>/wake/scripts/session.sh` does this, and each of a take's bd calls (up to 4) is bounded by half of
+`WAKE_BD_SECS` (10 by default), 40 seconds in all, while a release shares `WAKE_BD_SECS` between its read and its update.
+The read of the session bead and the take are tried again when bd is busy (up to 3 tries, inside their limit), never
+after a timeout or on a stale guard (exit 13: someone else took the hold meanwhile). The hold is
 the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and nothing runs `bd reclaim` on it.
 
 - **A second start is refused.** A new session, a subagent the desk woke or a ynh delegate that finds the hold
@@ -152,10 +188,10 @@ the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and no
 
 | Section | Where it comes from |
 |---|---|
-| For the humans (the desk only) | the humans' inbox, from `<skills>/work-graph/scripts/inbox.sh show`: what seats asked of the human at the desk and of the default human, and the notes left for them |
+| For the humans (the desk only) | the humans' inbox, from `<skills>/work-graph/scripts/inbox.sh show`: what seats asked of the human at the desk and of the default human, and the notes left for them; a merge item whose pull request is not ready is listed apart, never dropped: **Done, close it** (merged), **Needs a decision** (closed without merging) and **Held** (draft or conflicting, with why) |
 | Wake first (the desk only) | the roster's seats with the role `ci-watcher` and `releaser`, right after the inbox: "Wake first: <CI watcher> (open PRs and CI), <releaser> (release in hand: next on the route)". Absent when the roster has neither role. In the JSON it is `wakeFirst` |
 | Record sensors (the desk only) | the patrol's last record-sensor counts, from `.wheelhouse/record-sensors.json`: one line per sensor above zero (with "rose from N" when it rose), one for a sensor that could not be counted, and a warning when the counts are older than twice the patrol's interval. Absent when every count is zero and fresh, or when no patrol has run. In the JSON it is `recordSensors`. Relay it to the human at the desk |
-| Asks between seats (the desk only) | every open ask, from `<skills>/work-graph/scripts/ask.sh show --all`: kind, asker, answering seat, age and what it blocks, oldest first. Say so in your reply when they couldn't be read (never "no open asks"); route a return and chase an old one. Bounded by `WAKE_ASK_SECS` (30) |
+| Asks between seats (the desk only) | every open ask, from `<skills>/work-graph/scripts/ask.sh show --all`: kind, asker, answering seat, age and what it blocks, oldest first. Say so in your reply when they couldn't be read (never "no open asks"); route a return and chase an old one. Bounded by `WAKE_ASK_SECS` (90) |
 | What the Wheelhouse knows | the shared facts (`memory.sh recall --shared`), at most ten; shown when there are any |
 | Who you are | your identity, pinned in your namespace `seat/<command>`; or, when your memory couldn't be read, **Memory couldn't be read** in its place |
 | Your purpose | the mandate in your charter |
@@ -172,8 +208,8 @@ the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and no
 0. **For the humans** (the desk only): the desk's block opens with the humans' inbox, a
    section for the human at the desk (`<name> (you)`, only when they have named themselves this
    session) and one for the default human (`<name> (anyone)`): the ready beads assigned to them, each with who asked
-   and how many beads it unblocks, then any reports to read under `Reports:`, then the notes left
-   for them. Your reply opens with it, before
+   and how many beads it unblocks, then any reports to read under `Reports:`, then the merge items whose pull request is not ready, then the notes left
+   for them. Those items are not the human's to do, and each has a next action for you: **Done, close it** is a merged pull request, so close its inbox item yourself with `inbox.sh close <id> --reason "pull request merged" --from <your command>` and don't ask the human; **Needs a decision** is a pull request closed without merging, which leaves its work stuck, so say so and route it to the seat that should decide, or ask the human; **Held** is draft or conflicting, so say it is held and why, and leave it (it returns by itself once the pull request is ready). They count as waiting: the inbox is never empty while any is listed. Your reply opens with it, before
    anything else, even your own introduction, naming each pull request or page by its short form
    as a Markdown link. Your reply is how the human sees a note, so putting it there is relaying
    it, and the note's job is done: retire each note you relay in the same turn, before you

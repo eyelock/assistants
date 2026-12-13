@@ -10,7 +10,7 @@
     "sync-manifests:writeback": "node scripts/sync-manifests.mjs writeback",
     "changeset": "changeset",
     "changeset:status": "changeset status",
-    "changeset:version": "changeset version && node scripts/sync-manifests.mjs writeback && node scripts/sync-manifests.mjs generate",
+    "changeset:version": "changeset version && node scripts/sync-manifests.mjs writeback && node scripts/sync-manifests.mjs generate && biome format --write",
     "format": "biome format --write && ynd fmt",
     "format:check": "biome format",
     "lint": "biome check && ynd lint && ynd validate",

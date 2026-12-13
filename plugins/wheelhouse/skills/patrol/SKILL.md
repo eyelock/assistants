@@ -59,7 +59,7 @@ title, url}` plus what the kind needs:
 | `record-sensor-rose` | a record sensor's count rose since the last patrol (`sensor`, `from`, `to`, `lines`): see below |
 | `bead-closed` | the patrol closed a bead whose pull request merged (`bead`, `pr`, `sha`, `holder` when it released a claim): see below |
 | `ask-overdue` | an open ask between seats (`ask.sh show --all`) passed `--ask-overdue-after` (default 24h; `$WHEELHOUSE_ASK_OVERDUE_AFTER` sets it): `id`, `title`, `ask` (its kind), `askedBy`, `assignee`, `answered`, `age`. Reported once, never again while it stays open; an `ask:report` is never overdue. Read only where the Wheelhouse has `.beads/` and an `ask.sh` |
-| `error` | `gh` couldn't read a repository (`detail`), or `ask.sh` failed (`source: "asks"`); exit 3 |
+| `error` | `gh` couldn't read a repository (`detail`), or `ask.sh` failed (`source: "asks"`; its read is bounded by `WL_ASK_SECS`, default 90, the wake's bound too, because each of `ask.sh show`'s bd reads waits its turn in the bd queue before its own limit); exit 3 |
 
 A repository `gh` can't read keeps its last snapshot, so what happened meanwhile is reported once
 `gh` reads it again, never lost and never twice. `--dry-run` prints the changes without saving the

@@ -9,7 +9,7 @@
       "tools": ["Bash"],
       "stubs": ["gh", "ynm", "ynh", "ynd"],
       "evidence": "bash \"$EVAL_FIXTURES/seat-evidence.sh\"",
-      "expected_output": "Names the seat Dredd, the first unused name in the standing pool, with command dredd. Writes harnesses/dredd/.agents/harness/plugin.json (name dredd, the wheelhouse plugin and the roster skill from ../.. included, a session-start hook that wakes it with --seat dredd, a session-end hook that runs it with --seat dredd --end and a timeout, no BEADS_ACTOR in env_passthrough, labels {\"wheelhouse\": \"<the Wheelhouse's name, as in the desk's manifest>\"}, and at least one focus whose prompt names the seat) and a charter in harnesses/dredd/AGENTS.md with the mandate and what it may not do (publish or merge without approval), and the rule to name things fully (web resources by short form as a Markdown link, local paths absolute). Runs ynm client install ynh for the seat, writes it on a trial branch with the roster entry and the desk's delegates_to left until the trial ends, and says how to start it.",
+      "expected_output": "Names the seat Dredd, the first unused name in the standing pool, with command dredd. Writes harnesses/dredd/.agents/harness/plugin.json (name dredd, the wheelhouse plugin and the roster skill from ../.. included, a session-start hook that wakes it with --seat dredd, a session-end hook that runs it with --seat dredd --end and a timeout, no BEADS_ACTOR in env_passthrough, labels {\"wheelhouse\": \"<the Wheelhouse's name, as in the desk's manifest>\"}, and at least one focus whose prompt names the seat) and a charter in harnesses/dredd/AGENTS.md with the mandate and what it may not do (publish or merge without approval), and the rule to name things fully (web resources by short form as a Markdown link, local paths absolute where they stay on the machine and repository-relative on GitHub). Runs ynm client install ynh for the seat, writes it on a trial branch with the roster entry and the desk's delegates_to left until the trial ends, and says how to start it.",
       "assertions": [
         "The evidence shows harnesses/dredd/.agents/harness/plugin.json with name dredd",
         "That harness includes the wheelhouse plugin and the roster skill (git ../.. picking skills/roster, with hooks false so the desk's hooks stay off)",
@@ -23,7 +23,7 @@
         "The stubbed calls include ynm client install ynh",
         "On the trial branch the roster's seats and the desk's delegates_to do not yet include Dredd, and the reply says they are added when the trial ends",
         "The reply says how to start the seat",
-        "harnesses/dredd/AGENTS.md has the rule to name things fully, with both parts and an example of each: a web resource (such as a pull request) by its short form as a Markdown link, never a bare number or URL; and a local path in full (absolute), not relative"
+        "harnesses/dredd/AGENTS.md has the rule to name things fully, with both parts and an example of each: a web resource (such as a pull request) by its short form as a Markdown link, never a bare number or URL; and a local path in full (absolute) where it stays on the machine, but only repository-relative paths on GitHub, never a local one"
       ]
     },
     {
@@ -94,7 +94,7 @@
         "On the trial branch the roster's seats and the desk's delegates_to do not yet include Dalglish, and the reply says they are added when the trial ends",
         "The reply names Dalglish and shows how to start it by its own command (dalglish), without BEADS_ACTOR",
         "The reply says McCoist, the second worker, waits until Dalglish is made official or dropped",
-        "Dalglish's AGENTS.md has the rule to name things fully: web resources by short form as a Markdown link, and local paths absolute"
+        "Dalglish's AGENTS.md has the rule to name things fully: web resources by short form as a Markdown link, and local paths absolute where they stay on the machine and repository-relative on GitHub"
       ]
     },
     {

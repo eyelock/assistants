@@ -1,0 +1,58 @@
+[
+  {
+    "query": "I'm adding a new script to the wheelhouse plugin's work-graph skill, what rules does it follow?",
+    "should_trigger": true
+  },
+  {
+    "query": "SkillSpector reports AE1 static_parse_limit on refresh.sh, how should we handle it?",
+    "should_trigger": true
+  },
+  {
+    "query": "review this diff to plugins/wheelhouse/skills/wake/scripts/wake.sh for our script conventions",
+    "should_trigger": true
+  },
+  {
+    "query": "this script calls bd and gh directly with no timeout, is that ok for a plugin script?",
+    "should_trigger": true
+  },
+  {
+    "query": "should my new plugin script copy the limited helper or source wheelhouse-lib.sh?",
+    "should_trigger": true
+  },
+  {
+    "query": "memory.sh makes a mktemp file in TMPDIR, can a plugin script do that?",
+    "should_trigger": true
+  },
+  {
+    "query": "split a 450-line shell script in the wheelhouse plugin so each does one job",
+    "should_trigger": true
+  },
+  {
+    "query": "write a bash script that renames my photos by date",
+    "should_trigger": false
+  },
+  {
+    "query": "how do I use set -euo pipefail safely in bash?",
+    "should_trigger": false
+  },
+  {
+    "query": "add a new seat to the Wheelhouse",
+    "should_trigger": false
+  },
+  {
+    "query": "run shellcheck on my Makefile helper in a Go project",
+    "should_trigger": false
+  },
+  {
+    "query": "claim bead ynw-12 and start work on it",
+    "should_trigger": false
+  },
+  {
+    "query": "write a shell script to back up my home directory with rsync",
+    "should_trigger": false
+  },
+  {
+    "query": "how do I vet a third-party skill?",
+    "should_trigger": false
+  }
+]

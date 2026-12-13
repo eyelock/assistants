@@ -19,8 +19,11 @@
 #                            No perl: runs CMD unbounded and says so once.
 #   wl_retry SECS CMD...     as limited, but a command that fails fast is tried again, at most
 #                            WL_RETRIES (3) times in all, pausing WL_RETRY_PAUSE (1) seconds, then
-#                            twice that, between tries, all inside the SECS: a bd busy with another
-#                            seat's write often frees within a second or two. A command that gave up
+#                            twice that, plus up to a second of jitter, between tries, all inside the
+#                            SECS: a bd busy with another seat's write often frees within a second or
+#                            two. Each call first waits its turn in a per-Wheelhouse queue (WL_QUEUE_SECS,
+#                            60; WL_QUEUE=0 turns it off), outside the SECS, because bd makes seats
+#                            starting together wait on one another and the limit would cut the last off. A command that gave up
 #                            at the limit (142) or a stale guard (13) is not tried again. Prints the
 #                            last try's output and returns its exit code.
 #   die CODE MSG...          print "${WL_PREFIX}MSG" to stderr and exit CODE
@@ -34,7 +37,8 @@
 #                            ynm when there is no file or no key; return 2 on any other value
 #   wl_conf KEY [DIR]        print the value of KEY (memory, tasks, shared_checkouts,
 #                            protected_branches, sanctioned_force, budgets or guards) from
-#                            DIR/wheelhouse.json as compact JSON, its default when the file or
+#                            DIR/wheelhouse.json as compact JSON (not telemetry: telemetry.sh and
+#                            check.sh read that key with jq, and wl_conf_problems still checks it), its default when the file or
 #                            key is missing (memory "ynm", tasks "beads", lists [], budgets {},
 #                            guards {"mode":"block","overrides":{}}); guards is merged over its
 #                            default, so a file with only overrides still has a mode. Returns
@@ -55,6 +59,8 @@
 #   WL_BD_MIN                the oldest bd the plugin's scripts work with (1.3.0: `bd update --if-assignee`
 #                            and `--if-status`, which exit 13 on a stale guard, session.sh and the claim
 #                            semantics rest on them); raise it with the first script that needs a newer bd
+#   WL_YNR_MIN               the oldest ynr whose relay a Wheelhouse's telemetry rests on (0.6.0: the standing
+#                            relay's holder record in `ynr info`, and the attribute-name report in `ynr doctor`)
 #   wl_version_ge A B        dotted version A is at least B (numeric parts compared in order; a missing
 #                            part is 0, and anything after a part's digits, such as -rc.1, is ignored)
 #   wl_born_by ROSTER C      print who births seat C: its seated-by, the dispatcher for a
@@ -69,8 +75,10 @@
 #                            use as: jq "$WL_JQ_MODELS"' ... ' roster.json
 #
 # Time limits, in seconds, each overridable by the environment: WL_BD_SECS (20), WL_YNM_SECS
-# (30), WL_GH_SECS (30), WL_YNH_SECS (30), WL_SYNC_SECS (45). Every outside call (bd, gh, ynh,
-# ynm) in a wheelhouse script goes through limited with one of them.
+# (30), WL_GH_SECS (30), WL_YNH_SECS (30), WL_YNR_SECS (30), WL_SYNC_SECS (45), WL_ASK_SECS (90). Every outside
+# call (bd, gh, ynh, ynr, ynm) in a wheelhouse script goes through limited with one of them. WL_ASK_SECS
+# bounds a whole `ask.sh show`, whose reads each wait their turn in the queue (WL_QUEUE_SECS, 60)
+# before their WL_BD_SECS (20): the wake (WAKE_ASK_SECS) and the patrol both default to it.
 
 # shellcheck shell=bash
 
@@ -82,10 +90,16 @@ WL_ROSTER_REL=skills/roster/assets/roster.json
 WL_BD_SECS="${WL_BD_SECS:-20}"
 # shellcheck disable=SC2034  # read by check.sh, which sources this library
 WL_BD_MIN=1.3.0
+# shellcheck disable=SC2034  # read by check.sh, which sources this library
+WL_YNR_MIN=0.6.0
 WL_YNM_SECS="${WL_YNM_SECS:-30}"
 WL_GH_SECS="${WL_GH_SECS:-30}"
+# The one gh call that reads every merge item's pull request for inbox.sh show: well inside WAKE_INBOX_SECS.
+WL_INBOX_GH_SECS="${WL_INBOX_GH_SECS:-10}"
 WL_YNH_SECS="${WL_YNH_SECS:-30}"
+WL_YNR_SECS="${WL_YNR_SECS:-30}"
 WL_SYNC_SECS="${WL_SYNC_SECS:-45}"
+WL_ASK_SECS="${WL_ASK_SECS:-90}"
 
 die() { local c=$1; shift; echo "${WL_PREFIX}$*" >&2; exit "$c"; }
 need() { command -v "$1" >/dev/null 2>&1 || die 3 "$1 is not installed"; }
@@ -117,19 +131,137 @@ limited() {
   fi
 }
 
+# wl_sleep_jitter SECS: sleeps SECS plus up to a second more, so seats that began together do not
+# come back together.
+wl_sleep_jitter() { sleep "$(printf '%d.%03d' "$1" $(( RANDOM % 1000 )))"; }
+
+# bd's embedded database lets one process in at a time and makes the rest wait, so seats waking
+# together queue inside bd, each read against its own limit, and the last in line is cut off
+# (measured: at 10 seats the reads waited up to 42s against a 20s limit). A lock outside the limit
+# puts that queue where it belongs: a call waits for its turn first, then runs against its full limit.
+#
+# The lock is a ledger of generation files in the Wheelhouse's .beads folder (git ignores *.lock
+# there): wl-bd.g<12 digits>.lock, and only the highest counts. A generation file holds "held PID"
+# or "free" and is whole from the moment it exists: it is written under a private name and linked
+# into place with ln, which fails when the name is taken, so taking a generation is one atomic
+# step that exactly one caller wins. To take the lock a caller links generation N+1 over a head that
+# is free, or held by a process that has gone (or unreadable: nothing here writes one half-made), or
+# held for over 2 minutes. To release it links generation N+1 "free". Nobody ever removes or
+# renames a lock another may hold: a stale holder is not cleared, it is outvoted by a higher
+# generation, so two waiters that both judge a holder gone cannot both win, and no waiter can
+# delete a lock that has just been re-taken. Files below the head are removed after a take; the
+# head is never removed, so a name that is free to link always has a higher generation above it.
+# A caller that linked a generation below the head (it was slow, and the lower ones had gone)
+# sees that and does not hold. Needs ln and rm; liveness is the shell's kill -0 and the 2-minute
+# age is checked with find where there is one (a stale holder is mostly caught by kill -0 alone).
+# The 2-minute age is what keeps a live holder from being outvoted, so a holder must finish inside it:
+# wl_retry holds the lock for at most WL_QUEUE_HOLD_MAX (100) seconds however large its limit, and
+# limited's kill grace comes on top, so a raised WL_SYNC_SECS or WAKE_SYNC_SECS cannot make two live
+# holders. A caller killed between writing its private file (wl-bd.t<pid>.<n>.lock) and removing it
+# leaves that file behind: a take removes those older than 2 minutes (a live one lasts milliseconds).
+# WL_QUEUE_UNTIL, when set (seconds since the epoch, from date +%s), is the end of a wake-wide queue
+# budget: no call waits for its turn past it, and a call that finds it spent goes without the queue.
+WL_QUEUE_PREFIX=wl-bd.g
+WL_QUEUE_HOLD_MAX="${WL_QUEUE_HOLD_MAX:-100}"
+
+# wl_queue_top DIR: sets WL_QUEUE_TOP to the highest generation (0 when there is none) and
+# WL_QUEUE_HEAD to its file.
+wl_queue_top() {
+  local f n
+  WL_QUEUE_TOP=0 WL_QUEUE_HEAD=
+  for f in "$1/$WL_QUEUE_PREFIX"*.lock; do
+    [ -e "$f" ] || continue
+    n=${f##*/"$WL_QUEUE_PREFIX"}; n=${n%.lock}
+    case "$n" in '' | *[!0-9]*) continue ;; esac
+    n=$(( 10#$n ))
+    [ "$n" -gt "$WL_QUEUE_TOP" ] && { WL_QUEUE_TOP=$n; WL_QUEUE_HEAD=$f; }
+  done
+  return 0
+}
+
+# wl_queue_link DIR GEN TEXT: makes generation GEN, holding TEXT, whole. Returns 0 when it made it,
+# 1 when the name was taken (someone else won that generation), 2 when it could not (no ln, a
+# read-only folder, a filesystem with no hard links): the caller then goes without the queue.
+wl_queue_link() {
+  local tmp="$1/wl-bd.t${BASHPID:-$$}.$RANDOM$RANDOM.lock" gen rc=0
+  gen="$1/$WL_QUEUE_PREFIX$(printf '%012d' "$2").lock"
+  printf '%s\n' "$3" >"$tmp" 2>/dev/null || return 2
+  ln "$tmp" "$gen" 2>/dev/null || { rc=2; [ ! -e "$gen" ] || rc=1; }
+  rm "$tmp" 2>/dev/null
+  return "$rc"
+}
+
+# wl_queue_enter: waits up to WL_QUEUE_SECS for its turn. 0 when it holds the lock (WL_QUEUE_GEN is
+# its generation), 1 when it does not (no queue, or its wait ran out).
+wl_queue_enter() {
+  [ "${WL_QUEUE:-1}" != 0 ] && [ -d "${WL_QUEUE_DIR:-.}/.beads" ] || return 1
+  local dir="${WL_QUEUE_DIR:-.}/.beads" wait="${WL_QUEUE_SECS:-60}" end state pid me="${BASHPID:-$$}" g f rc left
+  case "$wait" in '' | *[!0-9]*) wait=60 ;; esac
+  case "${WL_QUEUE_UNTIL:-}" in
+    '' | *[!0-9]*) ;;
+    *) left=$(( WL_QUEUE_UNTIL - $(date +%s) ))
+       [ "$left" -gt 0 ] || return 1
+       [ "$left" -ge "$wait" ] || wait=$left ;;
+  esac
+  end=$(( SECONDS + wait ))
+  while :; do
+    wl_queue_top "$dir"
+    state=free pid=
+    [ -z "$WL_QUEUE_HEAD" ] || read -r state pid <"$WL_QUEUE_HEAD" 2>/dev/null
+    if [ "$state" = held ]; then
+      case "$pid" in '' | *[!0-9]*) state=free ;; esac
+      kill -0 "$pid" 2>/dev/null || state=free
+      [ -z "$(find "$WL_QUEUE_HEAD" -maxdepth 0 -mmin +2 2>/dev/null)" ] || state=free
+    fi
+    if [ "$state" != held ]; then
+      g=$(( WL_QUEUE_TOP + 1 ))
+      wl_queue_link "$dir" "$g" "held $me"; rc=$?
+      [ "$rc" -ne 2 ] || return 1
+      if [ "$rc" -eq 0 ]; then
+        wl_queue_top "$dir"
+        if [ "$WL_QUEUE_TOP" -eq "$g" ]; then
+          WL_QUEUE_GEN=$g
+          for f in "$dir/$WL_QUEUE_PREFIX"*.lock; do [ "$f" = "$WL_QUEUE_HEAD" ] || rm "$f" 2>/dev/null; done
+          find "$dir" -maxdepth 1 -name 'wl-bd.t*.lock' -mmin +2 -exec rm {} + 2>/dev/null
+          return 0
+        fi
+      fi
+      [ "$SECONDS" -lt "$end" ] || return 1
+      continue
+    fi
+    [ "$SECONDS" -lt "$end" ] || return 1
+    sleep "0.$(printf '%03d' $(( 100 + RANDOM % 400 )))"
+  done
+}
+# wl_queue_leave: releases by linking the next generation "free", then removes its own, now below the head.
+wl_queue_leave() {
+  local dir="${WL_QUEUE_DIR:-.}/.beads" own
+  own="$dir/$WL_QUEUE_PREFIX$(printf '%012d' "${WL_QUEUE_GEN:-0}").lock"
+  wl_queue_link "$dir" $(( ${WL_QUEUE_GEN:-0} + 1 )) free && rm "$own" 2>/dev/null
+  return 0
+}
+
+# A call that waited its turn in vain (WL_QUEUE_SECS) runs without the lock: never worse than before.
 wl_retry() {
   local secs="$1"; shift
-  local deadline=$(( SECONDS + secs )) tries="${WL_RETRIES:-3}" pause="${WL_RETRY_PAUSE:-1}" n=1 left out rc
+  local deadline tries="${WL_RETRIES:-3}" pause="${WL_RETRY_PAUSE:-1}" n=1 left out rc held=0
   case "$tries" in '' | *[!0-9]*) tries=3 ;; esac
   case "$pause" in '' | *[!0-9]*) pause=1 ;; esac
+  # The limit starts when the call has its turn, not while it queues.
+  if wl_queue_enter; then
+    held=1
+    case "$WL_QUEUE_HOLD_MAX" in '' | *[!0-9]*) ;; *) [ "$secs" -le "$WL_QUEUE_HOLD_MAX" ] || secs=$WL_QUEUE_HOLD_MAX ;; esac
+  fi
+  deadline=$(( SECONDS + secs ))
   while :; do
     left=$(( deadline - SECONDS )); [ "$left" -ge 1 ] || left=1
     out=$(limited "$left" "$@"); rc=$?
     case "$rc" in 0 | 13 | 142) break ;; esac
-    [ "$n" -lt "$tries" ] && [ $(( SECONDS + pause * n )) -lt "$deadline" ] || break
-    sleep $(( pause * n ))
+    [ "$n" -lt "$tries" ] && [ $(( SECONDS + pause * n + 1 )) -lt "$deadline" ] || break
+    wl_sleep_jitter $(( pause * n ))
     n=$(( n + 1 ))
   done
+  [ "$held" = 0 ] || wl_queue_leave
   printf '%s\n' "$out"
   return "$rc"
 }
@@ -167,7 +299,7 @@ wl_conf() {
 WL_JQ_CONF_PROBLEMS='
 def strs: type == "array" and all(.[]; type == "string" and length > 0);
 def obj($allowed): type == "object" and (keys - $allowed | length == 0);
-(["memory","tasks","shared_checkouts","protected_branches","sanctioned_force","budgets","guards"]) as $known
+(["memory","tasks","shared_checkouts","protected_branches","sanctioned_force","budgets","guards","telemetry"]) as $known
 | ($known | join(", ")) as $list
 | (keys[] | select(. as $k | $known | index($k) | not)
     | "\(.): unknown key. Fix: remove it, or spell it as one of: \($list)"),
@@ -201,7 +333,15 @@ def obj($allowed): type == "object" and (keys - $allowed | length == 0);
              or (.guards.overrides | any(.[]; . != "log")))
       then "guards.overrides: must map a guard name to \"log\". Fix: write it as {\"guard-name\": \"log\"}"
       else empty end)
-   else empty end)
+   else empty end),
+  (if has("telemetry") and (
+      (.telemetry | obj(["relay_port","spool","key_file"]) | not)
+      or ((.telemetry.relay_port | type) != "number")
+      or (.telemetry.relay_port != (.telemetry.relay_port | floor))
+      or (.telemetry.relay_port < 1024) or (.telemetry.relay_port > 65535)
+      or (.telemetry | has("spool") and (((.spool | type) != "string") or .spool == ""))
+      or (.telemetry | has("key_file") and (((.key_file | type) != "string") or .key_file == "")))
+    then "telemetry: must be an object with relay_port (a whole number, 1024 to 65535) and optionally spool and key_file (paths as text), and no other keys. Fix: run telemetry.sh init again, or correct the values" else empty end)
 '
 
 wl_conf_problems() {
@@ -245,6 +385,23 @@ wl_is_seat() {
 }
 
 wl_default_humans() { jq '[(.humans // [])[] | select(.default == true)] | length' "$1"; }
+
+# wl_capture <command...>: runs it with no temp file. Its stdout lands in WL_OUT, its stderr in
+# WL_ERR (the first 300 bytes), and the return is its exit code. Stdout goes out through fd 3,
+# stderr is captured by the inner substitution, and both come back in one string, split at a
+# marker the tools never print.
+# shellcheck disable=SC2034  # WL_OUT and WL_ERR are for the caller
+wl_capture() {
+  local res rc
+  res=$({ e=$("$@" 2>&1 1>&3 3>&-); r=$?; } 3>&1; printf '\n@@WL-ERR@@%s\n@@WL-RC@@%s' "$e" "$r")
+  rc=${res##*$'\n@@WL-RC@@'}
+  res=${res%$'\n@@WL-RC@@'*}
+  WL_ERR=${res##*$'\n@@WL-ERR@@'}
+  WL_OUT=${res%$'\n@@WL-ERR@@'*}
+  WL_OUT=${WL_OUT%$'\n'}
+  WL_ERR=${WL_ERR:0:300}
+  return "$rc"
+}
 
 wl_has_git_remote() { git remote 2>/dev/null | grep -q .; }
 
