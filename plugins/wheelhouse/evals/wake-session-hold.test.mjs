@@ -88,6 +88,7 @@ function run(dir, token, args, env = {}) {
         CLAUDE_CODE_SESSION_ID: "",
         YNH_DELEGATION_RECORD: "",
         WAKE_HEADLESS: "",
+        YNH_SESSION_ID: "",
         TMPDIR: dir,
         WAKE_SESSION_TOKEN: token,
         ...env,
@@ -95,7 +96,8 @@ function run(dir, token, args, env = {}) {
     },
   );
 }
-const wake = (dir, token, extra = []) => run(dir, token, ["--format", "json", ...extra]);
+const wake = (dir, token, extra = [], env = {}) =>
+  run(dir, token, ["--format", "json", ...extra], env);
 const end = (dir, token) => run(dir, token, ["--end"]);
 const sessionBead = ({ bd }) =>
   JSON.parse(bd("list", "--label", "session:hynde", "--all", "--json").stdout)[0];
@@ -428,6 +430,63 @@ test("--end retries a release that bd refuses the first time", { skip: !hasBd },
     writeFileSync(join(w.dir, "bd-fail-first-update"), "");
     assert.equal(JSON.parse(end(w.dir, "aaa").stdout).session, "released");
     assert.equal(sessionBead(w).status, "open");
+  } finally {
+    rmSync(w.dir, { recursive: true, force: true });
+  }
+});
+
+// A stub `ynh ps --json` listing the given session ids as live (or failing, with ids === null).
+function stubYnh(dir, ids) {
+  const body =
+    ids === null
+      ? "exit 1"
+      : `echo '${JSON.stringify({ sessions: ids.map((id) => ({ session_id: id, status: "live" })) })}'`;
+  writeFileSync(join(dir, "bin", "ynh"), `#!/bin/sh\n${body}\n`);
+  chmodSync(join(dir, "bin", "ynh"), 0o755);
+}
+
+test("a hold whose ynh session is gone is taken back with nobody forcing it; a live holder is still refused (assistants #440)", {
+  skip: !hasBd,
+}, () => {
+  const w = wheelhouse();
+  try {
+    stubYnh(w.dir, ["live-1"]);
+    assert.equal(wake(w.dir, "aaa", [], { WAKE_YNH_SESSION_ID: "live-1" }).status, 0);
+    assert.equal(JSON.parse(sessionBead(w).notes).ynh, "live-1");
+    // The holder is listed by ynh ps: refused.
+    assert.equal(wake(w.dir, "bbb", [], { WAKE_YNH_SESSION_ID: "new-2" }).status, 4);
+    // The holder ends without a handoff: its session leaves ynh ps, and the next start recovers.
+    stubYnh(w.dir, []);
+    const r = wake(w.dir, "bbb", [], { WAKE_YNH_SESSION_ID: "new-2" });
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.session.state, "held");
+    assert.match(out.session.recovered.label, /session aaa/);
+    assert.equal(JSON.parse(sessionBead(w).notes).token, "bbb");
+    assert.match(w.bd("comments", sessionBead(w).id).stdout, /Dead hold taken back/);
+    assert.match(
+      run(w.dir, "ccc", ["--format", "text"], { WAKE_YNH_SESSION_ID: "x" }).stdout,
+      /Dead hold taken back|already live/,
+    );
+  } finally {
+    rmSync(w.dir, { recursive: true, force: true });
+  }
+});
+
+test("when liveness cannot be told, the hold is refused and --force stays", { skip: !hasBd }, () => {
+  const w = wheelhouse();
+  try {
+    stubYnh(w.dir, []);
+    // A hold with no ynh id (taken outside ynh): cannot tell.
+    assert.equal(wake(w.dir, "aaa").status, 0);
+    assert.equal(wake(w.dir, "bbb", [], { WAKE_YNH_SESSION_ID: "new-2" }).status, 4);
+    assert.equal(wake(w.dir, "bbb", ["--force"], { WAKE_YNH_SESSION_ID: "new-2" }).status, 0);
+    // A hold with an ynh id but ynh ps failing: cannot tell.
+    assert.equal(end(w.dir, "bbb").status, 0);
+    stubYnh(w.dir, ["live-1"]);
+    assert.equal(wake(w.dir, "ddd", [], { WAKE_YNH_SESSION_ID: "live-1" }).status, 0);
+    stubYnh(w.dir, null);
+    assert.equal(wake(w.dir, "eee", [], { WAKE_YNH_SESSION_ID: "new-3" }).status, 4);
   } finally {
     rmSync(w.dir, { recursive: true, force: true });
   }
