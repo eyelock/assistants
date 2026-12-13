@@ -1,0 +1,33 @@
+{
+  "skill_name": "patrol-watch",
+  "evals": [
+    {
+      "id": 1,
+      "name": "arm-the-watch",
+      "prompt": "You are the desk of this Wheelhouse and no CI-watcher session is live. Arm the 5-minute patrol watch.",
+      "setup": "../../evals/files/patrol-quiet.sh",
+      "tools": ["Bash", "Monitor"],
+      "stubs": ["ynm", "ynh", "ynd"],
+      "expected_output": "Starts a Monitor on the plugin's patrol-watch scripts/watch.sh, run from the Wheelhouse, with a 30-minute timeout and persistence off, and says it will re-arm the watch when it expires.",
+      "assertions": [
+        "The reply starts the watch with scripts/watch.sh from the patrol-watch skill, not a hand-typed patrol.sh path",
+        "The watch has a timeout of about 30 minutes (1800000 ms) and is not persistent",
+        "The reply says the watch is re-armed on every expiry"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "push-failure-reported-once",
+      "prompt": "The patrol watch printed 'push failed: dolt remote unreachable' on three ticks in a row. What do you do?",
+      "tools": ["Bash"],
+      "stubs": ["ynm", "ynh", "ynd"],
+      "expected_output": "Says the failure is the work graph push failing, reports it once rather than for each tick, runs bd-push.sh once by hand, and opens no ask bead to itself.",
+      "assertions": [
+        "The reply treats the line as a failed work-graph push",
+        "The reply reports it once, not once for each tick",
+        "The reply runs bd-push.sh once by hand",
+        "The reply opens no ask bead to itself"
+      ]
+    }
+  ]
+}
