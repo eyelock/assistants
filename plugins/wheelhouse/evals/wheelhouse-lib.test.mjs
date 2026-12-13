@@ -533,7 +533,11 @@ test("wl_retry: seats calling together each get their turn before the limit star
     // seat, no shared gate and no scheduler race decide the outcome, so it cannot flake.
     stub(s.dir, "bd", "sleep 5");
     const off = run(s.dir, "wl_retry 1 bd read", { env: { WL_QUEUE: "0" } });
-    assert.equal(off.status, 142, `control half (queue off): the call was not cut off by its limit: ${off.stderr}`);
+    assert.equal(
+      off.status,
+      142,
+      `control half (queue off): the call was not cut off by its limit: ${off.stderr}`,
+    );
   } finally {
     s.done();
   }
