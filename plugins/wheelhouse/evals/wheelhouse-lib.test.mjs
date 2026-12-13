@@ -43,7 +43,11 @@ const run = (dir, snippet, { path, input, env } = {}) =>
     cwd: dir,
     input,
     encoding: "utf8",
-    env: { ...process.env, PATH: path ?? `${join(dir, "bin")}:${process.env.PATH}`, ...env },
+    env: {
+      ...process.env,
+      PATH: path ?? `${join(dir, "bin")}:${process.env.PATH}`,
+      ...env,
+    },
   });
 
 test("limited passes the command's output and exit code through", () => {
@@ -64,7 +68,10 @@ test("limited gives up with 142 and kills the command's whole process group", ()
     // read would last the whole sleep.
     const began = Date.now();
     const r = run(s.dir, `limited 1 sh -c 'sleep 30 & wait' | cat`);
-    assert.ok(Date.now() - began < 10000, "the pipe closed soon after the limit");
+    assert.ok(
+      Date.now() - began < 10000,
+      "the pipe closed soon after the limit",
+    );
     const rc = run(s.dir, "limited 1 sh -c 'sleep 30 & wait'").status;
     assert.equal(rc, 142);
     assert.equal(r.status, 0);
@@ -84,7 +91,10 @@ test("limited sends SIGKILL to a command that ignores SIGTERM, leaving no orphan
       { env: { WL_KILL_GRACE: "1" } },
     );
     assert.equal(r.status, 142);
-    assert.ok(Date.now() - began < 10000, "gave up soon after the limit and the grace");
+    assert.ok(
+      Date.now() - began < 10000,
+      "gave up soon after the limit and the grace",
+    );
     const pid = Number(readFileSync(pidfile, "utf8").trim());
     const alive = spawnSync("kill", ["-0", String(pid)]).status === 0;
     if (alive) spawnSync("kill", ["-9", String(pid)]);
@@ -116,7 +126,11 @@ test("limited still reaps the command at its limit when the caller's process gro
     const pid = Number(readFileSync(pidfile, "utf8").trim());
     const alive = spawnSync("kill", ["-0", String(pid)]).status === 0;
     if (alive) spawnSync("kill", ["-9", String(pid)]);
-    assert.equal(alive, false, "the command did not outlive its limit after the caller was killed");
+    assert.equal(
+      alive,
+      false,
+      "the command did not outlive its limit after the caller was killed",
+    );
   } finally {
     s.done();
   }
@@ -135,7 +149,10 @@ test("limited without perl runs the command unbounded and says so once", () => {
     });
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /done/);
-    assert.match(r.stderr, /perl is not installed, so 'sleep' runs with no time limit/);
+    assert.match(
+      r.stderr,
+      /perl is not installed, so 'sleep' runs with no time limit/,
+    );
     assert.equal(r.stderr.match(/perl is not installed/g).length, 1);
   } finally {
     s.done();
@@ -160,9 +177,18 @@ test("die prints the prefixed message and exits with the code; need dies 3 for a
 test("bd_data and bd_first read a bare result and a {data} envelope the same way", () => {
   const s = scratch();
   try {
-    for (const json of ['[{"id":"a"},{"id":"b"}]', '{"data":[{"id":"a"},{"id":"b"}]}']) {
-      assert.equal(run(s.dir, "bd_data", { input: json }).stdout.trim(), '[{"id":"a"},{"id":"b"}]');
-      assert.equal(run(s.dir, "bd_first", { input: json }).stdout.trim(), '{"id":"a"}');
+    for (const json of [
+      '[{"id":"a"},{"id":"b"}]',
+      '{"data":[{"id":"a"},{"id":"b"}]}',
+    ]) {
+      assert.equal(
+        run(s.dir, "bd_data", { input: json }).stdout.trim(),
+        '[{"id":"a"},{"id":"b"}]',
+      );
+      assert.equal(
+        run(s.dir, "bd_first", { input: json }).stdout.trim(),
+        '{"id":"a"}',
+      );
     }
     assert.equal(
       run(s.dir, "bd_first", { input: '{"data":{"id":"c"}}' }).stdout.trim(),
@@ -223,9 +249,15 @@ test("roster helpers: seat, trial seat, default humans, who births a seat", () =
     assert.equal(run(s.dir, `wl_is_trial_seat . gahan`).status, 1);
     assert.equal(run(s.dir, `wl_is_seat "${roster}" . nobody`).status, 1);
     assert.equal(run(s.dir, `wl_default_humans "${roster}"`).stdout, "1\n");
-    assert.equal(run(s.dir, `wl_born_by "${roster}" gahan`).stdout, "the dispatcher\n");
+    assert.equal(
+      run(s.dir, `wl_born_by "${roster}" gahan`).stdout,
+      "the dispatcher\n",
+    );
     assert.equal(run(s.dir, `wl_born_by "${roster}" eno`).stdout, "Stakker\n");
-    assert.equal(run(s.dir, `wl_born_by "${roster}" dree`).stdout, "the human\n");
+    assert.equal(
+      run(s.dir, `wl_born_by "${roster}" dree`).stdout,
+      "the human\n",
+    );
   } finally {
     s.done();
   }
@@ -269,17 +301,29 @@ test("WL_JQ_MODELS resolves a seat's model from its tier, group default or per-v
   const s = scratch();
   try {
     const roster = {
-      models: { groups: { workers: "fast" }, tiers: { deep: { claude: "big" } } },
+      models: {
+        groups: { workers: "fast" },
+        tiers: { deep: { claude: "big" } },
+      },
       seats: [
         { command: "a", group: "workers" },
         { command: "b", group: "crew", model: "deep" },
-        { command: "c", group: "crew", model: "deep", models: { claude: "haiku" } },
+        {
+          command: "c",
+          group: "crew",
+          model: "deep",
+          models: { claude: "haiku" },
+        },
         { command: "d", group: "crew" },
       ],
     };
-    const r = run(s.dir, `jq -c "$WL_JQ_MODELS"'[wl_model("claude") | [.seat, .model]]'`, {
-      input: JSON.stringify(roster),
-    });
+    const r = run(
+      s.dir,
+      `jq -c "$WL_JQ_MODELS"'[wl_model("claude") | [.seat, .model]]'`,
+      {
+        input: JSON.stringify(roster),
+      },
+    );
     assert.deepEqual(JSON.parse(r.stdout), [
       ["a", "sonnet"],
       ["b", "big"],
@@ -299,7 +343,14 @@ test("every script finds the library from an installed seat layout of picked ski
   try {
     const skills = join(dirname(lib), "..", "..");
     const installed = join(dir, ".claude", "skills");
-    const picked = ["wake", "work-graph", "add-seat", "doctor", "refresh", "patrol"];
+    const picked = [
+      "wake",
+      "work-graph",
+      "add-seat",
+      "doctor",
+      "refresh",
+      "patrol",
+    ];
     for (const name of picked)
       cpSync(join(skills, name), join(installed, name), { recursive: true });
     const scripts = readdirSync(installed)
@@ -310,12 +361,23 @@ test("every script finds the library from an installed seat layout of picked ski
       )
       .filter(
         (f) =>
-          readFileSync(f, "utf8").includes("wheelhouse-lib.sh") && !f.endsWith("wheelhouse-lib.sh"),
+          readFileSync(f, "utf8").includes("wheelhouse-lib.sh") &&
+          !f.endsWith("wheelhouse-lib.sh"),
       );
-    assert.ok(scripts.length >= 10, `found ${scripts.length} scripts that source the library`);
+    assert.ok(
+      scripts.length >= 10,
+      `found ${scripts.length} scripts that source the library`,
+    );
     for (const script of scripts) {
-      const r = spawnSync("/bin/bash", [script, "--help"], { cwd: dir, encoding: "utf8" });
-      assert.notEqual(r.status, 3, `${script} could not find the library: ${r.stderr}`);
+      const r = spawnSync("/bin/bash", [script, "--help"], {
+        cwd: dir,
+        encoding: "utf8",
+      });
+      assert.notEqual(
+        r.status,
+        3,
+        `${script} could not find the library: ${r.stderr}`,
+      );
       assert.doesNotMatch(r.stderr, /wheelhouse-lib\.sh not found/, script);
     }
     // A seat that picks only wake and work-graph still runs its own scripts.
@@ -323,9 +385,13 @@ test("every script finds the library from an installed seat layout of picked ski
     rmSync(join(installed, "doctor"), { recursive: true });
     rmSync(join(installed, "refresh"), { recursive: true });
     rmSync(join(installed, "patrol"), { recursive: true });
-    const wake = spawnSync("/bin/bash", [join(installed, "wake", "scripts", "wake.sh"), "--help"], {
-      encoding: "utf8",
-    });
+    const wake = spawnSync(
+      "/bin/bash",
+      [join(installed, "wake", "scripts", "wake.sh"), "--help"],
+      {
+        encoding: "utf8",
+      },
+    );
     assert.equal(wake.status, 0, wake.stderr);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -447,13 +513,37 @@ test("wl_conf_problems names each bad key with how to fix it", () => {
   });
 });
 
+test("wl_conf reads merge_labels, with a default, and wl_conf_problems checks its shape", () => {
+  withConf({}, (dir) => {
+    const r = conf(dir, "merge_labels");
+    assert.equal(r.status, 0);
+    assert.equal(JSON.parse(r.stdout).squash, "merge: squash");
+  });
+  withConf({ merge_labels: { rebase: "land: rebase" } }, (dir) => {
+    assert.deepEqual(JSON.parse(conf(dir, "merge_labels").stdout), {
+      rebase: "land: rebase",
+    });
+    assert.equal(run(dir, `wl_conf_problems "${dir}"`).status, 0);
+  });
+  for (const bad of [{}, { squash: "" }, { squash: 1 }, ["squash"]]) {
+    withConf({ merge_labels: bad }, (dir) => {
+      const r = run(dir, `wl_conf_problems "${dir}"`);
+      assert.equal(r.status, 1, JSON.stringify(bad));
+      assert.match(r.stdout, /^merge_labels: .*Fix: /m);
+    });
+  }
+});
+
 test("wl_conf_problems catches the other bad shapes", () => {
   const cases = [
     [{ budgets: { a: 1.5 } }, /^budgets:/],
     [{ guards: { mode: "block", extra: 1 } }, /^guards:/],
     [{ guards: { overrides: { x: "block" } } }, /^guards\.overrides:/],
     [{ guards: { overrides: [] } }, /^guards\.overrides:/],
-    [{ sanctioned_force: [{ who: "a", on: "b", why: "c" }] }, /^sanctioned_force:/],
+    [
+      { sanctioned_force: [{ who: "a", on: "b", why: "c" }] },
+      /^sanctioned_force:/,
+    ],
     [{ sanctioned_force: "all" }, /^sanctioned_force:/],
     ["[1]", /not a JSON object/],
     ["{broken", /not a JSON object/],
@@ -482,10 +572,15 @@ const gens = (dir) =>
     .sort();
 const headText = (dir) => {
   const g = gens(dir).filter((f) => f.startsWith("wl-bd.g"));
-  return g.length ? readFileSync(join(dir, ".beads", g[g.length - 1]), "utf8").trim() : "none";
+  return g.length
+    ? readFileSync(join(dir, ".beads", g[g.length - 1]), "utf8").trim()
+    : "none";
 };
 const gen = (dir, n, text) =>
-  writeFileSync(join(dir, ".beads", `wl-bd.g${String(n).padStart(12, "0")}.lock`), text);
+  writeFileSync(
+    join(dir, ".beads", `wl-bd.g${String(n).padStart(12, "0")}.lock`),
+    text,
+  );
 
 test("wl_retry: seats calling together each get their turn before the limit starts", () => {
   const s = scratch();
@@ -498,14 +593,24 @@ test("wl_retry: seats calling together each get their turn before the limit star
     const r = run(s.dir, snippet, { env });
     assert.equal(r.status, 0, r.stderr);
     for (const i of [1, 2, 3, 4]) {
-      assert.equal(readFileSync(join(s.dir, `rc${i}`), "utf8").trim(), "0", `call ${i}`);
+      assert.equal(
+        readFileSync(join(s.dir, `rc${i}`), "utf8").trim(),
+        "0",
+        `call ${i}`,
+      );
       assert.equal(readFileSync(join(s.dir, `out${i}`), "utf8").trim(), "ok");
     }
     assert.equal(headText(s.dir), "free", "the lock is released");
-    assert.equal(gens(s.dir).length, 1, "only the head is left, no private files");
+    assert.equal(
+      gens(s.dir).length,
+      1,
+      "only the head is left, no private files",
+    );
     // The control: with the queue off the same calls run against the limit and the late ones give up.
     const off = run(s.dir, snippet, { env: { ...env, WL_QUEUE: "0" } });
-    const rcs = [1, 2, 3, 4].map((i) => readFileSync(join(s.dir, `rc${i}`), "utf8").trim());
+    const rcs = [1, 2, 3, 4].map((i) =>
+      readFileSync(join(s.dir, `rc${i}`), "utf8").trim(),
+    );
     assert.ok(
       rcs.some((c) => c !== "0"),
       `without the queue some call gives up: ${rcs} ${off.stderr}`,
@@ -523,7 +628,11 @@ test("wl_retry: waiters that all judge a dead holder gone take the lock one at a
   try {
     mkdirSync(join(s.dir, ".beads"));
     stub(s.dir, "bd", exclusiveBd);
-    const env = { IN: join(s.dir, "in"), LOG: join(s.dir, "log"), WL_QUEUE_SECS: "60" };
+    const env = {
+      IN: join(s.dir, "in"),
+      LOG: join(s.dir, "log"),
+      WL_QUEUE_SECS: "60",
+    };
     // Each round starts with a lock whose holder has gone and eight callers all finding it so.
     for (let round = 0; round < 4; round++) {
       gen(s.dir, 1 + round * 100, "held 999999\n");
@@ -539,7 +648,11 @@ test("wl_retry: waiters that all judge a dead holder gone take the lock one at a
       }
       assert.equal(headText(s.dir), "free", `round ${round}: released`);
     }
-    assert.equal(readdirSync(s.dir).includes("log"), false, "no two calls were inside at once");
+    assert.equal(
+      readdirSync(s.dir).includes("log"),
+      false,
+      "no two calls were inside at once",
+    );
   } finally {
     s.done();
   }
@@ -554,8 +667,16 @@ test("wl_queue_link: a generation is taken by exactly one caller, and whole", ()
       `wl_queue_link .beads 5 "held 1"; echo $?; wl_queue_link .beads 5 "held 2"; echo $?; wl_queue_top .beads; echo $WL_QUEUE_TOP`,
     );
     assert.equal(r.stdout.trim().split("\n").join(" "), "0 1 5");
-    assert.equal(headText(s.dir), "held 1", "the second caller did not change it");
-    assert.deepEqual(gens(s.dir), ["wl-bd.g000000000005.lock"], "no private files are left");
+    assert.equal(
+      headText(s.dir),
+      "held 1",
+      "the second caller did not change it",
+    );
+    assert.deepEqual(
+      gens(s.dir),
+      ["wl-bd.g000000000005.lock"],
+      "no private files are left",
+    );
   } finally {
     s.done();
   }
@@ -585,9 +706,14 @@ test("wl_retry: an unreadable or empty lock (what an interrupted holder used to 
     for (const text of ["", "garbage\n", "held\n", "held abc\n", "held -1\n"]) {
       gen(s.dir, 1, text);
       const t0 = Date.now();
-      const r = run(s.dir, "wl_retry 5 bd read", { env: { WL_QUEUE_SECS: "30" } });
+      const r = run(s.dir, "wl_retry 5 bd read", {
+        env: { WL_QUEUE_SECS: "30" },
+      });
       assert.equal(r.stdout.trim(), "ok", JSON.stringify(text));
-      assert.ok(Date.now() - t0 < 3000, `did not wait out the queue for ${JSON.stringify(text)}`);
+      assert.ok(
+        Date.now() - t0 < 3000,
+        `did not wait out the queue for ${JSON.stringify(text)}`,
+      );
       assert.equal(headText(s.dir), "free");
       rmSync(join(s.dir, ".beads"), { recursive: true });
       mkdirSync(join(s.dir, ".beads"));
@@ -604,10 +730,16 @@ test("wl_retry: a lock left by a holder that has gone is cleared, not waited on"
     gen(s.dir, 3, "held 999999\n");
     stub(s.dir, "bd", "echo ok");
     const t0 = Date.now();
-    const r = run(s.dir, "wl_retry 5 bd read", { env: { WL_QUEUE_SECS: "30" } });
+    const r = run(s.dir, "wl_retry 5 bd read", {
+      env: { WL_QUEUE_SECS: "30" },
+    });
     assert.equal(r.stdout.trim(), "ok");
     assert.ok(Date.now() - t0 < 3000, "did not wait out the queue");
-    assert.equal(gens(s.dir).join(), "wl-bd.g000000000005.lock", "taken as 4, released as 5");
+    assert.equal(
+      gens(s.dir).join(),
+      "wl-bd.g000000000005.lock",
+      "taken as 4, released as 5",
+    );
   } finally {
     s.done();
   }
@@ -622,7 +754,9 @@ test("wl_retry: a lock held for over two minutes is cleared even when its pid is
     utimesSync(join(s.dir, ".beads", "wl-bd.g000000000001.lock"), old, old);
     stub(s.dir, "bd", "echo ok");
     const t0 = Date.now();
-    const r = run(s.dir, "wl_retry 5 bd read", { env: { WL_QUEUE_SECS: "30" } });
+    const r = run(s.dir, "wl_retry 5 bd read", {
+      env: { WL_QUEUE_SECS: "30" },
+    });
     assert.equal(r.stdout.trim(), "ok");
     assert.ok(Date.now() - t0 < 3000, "did not wait out the queue");
   } finally {
@@ -638,7 +772,11 @@ test("wl_retry: a lock held past WL_QUEUE_SECS is gone around, and left alone", 
     stub(s.dir, "bd", "echo ok");
     const r = run(s.dir, "wl_retry 5 bd read", { env: { WL_QUEUE_SECS: "1" } });
     assert.equal(r.stdout.trim(), "ok");
-    assert.equal(headText(s.dir), `held ${process.pid}`, "the holder's lock stays");
+    assert.equal(
+      headText(s.dir),
+      `held ${process.pid}`,
+      "the holder's lock stays",
+    );
   } finally {
     s.done();
   }
@@ -655,7 +793,9 @@ test("wl_queue_enter: a take removes temp files a killed caller left over two mi
     const past = new Date(Date.now() - 5 * 60 * 1000);
     utimesSync(old, past, past);
     stub(s.dir, "bd", "echo ok");
-    const r = run(s.dir, "wl_retry 5 bd read", { env: { WL_QUEUE_SECS: "30" } });
+    const r = run(s.dir, "wl_retry 5 bd read", {
+      env: { WL_QUEUE_SECS: "30" },
+    });
     assert.equal(r.stdout.trim(), "ok", r.stderr);
     assert.deepEqual(
       readdirSync(join(s.dir, ".beads")).filter((f) => f.startsWith("wl-bd.t")),
@@ -672,16 +812,25 @@ test("wl_retry: the queue's wait ends at WL_QUEUE_UNTIL, and a spent budget goes
     mkdirSync(join(s.dir, ".beads"));
     gen(s.dir, 1, `held ${process.pid}\n`);
     stub(s.dir, "bd", "echo ok");
-    const until = (secs) => `export WL_QUEUE_UNTIL=$(( $(date +%s) + ${secs} )); `;
+    const until = (secs) =>
+      `export WL_QUEUE_UNTIL=$(( $(date +%s) + ${secs} )); `;
     const t0 = Date.now();
-    const spent = run(s.dir, `${until(-5)}wl_retry 5 bd read`, { env: { WL_QUEUE_SECS: "30" } });
+    const spent = run(s.dir, `${until(-5)}wl_retry 5 bd read`, {
+      env: { WL_QUEUE_SECS: "30" },
+    });
     assert.equal(spent.stdout.trim(), "ok");
     assert.ok(Date.now() - t0 < 1500, "a spent budget did not wait");
     const t1 = Date.now();
-    const short = run(s.dir, `${until(2)}wl_retry 5 bd read`, { env: { WL_QUEUE_SECS: "30" } });
+    const short = run(s.dir, `${until(2)}wl_retry 5 bd read`, {
+      env: { WL_QUEUE_SECS: "30" },
+    });
     assert.equal(short.stdout.trim(), "ok");
     assert.ok(Date.now() - t1 < 6000, "waited past the budget");
-    assert.equal(headText(s.dir), `held ${process.pid}`, "the holder's lock stays");
+    assert.equal(
+      headText(s.dir),
+      `held ${process.pid}`,
+      "the holder's lock stays",
+    );
   } finally {
     s.done();
   }
@@ -692,11 +841,15 @@ test("wl_retry: a call holding the queue is held to WL_QUEUE_HOLD_MAX (100s), so
   try {
     mkdirSync(join(s.dir, ".beads"));
     // limited is replaced to report the limit it is given.
-    const snippet = (n) => `limited() { echo "limit=$1"; }; wl_retry ${n} bd read`;
+    const snippet = (n) =>
+      `limited() { echo "limit=$1"; }; wl_retry ${n} bd read`;
     assert.equal(run(s.dir, snippet(500)).stdout.trim(), "limit=100");
     assert.equal(run(s.dir, snippet(45)).stdout.trim(), "limit=45");
     // Without the queue (WL_QUEUE=0) there is no lock to outlast, so the limit stands.
-    assert.equal(run(s.dir, snippet(500), { env: { WL_QUEUE: "0" } }).stdout.trim(), "limit=500");
+    assert.equal(
+      run(s.dir, snippet(500), { env: { WL_QUEUE: "0" } }).stdout.trim(),
+      "limit=500",
+    );
   } finally {
     s.done();
   }
@@ -722,7 +875,8 @@ test("wl_retry: with no rmdir, ps, find or sleep on the PATH a second call is no
   try {
     mkdirSync(join(s.dir, ".beads"));
     const path = narrowBin(s.dir, ["ln", "rm", "perl", "cat", "mkdir"]);
-    const snippet = "wl_retry 5 bd read; wl_retry 5 bd read; wl_retry 5 bd read";
+    const snippet =
+      "wl_retry 5 bd read; wl_retry 5 bd read; wl_retry 5 bd read";
     const t0 = Date.now();
     const r = run(s.dir, snippet, { path, env: { WL_QUEUE_SECS: "30" } });
     assert.equal(r.stdout, "ok\nok\nok\n", r.stderr);
@@ -739,7 +893,10 @@ test("wl_retry: where the lock cannot be made (no ln) a call runs without it, at
     mkdirSync(join(s.dir, ".beads"));
     const path = narrowBin(s.dir, ["rm", "perl"]);
     const t0 = Date.now();
-    const r = run(s.dir, "wl_retry 5 bd read", { path, env: { WL_QUEUE_SECS: "30" } });
+    const r = run(s.dir, "wl_retry 5 bd read", {
+      path,
+      env: { WL_QUEUE_SECS: "30" },
+    });
     assert.equal(r.stdout, "ok\n", r.stderr);
     assert.ok(Date.now() - t0 < 3000, "did not wait for a lock it cannot make");
   } finally {
