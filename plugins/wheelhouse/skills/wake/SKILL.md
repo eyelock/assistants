@@ -67,7 +67,7 @@ recalls and each `gh pr view` after `WAKE_YNM_SECS` (10), and the desk's inbox a
 `WAKE_INBOX_SECS` (30) and open asks after `WAKE_ASK_SECS` (default `WL_ASK_SECS`, 90, enough for the
 turns of the reads `ask.sh show` makes). The first bd read that gives up at its limit ends the rest, so a
 busy bd costs that one limit, not one per read. A Dolt-remote check that gives up counts as a failed sync (**Not synced**),
-never as "no remote". When bd is busy the block says so, as below.
+never as "no remote". `WAKE_TODAY=YYYY-MM-DD` sets the date the desk's Retro cycle due section counts from (default: today, UTC). When bd is busy the block says so, as below.
 
 A call that fails fast, as bd does when another seat holds its write lock, is tried again before it counts as failed
 (`wl_retry`, in the work-graph skill's `wheelhouse-lib.sh`): up to 3 tries in all, pausing 1 second and then 2 between
@@ -196,12 +196,14 @@ the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and no
 | Section | Where it comes from |
 |---|---|
 | For the humans (the desk only) | the humans' inbox, from `<skills>/work-graph/scripts/inbox.sh show`: what seats asked of the human at the desk and of the default human, and the notes left for them; a merge item whose pull request is not ready is listed apart, never dropped: **Done, close it** (merged), **Needs a decision** (closed without merging) and **Held** (draft or conflicting, with why) |
+| Retro cycle due (the desk only) | after the inbox and before Wake first: each open "Go-ahead for retro cycle" bead from the first Tuesday after it was filed (a bead filed on a Tuesday is due the next one), as its title, id, days open and the day it fell due. Absent when none is due. In the JSON it is `retroDue` (`null` for every other seat). `WAKE_TODAY=YYYY-MM-DD` overrides today's date for it. Tell the human a retro cycle is due and that nothing starts until they give the go-ahead; close the go-ahead with `inbox.sh close`, giving their OK as the reason |
 | Wake first (the desk only) | the roster's seats with the role `ci-watcher` and `releaser`, right after the inbox: "Wake first: <CI watcher> (open PRs and CI), <releaser> (release in hand: next on the route)". Absent when the roster has neither role. In the JSON it is `wakeFirst` |
 | Record sensors (the desk only) | the patrol's last record-sensor counts, from `.wheelhouse/record-sensors.json`: one line per sensor above zero (with "rose from N" when it rose), one for a sensor that could not be counted, and a warning when the counts are older than twice the patrol's interval. Absent when every count is zero and fresh, or when no patrol has run. In the JSON it is `recordSensors`. Relay it to the human at the desk |
 | Asks between seats (the desk only) | every open ask, from `<skills>/work-graph/scripts/ask.sh show --all`: kind, asker, answering seat, age and what it blocks, oldest first. Say so in your reply when they couldn't be read (never "no open asks"); route a return and chase an old one. Bounded by `WAKE_ASK_SECS` (90) |
 | What the Wheelhouse knows | the shared facts (`memory.sh recall --shared`), at most ten; shown when there are any |
 | Who you are | your identity, pinned in your namespace `seat/<command>`; or, when your memory couldn't be read, **Memory couldn't be read** in its place |
 | Your purpose | the mandate in your charter |
+| Your scratch home | `Your scratch home: <path>`, right after your purpose: `<scratch_root>/<command>`, where the Wheelhouse's `worktrees.json` names a `scratch_root` (`~` and `$HOME` expand), so a headless seat with no Claude scratchpad knows where to put its worktrees and scratch files. Absent when `worktrees.json` has no `scratch_root`; the folder is only named, never made. In the JSON it is `scratchHome` (null without one) |
 | Where you left off | your latest handoff notes; **Memory couldn't be read** when your memory couldn't be read |
 | What you have been thanked for | your Kudos |
 | Your record | the beads you closed most recently |
