@@ -156,11 +156,18 @@ The read of the session bead and the take are tried again when bd is busy (up to
 after a timeout or on a stale guard (exit 13: someone else took the hold meanwhile). The hold is
 the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and nothing runs `bd reclaim` on it.
 
-- **A second start is refused.** A new session, a subagent the desk woke or a ynh delegate that finds the hold
+- **A second start is refused.** An interactive session or a native subagent (one the desk woke with the Agent tool, with no
+  delegation record) that finds the hold
   prints a block naming the holding session and when it started, and the wake exits 4. Stop there: read nothing,
   write nothing, work as nobody. The desk, when its subagent is refused, opens an ask on that seat and nudges its
   live session by name instead (the work-graph skill's asks); a seat started by a human asks that human.
-- **A subagent that finds no hold takes it**, and releases it when it finishes: its last step is
+- **A headless delegate run takes no hold and is never refused.** A run ynh launched as a delegate (its launch mode
+  `delegate`, which sets `YNH_DELEGATION_RECORD`; `WAKE_HEADLESS=1` says the same by hand) skips the hold: the block
+  reports `session.state: headless`, and its `--end` releases nothing (`session: headless`). So the desk's parallel
+  reviews and the dispatcher's parallel worker runs of one seat all proceed, and an interactive session of the seat
+  still takes the hold and refuses a second interactive one. A shell run from inside a delegate inherits the variable,
+  so it is exempt too.
+- **A native subagent that finds no hold takes it** (a ynh delegate run takes none, see above), and releases it when it finishes: its last step is
   `bash <skills>/wake/scripts/wake.sh --seat <command> --end`, as a seat in its own session has a hook run it.
 - **The hold is released by the handoff.** The session-end hook's `--end` lets go of it before it syncs, so the
   release reaches the other machines, and prints `session: released`. A session lets go only of the hold it took
