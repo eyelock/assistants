@@ -9,7 +9,7 @@
 // stubbed bd. These cases verify take, refuse, force and release only where bd is installed (run them
 // locally before a change to session.sh or wake.sh).
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -331,6 +331,62 @@ test("with no session id, two refused sessions ending in any order leave the liv
       "released",
       "the live session's end frees it",
     );
+  } finally {
+    rmSync(w.dir, { recursive: true, force: true });
+  }
+});
+
+// Three wakes of one seat started at the same moment (#406): exactly one takes the hold, the rest are refused.
+function startWake(dir, token) {
+  return new Promise((resolve) => {
+    const child = spawn(
+      "bash",
+      [
+        join(dir, "plugin", "skills", "wake", "scripts", "wake.sh"),
+        "--seat",
+        "hynde",
+        "--no-sync",
+        "--format",
+        "json",
+      ],
+      {
+        cwd: dir,
+        env: {
+          ...process.env,
+          PATH: `${join(dir, "bin")}:${process.env.PATH}`,
+          BEADS_ACTOR: "",
+          CLAUDE_CODE_SESSION_ID: "",
+          TMPDIR: dir,
+          WAKE_SESSION_TOKEN: token,
+        },
+      },
+    );
+    let stdout = "";
+    child.stdout.on("data", (d) => {
+      stdout += d;
+    });
+    child.on("close", (status) => resolve({ status, stdout }));
+  });
+}
+
+test("three wakes of one seat started at once: exactly one proceeds, the others are refused", {
+  skip: !hasBd,
+}, async () => {
+  const w = wheelhouse();
+  try {
+    for (let round = 0; round < 3; round++) {
+      const results = await Promise.all(["aaa", "bbb", "ccc"].map((t) => startWake(w.dir, t)));
+      const statuses = results.map((r) => r.status).sort();
+      assert.deepEqual(statuses, [0, 4, 4], `round ${round}: ${JSON.stringify(statuses)}`);
+      const winner = results.findIndex((r) => r.status === 0);
+      const token = ["aaa", "bbb", "ccc"][winner];
+      assert.equal(
+        JSON.parse(sessionBead(w).notes).token,
+        token,
+        "the hold is the proceeding wake's",
+      );
+      assert.equal(JSON.parse(end(w.dir, token).stdout).session, "released");
+    }
   } finally {
     rmSync(w.dir, { recursive: true, force: true });
   }

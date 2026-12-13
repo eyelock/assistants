@@ -117,12 +117,15 @@ find_bead() {
   local out
   out=$(wl_retry "$call_secs" bd list --label "$label" --all --json 2>/dev/null) || return 1
   out=$(bd_data <<<"$out" 2>/dev/null) || return 1
-  bead=$(jq -c '[.[]?] | sort_by(.created_at) | .[0] // {}' <<<"$out" 2>/dev/null) || return 1
+  bead=$(jq -c '[.[]?] | sort_by([.created_at, .id]) | .[0] // {}' <<<"$out" 2>/dev/null) || return 1
 }
 find_bead || unknown "bd could not be read (busy or failing)"
-id=$(jq -r '.id // empty' <<<"$bead")
-status=$(jq -r '.status // empty' <<<"$bead")
-holder=$(jq -c '(.notes // "") | (try fromjson catch {label: "an earlier session", started: null}) | {label: (.label // "an earlier session"), started: (.started // null), token: (.token // "")}' <<<"$bead" 2>/dev/null || echo '{"label":"an earlier session","started":null,"token":""}')
+read_bead() {
+  id=$(jq -r '.id // empty' <<<"$bead")
+  status=$(jq -r '.status // empty' <<<"$bead")
+  holder=$(jq -c '(.notes // "") | (try fromjson catch {label: "an earlier session", started: null}) | {label: (.label // "an earlier session"), started: (.started // null), token: (.token // "")}' <<<"$bead" 2>/dev/null || echo '{"label":"an earlier session","started":null,"token":""}')
+}
+read_bead
 
 if [ "$cmd" = release ]; then
   rel() { jq -nc --arg s "$1" --arg b "$id" '{state: $s, bead: $b}'; exit 0; }
@@ -156,6 +159,10 @@ if [ -z "$id" ]; then
   id=$(printf '%s' "$new" | tail -n1)
   [[ "$id" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || unknown "bd did not return a bead id for the session bead"
   status=open
+  # Wakes that all found no session bead each created one: every wake goes on with the oldest (ties by id),
+  # so the take below is a single gate on a single bead, not one gate for each created bead.
+  find_bead || unknown "bd could not be read (busy or failing)"
+  read_bead
 fi
 held() { rm -f "$owed" 2>/dev/null; jq -nc --arg b "$id" '{state: "held", bead: $b}'; exit 0; }
 refused() { [ -n "$token" ] || echo refused >>"$marker" 2>/dev/null; jq -nc --arg b "$id" --argjson h "$holder" '{state: "refused", bead: $b, holder: {label: $h.label, started: $h.started}}'; exit 0; }
