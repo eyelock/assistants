@@ -75,7 +75,7 @@ for (const [script, args] of [
 
   test(`${script}: a busy bd is said to have failed, never 'no bead'`, () => {
     const r = run(script, args, `case "$1" in show) ${busy} ;; esac`);
-    assert.notEqual(r.status, 0);
+    assert.equal(r.status, 3, r.stderr);
     assert.match(r.stderr, /bd failed reading hq-9/);
     assert.match(r.stderr, /database is locked/);
     assert.doesNotMatch(r.stderr, /^no bead/m);
@@ -87,7 +87,7 @@ for (const [script, args] of [
       ASK_BD_TIMEOUT: "1",
       WL_KILL_GRACE: "0",
     });
-    assert.notEqual(r.status, 0);
+    assert.equal(r.status, 3, r.stderr);
     assert.match(r.stderr, /timed out after 1s reading hq-9/);
     assert.doesNotMatch(r.stderr, /(^|: )no bead/m);
   });
