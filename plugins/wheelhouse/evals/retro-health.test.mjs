@@ -1,4 +1,4 @@
-// The retro skill's scripted health check (skills/retro/scripts/health.sh, and health-beads.sh, which it calls): its own shell test, with stand-ins
+// The retro skill's scripted health check (skills/retro/scripts/health.sh): its own shell test, with stand-ins
 // for bd, ynm, ynh and gh and a throwaway Wheelhouse, run here so `node --test` covers it.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
