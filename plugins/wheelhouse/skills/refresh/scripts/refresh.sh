@@ -283,7 +283,7 @@ done
 # Read after the installs and updates, so it sees what they changed. A dry run installs nothing,
 # so it can only say what the diff suggests.
 if [ "$ynh_ok" = 1 ]; then
-  if tl=$(limited "$WL_YNH_SECS" ynh trust ls --format json 2>/dev/null) && jq -e 'type == "array"' >/dev/null 2>&1 <<<"$tl"; then
+  if tl=$(limited "$WL_TRUST_SECS" ynh trust ls --format json 2>/dev/null) && jq -e 'type == "array"' >/dev/null 2>&1 <<<"$tl"; then
     for s in $desk $seats; do
       [ -n "$s" ] || continue
       st=$(jq -r --arg id "local/$s" '[.[] | select(.harness == $id) | .state][0] // empty' <<<"$tl")
@@ -296,7 +296,8 @@ if [ "$ynh_ok" = 1 ]; then
     done
     [ "$dry" = 1 ] && [ "$(jq length <<<"$planned")" -gt 0 ] && note "dry run: trust was read before the installs, so a seat they would change is not listed"
   else
-    note "ynh trust ls gave no listing: trust not checked"
+    note "ynh trust ls gave no usable listing within ${WL_TRUST_SECS}s (raise WL_TRUST_SECS if it is slow): trust was not checked, so a changed seat may be missing from trust"
+    failed=1
   fi
 fi
 

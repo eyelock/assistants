@@ -75,7 +75,7 @@
 #                            use as: jq "$WL_JQ_MODELS"' ... ' roster.json
 #
 # Time limits, in seconds, each overridable by the environment: WL_BD_SECS (20), WL_YNM_SECS
-# (30), WL_GH_SECS (30), WL_YNH_SECS (30), WL_YNR_SECS (30), WL_SYNC_SECS (45), WL_ASK_SECS (90). Every outside
+# (30), WL_GH_SECS (30), WL_YNH_SECS (30), WL_TRUST_SECS (120), WL_YNR_SECS (30), WL_SYNC_SECS (45), WL_ASK_SECS (90). Every outside
 # call (bd, gh, ynh, ynr, ynm) in a wheelhouse script goes through limited with one of them. WL_ASK_SECS
 # bounds a whole `ask.sh show`, whose reads each wait their turn in the queue (WL_QUEUE_SECS, 60)
 # before their WL_BD_SECS (20): the wake (WAKE_ASK_SECS) and the patrol both default to it.
@@ -97,6 +97,8 @@ WL_GH_SECS="${WL_GH_SECS:-30}"
 # The one gh call that reads every merge item's pull request for inbox.sh show: well inside WAKE_INBOX_SECS.
 WL_INBOX_GH_SECS="${WL_INBOX_GH_SECS:-10}"
 WL_YNH_SECS="${WL_YNH_SECS:-30}"
+# `ynh trust ls` digests every installed harness and takes about 40s with a full roster: past WL_YNH_SECS.
+WL_TRUST_SECS="${WL_TRUST_SECS:-120}"
 WL_YNR_SECS="${WL_YNR_SECS:-30}"
 WL_SYNC_SECS="${WL_SYNC_SECS:-45}"
 WL_ASK_SECS="${WL_ASK_SECS:-90}"

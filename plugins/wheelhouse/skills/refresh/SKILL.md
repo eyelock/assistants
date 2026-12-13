@@ -43,7 +43,7 @@ just moved. After anything else that moved `ORIG_HEAD` since the pull, give the 
 A seat folder that is gone is reported with `ynh uninstall local/<seat>` and not run.
 
 Trust is asked of ynh, not inferred: after the installs (and any `--update`) it reads
-`ynh trust ls --format json` and lists every roster seat whose state is `changed` or `unreviewed`,
+`ynh trust ls --format json` (a full listing takes about 40s, so it has its own limit, `WL_TRUST_SECS`, 120; a listing that times out or does not parse is a failure: `failed` is true and the exit is 3, never a quiet note) and lists every roster seat whose state is `changed` or `unreviewed`,
 whatever the cause, including a wheelhouse plugin update that changed a hook. The diff's changes to
 those fields are listed too, because a `--dry-run` installs nothing and so can't see the state
 afterwards; it says so in `notes`. What the diff cannot see, only `ynh trust ls` does: the prompt of a delegate's focus (it lives in the

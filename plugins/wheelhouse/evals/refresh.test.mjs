@@ -437,6 +437,20 @@ test("a seat ynh reports changed or unreviewed after the installs gets a trust i
   }
 });
 
+test("an unreadable trust listing is a failure, not a note", () => {
+  const w = wheelhouse();
+  try {
+    writeFileSync(join(w.dir, "trust.json"), "not json");
+    w.change((put) => put("docs/notes.md", "more\n"));
+    const r = w.run(diff);
+    assert.equal(r.status, 3, r.stderr);
+    assert.equal(r.json.failed, true);
+    assert.match(r.json.notes.join("\n"), /ynh trust ls gave no usable listing/);
+  } finally {
+    w.done();
+  }
+});
+
 test("a new seat's plugin.json is not a trust change by itself", () => {
   const w = wheelhouse();
   try {
