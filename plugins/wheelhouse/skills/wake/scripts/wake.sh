@@ -86,7 +86,7 @@
 # unassignedReady (titles, most urgent first, retro beads skipped), workRead (false when bd was too slow to read), memoryRead (false when the seat's own memory could not be read; firstWake is then false too), sync {memory, work: synced|skipped|failed}, session {state: held|forced|unknown|unchecked, bead, ...; see session.sh}, inbox (the desk's
 # only: inbox.sh show's JSON, with errors when bd or ynm failed, or {error};
 # null for other seats), asks (the desk's only: ask.sh show --all's JSON, with errors when a bd
-# read failed, or {error}; null for other seats), wakeFirst (the desk's only: the roster's ci-watcher and releaser seats as [{name, command, role, for}],
+# read failed, or {error}; null for other seats), retroDue (the desk's only: [{id, title, dueSince, waitingDays}], each open "Go-ahead for retro cycle" bead from the first Tuesday after it was filed, WAKE_TODAY=YYYY-MM-DD overriding today; null for other seats), wakeFirst (the desk's only: the roster's ci-watcher and releaser seats as [{name, command, role, for}],
 # [] when it has neither; null for other seats)}, or a Markdown
 # block with --format text; with --end, the push above. Diagnostics on stderr.
 # Exit codes: 0 printed, 1 bad args or no seat named, 2 not a Wheelhouse,
@@ -432,11 +432,26 @@ json=$(jq -n --arg seat "$seat" --arg group "$group" --arg mandate "$mandate" \
   --argjson identity "$identity" --argjson handoff "$handoff" --argjson handoffid "$handoffid" --argjson kudos "$kudos" --argjson closenotes "$closenotes" --argjson facts "$facts" --arg backend "$backend" \
   --argjson record "$record" --argjson inprogress "$inprogress" --argjson assigned "$assigned" --argjson retro "$retro" \
   --argjson unassigned "$unassigned" --arg memsync "$memsync" --arg worksync "$worksync" --arg syncwhy "$syncwhy" --argjson workread "$workread" --argjson memoryread "$memoryread" \
-  --argjson inbox "$inbox" --argjson session "$sessionjson" --argjson asks "$asks" --argjson wakefirst "$wakefirst" --argjson recordsensors "$recordsensors" '{
+  --arg today "${WAKE_TODAY:-$(date -u +%F)}" \
+  --argjson inbox "$inbox" --argjson session "$sessionjson" --argjson asks "$asks" --argjson wakefirst "$wakefirst" --argjson recordsensors "$recordsensors" '
+  # The go-ahead for a retro cycle is due once it is open and a Tuesday has come since it was filed
+  # (the first Tuesday after its creation day, or any day after that): the every-other-Tuesday reminder.
+  def retro_due($inbox; $today):
+    ($today + "T00:00:00Z" | fromdateiso8601) as $now
+    | [($inbox.humans? // [])[] | (.beads // [])[]
+       | select((.title // "") | startswith("Go-ahead for retro cycle"))
+       | select(.createdAt != null)
+       | ((.createdAt[0:10] + "T00:00:00Z" | fromdateiso8601)) as $c
+       | (((2 - ($c | strftime("%u") | tonumber) + 7) % 7) | if . == 0 then 7 else . end) as $add
+       | ($c + $add * 86400) as $due
+       | select($now >= $due)
+       | {id, title, dueSince: ($due | strftime("%Y-%m-%d")), waitingDays: (($now - $c) / 86400 | floor)}];
+  {
     seat: $seat, group: $group, backend: $backend, firstWake: ($memoryread and $identity == null), memoryRead: $memoryread, identity: $identity,
     mandate: $mandate, handoff: $handoff, handoffId: $handoffid, facts: $facts, kudos: $kudos, closeNotes: $closenotes, record: $record,
     inProgress: $inprogress, assigned: $assigned, retro: $retro, unassignedReady: $unassigned, workRead: $workread,
-    sync: ({memory: $memsync, work: $worksync} + (if $syncwhy != "" then {why: $syncwhy} else {} end)), session: $session, inbox: $inbox, asks: $asks, wakeFirst: $wakefirst, recordSensors: $recordsensors
+    sync: ({memory: $memsync, work: $worksync} + (if $syncwhy != "" then {why: $syncwhy} else {} end)), session: $session, inbox: $inbox,
+    retroDue: (if $inbox == null then null else retro_due($inbox; $today) end), asks: $asks, wakeFirst: $wakefirst, recordSensors: $recordsensors
   }')
 
 if [ "$format" = json ]; then
