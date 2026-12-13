@@ -99,3 +99,18 @@ echo '[{"id":"hq-9","status":"open","assignee":"gore","labels":["ask","ask:quest
   const r = run("ask.sh", answer, body);
   assert.doesNotMatch(r.stderr, /bd failed reading|no bead/);
 });
+
+for (const [script, args] of [
+  ["ask.sh", answer],
+  ["inbox.sh", close],
+]) {
+  test(`${script}: reading a bead needs no temp file (TMPDIR unwritable)`, () => {
+    const r = run(script, args, `case "$1" in show) ${busy} ;; esac`, {
+      TMPDIR: "/nonexistent-wheelhouse-tmp",
+    });
+    assert.equal(r.status, 3, r.stderr);
+    assert.match(r.stderr, /bd failed reading hq-9/);
+    assert.match(r.stderr, /database is locked/);
+    assert.doesNotMatch(r.stderr, /no temporary file/);
+  });
+}

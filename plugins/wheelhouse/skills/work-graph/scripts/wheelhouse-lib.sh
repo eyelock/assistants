@@ -276,11 +276,9 @@ bd_first() { jq -c '(.data? // .) | if type == "array" then .[0] else . end'; }
 # "no bead <id>" (exit 1); a bd that timed out, was busy or failed is said to be that, with bd's own
 # message (exit 3, the scripts' "a tool it needs failed"; never 2, which means "not a Wheelhouse"), so a busy database is never reported as a missing bead. A busy bd is tried again.
 wl_read_bead() {
-  local id="$1" secs="${2:-$WL_BD_SECS}" out rc errf err bead
-  errf=$(mktemp "${TMPDIR:-/tmp}/wl-read-bead.XXXXXX") || { echo "${WL_PREFIX}cannot read $id: no temporary file" >&2; return 3; }
-  out=$(wl_retry "$secs" bd show "$id" --json 2>"$errf"); rc=$?
-  err=$(cat "$errf" 2>/dev/null)
-  rm -f "$errf"
+  local id="$1" secs="${2:-$WL_BD_SECS}" out rc err bead
+  wl_capture wl_retry "$secs" bd show "$id" --json; rc=$?
+  out=$WL_OUT err=$WL_ERR
   if [ "$rc" = 0 ]; then
     bead=$(bd_first <<<"$out" 2>/dev/null)
     if [ -n "$bead" ] && [ "$bead" != null ]; then printf '%s\n' "$bead"; return 0; fi
