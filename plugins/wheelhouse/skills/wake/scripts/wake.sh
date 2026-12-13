@@ -83,7 +83,7 @@
 # Output: JSON on stdout by default, {seat, group, backend, firstWake, identity, mandate,
 # handoff, handoffId, facts (the Wheelhouse's shared facts, at most 10), kudos, closeNotes [{bead, note}], record, inProgress, assigned,
 # retro (the seat's own beads labelled retro, in progress and ready, kept apart from the two before it),
-# unassignedReady (titles, most urgent first, retro beads skipped), workRead (false when bd was too slow to read), memoryRead (false when the seat's own memory could not be read; firstWake is then false too), sync {memory, work: synced|skipped|failed}, session {state: held|forced|unknown|unchecked, bead, ...; see session.sh}, inbox (the desk's
+# unassignedReady (titles, most urgent first, retro beads skipped), workRead (false when bd was too slow to read), memoryRead (false when the seat's own memory could not be read; firstWake is then false too), sync {memory, work: synced|skipped|failed}, session {state: held|forced|unknown|unchecked, bead, ...; see session.sh}, scratchHome (the seat's scratch folder, <worktrees.json scratch_root>/<seat>; null without a scratch_root), inbox (the desk's
 # only: inbox.sh show's JSON, with errors when bd or ynm failed, or {error};
 # null for other seats), asks (the desk's only: ask.sh show --all's JSON, with errors when a bd
 # read failed, or {error}; null for other seats), wakeFirst (the desk's only: the roster's ci-watcher and releaser seats as [{name, command, role, for}],
@@ -428,7 +428,21 @@ if [ "$group" = desk ]; then
   fi
 fi
 
-json=$(jq -n --arg seat "$seat" --arg group "$group" --arg mandate "$mandate" \
+# The seat's scratch home: <scratch_root>/<seat> when worktrees.json names a scratch_root (~ and $HOME
+# expand), so a headless seat with no Claude scratchpad knows where to work. Only printed, never made.
+scratchhome=""
+if [ -f worktrees.json ]; then
+  sroot=$(jq -r '.scratch_root // empty' worktrees.json 2>/dev/null)
+  case "$sroot" in
+    "~") sroot=$HOME ;;
+    "~/"*) sroot="$HOME/${sroot#"~/"}" ;;
+    '$HOME') sroot=$HOME ;;
+    '$HOME/'*) sroot="$HOME/${sroot#'$HOME/'}" ;;
+  esac
+  [ -z "$sroot" ] || scratchhome="${sroot%/}/$seat"
+fi
+
+json=$(jq -n --arg seat "$seat" --arg scratchhome "$scratchhome" --arg group "$group" --arg mandate "$mandate" \
   --argjson identity "$identity" --argjson handoff "$handoff" --argjson handoffid "$handoffid" --argjson kudos "$kudos" --argjson closenotes "$closenotes" --argjson facts "$facts" --arg backend "$backend" \
   --argjson record "$record" --argjson inprogress "$inprogress" --argjson assigned "$assigned" --argjson retro "$retro" \
   --argjson unassigned "$unassigned" --arg memsync "$memsync" --arg worksync "$worksync" --arg syncwhy "$syncwhy" --argjson workread "$workread" --argjson memoryread "$memoryread" \
@@ -436,7 +450,8 @@ json=$(jq -n --arg seat "$seat" --arg group "$group" --arg mandate "$mandate" \
     seat: $seat, group: $group, backend: $backend, firstWake: ($memoryread and $identity == null), memoryRead: $memoryread, identity: $identity,
     mandate: $mandate, handoff: $handoff, handoffId: $handoffid, facts: $facts, kudos: $kudos, closeNotes: $closenotes, record: $record,
     inProgress: $inprogress, assigned: $assigned, retro: $retro, unassignedReady: $unassigned, workRead: $workread,
-    sync: ({memory: $memsync, work: $worksync} + (if $syncwhy != "" then {why: $syncwhy} else {} end)), session: $session, inbox: $inbox, asks: $asks, wakeFirst: $wakefirst, recordSensors: $recordsensors
+    sync: ({memory: $memsync, work: $worksync} + (if $syncwhy != "" then {why: $syncwhy} else {} end)), session: $session, inbox: $inbox, asks: $asks, wakeFirst: $wakefirst, recordSensors: $recordsensors,
+    scratchHome: (if $scratchhome == "" then null else $scratchhome end)
   }')
 
 if [ "$format" = json ]; then
