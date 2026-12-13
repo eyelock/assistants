@@ -95,7 +95,7 @@ official, so nothing about it is official when it is written.
 1. **Write it on a branch.** The seating seat (the desk, or the dispatcher for a worker) works in
    its own git worktree, in its scratchpad, on a branch `seat/<command>` from
    `origin/<default branch>` (a shared checkout is often stale, and a seat never changes one).
-   Do sections 1 to 4 below there, the roster entry and the desk's `delegates_to` excepted: they
+   Do sections 1 to 4 below there, the roster entry and its waker's `delegates_to` (the desk's, or the dispatcher's for a worker) excepted: they
    wait for the end of the trial (step 5). Pick a worktree path that does not exist yet, and if
    `git worktree add` fails, fix the path before anything else: the later commands would otherwise run
    in the shared checkout. Commit it (`feat: seat <Name>`).
@@ -110,10 +110,10 @@ official, so nothing about it is official when it is written.
    `ynh install ./harnesses/<command>` and starts the seat, so its paths are the real ones and
    nothing needs cleaning up later. Never check the branch out for them. Its install, its birth
    and its conversations are real: it has real memory and works real beads. Only the roster entry
-   and the desk's `delegates_to` wait for the end of the trial, so the roster does not list it and
-   the desk does not delegate to it yet. A charter change found in the trial goes onto the branch.
+   and its waker's `delegates_to` (the desk's, or the dispatcher's for a worker) wait for the end of the trial, so the roster does not list it and
+   its waker does not delegate to it yet. A charter change found in the trial goes onto the branch.
 5. **Made official.** When the human ends the trial they switch the shared checkout back to the
-   default branch. Then the seating seat adds the roster entry and the desk's `delegates_to` to
+   default branch. Then the seating seat adds the roster entry and its waker's `delegates_to` (the desk's, or the dispatcher's for a worker) to
    the branch (in a new worktree of its own, removed again), so they arrive with the merge. The
    pull request leaves draft and is reviewed, and the human merges, pulls, and reinstalls the seat
    from the same path: `ynh install ./harnesses/<command>`. Then check the Wheelhouse with the
@@ -145,7 +145,7 @@ in draft.
 One exception skips the trial: a throwaway sandbox, a Wheelhouse with no pull requests (a tutorial
 or a trial run), and only when the human says so in the request ("this is a throwaway sandbox,
 skip the trial"). The seat is written straight onto the working branch, with no `seat/<command>`
-branch, worktree or pull request, and with its roster entry and the desk's `delegates_to` entry
+branch, worktree or pull request, and with its roster entry and its waker's `delegates_to` (the desk's, or the dispatcher's for a worker) entry
 at once. Everything else stands: seat one at a time, and for each one install it, trust it if ynh
 asks, and wake it for its birth before the next. Never skip the trial on your own judgment, or
 because a Wheelhouse has no pull requests yet: a real Wheelhouse's seats are trials.
@@ -439,9 +439,14 @@ with; a standing role or a worker hands it back to the desk.
    prints `ynm`): run `ynm client install ynh` inside `harnesses/<command>/`. It adds ynm's
    MCP server, hooks and memory skill to the seat's harness. With Beads memory there is nothing to
    install: the seat reads and writes memory through `<skills>/work-graph/scripts/memory.sh`.
-2. Add the seat to the desk's `delegates_to` in `.agents/harness/plugin.json`:
-   `{ "git": ".", "path": "harnesses/<command>" }`. On a trial, leave it out until the human ends
-   the trial.
+2. Add the seat to its waker's `delegates_to`, in the waker's `.agents/harness/plugin.json`. The roster
+   says who wakes whom, by group and role, never by name: the desk wakes every seat whose group is not
+   `workers`; the seat whose `role` is `dispatcher` wakes every seat whose group is `workers` (found by its
+   role, so a renamed dispatcher is found the same); with no dispatcher, the desk wakes the workers. Do step 3 first (the roster entry, which holds the model), then run `bash <skills>/add-seat/scripts/waker.sh write --seat <command> --harness harnesses/<command>`:
+   it finds the waker, and adds `{ "git": ".", "path": "harnesses/<command>", "model": "<roster model>" }`
+   to the desk (`"git": "../.."` in a dispatcher's), and the full-permission setting (`all`) for a worker, so a wake
+   opens the same every time; run twice, it adds nothing. `waker.sh find --seat <command>` says who the
+   waker is without writing. On a trial, leave it out until the human ends the trial.
 3. Add the seat to `seats` in `skills/roster/assets/roster.json`: name, group, command, harness
    path and mandate; `model` (and `models`, for a per-vendor override); `seated-by`, which a starter-team template names as a role, not a command: `human` is recorded as it stands (the reviewer template says `human`, so the human births that seat); `desk` or `dispatcher` is recorded as the command of the seat holding that role (the desk's own command, such as `hq`, or the dispatcher's, such as `anderson`). The template wins over the command of the seat doing the seating. With no template, it is
    the command of the seat seating it (or `human` when you aren't in a seat, or the human wrote
@@ -451,8 +456,8 @@ with; a standing role or a worker hands it back to the desk.
    end of the trial.
 4. Check the Wheelhouse with the `doctor` skill.
 5. Commit the seat on its branch (`feat: seat <Name>`) and go on to the draft pull request, as
-   "Seating one seat at a time" says. The desk reads its delegates from the repository's commits,
-   so it won't start until every seat in `delegates_to` is committed.
+   "Seating one seat at a time" says. A waker reads its delegates from the repository's commits,
+   so it won't start until every seat in its `delegates_to` is committed.
 
 The seat's first session is its **birth** (the `birth` skill): it reads its charter, meets the
 team and writes who it is, in its own words. Don't write its identity for it. A
@@ -475,7 +480,7 @@ start it, on trial: the human checks the branch out in the shared checkout, runs
 several. Say it is a trial and where the draft pull request is, and say in so many words that it
 is made official only by review and merge of that pull request, or is dropped (with no remote, there
 is no pull request yet: say so, and that review and merge follow once the branch is pushed). Say that
-its roster entry and the desk's `delegates_to` come when the trial ends, not before. Say who
+its roster entry and its waker's `delegates_to` (the desk's, or the dispatcher's for a worker) come when the trial ends, not before. Say who
 starts its birth, its first session, by the same rule (the seat its `seated-by` names, else the
 dispatcher for a worker, else the human), and that you installed nothing and woke nothing. If it asks for workspace folders, say they are refused until the human grants them:
 `ynh trust show local/<command>` lists them, and `ynh trust accept local/<command>` grants them, unless their

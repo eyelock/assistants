@@ -1,7 +1,8 @@
-// patrol.sh reports a pin bump due: a seat's harness manifest includes a GitHub repository pinned to
+// patrol.sh reports a pin bump due: harness manifests include a GitHub repository pinned to
 // a release commit, and the repository has a newer release. Each case runs the real patrol.sh in a
 // scratch Wheelhouse with a gh stub (quiet) and a git stub that answers `git ls-remote --tags` from a
-// file the test writes; every other git command goes to the real git.
+// file the test writes; every other git command goes to the real git. patrol.sh runs patrol-pins.sh,
+// which does the pin reading; the last case runs patrol-pins.sh by itself.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -12,6 +13,7 @@ import { fileURLToPath } from "node:url";
 
 const plugin = join(dirname(fileURLToPath(import.meta.url)), "..");
 const patrolSh = join(plugin, "skills", "patrol", "scripts", "patrol.sh");
+const pinsSh = join(plugin, "skills", "patrol", "scripts", "patrol-pins.sh");
 
 const sha = (c) => c.repeat(40);
 const A = sha("a");
@@ -102,23 +104,27 @@ test("a release newer than a seat's pin is a pin bump due, shown once, and again
     h.tags("tool", [tag(A, "v1.0.0"), tag(B, "v1.1.0"), tag(C, "v1.2.0")]);
     const first = h.patrol();
     assert.equal(first.status, 0, first.stderr);
-    const due = h.pins(first).sort((x, y) => (x.seat + x.pinned).localeCompare(y.seat + y.pinned));
+    const due = h.pins(first).sort((x, y) => x.pinned.localeCompare(y.pinned));
     assert.deepEqual(
-      due.map((c) => [c.seat, c.repo, c.pinned, c.pinned_tag, c.tag, c.commit]),
+      due.map((c) => [c.repo, c.pinned, c.pinned_tag, c.tag, c.commit, c.seats]),
       [
-        ["desk", "example/tool", B, "v1.1.0", "v1.2.0", C],
-        ["hynde", "example/tool", A, "v1.0.0", "v1.2.0", C],
-        ["hynde", "example/tool", B, "v1.1.0", "v1.2.0", C],
+        ["example/tool", A, "v1.0.0", "v1.2.0", C, ["hynde"]],
+        ["example/tool", B, "v1.1.0", "v1.2.0", C, ["desk", "hynde"]],
       ],
+      "one entry for each include URL and pin, whatever seats hold it",
     );
     assert.equal(due[0].title, "Bump example/tool pin to v1.2.0");
     assert.equal(due[0].url, "https://github.com/example/tool");
-    assert.deepEqual(due[1].manifests, ["harnesses/hynde/.agents/harness/plugin.json"]);
+    assert.deepEqual(due[0].manifests, ["harnesses/hynde/.agents/harness/plugin.json"]);
+    assert.deepEqual(due[1].manifests, [
+      ".agents/harness/plugin.json",
+      "harnesses/hynde/.agents/harness/plugin.json",
+    ]);
 
     assert.deepEqual(h.pins(h.patrol()), [], "the same tag does not show again");
 
     h.tags("tool", [tag(A, "v1.0.0"), tag(B, "v1.1.0"), tag(C, "v1.2.0"), tag(sha("d"), "v1.3.0")]);
-    assert.equal(h.pins(h.patrol()).length, 3, "a newer tag shows");
+    assert.equal(h.pins(h.patrol()).length, 2, "a newer tag shows");
   } finally {
     h.done();
   }
@@ -197,14 +203,14 @@ test("a repository is read once however many seats pin it, and --dry-run does no
     h.seat("hynde", [inc("example/tool", A)]);
     h.seat("weller", [inc("example/tool", A)]);
     h.tags("tool", [tag(A, "v1.0.0"), tag(C, "v1.1.0")]);
-    assert.equal(h.pins(h.patrol(["--dry-run"])).length, 3);
-    assert.equal(h.pins(h.patrol(["--dry-run"])).length, 3, "a dry run reports again");
+    assert.equal(h.pins(h.patrol(["--dry-run"])).length, 1);
+    assert.equal(h.pins(h.patrol(["--dry-run"])).length, 1, "a dry run reports again");
     assert.equal(
       readFileSync(join(h.dir, "git.log"), "utf8").trim().split("\n").length,
       2,
       "one read for each run",
     );
-    assert.equal(h.pins(h.patrol()).length, 3);
+    assert.equal(h.pins(h.patrol()).length, 1);
     assert.equal(h.pins(h.patrol()).length, 0);
   } finally {
     h.done();
@@ -217,7 +223,7 @@ test("a repository git cannot read is an error, exit 3, once for the repository;
     h.desk([inc("example/tool", A)]);
     h.seat("hynde", [inc("example/tool", A)]);
     h.tags("tool", [tag(A, "v1.0.0"), tag(C, "v1.1.0")]);
-    assert.equal(h.pins(h.patrol()).length, 2);
+    assert.equal(h.pins(h.patrol()).length, 1);
     h.fail("tool");
     const out = h.patrol();
     assert.equal(out.status, 3);
@@ -228,6 +234,40 @@ test("a repository git cannot read is an error, exit 3, once for the repository;
     assert.match(out.json[0].detail, /ls-remote/);
     rmSync(join(h.dir, "tags", "tool.fail"));
     assert.deepEqual(h.patrol().json, [], "what was reported before the outage stays reported");
+  } finally {
+    h.done();
+  }
+});
+
+test("patrol-pins.sh run by itself prints one grouped line for each include URL and pin, nothing when none is behind", () => {
+  const h = harness();
+  try {
+    h.desk([inc("example/tool", A)]);
+    h.seat("hynde", [inc("example/tool", A)]);
+    h.seat("weller", [inc("example/tool", A)]);
+    h.tags("tool", [tag(A, "v1.0.0"), tag(C, "v1.1.0")]);
+    const run = () =>
+      spawnSync("bash", [pinsSh], {
+        cwd: h.wh,
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          PATH: `${join(h.dir, "bin")}:${process.env.PATH}`,
+          TAGS_DIR: join(h.dir, "tags"),
+          GIT_LOG: join(h.dir, "git.log"),
+        },
+      });
+    const r = run();
+    assert.equal(r.status, 0, r.stderr);
+    const lines = r.stdout
+      .split("\n")
+      .filter(Boolean)
+      .map((l) => JSON.parse(l));
+    assert.equal(lines.length, 1, "three seats, one pin, one entry");
+    assert.deepEqual(lines[0].seats, ["desk", "hynde", "weller"]);
+    assert.equal(lines[0].manifests.length, 3);
+    h.tags("tool", [tag(A, "v1.0.0")]);
+    assert.equal(run().stdout, "");
   } finally {
     h.done();
   }

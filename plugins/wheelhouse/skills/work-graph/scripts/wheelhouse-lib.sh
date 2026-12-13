@@ -73,9 +73,17 @@
 #                            and wl_model($vendor) (for each seat: {seat, vendor, tier, model},
 #                            model null when it has none on that vendor);
 #                            use as: jq "$WL_JQ_MODELS"' ... ' roster.json
+#   WL_JQ_WAKERS             jq definitions: wl_desk (the roster's desk seat, the one whose group is
+#                            "desk", else whose harness is "."), wl_dispatcher (the first seat whose
+#                            role is "dispatcher": found by role, so a renamed one is still found) and
+#                            wl_waker($command) (the seat that wakes seat $command, or null: the desk
+#                            wakes every seat whose group is not workers, and the dispatcher wakes every
+#                            seat whose group is workers, else the desk does, when there is no dispatcher).
+#                            The group is "workers" (the code also accepts "worker"). It names no seat.
+#                            use as: jq "$WL_JQ_WAKERS"' ... ' roster.json
 #
 # Time limits, in seconds, each overridable by the environment: WL_BD_SECS (20), WL_YNM_SECS
-# (30), WL_GH_SECS (30), WL_YNH_SECS (30), WL_YNR_SECS (30), WL_SYNC_SECS (45), WL_ASK_SECS (90). Every outside
+# (30), WL_GH_SECS (30), WL_YNH_SECS (30), WL_TRUST_SECS (120), WL_YNR_SECS (30), WL_SYNC_SECS (45), WL_ASK_SECS (90). Every outside
 # call (bd, gh, ynh, ynr, ynm) in a wheelhouse script goes through limited with one of them. WL_ASK_SECS
 # bounds a whole `ask.sh show`, whose reads each wait their turn in the queue (WL_QUEUE_SECS, 60)
 # before their WL_BD_SECS (20): the wake (WAKE_ASK_SECS) and the patrol both default to it.
@@ -97,6 +105,8 @@ WL_GH_SECS="${WL_GH_SECS:-30}"
 # The one gh call that reads every merge item's pull request for inbox.sh show: well inside WAKE_INBOX_SECS.
 WL_INBOX_GH_SECS="${WL_INBOX_GH_SECS:-10}"
 WL_YNH_SECS="${WL_YNH_SECS:-30}"
+# `ynh trust ls` digests every installed harness and takes about 40s with a full roster: past WL_YNH_SECS.
+WL_TRUST_SECS="${WL_TRUST_SECS:-120}"
 WL_YNR_SECS="${WL_YNR_SECS:-30}"
 WL_SYNC_SECS="${WL_SYNC_SECS:-45}"
 WL_ASK_SECS="${WL_ASK_SECS:-90}"
@@ -460,4 +470,17 @@ def wl_model($vendor): . as $root | (wl_tiers) as $tiers | .seats[]? | . as $s
   | ($s.model // ($root.models.groups // {})[$s.group]) as $tier
   | {seat: $s.command, vendor: $vendor, tier: $tier,
      model: ($s.models[$vendor] // (if $tier then $tiers[$tier][$vendor] else null end))};
+'
+
+# shellcheck disable=SC2016,SC2034  # jq source, not shell; read by the scripts that source it
+WL_JQ_WAKERS='
+def wl_isworker: (.group == "worker" or .group == "workers");
+def wl_desk: ([.seats[]? | select(.group == "desk")][0]) // ([.seats[]? | select(.harness == ".")][0]);
+def wl_dispatcher: [.seats[]? | select(.role == "dispatcher")][0];
+def wl_waker($cmd): . as $r
+  | ([.seats[]? | select(.command == $cmd)][0]) as $s
+  | if $s == null or ($s.group == "desk") then null
+    elif ($s | wl_isworker) then (($r | wl_dispatcher) // ($r | wl_desk))
+    else ($r | wl_desk) end
+  | if . != null and .command == $cmd then null else . end;
 '
