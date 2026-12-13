@@ -17,10 +17,36 @@ const checks = join(plugin, "skills", "doctor", "scripts", "waker-checks.sh");
 
 const SEATS = {
   desk: { name: "Deskly", group: "desk", command: "deskly", harness: "." },
-  crew: { name: "Crewe", group: "crew", command: "crewe", harness: "harnesses/crewe", model: "deep" },
-  disp: { name: "Router", group: "standing", command: "router", harness: "harnesses/router", role: "dispatcher", model: "deep" },
-  other: { name: "Renamed", group: "standing", command: "renamed", harness: "harnesses/renamed", role: "dispatcher", model: "deep" },
-  w1: { name: "Wanda", group: "workers", command: "wanda", harness: "harnesses/wanda", model: "balanced" },
+  crew: {
+    name: "Crewe",
+    group: "crew",
+    command: "crewe",
+    harness: "harnesses/crewe",
+    model: "deep",
+  },
+  disp: {
+    name: "Router",
+    group: "standing",
+    command: "router",
+    harness: "harnesses/router",
+    role: "dispatcher",
+    model: "deep",
+  },
+  other: {
+    name: "Renamed",
+    group: "standing",
+    command: "renamed",
+    harness: "harnesses/renamed",
+    role: "dispatcher",
+    model: "deep",
+  },
+  w1: {
+    name: "Wanda",
+    group: "workers",
+    command: "wanda",
+    harness: "harnesses/wanda",
+    model: "balanced",
+  },
   w2: { name: "Wilf", group: "workers", command: "wilf", harness: "harnesses/wilf", model: "fast" },
 };
 const entry = (s, git = ".") => ({ git, path: s.harness });
@@ -126,7 +152,10 @@ test("a worker listed only on the desk is missing from the dispatcher that wakes
   });
   const v = verdicts(dir);
   assert.match(v["seat wakers"].detail, /wanda \(no entry in router's delegates_to\)/);
-  assert.match(v["delegates_to entries"].detail, /harnesses\/wanda \(in deskly's delegates_to, but router wakes it\)/);
+  assert.match(
+    v["delegates_to entries"].detail,
+    /harnesses\/wanda \(in deskly's delegates_to, but router wakes it\)/,
+  );
   clean(dir);
 });
 

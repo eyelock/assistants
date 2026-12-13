@@ -444,7 +444,7 @@ with; a standing role or a worker hands it back to the desk.
    `worker`; the seat whose `role` is `dispatcher` wakes every seat whose group is `worker` (found by its
    role, so a renamed dispatcher is found the same); with no dispatcher, the desk wakes the workers. Do step 3 first (the roster entry, which holds the model), then run `bash <skills>/add-seat/scripts/waker.sh write --seat <command> --harness harnesses/<command>`:
    it finds the waker, and adds `{ "git": ".", "path": "harnesses/<command>", "model": "<roster model>" }`
-   to the desk (`"git": "../.."` in a dispatcher's), and `"auto_approve": "all"` for a worker, so a wake
+   to the desk (`"git": "../.."` in a dispatcher's), and the full-permission setting (`all`) for a worker, so a wake
    opens the same every time; run twice, it adds nothing. `waker.sh find --seat <command>` says who the
    waker is without writing. On a trial, leave it out until the human ends the trial.
 3. Add the seat to `seats` in `skills/roster/assets/roster.json`: name, group, command, harness

@@ -20,7 +20,7 @@ each worker you wake on its roster model, the `--model` flag from `model.sh`.
 
 **Wakes a worker only through `delegate_to_<worker>`.** Each worker you wake has an entry in your
 `delegates_to` (in your manifest, `.agents/harness/plugin.json`), which pins its roster model and its
-permission level (`auto_approve: all`), so every wake opens the same. Never wake a worker with the Agent
+full-permission setting, so every wake opens the same. Never wake a worker with the Agent
 tool (a native subagent): how workers are woken is configuration, not your choice. Open each brief with
 "Start by loading the wake skill (the Skill tool) and running its wake for <command>": a delegate has no
 session-start hook, so without that it works without its identity and handoff notes. If a shell command is

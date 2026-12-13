@@ -10,8 +10,8 @@
 #       print {seat, waker, harness} (waker and harness null when nothing wakes it); a seat not yet in the
 #       roster (a trial) is given with --group
 #   waker.sh write --seat <command> --harness <path> [--group <group>] [--dir <wheelhouse repo>]
-#       add the seat's entry to its waker's delegates_to, with the roster model and auto_approve "all"
-#       for a worker; once (a second run changes nothing). Run for a trial seat only when the trial ends.
+#       add the seat's entry to its waker's delegates_to, with the roster model and, for a
+#       worker, the full-permission setting "all"; once (a second run changes nothing). Run for a trial seat only when the trial ends.
 # Exit codes: 0 done (including "no waker"), 1 bad args, 2 no roster or manifest, 3 jq or library missing,
 # 4 the seat is unknown and no --group was given.
 set -uo pipefail
