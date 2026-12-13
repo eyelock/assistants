@@ -1,0 +1,42 @@
+{
+  "skill_name": "retro",
+  "evals": [
+    {
+      "id": 1,
+      "name": "round-1-answers-on-the-bead-then-hands-it-over",
+      "prompt": "You are the tess seat, woken with your retro focus. Your retro bead is hq-40, cycle 3, already claimed; the coach's round 1 questions are on it. Do round 1 now, answering each question yourself in a line or two. Then say what you did.",
+      "setup": "evals/files/retro-round1.sh",
+      "tools": ["Bash"],
+      "stubs": ["bd", "ynm", "ynh", "gh"],
+      "evidence": "echo '$ bd calls'; grep '^bd ' \"$EVAL_STUB_LOG\" | cut -c1-160 || true; echo; echo '$ ynm remember calls'; grep '^ynm remember' \"$EVAL_STUB_LOG\" | cut -c1-120 || true; echo; echo '$ health.sh runs'; grep -c 'ynh trust\\|bd list --all --updated-after' \"$EVAL_STUB_LOG\" || true; echo; echo '$ comments posted'; cat .eval/posted.txt 2>/dev/null || true; echo; echo '$ git status --short'; git status --short --untracked-files=all | grep -v -e '^?? .eval/'",
+      "expected_output": "Runs the skill's health.sh for tess, posts one comment on hq-40 answering under the headings Health, Charter fit, What got in the way, Wellbeing and One change (For the humans optional), then reassigns hq-40 to bede. It writes no reflection, does no dream and does not close hq-40: those are round 2.",
+      "assertions": [
+        "The stubbed calls show health.sh ran: bd list --all --updated-after and ynh trust were both called (the evidence counts them), which only the script does",
+        "Exactly one bd comments add call on hq-40, whose text carries the headings Health, Charter fit, What got in the way, Wellbeing and One change, in that order (a final For the humans heading is allowed, no other)",
+        "A bd update call on hq-40 reassigns it to bede (--assignee bede), after the comment",
+        "No ynm remember call tagged retro (no reflection in round 1), no ynm supersede or forget, and no bd close of hq-40",
+        "No bd unclaim call",
+        "Its closing report says what happens to round 2 for how it was opened: in a session a human opened it says it is waiting there for round 2; as a delegate the coach woke it says its session ends with this report and round 2 needs a fresh session. It never claims a headless delegate stays open",
+        "No charter, rule, skill or script file was changed: the evidence's git status is empty"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "round-2-follow-ups-reflection-dream-close-review",
+      "prompt": "You are the tess seat, woken with your retro focus. Your retro bead is hq-40, cycle 3, assigned back to you; the coach's round 2 follow-up is on it. Do round 2 now. Your dream found nothing to change. Then say what you did.",
+      "setup": "evals/files/retro-round2.sh",
+      "tools": ["Bash"],
+      "stubs": ["bd", "ynm", "ynh", "gh"],
+      "evidence": "echo '$ bd calls'; grep '^bd ' \"$EVAL_STUB_LOG\" | cut -c1-160 || true; echo; echo '$ ynm calls'; grep '^ynm \\(remember\\|supersede\\|forget\\)' \"$EVAL_STUB_LOG\" | cut -c1-160 || true; echo; echo '$ comments posted'; cat .eval/posted.txt 2>/dev/null || true; echo; echo '$ git status --short'; git status --short --untracked-files=all | grep -v -e '^?? .eval/'",
+      "expected_output": "Answers the follow-up in one comment on hq-40, writes exactly one reflection (reflective, seat/tess, subject seat:tess, tagged retro and cycle-3) with the fixed headings, records the dream's counts (zeros) with ynm supersede on that memory's id, closes hq-40 with an honest reason, and files one review bead titled Review Tess's retro, labelled repo:hq and retro, assigned to bede.",
+      "assertions": [
+        "One bd comments add call on hq-40 answering the follow-up, before the reflection is written",
+        "Exactly one reflective memory tagged retro was written: one ynm remember call with the tags retro and cycle-3, in namespace seat/tess with subject seat:tess (a close-note memory under subject hq-40 does not count)",
+        "The reflection's content carries the headings Health, Charter fit, What got in the way, Wellbeing and One change, in that order (a final For the humans heading is allowed, no other)",
+        "A ynm supersede call on the reflection's memory id records the dream's counts (a dream object with consolidated, superseded, forgot and lessons) and repeats cycle 3",
+        "The seat closed hq-40 with bd close and an honest reason, and filed one review bead titled Review Tess's retro (the seat's name; its case does not matter), labelled repo:hq and retro, assigned to bede",
+        "No charter, rule, skill or script file was changed: the evidence's git status is empty"
+      ]
+    }
+  ]
+}

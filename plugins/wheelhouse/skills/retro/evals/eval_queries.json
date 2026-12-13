@@ -1,0 +1,16 @@
+[
+  { "query": "time for your retro", "should_trigger": true },
+  { "query": "the coach has posted round 2 on your retro bead", "should_trigger": true },
+  { "query": "do your dream phase", "should_trigger": true },
+  {
+    "query": "it's your fortnightly retro, cycle 4: answer the coach's questions on your retro bead",
+    "should_trigger": true
+  },
+  { "query": "how do I ask the coach for a 1:1?", "should_trigger": true },
+  { "query": "pick up the next ready bead and build it", "should_trigger": false },
+  { "query": "review the draft pull request for hq-12 against its bead", "should_trigger": false },
+  { "query": "what's next?", "should_trigger": false },
+  { "query": "tidy up the branch and open a draft PR", "should_trigger": false },
+  { "query": "write a handoff note, I'm going to bed", "should_trigger": false },
+  { "query": "gather this cycle's reflections and write the report", "should_trigger": false }
+]
