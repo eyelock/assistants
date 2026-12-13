@@ -244,16 +244,20 @@ A worker that hands work over with a pull request opens it only with this skill'
 
 ```bash
 bash path/to/work-graph/scripts/open-pr.sh --dir <the Wheelhouse> --bead <id> \
-  --body-file <file> [--title "<conventional title>"] [--base <branch>] [--head <branch>]
+  --actor <your command> [--body-file <file>] [--title "<conventional title>"] [--base <branch>] [--head <branch>]
 ```
 
 Run it from the repository's worktree; `--dir` is the Wheelhouse, where `tracker.json` and the
-work graph are. Start the body file with your byline (the byline rule needs a body, so
-`--body-file` is always given). What else defaults:
+work graph are. The script signs the body for you: your byline (`**Name** · <wheelhouse> <role> seat`) goes
+first, taken from `--actor`, else `BEADS_ACTOR`, else a headless run's delegation record, and it must be a
+seat in the roster (a roster's top-level `"wheelhouse"` names the Wheelhouse in the byline; without it the
+`--dir` folder's name is used). With no seat it refuses and opens nothing. Without `--body-file` the body is
+built from the bead (id, title, description). It refuses, even on a dry run, a title or body holding a local
+machine path (`no-local-paths.sh`; it names the line). What else defaults:
 
 - `--title` defaults to the bead's title; pass a conventional title when the repository wants one.
-- `--base` defaults to the repository's default branch. Pass it for a gitflow repository whose
-  pull requests target `develop`.
+- `--base` defaults to the repository's default branch, except a hotfix: `hotfix/<release>` when the
+  repository has that branch, or `main` for a bead labelled `hotfix`. Pass it to override.
 - `--head`, the remote branch to open from, is taken from your branch's upstream when its name
   differs from the local one. A seat that pushed to another seat's branch from its own worktree,
   with that branch set as the upstream, needs no workaround; pass `--head` only to name a branch

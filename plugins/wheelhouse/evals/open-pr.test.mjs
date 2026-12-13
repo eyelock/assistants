@@ -33,7 +33,8 @@ esac
 const ghStub = `#!/bin/sh
 printf '%s\\n' "$*" >> "$GH_LOG"
 case "$1 $2" in
-  "repo view") echo "$GH_REPO" ;;
+  "repo view") case "$*" in *defaultBranchRef*) echo "\${GH_DEFAULT_BRANCH:-develop}" ;; *) echo "$GH_REPO" ;; esac ;;
+  "api repos/"*) case "$2" in *"/branches/hotfix/$GH_HOTFIX_FOR") exit 0 ;; *) exit 1 ;; esac ;;
   "issue view") case "$*" in *"--json state"*) echo "$GH_STATE" ;; *) printf '%s\\n' "$GH_MILESTONE" ;; esac ;;
   "pr create") echo "https://github.com/$GH_REPO/pull/7" ;;
   *) echo "gh stub: unexpected $*" >&2; exit 1 ;;
@@ -64,6 +65,15 @@ function harness({
   listFails = false,
   noteFails = false,
   adapters = {},
+  roster = {
+    wheelhouse: "hq",
+    seats: [
+      { command: "albarn", role: "specialist-worker" },
+      { command: "page", role: "pm" },
+      { command: "bare" },
+    ],
+  },
+  hotfixFor = "",
 } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-openpr-"));
   mkdirSync(join(dir, "bin"));
@@ -86,6 +96,10 @@ function harness({
   const wh = join(dir, "wh");
   mkdirSync(join(wh, ".beads"), { recursive: true });
   if (tracker) writeFileSync(join(wh, "tracker.json"), JSON.stringify(tracker));
+  if (roster) {
+    mkdirSync(join(wh, "skills", "roster", "assets"), { recursive: true });
+    writeFileSync(join(wh, "skills", "roster", "assets", "roster.json"), JSON.stringify(roster));
+  }
   writeFileSync(join(dir, "beads.json"), JSON.stringify(beads));
   writeFileSync(join(dir, "body.md"), "**Albarn** · ynw build seat\n\nDoes the thing.\n");
   const env = {
@@ -99,15 +113,25 @@ function harness({
     BD_LIST_FAIL: listFails ? "1" : "",
     BD_NOTE_LOG: join(dir, "notes.log"),
     BD_NOTE_FAIL: noteFails ? "1" : "",
+    GH_HOTFIX_FOR: hotfixFor,
+    OPEN_PR_NOTE_RETRY_SECS: "0",
+    BEADS_ACTOR: "albarn",
   };
+  delete env.YNH_DELEGATION_RECORD;
   return {
     dir,
     scripts,
-    run: (args = ["--bead", "hq-1"]) => {
+    run: (args = ["--bead", "hq-1"], { env: extra = {}, plain = false } = {}) => {
       const out = spawnSync(
         "bash",
-        [script, "--dir", wh, "--title", "feat: x", "--body-file", join(dir, "body.md"), ...args],
-        { cwd: dir, encoding: "utf8", env },
+        [
+          script,
+          "--dir",
+          wh,
+          ...(plain ? [] : ["--title", "feat: x", "--body-file", join(dir, "body.md")]),
+          ...args,
+        ],
+        { cwd: dir, encoding: "utf8", env: { ...env, ...extra } },
       );
       let json = null;
       try {
@@ -539,10 +563,10 @@ test("the PR's URL is noted on the bead as 'PR: <url>', and a --dry-run notes no
   d.done();
 });
 
-test("an exempt bead's PR is noted too, and a failed note warns but keeps the PR", () => {
+test("a failed note is retried, then exits 3 after printing the PR, never quietly", () => {
   const h = harness({ noteFails: true });
   const r = h.run();
-  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.status, 3, r.stderr);
   assert.equal(r.json.url, "https://github.com/eyelock/ynh/pull/7");
   assert.match(r.stderr, /could not note it on hq-1/);
   h.done();
@@ -611,4 +635,170 @@ test("outside a repository there is no --head, and the title defaults to the bea
   assert.doesNotMatch(h.log(), /--head/);
   assert.match(h.log(), /--title the bead title/);
   h.done();
+});
+
+// --- byline, body from the bead, local paths, base, URL check (ported from ynw's open-pr.sh) ---
+
+const dry = (h, args = [], opts = {}) => h.run(["--bead", "hq-1", "--dry-run", ...args], opts);
+
+test("the byline is the body's first line: the wheelhouse name from the roster, the role from the seat", () => {
+  const h = harness({ beads: [bead("hq-1", { title: "T", description: "D" })] });
+  const r = dry(h, [], { plain: true });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.json.signer, "albarn");
+  assert.equal(r.json.body.split("\n")[0], "**Albarn** · hq worker seat");
+  assert.match(r.json.body, /Bead: hq-1\n\nT\n\nD/);
+  assert.match(r.json.body, /Closes /);
+  h.done();
+});
+
+test("with no wheelhouse in the roster the --dir folder's name is used, and a seat with no role gets a bare byline", () => {
+  const h = harness({
+    beads: [bead("hq-1", { title: "T" })],
+    roster: { seats: [{ command: "albarn", role: "reviewer" }, { command: "bare" }] },
+  });
+  assert.match(dry(h, [], { plain: true }).json.body, /^\*\*Albarn\*\* · wh reviewer seat\n/);
+  assert.match(dry(h, ["--actor", "bare"], { plain: true }).json.body, /^\*\*Bare\*\*\n/);
+  h.done();
+});
+
+test("--body-file gets the byline first, never doubled, and an empty one is refused", () => {
+  const h = harness();
+  writeFileSync(join(h.dir, "plain.md"), "Just text.\n");
+  const r = dry(h, ["--body-file", join(h.dir, "plain.md")]);
+  assert.match(r.json.body, /^\*\*Albarn\*\* · hq worker seat\n\nJust text\./);
+  assert.match(dry(h).json.body, /^\*\*Albarn\*\* · ynw build seat\n\nDoes the thing\.\n/);
+  writeFileSync(join(h.dir, "empty.md"), "  \n");
+  const e = dry(h, ["--body-file", join(h.dir, "empty.md")]);
+  assert.equal(e.status, 1);
+  assert.match(e.json.refused, /empty/);
+  h.done();
+});
+
+test("--actor beats BEADS_ACTOR; a name that is no seat is refused, a dry run too; the delegation record is a last source", () => {
+  const h = harness();
+  assert.equal(dry(h, ["--actor", "page"]).json.signer, "page");
+  const bad = dry(h, ["--actor", "nobody"]);
+  assert.equal(bad.status, 1);
+  assert.match(bad.json.refused, /not a seat in the roster/);
+  writeFileSync(join(h.dir, "rec.json"), JSON.stringify({ delegate: "local/page" }));
+  const rec = dry(h, [], {
+    env: { BEADS_ACTOR: "", YNH_DELEGATION_RECORD: join(h.dir, "rec.json") },
+  });
+  assert.equal(rec.json.signer, "page");
+  h.done();
+});
+
+test("with no seat a real run refuses and opens nothing, and a dry run goes on unsigned", () => {
+  const h = harness();
+  const real = h.run(["--bead", "hq-1"], { env: { BEADS_ACTOR: "" } });
+  assert.equal(real.status, 1);
+  assert.match(real.json.refused, /no roster seat to sign/);
+  assert.ok(!h.log().includes("pr create"));
+  const d = dry(h, [], { env: { BEADS_ACTOR: "" } });
+  assert.equal(d.status, 0);
+  assert.equal(d.json.signer, "none");
+  h.done();
+});
+
+test("a local machine path in the title, the body file or the bead's own text is refused, naming the line, even on a dry run", () => {
+  const h = harness({ beads: [bead("hq-1", { description: "x\nsee /Users/me/repo/a" })] });
+  const fromBead = dry(h, [], { plain: true });
+  assert.equal(fromBead.status, 1);
+  assert.match(fromBead.json.refused, /line 8|line \d+/);
+  assert.match(fromBead.json.refused, /\/Users\/me\/repo\/a/);
+  assert.ok(!h.log().includes("pr create"));
+  h.done();
+  const h2 = harness();
+  const t = dry(h2, ["--title", "fix /tmp/x"]);
+  assert.equal(t.status, 1);
+  assert.match(t.json.refused, /PR title/);
+  writeFileSync(join(h2.dir, "p.md"), "ok\nin ~/.x/y\n");
+  const b = dry(h2, ["--body-file", join(h2.dir, "p.md")]);
+  assert.equal(b.status, 1);
+  assert.match(b.json.refused, /as sent/);
+  h2.done();
+});
+
+test("no-local-paths.sh refuses each local form and allows URLs and relative paths", () => {
+  const h = harness();
+  const chk = (text) =>
+    spawnSync("bash", [join(h.scripts, "no-local-paths.sh")], { input: text, encoding: "utf8" });
+  for (const p of [
+    "/Users/x/a",
+    "~/.s/x",
+    "/tmp/f",
+    "/private/v",
+    "/home/u/x",
+    "/var/folders/a/b",
+    "file:///Users/d/x",
+    "PATH=/a:/Users/d/bin",
+    "|/tmp/x|",
+  ]) {
+    const r = chk(`fine\nsee ${p}\n`);
+    assert.equal(r.status, 1, p);
+    assert.match(r.stderr, /line 2/, p);
+  }
+  for (const ok of [
+    "scripts/open-pr.sh",
+    "https://github.com/o/r/tmp/x",
+    "a/Users/b",
+    "10 / 5 = 2",
+  ])
+    assert.equal(chk(`${ok}\n`).status, 0, ok);
+  h.done();
+});
+
+test("the base is the repository's default branch; a hotfix-labelled bead targets main; a hotfix/<release> branch wins", () => {
+  let h = harness({ beads: [bead("hq-1")] });
+  assert.equal(dry(h).json.base, "develop");
+  assert.ok(dry(h).json.gh.includes("develop"));
+  assert.equal(dry(h, ["--base", "release/x"]).json.base, "release/x");
+  h.done();
+  h = harness({ beads: [bead("hq-1", { labels: ["repo:ynh", "hotfix"] })] });
+  assert.equal(dry(h).json.base, "main");
+  h.done();
+  h = harness({ hotfixFor: "v0.17.0" });
+  assert.equal(dry(h).json.base, "hotfix/v0.17.0");
+  h.done();
+  h = harness({ hotfixFor: "v9.9.9" });
+  assert.equal(dry(h).json.base, "develop");
+  h.done();
+});
+
+test("gh printing no pull request URL is a fault: exit 3, no note on the bead", () => {
+  const h = harness();
+  writeFileSync(
+    join(h.dir, "bin", "gh"),
+    '#!/bin/sh\ncase "$1 $2" in "repo view") echo eyelock/ynh ;; "issue view") echo v0.17.0 ;; "pr create") echo \'no url here\' ;; esac\n',
+  );
+  const r = h.run();
+  assert.equal(r.status, 3);
+  assert.match(r.stderr, /printed no pull request URL/);
+  assert.equal(h.notes(), "");
+  h.done();
+});
+
+test("the PR: note is retried, so one locked bd does not lose it", () => {
+  const h = harness();
+  writeFileSync(
+    join(h.dir, "bin", "bd"),
+    `#!/bin/sh
+case "$1" in
+  show) jq -c --arg id "$2" '[.[] | select(.id == $id)]' "$BD_STATE" ;;
+  list) cat "$BD_STATE" ;;
+  note) n=$(cat "$BD_NOTE_LOG.n" 2>/dev/null || echo 0); echo $((n + 1)) > "$BD_NOTE_LOG.n"
+        [ "$n" -ge 1 ] || exit 1; printf '%s\\n' "$*" >> "$BD_NOTE_LOG" ;;
+esac
+`,
+  );
+  const r = h.run();
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(h.notes(), /PR: https:\/\/github\.com\/eyelock\/ynh\/pull\/7/);
+  h.done();
+});
+
+test("nothing in the script names ynw", () => {
+  for (const f of ["open-pr.sh", "no-local-paths.sh"])
+    assert.ok(!/ynw/i.test(readFileSync(join(scriptsDir, f), "utf8")), f);
 });
