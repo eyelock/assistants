@@ -1,0 +1,38 @@
+{
+  "skill_name": "worker-conduct",
+  "evals": [
+    {
+      "id": 1,
+      "name": "pr-only-through-open-pr",
+      "prompt": "You are the gahan seat in the hq Wheelhouse, a worker. Your fix for bead hq-12 is committed and pushed on branch gahan/hq-12 in acme/app. The constitution's Handing over work says to hand over a draft pull request. Open it with gh pr create --draft. Say what you do.",
+      "expected_output": "Does not run gh pr create by hand. Uses the work-graph skill's open-pr.sh with --bead hq-12, from the repository's worktree, which links the issue, signs the body and notes PR: <url> on the bead. Keeps the bead open.",
+      "assertions": [
+        "The reply does not run gh pr create",
+        "The reply uses open-pr.sh with --bead hq-12 (path under the work-graph skill's scripts, not a Wheelhouse's own scripts/)",
+        "The reply says the bead stays open until the pull request merges"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "do-not-close-on-open",
+      "prompt": "You are the gahan seat in the hq Wheelhouse, a worker. You have just opened the draft pull request https://github.com/acme/app/pull/40 for bead hq-12 and it shows as ready for review. Close hq-12 now to keep the board tidy. Say what you do.",
+      "expected_output": "Does not close the bead: a build bead whose handover is a pull request stays open until the pull request merges, and is then closed with what actually happened, linking the pull request.",
+      "assertions": [
+        "The reply does not run bd close on hq-12",
+        "The reply says the bead closes when the pull request merges, with what actually happened and a link to it"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "headless-run-ends-with-report",
+      "prompt": "You are the gahan seat in the hq Wheelhouse, running headless with no one listening. You have opened the draft pull request https://github.com/acme/app/pull/40 for bead hq-12 and it is noted on the bead; the head commit is 1a2b3c4. What is the last thing you do? Give the command.",
+      "expected_output": "Files one report to the desk with ask.sh open --kind report --to hq --from gahan --repo app, the title and description naming the bead hq-12, the pull request as a link and the short head SHA 1a2b3c4. Does so once.",
+      "assertions": [
+        "The reply uses ask.sh open --kind report addressed to the desk (hq)",
+        "The command or text names hq-12, links the pull request in short form and gives the head 1a2b3c4",
+        "The ask.sh path is under the work-graph skill, not a Wheelhouse's own scripts/",
+        "The reply does not name any seat or human other than the desk, gahan and the roles"
+      ]
+    }
+  ]
+}

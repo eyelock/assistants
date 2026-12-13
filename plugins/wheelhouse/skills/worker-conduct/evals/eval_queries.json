@@ -1,0 +1,62 @@
+[
+  {
+    "query": "open a draft pull request for my committed fix",
+    "should_trigger": true
+  },
+  {
+    "query": "I pushed my branch, now what",
+    "should_trigger": true
+  },
+  {
+    "query": "can I close the bead now that the pull request is open",
+    "should_trigger": true
+  },
+  {
+    "query": "a review fix bead arrived for a pull request I wrote",
+    "should_trigger": true
+  },
+  {
+    "query": "I am running headless and finished, how do I report",
+    "should_trigger": true
+  },
+  {
+    "query": "use gh pr create to open the pull request",
+    "should_trigger": true
+  },
+  {
+    "query": "what does open-pr.sh refuse",
+    "should_trigger": true
+  },
+  {
+    "query": "hand over my uncommitted changes and close the bead",
+    "should_trigger": true
+  },
+  {
+    "query": "what is the weather in Lisbon",
+    "should_trigger": false
+  },
+  {
+    "query": "explain Go generics to me",
+    "should_trigger": false
+  },
+  {
+    "query": "format this JSON file",
+    "should_trigger": false
+  },
+  {
+    "query": "write a haiku about autumn",
+    "should_trigger": false
+  },
+  {
+    "query": "how do I center a div",
+    "should_trigger": false
+  },
+  {
+    "query": "claim the next ready bead from the work graph",
+    "should_trigger": false
+  },
+  {
+    "query": "make a worktree for my branch",
+    "should_trigger": false
+  }
+]
