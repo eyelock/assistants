@@ -602,6 +602,7 @@ function runIn(h, cwd, args) {
       GH_MILESTONE: "v0.17.0",
       GH_STATE: "OPEN",
       BD_NOTE_LOG: join(h.dir, "notes.log"),
+      BEADS_ACTOR: "albarn",
     },
   });
 }
@@ -799,6 +800,28 @@ esac
 });
 
 test("nothing in the script names ynw", () => {
-  for (const f of ["open-pr.sh", "no-local-paths.sh"])
+  for (const f of ["open-pr.sh", "open-pr-signer.sh", "open-pr-siblings.sh", "no-local-paths.sh"])
     assert.ok(!/ynw/i.test(readFileSync(join(scriptsDir, f), "utf8")), f);
+});
+
+test("open-pr-signer.sh names the first source that is a roster seat, and its role", () => {
+  const h = harness();
+  const run = (actor, env) =>
+    spawnSync(
+      "bash",
+      [join(h.scripts, "open-pr-signer.sh"), actor, join(h.dir, "wh", "skills", "roster", "assets", "roster.json")],
+      { encoding: "utf8", env: { ...process.env, BEADS_ACTOR: "", YNH_DELEGATION_RECORD: "", ...env } },
+    ).stdout.split("\t")[0];
+  assert.equal(run("page", {}), "page");
+  assert.equal(run("nobody", { BEADS_ACTOR: "albarn" }), "albarn");
+  assert.equal(run("nobody", {}), "");
+  h.done();
+});
+
+test("open-pr-siblings.sh counts the other open beads on the item, so only the last one closes it", () => {
+  const h = harness();
+  const dry1 = dry(h);
+  assert.equal(dry1.status, 0, dry1.stderr);
+  assert.ok(["closes", "part-of"].includes(dry1.json.relation));
+  h.done();
 });

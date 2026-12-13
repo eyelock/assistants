@@ -1,46 +1,14 @@
 #!/usr/bin/env bash
 # Opens a draft pull request for a bead, with the bead's tracker item and release.
 #
-# The only way a worker opens a PR. It reads the bead's external_ref, checks it against the
-# Wheelhouse's tracker config (tracker.json), reads the item's release, asks the tracker adapter
-# for the closing link and the flags that set the release on the PR, and runs `gh pr create
-# --draft` in the current directory (the repository's worktree).
-#
-# The config: <wheelhouse>/tracker.json (see references/tracker.md). No file, or kind "none":
-# no tracker, so the PR opens with no item and no release. With a tracker the script REFUSES
-# (exit 1, nothing opened) when:
-#   - the bead has no external_ref and is not labelled housekeeping;
-#   - the external_ref does not match item.pattern (a config with no pattern is a fault, exit 3);
-#   - the item has no release.
-# Whatever the tracker, it also refuses (exit 1, even on a dry run) a title or body (the bead's
-# description or --body-file) holding a local machine path, naming the line (no-local-paths.sh).
-# A bead labelled housekeeping that has no external_ref opens as if there were no tracker.
-# A bead whose repo:<name> label is named in tracker.json's exempt_repos (a list of repository
-# names) is exempt by repository: it opens as if there were no tracker, whatever its external_ref
-# says, with no item, no closing link and no release. The check comes before any adapter is
-# called, so it holds for every tracker kind.
-#
-# The adapter: tracker-<kind>.sh beside this script (tracker-github.sh; tracker-generic.sh for
-# any kind without its own). It is the one place that knows a tracker's closing-link words and
-# how to set a release on a PR. It is called as
-#   tracker-<kind>.sh closing <item> <last|more> <pr-repo>   prints the closing line
-#   tracker-<kind>.sh pr-flags <release>                     prints gh pr create args, one a line
-#   tracker-<kind>.sh release <item>                         prints the item's release, empty if none
-#   tracker-<kind>.sh canon <ref>                            prints the canonical item id
-#   tracker-<kind>.sh state <item>                           prints open, closed or unknown (sweeps)
-# <last> means this bead is the last open bead on the item; <more>, that others remain.
-#
-# Nothing in tracker.json is run. The release is read by the adapter's own code (release <item>),
-# after the reference has matched item.pattern (required) and again the adapter's strict form.
-#
-# A bead whose external_ref is a pull request URL is a review fix: --dry-run reports it ("review_fix":
-# true, exit 0) and a real run refuses (exit 1), since the fix goes to the existing pull request.
-#
-# Without --body-file the body is the bead's id, title and description, with the seat's byline first
-# (the seat is never guessed: see --actor); the body sent is echoed to stderr. Without --base the PR
-# targets the repository's default branch, except a hotfix: hotfix/<release> if the repository has
-# that branch, or main for a bead labelled hotfix. The PR: note is retried and, if it still fails,
-# the script exits 3 after printing the result.
+# The only way a worker opens a PR: reads the bead's external_ref, checks it against
+# <wheelhouse>/tracker.json (see references/tracker.md), reads the item's release, asks the tracker
+# adapter (tracker-<kind>.sh: closing, pr-flags, release, canon, state) for the closing link and release
+# flags, and runs `gh pr create --draft` in the current directory. Run with --help for the options.
+# It REFUSES (exit 1, nothing opened) a bead with no external_ref (unless housekeeping or in an
+# exempt_repos repository), a ref not matching item.pattern, an item with no release, a title or body
+# holding a local machine path (even on a dry run), and a bead whose external_ref is a pull request URL
+# (a review fix: push to that PR). No signing seat refuses too, except on a dry run.
 #
 # Exit codes: 0 done, 1 bad args or refused, 2 not a Wheelhouse or the bead not found,
 # 3 a tool (jq, bd, gh) is missing or failed.
@@ -51,32 +19,17 @@ usage() {
 Usage: open-pr.sh --bead <id> [--actor <seat>] [--title <title>] [--body-file <file>] [--base <branch>]
                   [--head <branch>] [--repo <owner/name>] [--dir <wheelhouse repo>] [--dry-run]
 
-Opens a draft pull request for the bead, from the current directory's repository, with the
-bead's tracker item linked and its release set. Prints a JSON object: {"url", "item",
-"release", "closing"}. Refuses a bead with no tracker item unless it is labelled housekeeping or its
-repo: label is in tracker.json's exempt_repos (then it opens with no item, release or closing link,
-and the JSON has "exempt": true).
---dir is the Wheelhouse (default: the current directory); --dry-run prints what it would run, and
-needs no --title. --title defaults to the bead's title.
---head is the remote branch to open the PR from: by default the current branch's upstream branch
-when its name differs from the local one (a seat that pushed another seat's branch from its own
-worktree), else gh's own choice. --base defaults to the repository's default branch (gh's choice);
-pass it for a gitflow repository whose PRs target develop. Except for a hotfix, a bead labelled
-hotfix targets main, and a bead whose release has a branch hotfix/<release> targets that. A patch
-release alone is no hotfix.
---actor is the seat opening the PR. Without it the seat is BEADS_ACTOR, else the delegate named in the
-delegation record YNH_DELEGATION_RECORD points to (a headless seat run as a ynh delegate), the first that
-is a seat in the roster (skills/roster/assets/roster.json); with none the script refuses (exit 1) and
-opens nothing, except a dry run, which posts nothing and so goes on unsigned, reporting "signer": "none".
-An --actor that is not a roster seat is refused, a dry run too. The byline is the body's first line:
-**Name** · <wheelhouse> <role> seat, the wheelhouse being the roster's top-level "wheelhouse" (default:
-the --dir folder's name) and the role the seat's roster role (none: just **Name**). --body-file is the
-body, with the byline put first unless the file already opens with one for the same seat; an empty one
-is refused. Without it the body is built from the bead. The closing link follows either body. After the
-PR opens, "PR: <url>" is noted on the bead (retried); if gh printed no URL, or the note cannot be
-written, the script exits 3. The JSON also names "item_name", "release_name" and "relation" ("closes" when the
-bead is the last open bead on the item, "part-of" otherwise, "" with no tracker item): a dispatch
-note asks this for the same answer the PR will give. A dry run adds "signer", "base" and "body".
+Opens a draft pull request for the bead from the current directory's repository, with its tracker item
+linked and its release set, and prints JSON: {"url", "item", "release", "closing", "relation"} ("closes"
+for the last open bead on the item, "part-of" otherwise). A dry run prints what it would do, adds
+"signer", "base" and "body", and needs no --title (default: the bead's title).
+--dir is the Wheelhouse (default: here). --base defaults to the default branch; a bead labelled hotfix
+targets main, and one whose release has a branch hotfix/<release> targets that. --head defaults to the
+upstream branch when its name differs from the local one.
+--actor signs the body (first line: **Name** · <wheelhouse> <role> seat); else BEADS_ACTOR, else the
+delegate in YNH_DELEGATION_RECORD, the first being a seat in the roster. With none, or an --actor that
+is no seat, it refuses (a dry run signs nothing and reports "signer": "none"). A --body-file is signed
+unless it already opens with that byline. "PR: <url>" is then noted on the bead (retried; exit 3 if not).
 EOF2
 }
 
@@ -168,30 +121,14 @@ if [ "$kind" != none ] && ! $exempt && { [ -n "$ref" ] || [ "$housekeeping" -eq 
   release=$(bash "$adapter" release "$item") || die 3 "the $kind adapter could not read the release of $item"
   [ -n "$release" ] || refuse "the tracker $name $item has no $rname: set it in the tracker, then open the PR"
 
-  # Is this the last open bead on the item? Both sides go through the adapter to a canonical item
-  # id first, so a sibling written in another case or short form (owner/repo#N) still counts.
+  # Is this the last open bead on the item? (open-pr-siblings.sh counts the others, by canonical id.)
   mine=$(bash "$adapter" canon "$item") || die 3 "the $kind adapter failed to canonicalise $item"
-  # Capture each step on its own, so a failing bd or jq is a fault (exit 3), never a count of 0
-  # that would write "Closes" while other beads are open on the item.
-  listing=$(cd "$dir" && limited "$WL_BD_SECS" bd list --all --json 2>/dev/null) || die 3 "bd list failed"
-  # A bead in an exempt repository is no sibling: its PR carries no closing link, so it never holds
-  # the item open. (Its external_ref may name the same item as this bead's.)
-  exlist=$(jq -c '(.exempt_repos // [])' "$dir/tracker.json") || die 3 "could not read exempt_repos"
-  refs=$(bd_data <<<"$listing" | jq -r --arg id "$bead" --argjson ex "$exlist" \
-    '.[] | select(.id != $id and .status != "closed")
-     | select(([(.labels // [])[] | select(startswith("repo:")) | ltrimstr("repo:") | select(. as $r | $ex | index($r))] | length) == 0)
-     | .external_ref // empty') ||
-    die 3 "could not read bd list's output"
-  others=0
-  while IFS= read -r sib; do
-    [ -n "$sib" ] || continue
-    c=$(bash "$adapter" canon "$sib") || die 3 "the $kind adapter failed to canonicalise $sib"
-    if [ "$c" = "$mine" ]; then others=$((others + 1)); fi
-  done <<<"$refs"
+  others=$(bash "$here/open-pr-siblings.sh" "$dir" "$bead" "$adapter" "$kind" "$mine") || exit 3
   last="more"; [ "$others" -eq 0 ] && last=last
 
   [ -z "$repo" ] && repo=$(limited "$WL_GH_SECS" gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null)
-  relation=part-of; [ "$last" = last ] && relation=closes
+  relation="part-of"
+  [ "$last" = last ] && relation=closes
   closing=$(bash "$adapter" closing "$item" "$last" "$repo") || die 3 "the $kind adapter failed to write the closing link"
   while IFS= read -r f; do [ -n "$f" ] && flags+=("$f"); done < <(bash "$adapter" pr-flags "$release")
 fi
@@ -220,20 +157,7 @@ fi
 # of --actor, BEADS_ACTOR and the delegate in the delegation record (YNH_DELEGATION_RECORD, whose
 # "delegate" is "<source>/<seat>") that is a seat in the roster; with none, the script refuses.
 roster="$dir/$WL_ROSTER_REL"
-rec_seat=""
-if [ -n "${YNH_DELEGATION_RECORD:-}" ] && [ -f "$YNH_DELEGATION_RECORD" ]; then
-  rec_seat=$(jq -r '.delegate // "" | split("/") | last' "$YNH_DELEGATION_RECORD" 2>/dev/null) || rec_seat=""
-fi
-who=""; role=""
-for cand in "$actor" "${BEADS_ACTOR:-}" "$rec_seat"; do
-  [ -n "$cand" ] || continue
-  # A worker is a "worker" seat (specialist or not), any other seat its own role ("tutor", "reviewer").
-  if r=$(jq -er --arg w "$cand" '
-      [.seats[]? | select(.command == $w)] | first // empty
-      | (.role // "") | if . == "specialist-worker" then "worker" else . end' "$roster" 2>/dev/null); then
-    who="$cand"; role="$r"; break
-  fi
-done
+IFS=$'\t' read -r who role rec_seat < <(bash "$here/open-pr-signer.sh" "$actor" "$roster")
 # A typo'd --actor is refused, not quietly replaced by BEADS_ACTOR or the record.
 if [ -n "$actor" ] && [ "$who" != "$actor" ]; then
   refuse "--actor '$actor' is not a seat in the roster"
