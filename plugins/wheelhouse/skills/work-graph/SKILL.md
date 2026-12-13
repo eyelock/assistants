@@ -280,6 +280,11 @@ The script:
    (the reviewer sets it when filing the bead), not a tracker item. Its worker pushes to that pull
    request and never opens another. `--dry-run` exits 0 with `review_fix: true`, the pull request in
    `pr`, and `item`, `release`, `closing` and `relation` empty; a real run exits 1.
+6. **exits 3 after the pull request may already be open**: when `gh` printed no pull request URL, or when
+   it opened the pull request but could not note `PR: <url>` on the bead (after retries). Exit 3 is a
+   fault, not a refusal. Do not run `open-pr.sh` again, which could open a second pull request: look
+   for the pull request on the repository, and run the `bd note <bead> "PR: <url>"` the script printed
+   (with `--actor <command>`).
 
 Everything GitHub-specific is in `scripts/tracker-github.sh`; another tracker gets a
 `tracker-<kind>.sh` with the same two commands (`closing`, `pr-flags`), and until it does,

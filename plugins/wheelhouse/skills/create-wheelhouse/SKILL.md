@@ -234,6 +234,7 @@ the files it finds, and would commit the human's.
 
    ```json
    {
+     "wheelhouse": "<name>",
      "pools": {
        "crew": { "theme": "<theme>", "names": ["..."] },
        "workers": { "theme": "<theme>", "names": ["..."] },
@@ -253,6 +254,10 @@ the files it finds, and would commit the human's.
    ```
 
    The desk is the first seat: it wakes from the roster like the others.
+
+   `wheelhouse` is optional: the Wheelhouse's name, which `open-pr.sh` puts in each pull request's byline
+   (`**Name** · <wheelhouse> <role> seat`). Leave it out and the byline uses the name of the folder
+   `--dir` points at, so set it when that folder's name isn't the one you want shown.
 
    `models` says which model each seat starts on, by tier (`fast`, `balanced`, `deep`), and the
    `add-seat` skill explains it: a seat's `model` overrides its group's default, `models.tiers`
