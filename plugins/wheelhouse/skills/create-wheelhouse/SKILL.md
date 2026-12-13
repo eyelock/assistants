@@ -320,7 +320,9 @@ the files it finds, and would commit the human's.
    `{ "tasks": "beads", "memory": "ynm" }` or `{ "tasks": "beads", "memory": "beads" }`. Nothing in
    it is run. Without the file, or without the `memory` key, the scripts assume ynm. The file may also
    hold `shared_checkouts`, `protected_branches`, `sanctioned_force`, `budgets`, `merge_labels` and `guards`, read by
-   the plugin's guards and sensors and checked by the doctor; each is optional and has a default.
+   the plugin's scripts and checked by the doctor; each is optional and has a default. `merge_labels` maps a merge
+   method to the label that names it on a pull request, `{ "merge commit": "merge: merge commit", "squash": "merge: squash" }`
+   by default; `ready-for-merge.sh` reads it, and the label must exist in the repository (its `labels.tf`).
    When the human said yes to question 12 (telemetry), `telemetry.sh init` adds a `telemetry` object
    to this file in step 5.4: the relay's port, plus the spool and key file paths only when they are not the defaults, never the key.
 7. `tracker.json`, the tracker config (question 8), in the shape of the `work-graph` skill's

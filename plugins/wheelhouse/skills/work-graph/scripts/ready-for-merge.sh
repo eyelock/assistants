@@ -3,7 +3,7 @@
 # pull request's merge label, take it out of draft, and file its merge bead through inbox.sh assign.
 #
 # Usage: ready-for-merge.sh --url <pull request URL> --bead <the bead it closes> \
-#                           --method <merge method> [--from <seat>] [--dir <wheelhouse repo>]
+#                           --method <merge method> [--from <seat>, else $BEADS_ACTOR] [--dir <wheelhouse repo>]
 #
 # The merge methods, and the label that names each on a pull request, are the keys and values of
 # wheelhouse.json's merge_labels (default: "merge commit" -> "merge: merge commit", "squash" ->
