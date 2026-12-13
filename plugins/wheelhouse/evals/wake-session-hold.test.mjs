@@ -10,7 +10,15 @@
 // locally before a change to session.sh or wake.sh).
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -384,6 +392,8 @@ function startWake(dir, token) {
           PATH: `${join(dir, "bin")}:${process.env.PATH}`,
           BEADS_ACTOR: "",
           CLAUDE_CODE_SESSION_ID: "",
+          YNH_DELEGATION_RECORD: "",
+          WAKE_HEADLESS: "",
           TMPDIR: dir,
           WAKE_SESSION_TOKEN: token,
         },
@@ -486,5 +496,77 @@ test("--end retries a release that bd refuses the first time", { skip: !hasBd },
     assert.equal(sessionBead(w).status, "open");
   } finally {
     rmSync(w.dir, { recursive: true, force: true });
+  }
+});
+
+// A bd stub on a file: a first list finds nothing, and its create also makes the bead another wake made
+// in the same second, held and sorting after ours (the same created_at, a higher id): the window the
+// first-use re-read cannot see. Ours sorts first, so it is the oldest and every wake would pick it.
+test("a first-use wake that finds another wake's bead held stands down and closes its own", () => {
+  const dir = mkdtempSync(join(tmpdir(), "wheelhouse-session-race-"));
+  try {
+    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
+    writeFileSync(join(dir, "skills", "roster", "assets", "roster.json"), JSON.stringify(roster));
+    mkdirSync(join(dir, "plugin", "skills", "wake", "scripts"), { recursive: true });
+    mkdirSync(join(dir, "plugin", "skills", "work-graph", "scripts"), { recursive: true });
+    for (const [skill, f] of [
+      ["wake", "session.sh"],
+      ["work-graph", "wheelhouse-lib.sh"],
+    ]) {
+      copyFileSync(
+        join(plugin, "skills", skill, "scripts", f),
+        join(dir, "plugin", "skills", skill, "scripts", f),
+      );
+    }
+    mkdirSync(join(dir, "bin"));
+    const state = join(dir, "state.json");
+    writeFileSync(state, "[]");
+    writeFileSync(
+      join(dir, "bin", "bd"),
+      `#!/bin/sh
+S="${state}"
+case "$1" in
+  list) cat "$S" ;;
+  create)
+    T=2026-12-13T10:00:00Z
+    jq -c --arg t "$T" '. + [{id:"ss-a1",status:"open",assignee:"",notes:"",created_at:$t},{id:"ss-b2",status:"in_progress",assignee:"hynde",notes:({token:"bbb",label:"hynde session bbb",started:$t}|tojson),created_at:$t}]' "$S" > "$S.n" && mv "$S.n" "$S"
+    echo ss-a1 ;;
+  update)
+    id=$2; shift 2; st=""; asg=""
+    while [ $# -gt 0 ]; do case "$1" in --status) st=$2; shift 2 ;; --assignee) asg=$2; shift 2 ;; --notes) shift 2 ;; --if-*|--actor) shift 2 ;; *) shift ;; esac; done
+    jq -c --arg id "$id" --arg st "$st" --arg a "$asg" 'map(if .id==$id then .status=$st|.assignee=$a else . end)' "$S" > "$S.n" && mv "$S.n" "$S" ;;
+  close) jq -c --arg id "$2" 'map(if .id==$id then .status="closed" else . end)' "$S" > "$S.n" && mv "$S.n" "$S" ;;
+esac
+`,
+    );
+    chmodSync(join(dir, "bin", "bd"), 0o755);
+    const r = spawnSync(
+      "bash",
+      [join(dir, "plugin", "skills", "wake", "scripts", "session.sh"), "take", "--seat", "hynde"],
+      {
+        cwd: dir,
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          PATH: `${join(dir, "bin")}:${process.env.PATH}`,
+          TMPDIR: dir,
+          WAKE_SESSION_TOKEN: "aaa",
+        },
+      },
+    );
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.state, "refused");
+    assert.equal(out.bead, "ss-b2");
+    assert.match(out.holder.label, /session bbb/);
+    const beads = JSON.parse(readFileSync(state, "utf8"));
+    assert.equal(
+      beads.find((b) => b.id === "ss-a1").status,
+      "closed",
+      "the surplus bead is closed",
+    );
+    assert.equal(beads.find((b) => b.id === "ss-b2").status, "in_progress", "the other hold stays");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

@@ -84,7 +84,8 @@ cd "$dir" || exit 2
 
 bd_secs="${WAKE_BD_SECS:-20}"
 # A take can make up to 4 bd calls (the read and the take, then the re-read after a lost race; or the
-# read, the create, the take and the re-read on first use; or the read, the forced update and its comment),
+# read, the create, the take and the re-read on first use; a first use then looks once more when it has the
+# hold (assistants #408), only while the 2 x WAKE_BD_SECS is not yet spent, so the 40 seconds stand; or the read, the forced update and its comment),
 # so each gets half of WAKE_BD_SECS: the four together stay within 2 x WAKE_BD_SECS, the 40 seconds the
 # wake's worst case counts for the session bead. A release makes the read and an update loop that share
 # WAKE_BD_SECS.
@@ -113,11 +114,14 @@ unknown() { owe; jq -nc --arg why "$1" '{state: "unknown", why: $why}'; exit 0; 
 
 # The seat's session bead: its id, status, assignee and notes, or nothing when it has none yet.
 bead=""
+beads="[]"
 find_bead() {
   local out
   out=$(wl_retry "$call_secs" bd list --label "$label" --all --json 2>/dev/null) || return 1
   out=$(bd_data <<<"$out" 2>/dev/null) || return 1
-  bead=$(jq -c '[.[]?] | sort_by([.created_at, .id]) | .[0] // {}' <<<"$out" 2>/dev/null) || return 1
+  # A closed session bead is a surplus a lost race left behind (see "created" below): it is not the seat's bead.
+  beads=$(jq -c '[.[]? | select(.status != "closed")] | sort_by([.created_at, .id])' <<<"$out" 2>/dev/null) || return 1
+  bead=$(jq -c '.[0] // {}' <<<"$beads") || return 1
 }
 find_bead || unknown "bd could not be read (busy or failing)"
 read_bead() {
@@ -152,7 +156,9 @@ if [ "$cmd" = release ]; then
 fi
 
 # take
+created=0
 if [ -z "$id" ]; then
+  created=1
   new=$(limited "$call_secs" bd create "Session: $seat" --labels "$label" --type task --priority 4 \
     --description "The live session of $seat. Held (in progress, assigned to $seat) from its wake to its handoff, so a second start finds it and stops. Not work: nothing here is ever picked up, closed or reclaimed. wake.sh --force takes it over (see the wake skill)." \
     --silent --actor "$seat" 2>/dev/null) || unknown "bd could not create the session bead"
@@ -162,6 +168,12 @@ if [ -z "$id" ]; then
   # Wakes that all found no session bead each created one: every wake goes on with the oldest (ties by id),
   # so the take below is a single gate on a single bead, not one gate for each created bead.
   find_bead || unknown "bd could not be read (busy or failing)"
+  # Not the oldest: another wake's bead is the seat's, and this one is a surplus. Close it (best effort; a
+  # surplus left open is held by nobody) and go on with the oldest.
+  if [ "$(jq -r '.id // empty' <<<"$bead")" != "$id" ]; then
+    limited "$call_secs" bd close "$id" --reason "A surplus session bead: two wakes of $seat made one at once, and the other's is older. Closed by the wake that made this one." --actor "$seat" >/dev/null 2>&1 || true
+    created=0
+  fi
   read_bead
 fi
 held() { rm -f "$owed" 2>/dev/null; jq -nc --arg b "$id" '{state: "held", bead: $b}'; exit 0; }
@@ -187,6 +199,23 @@ fi
 
 # Free (open): take it in one step that fails if another session took it first.
 if wl_retry "$call_secs" bd update "$id" --status in_progress --assignee "$seat" --notes "$mynotes" --if-status "$status" --actor "$seat" >/dev/null 2>&1; then
+  if [ "$created" = 1 ] && [ $(( SECONDS - began + call_secs )) -le $(( bd_secs * 2 )) ] && find_bead; then
+    # bd's created_at has one-second resolution, so two wakes that each created a bead in the same second
+    # can each go on with a different one as the oldest and each take it. A wake that made its bead looks
+    # again once it holds it: if another session bead of the seat is held too, it stands down (puts its own
+    # bead back and closes it, a surplus) and is refused, naming that holder. When two wakes see each other
+    # both stand down, which is the safe side: the next start makes a fresh bead.
+    other=$(jq -c --arg me "$id" '[.[] | select(.id != $me and .status == "in_progress")] | .[0] // empty' <<<"$beads")
+    if [ -n "$other" ]; then
+      # The release and the close are best effort: a bead left behind is held by nobody and is found as open.
+      limited "$call_secs" bd update "$id" --status open --assignee "" --notes "" --if-assignee "$seat" --actor "$seat" >/dev/null 2>&1 &&
+        limited "$call_secs" bd close "$id" --reason "A surplus session bead: two wakes of $seat made one at once, and another held its own. Closed by the wake that made this one." --actor "$seat" >/dev/null 2>&1
+      id=$(jq -r '.id // empty' <<<"$other")
+      bead=$other
+      read_bead
+      refused
+    fi
+  fi
   held
 fi
 # It changed under us: read it again, and refuse if a session holds it now.
