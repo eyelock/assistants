@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import {
   chmodSync,
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -468,17 +469,23 @@ test("wl_conf_problems catches the other bad shapes", () => {
 });
 
 // bd lets one process in at a time and makes the rest wait inside the call. This stand-in does the
-// same with a gate folder: a call that cannot get in within 10s, as bd's own wait, fails.
-// Only the call that made the gate removes it, and it removes it however it ends (a call cut off by
-// its limit is sent TERM), so a cut-off call can neither leave the gate stuck nor free another's.
+// same with a gate folder: a call that cannot get in within 10s, as bd's own wait, fails. It holds
+// the gate for 1.5s, so of four calls only the first can finish inside a 2s limit however the
+// scheduler delays them: lateness can only cut more calls off, never fewer. Only the call that made
+// the gate removes it, and it removes it however it ends (a call cut off by its limit is sent TERM).
+// Every step goes to $GATELOG with the stand-in's pid and the time, so a failure can show who held
+// the gate and when.
 const gateBd = `if [ "$GATE_FAILS" = 1 ]; then echo "Error: database is busy" >&2; exit 1; fi
+L() { [ -z "$GATELOG" ] || echo "$$ $(date +%s.%N) $1" >>"$GATELOG"; }
 i=0; got=0
 while [ "$i" -lt 100 ]; do mkdir "$GATE" 2>/dev/null && { got=1; break; }; i=$((i+1)); sleep 0.1; done
-[ "$got" = 1 ] || { echo "Error: database is busy" >&2; exit 1; }
-trap 'rmdir "$GATE" 2>/dev/null; exit 143' TERM
-sleep 1 & wait $!
+[ "$got" = 1 ] || { L busy; echo "Error: database is busy" >&2; exit 1; }
+L gate-taken
+trap 'L cut-off; rmdir "$GATE" 2>/dev/null; exit 143' TERM
+sleep 1.5 & wait $!
 trap - TERM
-rmdir "$GATE"; echo ok`;
+if rmdir "$GATE"; then L gate-released; else L GATE-MISSING-AT-RELEASE; fi
+echo ok`;
 
 // The lock is a ledger of generation files in .beads (wl-bd.g<n>.lock): the highest holds "held PID" or "free".
 const gens = (dir) =>
@@ -497,23 +504,52 @@ test("wl_retry: seats calling together each get their turn before the limit star
   try {
     mkdirSync(join(s.dir, ".beads"));
     stub(s.dir, "bd", gateBd);
-    const env = { GATE: join(s.dir, "gate"), WL_QUEUE_SECS: "30" };
-    // Four calls of 1s each against a limit of 2s: the last waits 3s on bd, so unqueued it is cut off.
+    const env = { GATE: join(s.dir, "gate"), GATELOG: join(s.dir, "gatelog"), WL_QUEUE_SECS: "30" };
+    // Four calls of 1.5s each against a limit of 2s: the last waits 4.5s on bd, so unqueued it is cut off.
     const snippet = `for i in 1 2 3 4; do (wl_retry 2 bd read >"out$i"; echo $? >"rc$i") & done; wait`;
+    const results = () =>
+      [1, 2, 3, 4].map((i) => {
+        const f = join(s.dir, `rc${i}`);
+        return existsSync(f) ? readFileSync(f, "utf8").trim() : "missing";
+      });
+    const gateLog = () => {
+      const f = join(s.dir, "gatelog");
+      return existsSync(f) ? readFileSync(f, "utf8") : "(no gate log)";
+    };
     const r = run(s.dir, snippet, { env });
     assert.equal(r.status, 0, r.stderr);
     for (const i of [1, 2, 3, 4]) {
-      assert.equal(readFileSync(join(s.dir, `rc${i}`), "utf8").trim(), "0", `call ${i}`);
+      assert.equal(
+        readFileSync(join(s.dir, `rc${i}`), "utf8").trim(),
+        "0",
+        `queued half: call ${i}; exit codes ${results()}\n${gateLog()}${r.stderr}`,
+      );
       assert.equal(readFileSync(join(s.dir, `out${i}`), "utf8").trim(), "ok");
     }
     assert.equal(headText(s.dir), "free", "the lock is released");
     assert.equal(gens(s.dir).length, 1, "only the head is left, no private files");
     // The control: with the queue off the same calls run against the limit and the late ones give up.
-    const off = run(s.dir, snippet, { env: { ...env, WL_QUEUE: "0", WL_RETRIES: "1" } });
-    const rcs = [1, 2, 3, 4].map((i) => readFileSync(join(s.dir, `rc${i}`), "utf8").trim());
+    // Start it clean: no exit code or gate log of the queued half may stand in for the control's.
+    for (const i of [1, 2, 3, 4]) {
+      rmSync(join(s.dir, `rc${i}`), { force: true });
+      rmSync(join(s.dir, `out${i}`), { force: true });
+    }
+    rmSync(join(s.dir, "gatelog"), { force: true });
+    const off = run(s.dir, snippet, { env: { ...env, WL_QUEUE: "0" } });
+    const rcs = results();
+    const log = gateLog();
+    assert.equal(off.status, 0, `control half: shell failed: ${off.stderr}`);
     assert.ok(
-      rcs.some((c) => c !== "0"),
-      `without the queue some call gives up: ${rcs} ${off.stderr}`,
+      !rcs.includes("missing"),
+      `control half (queue off): a call left no exit code; exit codes ${rcs}\n${log}${off.stderr}`,
+    );
+    assert.ok(
+      !log.includes("GATE-MISSING-AT-RELEASE"),
+      `control half (queue off): the stand-in's gate vanished under the call holding it; exit codes ${rcs}\n${log}${off.stderr}`,
+    );
+    assert.ok(
+      rcs.some((c) => c === "142"),
+      `control half (queue off): no call was cut off by its limit (142); exit codes ${rcs}\n${log}${off.stderr}`,
     );
   } finally {
     s.done();
