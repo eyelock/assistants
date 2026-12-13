@@ -73,6 +73,14 @@
 #                            and wl_model($vendor) (for each seat: {seat, vendor, tier, model},
 #                            model null when it has none on that vendor);
 #                            use as: jq "$WL_JQ_MODELS"' ... ' roster.json
+#   WL_JQ_WAKERS             jq definitions: wl_desk (the roster's desk seat, the one whose group is
+#                            "desk", else whose harness is "."), wl_dispatcher (the first seat whose
+#                            role is "dispatcher": found by role, so a renamed one is still found) and
+#                            wl_waker($command) (the seat that wakes seat $command, or null: the desk
+#                            wakes every seat whose group is not workers, and the dispatcher wakes every
+#                            seat whose group is workers, else the desk does, when there is no dispatcher).
+#                            The group is "workers" (the code also accepts "worker"). It names no seat.
+#                            use as: jq "$WL_JQ_WAKERS"' ... ' roster.json
 #
 # Time limits, in seconds, each overridable by the environment: WL_BD_SECS (20), WL_YNM_SECS
 # (30), WL_GH_SECS (30), WL_YNH_SECS (30), WL_TRUST_SECS (120), WL_YNR_SECS (30), WL_SYNC_SECS (45), WL_ASK_SECS (90). Every outside
@@ -462,4 +470,17 @@ def wl_model($vendor): . as $root | (wl_tiers) as $tiers | .seats[]? | . as $s
   | ($s.model // ($root.models.groups // {})[$s.group]) as $tier
   | {seat: $s.command, vendor: $vendor, tier: $tier,
      model: ($s.models[$vendor] // (if $tier then $tiers[$tier][$vendor] else null end))};
+'
+
+# shellcheck disable=SC2016,SC2034  # jq source, not shell; read by the scripts that source it
+WL_JQ_WAKERS='
+def wl_isworker: (.group == "worker" or .group == "workers");
+def wl_desk: ([.seats[]? | select(.group == "desk")][0]) // ([.seats[]? | select(.harness == ".")][0]);
+def wl_dispatcher: [.seats[]? | select(.role == "dispatcher")][0];
+def wl_waker($cmd): . as $r
+  | ([.seats[]? | select(.command == $cmd)][0]) as $s
+  | if $s == null or ($s.group == "desk") then null
+    elif ($s | wl_isworker) then (($r | wl_dispatcher) // ($r | wl_desk))
+    else ($r | wl_desk) end
+  | if . != null and .command == $cmd then null else . end;
 '

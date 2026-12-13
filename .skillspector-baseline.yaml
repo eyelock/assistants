@@ -224,6 +224,10 @@ rules:
     path: "plugins/wheelhouse/skills/add-seat/SKILL.md"
     reason: "Adding a seat reads and updates the Wheelhouse's own roster skill (skills/roster), in the repository it is building."
 
+  - id: "EA2"
+    path: "plugins/wheelhouse/skills/add-seat/scripts/waker.sh"
+    reason: "add-seat must write the worker's auto_approve level into its waker's delegates_to entry, so the script carries that key. A human read and accepted this finding on 2026-12-13 (ynw decision bead ynw-zvnl6, option A). Scoped to this one path."
+
   - id: "TR2"
     path: "plugins/wheelhouse/skills/handoff/SKILL.md"
     reason: "The skill exists to step in when a seat is asked to /exit mid-work and offer a handoff first; naming /exit is how it fires on that request. It never blocks the exit."
