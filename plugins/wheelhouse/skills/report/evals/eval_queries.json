@@ -1,0 +1,8 @@
+[
+  {"query": "what is going on in the wheelhouse right now?", "should_trigger": true},
+  {"query": "why did work stop? show me what has stalled", "should_trigger": true},
+  {"query": "show the initiative map and name this bead with its initiative", "should_trigger": true},
+  {"query": "patrol the repos and tell me what changed since last time", "should_trigger": false},
+  {"query": "fix the failing test in the api repository", "should_trigger": false},
+  {"query": "write a changelog for the release", "should_trigger": false}
+]

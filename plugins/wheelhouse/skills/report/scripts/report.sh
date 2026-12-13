@@ -73,8 +73,8 @@ while [ $# -gt 0 ]; do
   shift
 done
 case "$hours" in ''|*[!0-9]*) die 1 "--stall-hours needs a whole number" ;; esac
-need jq; need bd
 [ -d "$dir/.beads" ] || die 2 "$dir is not a Wheelhouse (no .beads/)"
+need jq; need bd
 dir=$(cd "$dir" && pwd)
 
 now=$(date +%s)
