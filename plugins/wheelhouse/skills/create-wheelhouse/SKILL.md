@@ -258,8 +258,8 @@ the files it finds, and would commit the human's.
    whose group is not `worker`, and the seat whose `role` is `dispatcher` wakes every seat whose group is
    `worker` (the desk wakes them when there is no dispatcher). The desk's `delegates_to` starts empty, and
    the starter team fills it with no hand edit: the `add-seat` skill's `scripts/waker.sh write` adds each
-   seat to its waker's `delegates_to` as it is seated (a worker to the dispatcher's, with `auto_approve:
-   "all"`), and the dispatcher's charter template carries the waking and clean-ending rules. The `doctor`
+   seat to its waker's `delegates_to` as it is seated (a worker to the dispatcher's, with its delegate permission level set to
+   `all`), and the dispatcher's charter template carries the waking and clean-ending rules. The `doctor`
    warns on a seat with no waker entry, and on an entry for a seat off the roster.
 
    `models` says which model each seat starts on, by tier (`fast`, `balanced`, `deep`), and the
