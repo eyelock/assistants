@@ -199,7 +199,7 @@ rules:
   - id: "AE1"
     path: "plugins/wheelhouse/skills/patrol-watch/SKILL.md"
     message: "*scripts/watch.sh*"
-    reason: "static_parse_limit on the skill's own shell script. It runs patrol.sh and bd-push.sh from the installed skills every interval and prints only news; it reads no secrets and sends nothing anywhere."
+    reason: "static_parse_limit on the skill's own shell script. Every interval it runs patrol.sh, which reads pull requests, issues and CI runs with gh, release tags with git ls-remote, and the local graph with bd, and the work-graph skill's bd-push.sh, which pushes the work graph to its Dolt remote (bd dolt push); it prints only news. The only thing it writes outside the machine is that push."
 
   - id: "AE1"
     path: "plugins/wheelhouse/skills/patrol/SKILL.md"
