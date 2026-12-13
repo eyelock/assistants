@@ -277,7 +277,8 @@ wl_read_bead() {
   local id="$1" secs="${2:-$WL_BD_SECS}" out rc errf err bead
   errf=$(mktemp "${TMPDIR:-/tmp}/wl-read-bead.XXXXXX") || { echo "${WL_PREFIX}cannot read $id: no temporary file" >&2; return 2; }
   out=$(wl_retry "$secs" bd show "$id" --json 2>"$errf"); rc=$?
-  err=$(cat "$errf" 2>/dev/null); rm -f "$errf"
+  err=$(cat "$errf" 2>/dev/null)
+  rm -f "$errf"
   if [ "$rc" = 0 ]; then
     bead=$(bd_first <<<"$out" 2>/dev/null)
     if [ -n "$bead" ] && [ "$bead" != null ]; then printf '%s\n' "$bead"; return 0; fi

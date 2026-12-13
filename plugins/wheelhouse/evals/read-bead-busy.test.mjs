@@ -8,12 +8,24 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-const scripts = join(dirname(fileURLToPath(import.meta.url)), "..", "skills", "work-graph", "scripts");
+const scripts = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "skills",
+  "work-graph",
+  "scripts",
+);
 
 const roster = {
   seats: [
     { name: "Hq", group: "desk", command: "hq", harness: ".", mandate: "Talk." },
-    { name: "Gore", group: "workers", command: "gore", harness: "harnesses/gore", mandate: "Build." },
+    {
+      name: "Gore",
+      group: "workers",
+      command: "gore",
+      harness: "harnesses/gore",
+      mandate: "Build.",
+    },
   ],
   humans: [{ name: "Rook", command: "rook", pronouns: "they/them", default: true }],
 };
