@@ -17,7 +17,7 @@ This is the single source of truth for how harness artifacts map across Claude C
 | Plugin Marketplaces | https://code.claude.com/docs/en/plugin-marketplaces |
 | Hooks Guide | https://code.claude.com/docs/en/hooks-guide |
 | MCP Servers | https://code.claude.com/docs/en/mcp |
-| Settings Reference | https://code.claude.com/docs/en/settings |
+| Settings Reference | https://code.claude.com/docs/en/settings-reference (the keys moved here from `/settings`) |
 | Subagents | https://code.claude.com/docs/en/sub-agents |
 | Official Plugins Repo | https://github.com/anthropics/claude-plugins-official |
 
@@ -25,14 +25,16 @@ This is the single source of truth for how harness artifacts map across Claude C
 
 | Area | URL |
 |------|-----|
-| Plugins Overview | https://developers.openai.com/codex/plugins |
-| Plugin Build Guide | https://developers.openai.com/codex/plugins/build |
-| Hooks | https://developers.openai.com/codex/hooks |
+| Plugins Overview | https://developers.openai.com/codex/plugins (redirects to learn.chatgpt.com/docs/*) |
+| Plugin Build Guide | https://developers.openai.com/codex/plugins/build (served directly, not redirected) |
+| Hooks | https://developers.openai.com/codex/hooks (redirects to learn.chatgpt.com/docs/*) |
 | CLI Reference | https://developers.openai.com/codex |
 | GitHub Repo | https://github.com/openai/codex |
 | Hook Schemas | https://github.com/openai/codex/tree/main/codex-rs/hooks/schema/generated |
 
-### Cursor
+### Cursor (deprecated)
+
+Cursor is deprecated and no longer actively tracked; `cursor.com/docs/*` now redirects to `docs.grok.com` (branded Grok Build). See references/cursor.md.
 
 | Area | URL |
 |------|-----|
@@ -66,6 +68,14 @@ This is the single source of truth for how harness artifacts map across Claude C
 | MCP Servers | https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers |
 | Issue Tracker | https://github.com/github/copilot-cli |
 
+### OpenCode (2.x only)
+
+| Area | URL |
+|------|-----|
+| Docs | https://opencode.ai/v2/docs (subpages: config, agents, skills, commands, mcp-servers, plugins, build/plugins/server, rules, permissions, cli, migrate-v1) |
+| Changelog | https://opencode.ai/changelog |
+| Releases | https://github.com/anomalyco/opencode/releases |
+
 ### Cross-Vendor Standards
 
 | Area | URL |
@@ -80,8 +90,10 @@ This is the single source of truth for how harness artifacts map across Claude C
 
 Quick-lookup: what each vendor supports. For format details see references/.
 
-Provenance: cells reflect vendor documentation read on 2026-12-13, not binary probes. Only the Copilot CLI
-behaviour recorded in references/copilot.md "Verified Behaviour" was probed (v1.0.80, 2026-08-24, now stale), and
+Provenance: cells reflect vendor documentation read on 2026-12-13, not binary probes, except for the Copilot CLI
+behaviour recorded in references/copilot.md "Verified Behaviour", which was probed on v1.0.80 (2026-08-24, now
+stale). On 2026-12-13 the marketplace source types and `copilot plugins list` were re-probed on v1.0.117 and
+v1.0.125 (add and browse only, installs not tested), and the source-type table below quotes those results.
 references/known-gaps.md says which rows still need a re-probe. Cursor is deprecated and its column is from a doc-level scan only. OpenCode (v2.5.1) was probed model-free against a local binary; what needs a model call is marked unverified in references/opencode.md.
 
 | Artifact | Claude Code | Cursor (deprecated) | Codex | Copilot CLI | OpenCode 2.x |
@@ -147,7 +159,7 @@ All gaps live in one table: references/known-gaps.md. Each gap entry:
 - Priority: HIGH / MED / LOW
 - Description: what's wrong or missing
 - Vendor: which vendor
-- Status: OPEN / RESOLVED / MITIGATED / WITHDRAWN (with a dated note)
+- Status: OPEN / RESOLVED / MITIGATED / WITHDRAWN / PARTIAL / DEPRECATED (with a dated note); a short qualifier may follow after a comma, such as `OPEN, RE-PROBE NEEDED` or `OPEN, PARTLY DONE`
 
 ## Update Workflow
 

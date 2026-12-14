@@ -1,10 +1,10 @@
 # vendor-harness
 
-Lifecycle management for LLM vendor harness artifacts — across Claude Code, Cursor, Codex, and GitHub Copilot CLI.
+Lifecycle management for LLM vendor harness artifacts — across Claude Code, Codex and GitHub Copilot CLI, with OpenCode as a supported run target (Cursor deprecated).
 
 ## Core Concept
 
-Every LLM coding assistant (Claude Code, Cursor, Codex, GitHub Copilot CLI) runs a **model** wrapped in a **harness** — everything that shapes what the model sees, what it can do, and how it behaves. That harness is assembled from discrete artifacts:
+Every LLM coding assistant (Claude Code, Codex, GitHub Copilot CLI, OpenCode; Cursor is deprecated) runs a **model** wrapped in a **harness** — everything that shapes what the model sees, what it can do, and how it behaves. That harness is assembled from discrete artifacts:
 
 ```
 ┌─────────────────────────────────────────────────────────┐
