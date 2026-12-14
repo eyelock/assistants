@@ -1,0 +1,53 @@
+{
+  "$schema": "https://eyelock.github.io/ynh/schema/plugin.schema.json",
+  "name": "sweep",
+  "version": "0.1.0",
+  "description": "Sweeps every platform harness for what is waiting on you and what you are waiting on, and merges the answers into one list. An example of composing platform harnesses by delegation.",
+  "default_vendor": "claude",
+  "keywords": ["triage", "delegation", "inbox", "example"],
+  "includes": [
+    {
+      "git": "https://github.com/eyelock/assistants",
+      "path": "skills/triage",
+      "ref": "@eyelock-assistants/triage-skills@0.2.1",
+      "pick": ["skills/triage-report"]
+    }
+  ],
+  "delegates_to": [
+    {
+      "git": "https://github.com/eyelock/assistants",
+      "path": "ynh/github"
+    },
+    {
+      "git": "https://github.com/eyelock/assistants",
+      "path": "ynh/slack"
+    },
+    {
+      "git": "https://github.com/eyelock/assistants",
+      "path": "ynh/gmail"
+    },
+    {
+      "git": "https://github.com/eyelock/assistants",
+      "path": "ynh/google-calendar"
+    },
+    {
+      "git": "https://github.com/eyelock/assistants",
+      "path": "ynh/google-drive"
+    }
+  ],
+  "agent": {
+    "max_turns": 40,
+    "effort": "medium"
+  },
+  "focuses": {
+    "now": {
+      "prompt": "Delegate to every platform harness you can, in parallel, asking each for action-now. Merge the tables into one action-now table ordered by Since, oldest first, and end with one line of counts per platform. List any platform that could not be read."
+    },
+    "today": {
+      "prompt": "Delegate to every platform harness you can, in parallel, asking each for action-now, action-soon and waiting-on-them. Merge each question's tables into one table per question, then end with one line of counts per platform. List any platform that could not be read."
+    },
+    "chasing": {
+      "prompt": "Delegate to every platform harness you can, in parallel, asking each for waiting-on-them. Merge them into one table ordered by Since, oldest first, so the longest waits are at the top."
+    }
+  }
+}
