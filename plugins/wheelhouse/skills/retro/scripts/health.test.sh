@@ -47,7 +47,10 @@ case "$t" in
                 fi
                 case "$*" in *handoff*) f handoff.json ;; *repo-paths*) f repo_paths.json ;;
                   *--namespace*) f notes.json ;; *) f others.json ;; esac ;; esac ;;
-  ynh) f trust.json ;;
+  ynh) [ -f "$FIX/ynh_sleep" ] && sleep "$(cat "$FIX/ynh_sleep")"
+       if [ "$1 $2" = "trust show" ]; then
+         jq -c --arg h "$3" '[.[] | select(.harness == $h)][0] // empty' "$FIX/trust.json" | grep . || { echo '{"error":{"code":"not_found","message":"harness not found"}}'; exit 1; }
+       else f trust.json; fi ;;
   gh) [ -s "$FIX/gh.json" ] && cat "$FIX/gh.json" || exit 1 ;;
 esac
 S
@@ -163,6 +166,8 @@ reset; echo '[{"harness":"local/tess","state":"changed"}]' >"$fix/trust.json"; r
 check "a harness ynh does not count trusted fails" 4 "$(status_of harness fail)"
 echo '[]' >"$fix/trust.json"; run
 check "a harness not installed fails" 4 "$(status_of harness fail)"
+reset; echo 3 >"$fix/ynh_sleep"; out=$(WL_YNH_SECS=1 bash "$health" --seat tess --dir "$wh" 2>/dev/null); code=$?
+check "a timed-out ynh read warns 'not checked' naming the timeout, never 'not installed'" 0 "$(status_of harness warn) and ([.checks[] | select(.name == \"harness\" and (.reason | contains(\"timed out\")) and ((.reason | contains(\"not installed\")) | not))] | length == 1)"
 
 reset; echo '{"workspace":["../../ws/present","../../ws/gone"]}' >"$wh/harnesses/tess/.agents/harness/plugin.json"; run
 check "a missing workspace folder fails, a present one passes" 4 "$(status_of workspace:gone fail) and $(status_of workspace:present pass)"

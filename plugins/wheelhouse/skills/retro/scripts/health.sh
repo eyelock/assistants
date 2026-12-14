@@ -100,10 +100,20 @@ hours() { echo $(($1 / 3600)); }
 # The installed harness's ynh trust entry; its source path says which checkout ynh
 # works from (empty when ynh is missing or the harness is not installed).
 tr=""
+ynh_read=""   # "", "absent" (ynh says the harness is not installed), "timeout" or "failed"
 if command -v ynh >/dev/null 2>&1; then
-  tr=$(limited "$WL_YNH_SECS" ynh trust --format json 2>/dev/null | jq -c --arg h "local/$seat" '[.[] | select(.harness == $h)][0] // null' 2>/dev/null)
+  wl_capture limited "$WL_YNH_SECS" ynh trust show "local/$seat" --format json
+  rc=$?
+  if [ "$rc" -eq 0 ]; then
+    tr=$(jq -c '.' <<<"$WL_OUT" 2>/dev/null) || { tr=""; ynh_read=failed; }
+  elif [ "$rc" -eq 142 ]; then
+    ynh_read="timeout"
+  elif [ "$(jq -r '.error.code // ""' <<<"$WL_OUT" 2>/dev/null)" = not_found ]; then
+    ynh_read=absent
+  else
+    ynh_read=failed
+  fi
 fi
-[ "$tr" != null ] || tr=""
 src=""
 [ -z "$tr" ] || src=$(jq -r '.source // ""' <<<"$tr")
 # The Wheelhouse the seat really runs from: the installed harness's checkout, else --dir.
@@ -235,7 +245,11 @@ fi
 
 # --- Tools ------------------------------------------------------------------
 if command -v ynh >/dev/null 2>&1; then
-  if [ -z "$tr" ]; then
+  if [ "$ynh_read" = timeout ]; then
+    add tools harness warn "not checked: ynh trust show local/$seat timed out after $WL_YNH_SECS seconds"
+  elif [ "$ynh_read" = failed ]; then
+    add tools harness warn "not checked: ynh trust show local/$seat failed"
+  elif [ -z "$tr" ]; then
     add tools harness fail "local/$seat is not installed (ynh install harnesses/$seat)"
   else
     st=$(jq -r .state <<<"$tr")
@@ -247,8 +261,14 @@ if command -v ynh >/dev/null 2>&1; then
 else
   add tools harness fail "ynh is not on the path"
 fi
-if limited "$WL_YNM_SECS" ynm status >/dev/null 2>&1; then add tools ynm pass "ynm responds"; else add tools ynm fail "ynm status failed"; fi
-if limited "$WL_BD_SECS" bd list --limit 1 --json >/dev/null 2>&1; then add tools bd pass "bd responds"; else add tools bd fail "bd list failed"; fi
+limited "$WL_YNM_SECS" ynm status >/dev/null 2>&1; rc=$?
+if [ "$rc" -eq 0 ]; then add tools ynm pass "ynm responds"
+elif [ "$rc" -eq 142 ]; then add tools ynm fail "ynm status timed out after $WL_YNM_SECS seconds"
+else add tools ynm fail "ynm status failed"; fi
+limited "$WL_BD_SECS" bd list --limit 1 --json >/dev/null 2>&1; rc=$?
+if [ "$rc" -eq 0 ]; then add tools bd pass "bd responds"
+elif [ "$rc" -eq 142 ]; then add tools bd fail "bd list timed out after $WL_BD_SECS seconds"
+else add tools bd fail "bd list failed"; fi
 plugin="$harness_dir/.agents/harness/plugin.json"
 if [ -f "$plugin" ]; then
   n=0
