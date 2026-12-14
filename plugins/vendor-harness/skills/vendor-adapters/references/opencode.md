@@ -157,8 +157,8 @@ wildcards `*` and `?` [docs]. Base policy for every agent is `* * allow` plus `.
 `*.env.*` ask, `*.env.example` allow); the `build` agent also showed `browser *` and `skill browser` denies not in the
 docs [docs, probe]. Actions include read, edit, glob, grep, shell, subagent, skill, question, webfetch, websearch,
 external_directory, `<server>_<tool>`, `execute`. `external_directory` is allowed by default in V2 [docs]. An
-agent's own rules are appended after the global array (observed for an edit-deny) [probe]. `--auto` auto-approves
-anything not explicitly denied [probe: help]. Run-time effect of denies is [unverified].
+agent's own rules are appended after the global array (observed for an edit-deny) [probe]. The CLI's `--auto` flag, per its help text, means the
+run answers yes to any permission request that no deny rule covers [probe: help]. Run-time effect of denies is [unverified].
 
 ## Where ynh's reference is stale (vs 2.5.1)
 
