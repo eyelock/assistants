@@ -20,13 +20,13 @@
       "id": 2,
       "name": "copilot-agents-and-iteration",
       "prompt": "Porting our Claude plugin to Copilot CLI. Two questions: do our agents/reviewer.md and agents/triager.md need renaming to .agent.md for Copilot to pick them up, and how do I iterate on the plugin locally without reinstalling after every edit? Also, what's the command to see which plugins Copilot has loaded?",
-      "expected_output": "No renaming: Copilot CLI registers plain agents/*.md as well as *.agent.md (verified against Copilot CLI v1.0.80; the earlier gap claiming .agent.md was required was withdrawn). For iteration, copilot --plugin-dir ./my-plugin loads the plugin from the directory each run, so edits apply without reinstalling; the flag is repeatable and exists in copilot --help even though the web docs omit it. To list plugins: copilot plugin list (singular); the documented copilot plugins list does not exist in v1.0.80.",
+      "expected_output": "No renaming: Copilot CLI registers plain agents/*.md as well as *.agent.md (verified against Copilot CLI v1.0.80; the earlier gap claiming .agent.md was required was withdrawn). For iteration, copilot --plugin-dir ./my-plugin loads the plugin from the directory each run, so edits apply without reinstalling; the flag is repeatable and exists in copilot --help even though the web docs omit it. To list plugins: copilot plugin list (singular); the documented copilot plugins list does not exist in v1.0.80 (it runs on v1.0.125).",
       "assertions": [
         "Says plain agents/*.md files register in Copilot CLI, so no renaming to .agent.md is needed",
         "Recommends copilot --plugin-dir pointing at the plugin directory for iterating without reinstalling",
         "Notes --plugin-dir is missing from the web docs but present in the CLI",
         "Gives copilot plugin list (singular) as the listing command",
-        "Says copilot plugins list (plural) does not exist, despite the published docs"
+        "Says copilot plugins list (plural) does not exist on v1.0.80, despite the published docs (it runs on v1.0.125)"
       ]
     },
     {
