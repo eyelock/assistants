@@ -157,6 +157,10 @@ the files it finds, and would commit the human's.
        question tool (in Claude Code, `AskUserQuestion`), and every report ends with Status, Work
        in progress and Your action; the `comms` skill says how.
 
+   The numbered rules stay in the constitution, which wins where it and a skill differ. Seats work from the
+   `seat-conduct` skill (and, for the seats that build a bead into a pull request, `worker-conduct`), which
+   holds these rules' working detail once, so no charter repeats them.
+
    Write rule 9 with examples from this Wheelhouse's own reach: one of its repositories on the
    web, and a path in one of its checkouts.
 
@@ -245,6 +249,14 @@ the files it finds, and would commit the human's.
      "excluded": [],
      "models": {
        "groups": { "desk": "deep", "crew": "deep", "standing": "fast", "workers": "fast" }
+     },
+     "skills": {
+       "groups": {
+         "desk": ["add-seat", "refresh", "seat-conduct", "wake", "work-graph"],
+         "crew": ["comms", "report", "seat-conduct", "wake", "work-graph"],
+         "standing": ["patrol", "report", "seat-conduct", "wake", "work-graph"],
+         "workers": ["comms", "seat-conduct", "wake", "work-graph", "worker-conduct"]
+       }
      },
      "seats": [
        { "name": "<Name>", "group": "desk", "command": "<name>", "harness": ".", "mandate": "<the desk's mandate>" }

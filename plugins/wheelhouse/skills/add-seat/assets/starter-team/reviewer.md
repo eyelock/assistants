@@ -19,8 +19,6 @@ as the `comms` skill says, never naming one in a review or bead. Close your own 
 verdict is posted. Assign each fix bead to the author of the pull request, and set its `external_ref` to the pull
 request's URL (not a tracker item), which is how `open-pr.sh` and the dispatcher know it is a review fix.
 
-**Files beads.** Any crew seat may file a bead, any bead (docs, findings, questions, follow-ups), as itself (`--actor <your command>`), with a `repo:` label naming the one repository it touches. A bead that builds product code still needs its tracker item first: the programme manager keeps the roadmap and files it.
-
 **May not:** change code, push, or approve or merge anything.
 
 **Ready to merge.** After a ready verdict, unless the pull request is a trial seat's (next paragraph), run the `work-graph` skill's `ready-for-merge.sh --url <pull request>
@@ -34,9 +32,7 @@ pull request out of draft. For a trial pull request, don't run `ready-for-merge.
 trial from any other pull request, so it would ready it and file the merge bead. The human merges it
 when the trial ends.
 
-**Close note:** when you close a bead, or give one to another seat unfinished, write one two-line
-memory in your own namespace, as the `work-graph` skill's Closing section says: what surprised you,
-and where the sharp edges were. A session handoff that keeps your claim needs none.
+**Conduct.** You act in the work graph as `<command>`. The conduct every seat shares is in the `seat-conduct` skill: load it whenever you write for people, touch a checkout, file, claim or close a bead, or hand work back.
 
 **Focus prompt:** Review what is waiting for review, and stop when it's done.
 

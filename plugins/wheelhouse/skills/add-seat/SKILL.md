@@ -231,10 +231,10 @@ names more for it alone (a specialist's third-party skill, say). A skill is name
 ```json
 "skills": {
   "groups": {
-    "desk": ["add-seat", "refresh", "wake", "work-graph"],
-    "crew": ["comms", "wake", "work-graph"],
-    "standing": ["patrol", "wake", "work-graph"],
-    "workers": ["comms", "wake", "work-graph"]
+    "desk": ["add-seat", "refresh", "seat-conduct", "wake", "work-graph"],
+    "crew": ["comms", "report", "seat-conduct", "wake", "work-graph"],
+    "standing": ["patrol", "report", "seat-conduct", "wake", "work-graph"],
+    "workers": ["comms", "seat-conduct", "wake", "work-graph", "worker-conduct"]
   }
 }
 ```
@@ -306,7 +306,7 @@ rules. In short:
       "git": "https://github.com/eyelock/assistants",
       "path": "plugins/wheelhouse",
       "ref": "@eyelock-assistants/wheelhouse@<version>",
-      "pick": ["skills/add-seat", "skills/birth", "skills/comms", "skills/create-wheelhouse", "skills/diataxis", "skills/doctor", "skills/handoff", "skills/kudos", "skills/patrol", "skills/vet-skill", "skills/wake", "skills/work-graph"]
+      "pick": ["skills/add-seat", "skills/birth", "skills/comms", "skills/create-wheelhouse", "skills/diataxis", "skills/doctor", "skills/handoff", "skills/kudos", "skills/patrol", "skills/seat-conduct", "skills/vet-skill", "skills/wake", "skills/work-graph"]
     },
     { "git": "../..", "hooks": false, "pick": ["skills/roster"] }
   ],
@@ -352,6 +352,7 @@ rules. In short:
   Always keep `skills/work-graph` in a seat's `pick`: it carries `wheelhouse-lib.sh`, which every
   wheelhouse script sources, and `memory.sh` and `inbox.sh`, so a seat without it has scripts that exit 3 (the doctor warns).
   The seat runs the plugin's scripts where ynh installed them, so the Wheelhouse holds no copy of them.
+  Always keep `skills/seat-conduct` too, and `skills/worker-conduct` for a worker or any seat that builds a bead into a pull request: they hold the conduct every charter points to.
 - `labels` is an object of key to value, and stamps every run record of the seat with
   `wheelhouse:<wheelhouse>`, the value being the Wheelhouse's own name (the desk harness's
   `name`). Every seat carries it, so `ynr query runs --label wheelhouse:<wheelhouse>` picks out
@@ -394,41 +395,17 @@ You are <Name>, the <command> seat: a <group> seat of the <wheelhouse> Wheelhous
 **You may:** <what the job lets it do>
 **You may not:** <what it must leave to others or to the human>
 
-**Name things fully.** In everything you write for people (chat, beads, notes, handoffs, pull
-requests and issues):
-- Name a web resource (a pull request, issue, CI run, review, commit or page) by its short form,
-  always as a link: `[<repository> #12](https://github.com/<owner>/<repository>/pull/12)`, never a
-  bare `#12` or a bare URL.
-- Give a local path in full where it stays on the machine (chat, beads, notes, handoffs):
-  `/Users/<you>/<checkout>/<wheelhouse>/AGENTS.md`, almost never a relative one, which hides which
-  checkout or worktree you mean. On GitHub (pull requests, reviews, comments, issues, commit
-  messages) give only a repository-relative path, never a local one (no `/Users/...`, `~/...` or
-  `/tmp/...`). Code and config keep their portable relative paths.
-
-**Never change a shared checkout.** Never switch branches, check out, detach, commit, reset or
-stash in a repository checkout shared with the human and the other seats. Work in your own git
-worktree in your scratchpad, branched from `origin/<default branch>` (shared checkouts are often
-stale), with the worktree and its files named with your own command (subagent seats share the
-desk's scratchpad). Read a branch with `git show` or `git diff`. Never use `git stash`: all
-worktrees of a repository share one stash list. To set work aside, commit it to a throwaway
-branch. A branch already checked out in another worktree: make a new local branch that tracks the
-remote branch (`git worktree add -b <new branch> <path> --track origin/<remote branch>`) and push it
-with `git -c push.default=upstream push`.
-
-**Never name a human** in anything you post or write (pull requests, reviews, comments, beads,
-notes, docs, commits): write the next action impersonally. In chat, call the human "you".
-<For a seat that talks to the humans, the crew: Talk to the humans as the `comms` skill says:
-decisions through the question tool, with options; a synopsis beside every bead id; the outcome
-first.>
-
-You act in the work graph as `<command>`: pass `--actor <command>` on every `bd` command that
-changes it.
+**Conduct.** You act in the work graph as `<command>`. The conduct every seat shares is in the
+`seat-conduct` skill<for a worker, or any seat that builds a bead into a pull request: " (and `worker-conduct`)">:
+load it whenever you write for people, touch a checkout, file, claim or close a bead, or hand work back.
+<For a seat that talks to the humans, the crew: Talk to the humans as the `comms` skill says.>
 When something is outside your mandate, <where it goes>.
 ```
 
-Fill the two examples in from the Wheelhouse's reach: one of its repositories on the web, and a
-path in one of its checkouts. The constitution carries the same rule, word for word; the
-charter repeats it because every seat writes for people.
+The shared rules (naming things fully, never changing a shared checkout, never naming a human, closing
+notes, review fixes) are held once, in `seat-conduct` and `worker-conduct`; the charter names them and
+repeats none, so a rule changes in one place. Every seat's `pick` therefore names `skills/seat-conduct`,
+and a worker's, or any seat that builds a bead into a pull request, also `skills/worker-conduct`.
 
 Where it goes depends on who the seat works with: a crew seat raises it with the human it works
 with; a standing role or a worker hands it back to the desk.

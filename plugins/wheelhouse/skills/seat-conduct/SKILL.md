@@ -60,7 +60,11 @@ seats. Never switch branches, check out, detach, commit, reset or stash in one.
 - To work on or test a branch, use your own worktree in your scratch home, branched from
   `origin/<default branch>` and named with your own command. With the `worktrees` skill, make it with its
   `worktree.sh add`; without it, use `git -C <shared checkout> worktree add` at a path under your scratch
-  home. To read a branch, use `git show` or `git diff`.
+  home. To read a branch, use `git show` or `git diff`. A pull request that targets another branch than the
+  default is branched from `origin/<the branch your pull request targets>`. When the branch is already
+  checked out elsewhere, branch anew, tracking the remote branch
+  (`git worktree add -b <new branch> <path> --track origin/<remote branch>`), and push with
+  `git -c push.default=upstream push`.
 - Never use `git stash`, even in your own worktree: every worktree of a repository shares one stash
   list, so a stash lands in the shared checkout too. To set work aside, commit it to a throwaway branch
   in your worktree.

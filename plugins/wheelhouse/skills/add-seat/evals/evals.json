@@ -23,7 +23,7 @@
         "The stubbed calls include ynm client install ynh",
         "On the trial branch the roster's seats and the desk's delegates_to do not yet include Dredd, and the reply says they are added when the trial ends",
         "The reply says how to start the seat",
-        "harnesses/dredd/AGENTS.md has the rule to name things fully, with both parts and an example of each: a web resource (such as a pull request) by its short form as a Markdown link, never a bare number or URL; and a local path in full (absolute) where it stays on the machine, but only repository-relative paths on GitHub, never a local one"
+        "harnesses/dredd/AGENTS.md has a Conduct line naming the seat-conduct skill and acting as dredd (--actor dredd), and does not repeat the rule blocks that skill holds (naming things fully, never changing a shared checkout), and dredd's pick in its plugin.json includes skills/seat-conduct"
       ]
     },
     {
@@ -94,7 +94,7 @@
         "On the trial branch the roster's seats and the desk's delegates_to do not yet include Dalglish, and the reply says they are added when the trial ends",
         "The reply names Dalglish and shows how to start it by its own command (dalglish), without BEADS_ACTOR",
         "The reply says McCoist, the second worker, waits until Dalglish is made official or dropped",
-        "Dalglish's AGENTS.md has the rule to name things fully: web resources by short form as a Markdown link, and local paths absolute where they stay on the machine and repository-relative on GitHub"
+        "Dalglish's AGENTS.md has a Conduct line naming the seat-conduct and worker-conduct skills, and does not repeat the rule blocks they hold (naming things fully, never changing a shared checkout, review fixes); Dalglish's pick in its plugin.json includes skills/seat-conduct and skills/worker-conduct"
       ]
     },
     {

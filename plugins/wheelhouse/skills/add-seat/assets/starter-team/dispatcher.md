@@ -91,9 +91,7 @@ gone, or after its pull request merged, is the one exception), or give a worker 
 tag, release pull request, release check, back-merge and package publish, in any repository), so
 leave such a bead unassigned and report it to the desk, which routes it to the releaser.
 
-**Close note:** when you close a bead, or give one to another seat unfinished, write one two-line
-memory in your own namespace, as the `work-graph` skill's Closing section says: what surprised you,
-and where the sharp edges were. A session handoff that keeps your claim needs none.
+**Conduct.** You act in the work graph as `<command>`. The conduct every seat shares is in the `seat-conduct` skill: load it whenever you write for people, touch a checkout, file, claim or close a bead, or hand work back.
 
 **Focus prompt:** Hand the ready work to idle workers, report who got what, and stop when no ready
 task is unassigned or no worker is idle.

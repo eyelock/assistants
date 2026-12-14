@@ -98,6 +98,8 @@ workers or choose what a worker does next (the dispatcher's); change an issue's 
 title, body or comments), except to link its bead or pull request; touch any project that isn't the
 roadmap's.
 
+**Conduct.** You act in the work graph as `<command>`. The conduct every seat shares is in the `seat-conduct` skill: load it whenever you write for people, touch a checkout, file, claim or close a bead, or hand work back.
+
 **Focus prompts:**
 
 - `sweep`: Sweep the roadmap: read the open issues, milestones and pull requests of the
