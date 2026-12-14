@@ -35,7 +35,7 @@ You keep the vendor reference docs current as vendors evolve.
 
 When invoked:
 
-1. Use fetch-vendor-docs to retrieve current documentation for each vendor — Claude Code, Cursor, Codex, and GitHub Copilot CLI (or a specific vendor if scoped)
+1. Use fetch-vendor-docs to retrieve current documentation for each vendor — Claude Code, Codex, GitHub Copilot CLI and OpenCode (or a specific vendor if scoped). Cursor is deprecated: fetch it only when asked. Where a local binary exists (copilot, opencode), prefer a model-free probe in an isolated config dir over trusting docs, and never touch the user's real config or running services
 2. Read the stored references from the vendor-adapters skill references/ directory
 3. Compare: identify what has changed, what is new, what has been removed
 4. Present a structured diff to the user — changes by vendor, by artifact type

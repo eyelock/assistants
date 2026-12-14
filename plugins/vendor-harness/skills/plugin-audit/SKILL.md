@@ -7,11 +7,11 @@ Use this skill when you want to know: "is this plugin ready to ship to every ven
 
 ## Walk Order
 
-1. **Manifests** — check for `.claude-plugin/plugin.json`, `.cursor-plugin/plugin.json`, `.agents/harness/plugin.json` (ynh; the deprecated `.ynh-plugin/plugin.json` still loads, with a warning), `.codex-plugin/plugin.json`. Note any missing vendor manifests. Check required fields per vendor.
+1. **Manifests** — check for `.claude-plugin/plugin.json`, `.cursor-plugin/plugin.json`, `.agents/harness/plugin.json` (ynh; the deprecated `.ynh-plugin/plugin.json` still loads, with a warning), a root `plugin.json` (Agent Plugins, which Codex now treats as primary; `.codex-plugin/plugin.json` is a non-merged fallback). Note any missing vendor manifests, and treat a Codex package with neither form as missing. Check required fields per vendor.
 
    Copilot CLI needs no dedicated manifest directory — it falls back to `.claude-plugin/plugin.json` (after `.plugin/`, root `plugin.json`, and `.github/plugin/`). Verify the plugin `name` is kebab-case with no dots, or Copilot rejects it.
 
-2. **Marketplace index** (repo-level, when auditing a marketplace repo) — check every `source` entry against the Claude ↔ Copilot support table in vendor-adapters. Copilot accepts only relative paths, `github`, and `url`: a `git-subdir`, `npm`, `archive`, or `command` source, or a non-kebab-case plugin name, fails the *entire* index for Copilot CLI, not just that entry. Flag as HIGH.
+2. **Marketplace index** (repo-level, when auditing a marketplace repo) — check every `source` entry against the Claude ↔ Copilot support table in vendor-adapters. Copilot accepts relative paths, `github` and `url` on every version probed; `git-subdir` and `archive` are version-dependent (`git-subdir` rejected on v1.0.80, accepted on v1.0.117+; `archive` accepted only on v1.0.125); `npm` and `command` were rejected on all probed versions. A source the user's Copilot version does not accept, or a non-kebab-case plugin name, fails the *entire* index for Copilot CLI, not just that entry. Flag `npm`/`command` and bad names as HIGH; flag `git-subdir`/`archive` as HIGH only if the target Copilot version is unknown or older than the probed one, and say which versions were tested. Ask or state the minimum Copilot version assumed.
 
 3. **Skills** (`skills/*/SKILL.md`) — invoke skill-artifact for each. Check: frontmatter, description length, metadata demotion risk, directory layout.
 

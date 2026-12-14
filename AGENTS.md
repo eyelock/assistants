@@ -114,4 +114,4 @@ needs no empty changeset.
 - Do not modify skills content without understanding the agentskills.io spec
 - Plugin manifests exist as `.agents/harness/plugin.json` and `.cursor-plugin/plugin.json` — keep them in sync
 - Marketplace JSON files exist in three directories — keep them in sync (`pnpm sync-manifests` handles versions; `pnpm sync-manifests:check` gates CI)
-- The Copilot index must avoid the `git-subdir`, `archive`, and `command` source types Claude allows — Copilot rejects the whole index over one unsupported entry
+- The Copilot index must stay inside what every Copilot version we support accepts, because Copilot rejects the whole index over one unsupported entry. Always safe: relative path, `github`, `url`. Never emit `npm` or `command` (rejected on every probed version). `git-subdir` (rejected on v1.0.80, accepted on v1.0.117+) and `archive` (accepted only on v1.0.125) are version-dependent: keep them out unless you decide to require a minimum Copilot version. See `plugins/vendor-harness/skills/vendor-adapters/references/copilot.md`
