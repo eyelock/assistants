@@ -250,14 +250,6 @@ the files it finds, and would commit the human's.
      "models": {
        "groups": { "desk": "deep", "crew": "deep", "standing": "fast", "workers": "fast" }
      },
-     "skills": {
-       "groups": {
-         "desk": ["add-seat", "refresh", "seat-conduct", "wake", "work-graph"],
-         "crew": ["comms", "report", "seat-conduct", "wake", "work-graph"],
-         "standing": ["patrol", "report", "seat-conduct", "wake", "work-graph"],
-         "workers": ["comms", "seat-conduct", "wake", "work-graph", "worker-conduct"]
-       }
-     },
      "seats": [
        { "name": "<Name>", "group": "desk", "command": "<name>", "harness": ".", "mandate": "<the desk's mandate>" }
      ],

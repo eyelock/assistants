@@ -222,19 +222,21 @@ exits 4 when there is none. **Launch with it:** pass `$(model.sh --seat <command
 model, so the roster is where it is declared, and the launcher or the Agent call is where it is
 applied. The `doctor` warns about a seat with no model.
 
-**Which skills a seat may pick.** The roster says, by role, which skills a seat's manifest may `pick`, so a
-worker is not seated with `add-seat` or a reviewer with `create-wheelhouse` by accident. The lists are
-per group, the same groups as `models.groups`, under `skills.groups`; a seat's optional `skills`
-names more for it alone (a specialist's third-party skill, say). A skill is named by its folder, so
-`skills/work-graph` is `work-graph`. A group with no list is not checked.
+**Which skills a seat may pick.** A Wheelhouse made by `create-wheelhouse` has no `skills` key in its roster, so
+nothing is checked. A Wheelhouse that wants to say, by role, which skills a seat's manifest may `pick` (so a
+worker is not seated with `add-seat` by accident) adds them, per group, the same groups as `models.groups`, under
+`skills.groups`; a seat's optional `skills` names more for it alone (a specialist's third-party skill, say). A
+skill is named by its folder, so `skills/work-graph` is `work-graph`. A group with no list is not checked. A
+list must name every skill that group's seats pick, `roster` (picked from `../..`) and `seat-conduct` included:
+start from the template's `pick` in section 3, then narrow a group's list and its seats' picks together.
 
 ```json
 "skills": {
   "groups": {
-    "desk": ["add-seat", "refresh", "seat-conduct", "wake", "work-graph"],
-    "crew": ["comms", "report", "seat-conduct", "wake", "work-graph"],
-    "standing": ["patrol", "report", "seat-conduct", "wake", "work-graph"],
-    "workers": ["comms", "seat-conduct", "wake", "work-graph", "worker-conduct"]
+    "desk": ["add-seat", "birth", "comms", "create-wheelhouse", "diataxis", "doctor", "handoff", "kudos", "patrol", "roster", "seat-conduct", "vet-skill", "wake", "work-graph"],
+    "crew": ["add-seat", "birth", "comms", "create-wheelhouse", "diataxis", "doctor", "handoff", "kudos", "patrol", "roster", "seat-conduct", "vet-skill", "wake", "work-graph"],
+    "standing": ["add-seat", "birth", "comms", "create-wheelhouse", "diataxis", "doctor", "handoff", "kudos", "patrol", "roster", "seat-conduct", "vet-skill", "wake", "work-graph"],
+    "workers": ["add-seat", "birth", "comms", "create-wheelhouse", "diataxis", "doctor", "handoff", "kudos", "patrol", "roster", "seat-conduct", "vet-skill", "wake", "work-graph", "worker-conduct"]
   }
 }
 ```
