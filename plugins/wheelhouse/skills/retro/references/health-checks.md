@@ -39,11 +39,14 @@ Record is true:
     '(url)' between) is a merge close too; a worker's own 'Merged origin/... into ...'
     does not open with a repo and number.
 Tools work:
-  - harness: installed, and ynh counts it trusted (ynh trust).
-  - ynm and bd respond.
+  - harness, three outcomes: pass when it is installed and ynh counts it trusted
+    (ynh trust show); fail when it is not installed; warn 'not checked' when the
+    ynh read times out or fails, never a fail.
+  - ynm and bd respond. A call that times out is named: 'timed out after N seconds'.
   - workspace: each folder the harness's workspace asks for is reachable. Folders
     resolve from the installed harness's source path (the ynh trust entry), as
-    ynh does; only a harness that is not installed falls back to --dir.
+    ynh does; a harness that is not installed, and one whose ynh read timed out
+    or failed (so no source path is known), both fall back to --dir's harness.
 
 Beads section (not a check; it never changes the verdict): every bead updated in
 the last 14 days (--since <YYYY-MM-DD> overrides) that the seat was assigned or
