@@ -573,7 +573,10 @@ test("a delegate records its own session, the nearest listed ancestor, not the p
   try {
     // The desk's process (process.ppid) and the delegate's (process.pid) are both ancestors of the wake; the
     // delegate's environment carries the desk's id.
-    stubYnh(w.dir, [{ id: "desk-1", pid: process.ppid }, { id: "delegate-2", pid: process.pid }]);
+    stubYnh(w.dir, [
+      { id: "desk-1", pid: process.ppid },
+      { id: "delegate-2", pid: process.pid },
+    ]);
     assert.equal(wake(w.dir, "aaa", [], { YNH_SESSION_ID: "desk-1" }).status, 0);
     assert.equal(JSON.parse(sessionBead(w).notes).ynh, "delegate-2");
     // The delegate ends while the desk lives: its hold is dead and the next start takes it back unforced.
@@ -584,7 +587,10 @@ test("a delegate records its own session, the nearest listed ancestor, not the p
     assert.equal(JSON.parse(sessionBead(w).notes).token, "bbb");
     // The desk ends while a delegate (still listed, its own process) holds: the hold is live, never taken.
     assert.equal(end(w.dir, "bbb").status, 0);
-    stubYnh(w.dir, [{ id: "desk-1", pid: process.ppid }, { id: "delegate-3", pid: process.pid }]);
+    stubYnh(w.dir, [
+      { id: "desk-1", pid: process.ppid },
+      { id: "delegate-3", pid: process.pid },
+    ]);
     assert.equal(wake(w.dir, "ccc", [], { YNH_SESSION_ID: "desk-1" }).status, 0);
     stubYnh(w.dir, [{ id: "delegate-3", pid: process.pid }]);
     assert.equal(wake(w.dir, "ddd", [], { YNH_SESSION_ID: "desk-1" }).status, 4);
