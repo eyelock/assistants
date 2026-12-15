@@ -86,10 +86,10 @@ So a busy Wheelhouse costs a wait for each call, not one wait for the wake: a re
 succeeds has not given up. All the turns of one wake share a budget, `WAKE_QUEUE_BUDGET_SECS` (45): once it is spent, a
 call goes without the queue (as one whose own `WL_QUEUE_SECS` wait ran out does), so the wake's queue waits add up to
 at most 45 seconds. The worst case is then the Dolt-remote check (45), `bd sync` (45), the session bead (up to 7 calls, `session.sh`'s
-take, each half of `WAKE_BD_SECS`, held to 60 by its gate) and the three reads (3 x 20) after that budget: 210 seconds of bd, plus the
+take, each half of `WAKE_BD_SECS`, held to 60 by its gate, and one `ynh ps` of at most 5 seconds, which checks that the id the hold records is the run's own and, on a hold that is found, whether its holder is live: 65) and the three reads (3 x 20) after that budget: 215 seconds of bd, plus the
 recalls and ynm sync (65) and, for the desk, the inbox (30) and the asks (90, each run twice if the first fails):
-560 seconds of limits for the desk. A call that reaches its limit is given `WL_KILL_GRACE` (2) more before SIGKILL, and
-at most 14 can, 28 seconds, so 588 seconds for the desk with the grace counted, under the 600
+565 seconds of limits for the desk. A call that reaches its limit is given `WL_KILL_GRACE` (2) more before SIGKILL, and
+at most 15 can, 30 seconds, so 595 seconds for the desk with the grace counted, under the 600
 seconds Claude Code gives a session-start hook, past which the hook is killed and its whole block discarded. A raised
 `WAKE_QUEUE_BUDGET_SECS` or a raised limit moves that arithmetic; keep the sum under the hook's timeout. The usual wait
 is far below it: the lock is passed from one call to the next, so a call waits for the holders ahead of it, about a
@@ -181,7 +181,16 @@ the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and no
   start of that seat by the same session, finding a hold with its own token and that note, takes the hold back
   (`session.state: held, resumed: true`, and the block says **Hold taken back**) rather than being refused by its own
   earlier run. Without the note, a hold with the same token is still refused: another subagent of the seat may be live.
-- **A crash leaves the hold.** Nothing lapses, so the next start is refused, naming the old session, until it is forced.
+- **A crash leaves the hold, unless its ynh session is known to be gone.** Nothing lapses, so after a crash, a closed
+  session or a usage limit the hold stays. The hold's notes carry the holder's own ynh session id (`ynh`): the session `ynh ps` lists whose process is the nearest ancestor of the wake. The environment's `YNH_SESSION_ID` is not read, because a run ynh gave no id of its own (a delegate, a nested run, an OpenCode or Cursor seat, a shell another session started) inherits an outer session's, which can end while the holder lives. A ynh delegate has its own entry in `ynh ps`, so it records its own id and its hold dies with it, not with its parent; a native subagent lives in its parent's process and records the parent's. A run no `ynh ps` session is an ancestor of (not started by ynh) records no id. A start that finds a hold whose ynh session is
+  absent from `ynh ps` takes it back by itself, with no `--force`: the session state is `held` with `recovered`
+  `{label, started}`, the block says **Dead hold taken back**, and a comment on the session bead says which session was
+  replaced. Two starts that find the same dead hold cannot both take it: the second is refused, naming the first. What
+  still needs `--force`: no `ynh` installed, `ynh ps` failing or unreadable, a hold with no `ynh` id (taken before this,
+  or by a run ynh did not start), a hold the desk's own subagents took
+  (they share the desk's session, which is live while the desk is), and a start that died between the two writes of a
+  recovery, which leaves the hold assigned to `<seat>.recovering`. Otherwise the next start is refused, naming the
+  old session, until it is forced.
 - **A first-use race can refuse both wakes.** If two wakes of a seat make their session bead in the same second, each
   may find the other's bead held and stand down (put its own back and close it). Both are then refused, naming a holder
   that has already let go. That is not a crash: nothing is held, so a plain start again (no `--force`) succeeds and is
