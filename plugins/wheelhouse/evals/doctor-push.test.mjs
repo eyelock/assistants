@@ -165,7 +165,10 @@ test("proxied-server mode, no server remote: warns, with the server's way to add
     assert.equal(c.ok, false);
     assert.match(c.detail, /no Dolt remote/);
     assert.match(c.fix, /call dolt_remote\('add'/);
-    assert.equal(checks.find((x) => x.name === "beads memory shared").ok, false);
+    const m = checks.find((x) => x.name === "beads memory shared");
+    assert.equal(m.ok, false);
+    assert.match(m.fix, /call dolt_remote\('add'/);
+    assert.doesNotMatch(m.fix, /bd dolt (remote add|push)/);
   } finally {
     w.done();
   }
