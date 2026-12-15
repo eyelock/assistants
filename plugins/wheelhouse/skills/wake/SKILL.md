@@ -85,11 +85,11 @@ its limit (exit 142) or a stale guard (exit 13) is never tried again.
 So a busy Wheelhouse costs a wait for each call, not one wait for the wake: a read that waits its turn in vain and then
 succeeds has not given up. All the turns of one wake share a budget, `WAKE_QUEUE_BUDGET_SECS` (45): once it is spent, a
 call goes without the queue (as one whose own `WL_QUEUE_SECS` wait ran out does), so the wake's queue waits add up to
-at most 45 seconds. The worst case is then the Dolt-remote check (45), `bd sync` (45), the session bead (up to 4 calls, `session.sh`'s
-take, each half of `WAKE_BD_SECS`, 4 x 10) and the three reads (3 x 20) after that budget: 190 seconds of bd, plus the
+at most 45 seconds. The worst case is then the Dolt-remote check (45), `bd sync` (45), the session bead (up to 7 calls, `session.sh`'s
+take, each half of `WAKE_BD_SECS`, held to 60 by its gate) and the three reads (3 x 20) after that budget: 210 seconds of bd, plus the
 recalls and ynm sync (65) and, for the desk, the inbox (30) and the asks (90, each run twice if the first fails):
-540 seconds of limits for the desk. A call that reaches its limit is given `WL_KILL_GRACE` (2) more before SIGKILL, and
-at most 12 can, 24 seconds, so 564 seconds for the desk with the grace counted, under the 600
+560 seconds of limits for the desk. A call that reaches its limit is given `WL_KILL_GRACE` (2) more before SIGKILL, and
+at most 14 can, 28 seconds, so 588 seconds for the desk with the grace counted, under the 600
 seconds Claude Code gives a session-start hook, past which the hook is killed and its whole block discarded. A raised
 `WAKE_QUEUE_BUDGET_SECS` or a raised limit moves that arithmetic; keep the sum under the hook's timeout. The usual wait
 is far below it: the lock is passed from one call to the next, so a call waits for the holders ahead of it, about a
@@ -150,8 +150,8 @@ below; if either fails too, say it couldn't be read, never that nothing is waiti
 Every seat, the desk included, holds one live session per command; there is no list of single seats. The wake
 takes the seat's session bead (one per seat, made on first use, labelled `session:<command>`, never work): it
 claims it (status in progress, assigned to the seat) and writes who holds it, and when it started, in its notes.
-`<skills>/wake/scripts/session.sh` does this, and each of a take's bd calls (up to 4) is bounded by half of
-`WAKE_BD_SECS` (10 by default), 40 seconds in all, while a release shares `WAKE_BD_SECS` between its read and its update.
+`<skills>/wake/scripts/session.sh` does this, and each of a take's bd calls (up to 7, on the first-use path that finds another hold and stands down) is bounded by half of
+`WAKE_BD_SECS` (10 by default), 60 seconds in all, while a release shares `WAKE_BD_SECS` between its read and its update.
 The read of the session bead and the take are tried again when bd is busy (up to 3 tries, inside their limit), never
 after a timeout or on a stale guard (exit 13: someone else took the hold meanwhile). The hold is
 the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and nothing runs `bd reclaim` on it.
@@ -182,6 +182,10 @@ the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and no
   (`session.state: held, resumed: true`, and the block says **Hold taken back**) rather than being refused by its own
   earlier run. Without the note, a hold with the same token is still refused: another subagent of the seat may be live.
 - **A crash leaves the hold.** Nothing lapses, so the next start is refused, naming the old session, until it is forced.
+- **A first-use race can refuse both wakes.** If two wakes of a seat make their session bead in the same second, each
+  may find the other's bead held and stand down (put its own back and close it). Both are then refused, naming a holder
+  that has already let go. That is not a crash: nothing is held, so a plain start again (no `--force`) succeeds and is
+  the next step. Ask to force only when a plain start is refused again, or after a crash.
 - **`wake.sh --force` takes the hold over**: it reassigns the session bead (a `--force` on a bead another session holds)
   and comments which session it replaced; the block says **Forced start**. Only two parties may force: a human,
   answering the refused seat's question (the refused seat asks through the question tool whether to take over, and

@@ -9,6 +9,8 @@
     }
   ],
   "hooks": {
-    "on_session_start": [{ "command": "bash scripts/wake.sh --seat eno --format text || true" }]
+    "on_session_start": [
+      { "command": "bash .claude/skills/wake/scripts/wake.sh --seat eno --format text || true" }
+    ]
   }
 }
