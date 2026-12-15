@@ -18,11 +18,14 @@
 # in a script or in `bash -c` passes: they catch mistakes, they are not a security boundary.
 #
 # Where it learns what it needs (S0): the seat from the "seat" entry of $YNH_LABELS; the Wheelhouse
-# root from $WHEELHOUSE_ROOT, else `ynh info local/<seat>` (two levels above harnesses/<seat>), else
-# the session's directory if it holds wheelhouse.json. Not in ynh, or with no jq: it allows and says so.
+# root from $WHEELHOUSE_ROOT, else `ynh info local/<seat>`: the nearest folder at or above the harness's
+# path that holds wheelhouse.json or .beads (the desk's harness is the root itself, a seat's is
+# harnesses/<seat>), else two levels above it, else the session's directory if it holds wheelhouse.json. Not in ynh, or with no jq: it allows and says so.
 #
 # Guards, one function each, named guard_<name> (the name wheelhouse.json overrides use):
-#   shared-checkout  a shared checkout is never switched, committed in, reset or stashed in.
+#   shared-checkout  a shared checkout is never switched, committed in, reset, stashed in, pulled into,
+#                    merged into, rebased, cherry-picked into, reverted in or cleaned, and no local branch
+#                    without the seat's prefix is created in its repository (branch, worktree add -b, fetch).
 set -uo pipefail
 
 [ "${1:-}" != "--help" ] || { sed -n 2,3p "$0"; exit 0; }
@@ -56,7 +59,11 @@ case ",${YNH_LABELS:-}," in *,seat:*) seat=${YNH_LABELS#*seat:}; seat=${seat%%,*
 root=${WHEELHOUSE_ROOT:-}
 if [ -z "$root" ] && [ -n "$seat" ] && command -v ynh >/dev/null 2>&1; then
   hp=$(limited ynh info "local/$seat" --format json 2>/dev/null | jq -r '.harness.path // ""' 2>/dev/null)
-  [ -z "$hp" ] || root=$(cd "$hp/../.." 2>/dev/null && pwd -P)
+  if [ -n "$hp" ] && hp=$(cd "$hp" 2>/dev/null && pwd -P); then
+    d=$hp
+    while [ "$d" != / ] && [ ! -f "$d/wheelhouse.json" ] && [ ! -d "$d/.beads" ]; do d=$(dirname "$d"); done
+    if [ "$d" != / ]; then root=$d; else root=$(cd "$hp/../.." 2>/dev/null && pwd -P); fi
+  fi
 fi
 [ -n "$root" ] || { [ -f "$cwd/wheelhouse.json" ] && root=$cwd; }
 
@@ -105,6 +112,28 @@ repo_shared() {
   is_shared "$(dirname "$common")"
 }
 
+# split_cmd: the command line on stdin as one simple command per line. ; | & ( ) ` and a newline end a
+# command only outside quotes, so a quoted sentence that mentions a git command is not read as one.
+split_cmd() {
+  local line=$1 out="" c q="" i n=${#1}
+  for ((i = 0; i < n; i++)); do
+    c=${line:i:1}
+    if [ -n "$q" ]; then
+      [ "$c" != "$q" ] || q=""
+      [ "$c" != $'\n' ] || c=" "
+      out+=$c
+      continue
+    fi
+    case "$c" in
+      \\) out+=$c; i=$((i + 1)); out+=${line:i:1} ;;
+      "'" | '"') q=$c; out+=$c ;;
+      ';' | '|' | '&' | '(' | ')' | '`' | $'\n') out+=$'\n' ;;
+      *) out+=$c ;;
+    esac
+  done
+  printf '%s\n' "$out"
+}
+
 refuse() { REASON=$2; GUARD=$1; }  # a guard objects: its name, then what to do instead
 
 guard_shared_checkout() {
@@ -144,8 +173,8 @@ guard_shared_checkout() {
     fi
     in_sh=0; is_shared "$dir" && in_sh=1
     case "$sub" in
-      switch | checkout | commit | reset)
-        [ "$in_sh" = 1 ] && { refuse shared-checkout "git $sub in a shared checkout ($dir) would change what David and the other seats see: $msg_wt"; return 0; } ;;
+      switch | checkout | commit | reset | pull | merge | rebase | cherry-pick | revert | am | restore | clean)
+        [ "$in_sh" = 1 ] && { refuse shared-checkout "git $sub in a shared checkout ($dir) would change what the humans and the other seats see: $msg_wt"; return 0; } ;;
       worktree)
         a=${rest[0]:-}
         case "$a" in
@@ -171,6 +200,25 @@ guard_shared_checkout() {
               refuse shared-checkout "a worktree inside a shared checkout changes it. Put it in your scratchpad: $msg_wt"; return 0
             fi ;;
         esac ;;
+      fetch)
+        # A refspec <src>:<dst> creates the local branch <dst> unless <dst> is qualified under another
+        # namespace (refs/remotes, refs/tags, ...). The first argument is the remote, never a refspec.
+        if [ -n "$seat" ] && { [ "$in_sh" = 1 ] || repo_shared "$dir"; }; then
+          local seen_remote=0 dst
+          for t in "${rest[@]}"; do
+            case "$t" in -*) continue ;; esac
+            [ "$seen_remote" = 1 ] || { seen_remote=1; continue; }
+            case "$t" in *:*) ;; *) continue ;; esac
+            dst=${t#*:}; dst=${dst#+}
+            case "$dst" in
+              "") continue ;;
+              refs/heads/*) nm=${dst#refs/heads/} ;;
+              refs/*) continue ;;
+              *) nm=$dst ;;
+            esac
+            case "$nm" in "$seat"/*) ;; *) refuse shared-checkout "git fetch would create the branch $nm in a shared checkout's repository without your prefix. Name it $seat/$nm, or fetch into a worktree of your own"; return 0 ;; esac
+          done
+        fi ;;
       branch)
         if [ -n "$seat" ] && { [ "$in_sh" = 1 ] || repo_shared "$dir"; }; then
           nm=""
@@ -182,7 +230,7 @@ guard_shared_checkout() {
           fi
         fi ;;
     esac
-  done < <(printf '%s\n' "$cmd" | tr ';|&()`' '\n')
+  done < <(split_cmd "$cmd")
   return 0
 }
 

@@ -218,6 +218,89 @@ test("the root comes from ynh info of the seat when WHEELHOUSE_ROOT is not set",
   assert.equal(r.code, 2, r.err);
 });
 
+test("quoted text is never read as a command, but a command after a quote still is", () => {
+  const w = world();
+  const allowed = [
+    'bd comment ynw-1 "workers never run (git stash) here"',
+    `cd ${w.shared} && echo "a; git checkout main"`,
+    `echo 'x | git -C ${w.shared} commit -m y'`,
+    `git -C ${w.scratch} commit -m "fix (git stash) and git checkout; docs"`,
+  ];
+  for (const c of allowed) assert.equal(hook(w, bash(c)).code, 0, c);
+  const refused = [
+    `echo "ok" && git -C ${w.shared} commit -m "x (y)"`,
+    `echo 'a'; git stash`,
+    `cd ${w.shared} && echo "a b" ; git checkout main`,
+  ];
+  for (const c of refused) assert.equal(hook(w, bash(c)).code, 2, c);
+});
+
+test("a fetch refspec that creates a local branch without the seat's prefix is refused in a shared repository", () => {
+  const w = world();
+  const refused = [
+    `git -C ${w.shared} fetch origin pull/1/head:other/x`,
+    `git -C ${w.shared} fetch origin +pull/1/head:other/x`,
+    `git -C ${w.shared} fetch origin pull/1/head:refs/heads/other/x`,
+    `cd ${w.shared} && git fetch origin pull/1/head:x`,
+  ];
+  for (const c of refused) {
+    const r = hook(w, bash(c));
+    assert.equal(r.code, 2, `${c}: ${r.err}`);
+    assert.match(r.err, /gahan\/other\/x|gahan\/x/);
+  }
+  const allowed = [
+    `git -C ${w.shared} fetch origin pull/1/head:gahan/pr-1`,
+    `git -C ${w.shared} fetch origin develop`,
+    `git -C ${w.shared} fetch origin develop:refs/remotes/origin/develop`,
+    `git -C ${w.shared} fetch --all`,
+    `git -C ${w.shared} fetch git@github.com:eyelock/x.git develop`,
+    `git -C ${w.scratch} fetch origin pull/1/head:other/x`,
+  ];
+  for (const c of allowed) assert.equal(hook(w, bash(c)).code, 0, c);
+});
+
+test("pull, merge, rebase, cherry-pick, revert, am, restore and clean are refused in a shared checkout only", () => {
+  const w = world();
+  for (const sub of [
+    "pull",
+    "merge x",
+    "rebase x",
+    "cherry-pick x",
+    "revert x",
+    "am x",
+    "restore a.txt",
+    "clean -fd",
+  ]) {
+    assert.equal(hook(w, bash(`git -C ${w.shared} ${sub}`)).code, 2, sub);
+    assert.equal(hook(w, bash(`git -C ${w.scratch} ${sub}`)).code, 0, `${sub} in the scratchpad`);
+  }
+  assert.equal(hook(w, bash(`git -C ${w.shared} merge-base a b`)).code, 0);
+});
+
+test("the guard message names no person", () => {
+  const w = world();
+  const r = hook(w, bash(`git -C ${w.shared} commit -m x`));
+  assert.equal(r.code, 2);
+  assert.match(r.err, /the humans and the other seats/);
+  assert.doesNotMatch(r.err, /David/);
+});
+
+test("the desk's root is found when its harness is the Wheelhouse root, and a seat's when it is harnesses/<seat>", () => {
+  for (const sub of ["", "harnesses/gahan"]) {
+    const w = world();
+    const bin = join(w.base, "bin");
+    mkdirSync(bin);
+    const hp = join(w.wh, sub);
+    mkdirSync(hp, { recursive: true });
+    writeFileSync(join(bin, "ynh"), `#!/bin/sh\necho '{"harness":{"path":"${hp}"}}'\n`);
+    chmodSync(join(bin, "ynh"), 0o755);
+    const r = hook(w, bash(`git -C ${w.shared} commit -m x`), {
+      env: { WHEELHOUSE_ROOT: "", PATH: `${bin}:${process.env.PATH}` },
+    });
+    assert.equal(r.code, 2, `harness at ${sub || "the root"}: ${r.err}`);
+  }
+});
+
 test("a payload that is not JSON never blocks", () => {
   const r = spawnSync("bash", [guard], { input: "{{", encoding: "utf8" });
   assert.equal(r.status, 0);

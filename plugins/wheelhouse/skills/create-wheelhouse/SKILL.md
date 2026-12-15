@@ -266,7 +266,7 @@ the files it finds, and would commit the human's.
      "version": "0.1.0",
      "description": "The desk of the <name> Wheelhouse: <purpose>.",
      "default_vendor": "claude",
-     "labels": { "wheelhouse": "<name>" },
+     "labels": { "wheelhouse": "<name>", "seat": "<desk command>" },
      "includes": [
        { "git": "https://github.com/eyelock/assistants", "path": "plugins/wheelhouse", "ref": "@eyelock-assistants/wheelhouse@<version>" },
        { "git": "https://github.com/eyelock/ynh", "pick": ["skills/ynh-compose", "skills/ynh-troubleshoot"] }
@@ -285,7 +285,9 @@ the files it finds, and would commit the human's.
 
    `labels` is an object of key to value, and stamps every run record of the desk with
    `wheelhouse:<name>`, the value being the Wheelhouse's own name, and `add-seat` writes the same
-   label into every seat's harness. When several Wheelhouses share the laptop spool,
+   label into every seat's harness. `seat` is the desk's own command (the one its roster entry
+   gives it), and `add-seat` writes each seat's own the same way: the guard hook (step 8) learns who
+   is acting only from the `seat` label, and the doctor warns about a harness without it. When several Wheelhouses share the laptop spool,
    `ynr query runs --label wheelhouse:<name>` picks out this one's records. It needs ynh 0.17.0 or
    later: an older ynh refuses the field, so a desk written with it won't start there.
 

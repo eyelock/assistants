@@ -280,7 +280,7 @@ rules. In short:
   "version": "0.1.0",
   "description": "<Name>, <group> seat of the <wheelhouse> Wheelhouse: <mandate>",
   "default_vendor": "claude",
-  "labels": { "wheelhouse": "<wheelhouse>" },
+  "labels": { "wheelhouse": "<wheelhouse>", "seat": "<command>" },
   "includes": [
     {
       "git": "https://github.com/eyelock/assistants",
@@ -337,7 +337,10 @@ rules. In short:
   `name`). Every seat carries it, so `ynr query runs --label wheelhouse:<wheelhouse>` picks out
   this Wheelhouse's records when several share the laptop spool. It needs ynh 0.17.0 or later: an
   older ynh refuses the field, so a seat written with it won't start there. The value is always
-  the desk's own name, never another Wheelhouse's or a person's.
+  the desk's own name, never another Wheelhouse's or a person's. It also carries `seat: <command>`,
+  the seat's own command, which stamps `seat:<command>` on every run: the guard hook
+  (`hooks/guard.sh`) learns who is acting only from that label, and without it it skips the
+  branch-prefix rule and cannot find the Wheelhouse root. The doctor warns about a seat without it.
 - Add only what the mandate needs: other includes (such as `plugins/gitflow` for releases),
   MCP servers, and the environment variables they need in `env_passthrough`. Don't pass
   `BEADS_ACTOR` through: the seat names itself, so a variable left over in the human's shell

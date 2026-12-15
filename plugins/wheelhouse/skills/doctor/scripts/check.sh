@@ -288,6 +288,30 @@ if [ -f "$roster" ]; then
       add "seats labelled" true info "the desk and every seat carry wheelhouse:$wname; ynr query runs --label wheelhouse:$wname picks out this Wheelhouse's records"
     fi
   fi
+  # Every harness, the desk's too, carries seat:<its own command> in its labels, an object {"seat": "<command>"}:
+  # the guard hook (hooks/guard.sh) learns who is acting only from the seat run label, and without it skips the
+  # branch-prefix rule and cannot find the Wheelhouse root. The command is the roster's.
+  noseat=""
+  wrongseat=""
+  while IFS=$'\t' read -r cmd harness; do
+    manifest="$dir/$harness/.agents/harness/plugin.json"
+    [ -f "$manifest" ] || continue
+    state=$(jq -r --arg c "$cmd" 'if ((.labels | type == "object") and (.labels.seat != null)) then (if .labels.seat == $c then "ok" else "wrong" end) else "missing" end' "$manifest" 2>/dev/null)
+    case "$state" in
+      ok) ;;
+      wrong) wrongseat="$wrongseat $cmd" ;;
+      *) noseat="$noseat $cmd" ;;
+    esac
+  done < <(jq -r '.seats[] | [.command, .harness] | @tsv' "$roster" 2>/dev/null)
+  if [ -n "$noseat" ] || [ -n "$wrongseat" ]; then
+    detail=""
+    [ -n "$noseat" ] && detail="harnesses without a seat label:$noseat"
+    [ -n "$wrongseat" ] && detail="${detail:+$detail; }harnesses whose seat label is not their command:$wrongseat"
+    add "seats carry their seat label" false warn "$detail" \
+      "add \"seat\": \"<command>\" to each harness's labels in .agents/harness/plugin.json, the seat's own command (the add-seat skill; needs ynh 0.17.0 or later), then ynh update. The guard hook learns who is acting from it"
+  else
+    add "seats carry their seat label" true info "every seat's harness carries its own command as its seat label, which the guard hook reads"
+  fi
   # Every wheelhouse script sources scripts/wheelhouse-lib.sh, which ships in the work-graph
   # skill, the one place ynh delivers it to a seat. Only the include of the wheelhouse plugin
   # (path ending plugins/wheelhouse) counts: with no pick it is the whole plugin, as the desk
