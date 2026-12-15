@@ -21,7 +21,7 @@ const plugin = join(dirname(fileURLToPath(import.meta.url)), "..");
 const wakeSrc = join(plugin, "skills", "wake", "scripts", "wake.sh");
 const memorySrc = join(plugin, "skills", "work-graph", "scripts", "memory.sh");
 
-function run(args) {
+function run(args, conf = null) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-end-no-sync-"));
   try {
     mkdirSync(join(dir, "scripts"));
@@ -43,6 +43,7 @@ function run(args) {
         humans: [],
       }),
     );
+    if (conf) writeFileSync(join(dir, "wheelhouse.json"), JSON.stringify(conf));
     mkdirSync(join(dir, "bin"));
     const log = join(dir, "calls.log");
     const stubs = {
@@ -73,6 +74,49 @@ test("--end syncs memory and the work graph", () => {
   assert.match(calls, /ynm sync/);
   assert.match(calls, /bd sync/);
   assert.deepEqual(JSON.parse(r.stdout).push, { memory: "pushed", work: "pushed" });
+});
+
+test("--end with patrol_pushes_work skips the work graph, says so, and still syncs memory", () => {
+  const { r, calls } = run(["--end", "hynde"], { patrol_pushes_work: true });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(calls, /ynm sync/);
+  assert.doesNotMatch(calls, /bd sync/);
+  const out = JSON.parse(r.stdout);
+  assert.deepEqual(out.push, { memory: "pushed", work: "skipped" });
+  assert.match(out.skipped, /work skipped: kept current by the patrol/);
+  assert.equal(out.errors, undefined);
+});
+
+test("--end with patrol_pushes_work false or unset syncs the work graph as before", () => {
+  for (const conf of [{ patrol_pushes_work: false }, { memory: "ynm" }]) {
+    const { r, calls } = run(["--end", "hynde"], conf);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(calls, /bd sync/);
+    const out = JSON.parse(r.stdout);
+    assert.deepEqual(out.push, { memory: "pushed", work: "pushed" });
+    assert.equal(out.skipped, undefined);
+  }
+});
+
+test("--end with the Beads backend and patrol_pushes_work skips the one database for memory and work, and says so", () => {
+  const { r, calls } = run(["--end", "hynde"], { memory: "beads", patrol_pushes_work: true });
+  assert.equal(r.status, 0, r.stderr);
+  assert.doesNotMatch(calls, /bd sync/);
+  const out = JSON.parse(r.stdout);
+  assert.deepEqual(out.push, { memory: "skipped", work: "skipped" });
+  assert.match(out.skipped, /memory and work skipped: one database/);
+});
+
+test("a patrol_pushes_work that is not true or false is a wheelhouse.json problem", () => {
+  const dir = mkdtempSync(join(tmpdir(), "wheelhouse-ppw-"));
+  try {
+    writeFileSync(join(dir, "wheelhouse.json"), JSON.stringify({ patrol_pushes_work: "yes" }));
+    const lib = join(plugin, "skills", "work-graph", "scripts", "wheelhouse-lib.sh");
+    const r = spawnSync("bash", ["-c", `. "${lib}"; wl_conf_problems "${dir}"`], { encoding: "utf8" });
+    assert.match(r.stdout, /patrol_pushes_work: must be true or false/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("--end --no-sync performs no sync", () => {
