@@ -512,7 +512,7 @@ function stubYnh(dir, ids, { pid = process.pid, delay = 0 } = {}) {
   const body =
     ids === null
       ? "exit 1"
-      : `${delay ? `sleep ${delay}\n` : ""}echo '${JSON.stringify({ sessions: ids.map((id) => ({ session_id: id, status: "live", vendor_pid: pid, wrapper_pid: pid })) })}'`;
+      : `${delay ? `sleep ${delay}\n` : ""}echo '${JSON.stringify({ sessions: ids.map((id) => (typeof id === "string" ? { session_id: id, status: "live", vendor_pid: pid, wrapper_pid: pid } : { session_id: id.id, status: "live", vendor_pid: id.pid, wrapper_pid: id.pid })) })}'`;
   writeFileSync(join(dir, "bin", "ynh"), `#!/bin/sh\n${body}\n`);
   chmodSync(join(dir, "bin", "ynh"), 0o755);
 }
@@ -561,6 +561,33 @@ test("when liveness cannot be told, the hold is refused and --force stays", {
     assert.equal(wake(w.dir, "ddd", [], { WAKE_YNH_SESSION_ID: "live-1" }).status, 0);
     stubYnh(w.dir, null);
     assert.equal(wake(w.dir, "eee", [], { WAKE_YNH_SESSION_ID: "new-3" }).status, 4);
+  } finally {
+    rmSync(w.dir, { recursive: true, force: true });
+  }
+});
+
+test("a delegate records its own session, the nearest listed ancestor, not the parent's inherited id (assistants #445)", {
+  skip: !hasBd,
+}, () => {
+  const w = wheelhouse();
+  try {
+    // The desk's process (process.ppid) and the delegate's (process.pid) are both ancestors of the wake; the
+    // delegate's environment carries the desk's id.
+    stubYnh(w.dir, [{ id: "desk-1", pid: process.ppid }, { id: "delegate-2", pid: process.pid }]);
+    assert.equal(wake(w.dir, "aaa", [], { YNH_SESSION_ID: "desk-1" }).status, 0);
+    assert.equal(JSON.parse(sessionBead(w).notes).ynh, "delegate-2");
+    // The delegate ends while the desk lives: its hold is dead and the next start takes it back unforced.
+    stubYnh(w.dir, [{ id: "desk-1", pid: process.ppid }]);
+    const r = wake(w.dir, "bbb", [], { YNH_SESSION_ID: "desk-1" });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(JSON.parse(r.stdout).session.state, "held");
+    assert.equal(JSON.parse(sessionBead(w).notes).token, "bbb");
+    // The desk ends while a delegate (still listed, its own process) holds: the hold is live, never taken.
+    assert.equal(end(w.dir, "bbb").status, 0);
+    stubYnh(w.dir, [{ id: "desk-1", pid: process.ppid }, { id: "delegate-3", pid: process.pid }]);
+    assert.equal(wake(w.dir, "ccc", [], { YNH_SESSION_ID: "desk-1" }).status, 0);
+    stubYnh(w.dir, [{ id: "delegate-3", pid: process.pid }]);
+    assert.equal(wake(w.dir, "ddd", [], { YNH_SESSION_ID: "desk-1" }).status, 4);
   } finally {
     rmSync(w.dir, { recursive: true, force: true });
   }

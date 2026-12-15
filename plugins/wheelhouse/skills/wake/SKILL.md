@@ -182,15 +182,12 @@ the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and no
   (`session.state: held, resumed: true`, and the block says **Hold taken back**) rather than being refused by its own
   earlier run. Without the note, a hold with the same token is still refused: another subagent of the seat may be live.
 - **A crash leaves the hold, unless its ynh session is known to be gone.** Nothing lapses, so after a crash, a closed
-  session or a usage limit the hold stays. The hold's notes carry the holder's own ynh session id (`ynh`), written only
-  when `ynh ps` lists that session and one of its processes is an ancestor of the wake: an id inherited from an outer
-  session (a delegate's, a shell another session started, a seat on a vendor ynh gives no id of its own: ynh #1222) is
-  never written, since that session can end while the holder lives. A start that finds a hold whose ynh session is
+  session or a usage limit the hold stays. The hold's notes carry the holder's own ynh session id (`ynh`): the session `ynh ps` lists whose process is the nearest ancestor of the wake. The environment's `YNH_SESSION_ID` is not read, because a run ynh gave no id of its own (a delegate, a nested run, an OpenCode or Cursor seat, a shell another session started) inherits an outer session's, which can end while the holder lives. A ynh delegate has its own entry in `ynh ps`, so it records its own id and its hold dies with it, not with its parent; a native subagent lives in its parent's process and records the parent's. A run no `ynh ps` session is an ancestor of (not started by ynh) records no id. A start that finds a hold whose ynh session is
   absent from `ynh ps` takes it back by itself, with no `--force`: the session state is `held` with `recovered`
   `{label, started}`, the block says **Dead hold taken back**, and a comment on the session bead says which session was
   replaced. Two starts that find the same dead hold cannot both take it: the second is refused, naming the first. What
   still needs `--force`: no `ynh` installed, `ynh ps` failing or unreadable, a hold with no `ynh` id (taken before this,
-  by a vendor with no id of its own, or by a session whose id was inherited), a hold the desk's own subagents took
+  or by a run ynh did not start), a hold the desk's own subagents took
   (they share the desk's session, which is live while the desk is), and a start that died between the two writes of a
   recovery, which leaves the hold assigned to `<seat>.recovering`. Otherwise the next start is refused, naming the
   old session, until it is forced.

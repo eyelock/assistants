@@ -45,15 +45,14 @@
 # no ynh id in the hold, as for a hold taken before this) the hold is refused as before and --force remains.
 # A session whose process is alive is always listed, so a live holder is never taken.
 #
-# Which id is recorded. YNH_SESSION_ID is the holder's own only when ynh gave this run an id of its own;
-# every other run (a delegate, a nested run, an OpenCode or Cursor seat, a manual-approval harness, a shell
-# another session started) inherits the id of an outer session, which can end while the holder lives
-# (ynh #1222: every run should get its own id). So the id is written only when `ynh ps` lists that session
-# and one of its processes (vendor_pid or wrapper_pid) is an ancestor of this script: the id then names the
-# session this process runs in. Otherwise no id is written, and the hold is "cannot tell". A subagent of
-# the desk lives in the desk's process, so it records the desk's id and its hold is dead when the desk is.
-# That needs one `ynh ps` (bounded by ps_secs, below) on a take that has an id to check, shared with the
-# recovery's own liveness check.
+# Which id is recorded. The run's own session in `ynh ps`: the one whose vendor_pid or wrapper_pid is the nearest
+# ancestor of this script. YNH_SESSION_ID is not read, because every run that ynh did not wire an id for (a delegate,
+# a nested run, an OpenCode or Cursor seat, a manual-approval harness) inherits the id of an outer session that can
+# end while the holder lives (ynh #1222: every run should get its own id; this does not wait for it). Every run ynh
+# started has its own entry in `ynh ps`, a delegate included, so each records its own id and a delegate's hold dies
+# with the delegate, not with its parent. A run with no listed ancestor (not started by ynh, ynh missing or failing)
+# records no id, and its hold is "cannot tell". That needs one `ynh ps` (bounded by ps_secs, below) on every take,
+# shared with the recovery's own liveness check.
 #
 # Two starts that find the same dead hold race, and only one may take it. The recovery is two writes, each
 # guarded by the assignee (bd's --if-assignee, which writes nothing and exits 13 when the guard fails):
@@ -69,7 +68,7 @@
 # on its own. A take's bd calls (up to 7, see call_secs below) each get half of WAKE_BD_SECS (default 20, so
 # 10), 60 seconds at most in all (the first-use path that finds another hold: read, create, re-find, take,
 # re-find, then the stand-down's update and close), plus at most one `ynh ps` of ps_secs (5) when this run
-# has a ynh id to check, so 65 in all; the recovery path is the read, `ynh ps`, a guarded update, a re-read,
+# has ynh to ask, so 65 in all; the recovery path is the read, `ynh ps`, a guarded update, a re-read,
 # a second guarded update and a comment (the forced path is the read, one update and a comment), kill grace not counted (WL_KILL_GRACE, 2, comes on top of a call that
 # reaches its limit); a release shares WAKE_BD_SECS between its read and its update. The read of the session
 # bead and the take are tried again when bd is busy (wl_retry), never on a stale guard (exit 13).
@@ -139,7 +138,7 @@ fi
 marker="${TMPDIR:-/tmp}/wheelhouse-session-refused.$(printf '%s' "$PWD" | shasum -a 256 2>/dev/null | cut -c1-8).$seat"
 mylabel="${WAKE_SESSION_LABEL:-${seat} session ${token:-(pid $PPID)}}"
 now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-# The ynh session this run lives in (YNH_SESSION_ID, when it is really this run's own: see own_ynh_session),
+# The ynh session this run lives in (its nearest ancestor listed by `ynh ps`: see own_ynh_session),
 # kept in the hold so a later start can ask `ynh ps` whether the holder is still alive (assistants #440).
 ynhsid=""
 # bd's guard needs a value no start of this seat holds the hold under: see the recovery below.
@@ -155,19 +154,20 @@ ynh_ps() {
   ps_json=$(limited "$ps_secs" ynh ps --json 2>/dev/null) || { ps_json=""; return 1; }
   jq -e '.sessions | type == "array"' >/dev/null 2>&1 <<<"$ps_json" || { ps_json=""; return 1; }
 }
-# The id of the live ynh session this process runs in: the candidate (WAKE_YNH_SESSION_ID or YNH_SESSION_ID)
-# only when ynh ps lists it and its vendor or wrapper process is an ancestor of this script. An id inherited
-# from an outer session (a delegate's, a shell another session started) fails that and gives nothing.
+# The id of the live ynh session this process runs in: the session `ynh ps` lists whose vendor_pid or wrapper_pid
+# is the NEAREST ancestor of this script. The environment's YNH_SESSION_ID is not used: a delegate inherits its
+# parent's, so it would name an outer session that can end while this run lives. The nearest listed ancestor is
+# the run's own session, for every run ynh started (a delegate has its own entry in `ynh ps`). A run no listed
+# process is an ancestor of (not started by ynh, ynh missing or failing) records nothing: cannot tell.
 own_ynh_session() {
-  local cand="${WAKE_YNH_SESSION_ID:-${YNH_SESSION_ID:-}}" pid=$$ pids=""
-  [ -n "$cand" ] || return 0
+  local pid=$$ pids=""
   ynh_ps || return 0
   for _ in $(seq 1 40); do
     [ -n "$pid" ] && [ "$pid" -gt 1 ] 2>/dev/null || break
     pids="$pids $pid"
     pid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')
   done
-  jq -e --arg y "$cand" --arg p "$pids" '($p | split(" ") | map(select(. != "") | tonumber)) as $anc | .sessions | any(.session_id == $y and (((.vendor_pid // 0) as $v | $anc | index($v)) != null or ((.wrapper_pid // 0) as $w | $anc | index($w)) != null))' >/dev/null 2>&1 <<<"$ps_json" && ynhsid=$cand
+  ynhsid=$(jq -r --arg p "$pids" '($p | split(" ") | map(select(. != "") | tonumber)) as $anc | .sessions as $s | first($anc[] as $a | $s[] | select((.vendor_pid // 0) == $a or (.wrapper_pid // 0) == $a) | .session_id) // empty' <<<"$ps_json" 2>/dev/null) || ynhsid=""
   return 0
 }
 
