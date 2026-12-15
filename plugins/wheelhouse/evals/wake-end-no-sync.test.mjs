@@ -121,6 +121,84 @@ test("a patrol_pushes_work that is not true or false is a wheelhouse.json proble
   }
 });
 
+// The session hold is released whether or not the work graph is synced: with patrol_pushes_work set,
+// --end skips bd sync but still lets go of the seat's hold with session.sh. Real bd in a scratch graph
+// (skipped when bd is not installed, as in wake-session-hold.test.mjs), wrapped to log every call.
+const hasBd = spawnSync("bd", ["--version"]).status === 0;
+test("--end with patrol_pushes_work still releases the session hold, with no bd sync", {
+  skip: !hasBd,
+}, () => {
+  const dir = mkdtempSync(join(tmpdir(), "wheelhouse-end-hold-"));
+  try {
+    const realBd = spawnSync("sh", ["-c", "command -v bd"], { encoding: "utf8" }).stdout.trim();
+    const wakeDir = join(dir, "scripts");
+    mkdirSync(wakeDir);
+    for (const f of ["wake.sh", "session.sh", "sync.sh", "render-wake.jq"])
+      writeFileSync(join(wakeDir, f), readFileSync(wakeSrc.replace(/wake\.sh$/, f)));
+    writeFileSync(join(wakeDir, "memory.sh"), readFileSync(memorySrc));
+    writeFileSync(
+      join(wakeDir, "wheelhouse-lib.sh"),
+      readFileSync(join(plugin, "skills", "work-graph", "scripts", "wheelhouse-lib.sh")),
+    );
+    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
+    writeFileSync(
+      join(dir, "skills", "roster", "assets", "roster.json"),
+      JSON.stringify({
+        seats: [
+          { name: "Hynde", group: "workers", command: "hynde", harness: ".", mandate: "Build." },
+        ],
+        humans: [],
+      }),
+    );
+    writeFileSync(join(dir, "wheelhouse.json"), JSON.stringify({ patrol_pushes_work: true }));
+    spawnSync("git", ["init", "-q", "-b", "main", "."], { cwd: dir });
+    assert.equal(
+      spawnSync(realBd, ["init", "--skip-agents", "--prefix", "eh"], { cwd: dir }).status,
+      0,
+    );
+    mkdirSync(join(dir, "bin"));
+    const log = join(dir, "calls.log");
+    writeFileSync(
+      join(dir, "bin", "bd"),
+      `#!/bin/sh\necho "bd $*" >> "${log}"\nexec "${realBd}" "$@"\n`,
+    );
+    writeFileSync(join(dir, "bin", "ynm"), `#!/bin/sh\necho "ynm $*" >> "${log}"\nexit 0\n`);
+    chmodSync(join(dir, "bin", "bd"), 0o755);
+    chmodSync(join(dir, "bin", "ynm"), 0o755);
+    const env = {
+      ...process.env,
+      WAKE_SESSION_TOKEN: "tok1",
+      YNH_DELEGATION_RECORD: "",
+      WAKE_HEADLESS: "",
+      PATH: `${join(dir, "bin")}:${process.env.PATH}`,
+    };
+    const session = (verb) =>
+      spawnSync("bash", [join(wakeDir, "session.sh"), verb, "--seat", "hynde", "--dir", dir], {
+        cwd: dir,
+        encoding: "utf8",
+        env,
+      });
+    assert.equal(JSON.parse(session("take").stdout).state, "held");
+    const r = spawnSync("bash", [join(wakeDir, "wake.sh"), "--end", "hynde"], {
+      cwd: dir,
+      encoding: "utf8",
+      env,
+    });
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.session, "released");
+    assert.equal(out.push.work, "skipped");
+    assert.doesNotMatch(readFileSync(log, "utf8"), /bd sync/);
+    assert.equal(
+      JSON.parse(session("take").stdout).state,
+      "held",
+      "the released hold can be taken again",
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("--end --no-sync performs no sync", () => {
   const { r, calls } = run(["--end", "hynde", "--no-sync"]);
   assert.equal(r.status, 0, r.stderr);
