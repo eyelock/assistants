@@ -574,6 +574,9 @@ test("after bd fails, show asks for nothing new: the failing list is tried 3 tim
     }),
   ]);
   try {
+    const st = w.state();
+    for (const id of ["hq-1", "hq-2", "hq-3"]) st.edges.push({ from: id, to: "hq-9" });
+    writeFileSync(join(w.dir, "store.json"), JSON.stringify(st));
     const real = join(w.dir, "bin", "bd");
     copyFileSync(real, join(w.dir, "bd-real"));
     writeFileSync(
@@ -591,6 +594,35 @@ test("after bd fails, show asks for nothing new: the failing list is tried 3 tim
     );
     assert.equal(out.errors.length, 1);
     assert.equal(log(w).filter((l) => l.startsWith("dep")).length, 3);
+  } finally {
+    w.done();
+  }
+});
+
+test("show reads blockers only for asks with dependents: one list, one dep list per ask that has any", () => {
+  const w = showWorld();
+  try {
+    const st = w.state();
+    st.edges.push({ from: "hq-1", to: "hq-9" });
+    writeFileSync(join(w.dir, "store.json"), JSON.stringify(st));
+    const real = join(w.dir, "bin", "bd");
+    copyFileSync(real, join(w.dir, "bd-real"));
+    writeFileSync(
+      real,
+      `#!/bin/bash\necho "$@" >> "${join(w.dir, "calls.log")}"\nexec "${join(w.dir, "bd-real")}" "$@"\n`,
+    );
+    chmodSync(real, 0o755);
+    const out = json(w.ask(["show", "--all"], { ASK_NOW: NOW }));
+    assert.ok(out.count > 2);
+    const calls = readFileSync(join(w.dir, "calls.log"), "utf8").trim().split("\n");
+    assert.deepEqual(
+      calls.filter((l) => l.startsWith("dep")),
+      ["dep list hq-1 --direction up --json"],
+    );
+    assert.equal(calls.filter((l) => l.startsWith("list")).length, 1);
+    assert.deepEqual(out.asks.find((a) => a.id === "hq-1").blocks, ["hq-9"]);
+    assert.deepEqual(out.asks.find((a) => a.id === "hq-2").blocks, []);
+    assert.equal("dependents" in out.asks[0], false);
   } finally {
     w.done();
   }

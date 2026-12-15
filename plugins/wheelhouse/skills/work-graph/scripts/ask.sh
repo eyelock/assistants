@@ -309,18 +309,22 @@ case "$cmd" in
         | (if ($ks | index("return")) then "return" else ($ks[0] // null) end) as $k
         | {id, title, kind: $k, askedBy: (.created_by // null), assignee: (.assignee // null),
            answered: (($k == "question" or $k == "request") and (.assignee // "") == (.created_by // "-")),
-           createdAt: (.created_at // null), ageSeconds: $a, age: ($a | human), priority: (.priority // null)})
+           createdAt: (.created_at // null), ageSeconds: $a, age: ($a | human), priority: (.priority // null),
+           dependents: (.dependent_count // null)})
       | sort_by(-(.ageSeconds // -1))' <<<"$asks" 2>/dev/null) || { failed "could not read the asks bd listed"; rows='[]'; }
     if [ -n "$secs" ]; then
       rows=$(jq -c --argjson s "$secs" 'map(select(.ageSeconds != null and .ageSeconds >= $s))' <<<"$rows")
     fi
-    # What each ask blocks: the beads that depend on it.
+    # What each ask blocks: the beads that depend on it. bd list already says how many depend on each
+    # ask (dependent_count), so only an ask with dependents costs a dep list; a row with no count is read.
     withblocks='[]'
     while IFS= read -r row; do
       [ -n "$row" ] || continue
       aid=$(jq -r .id <<<"$row")
       bl=null
-      if [ "$bdfail" = 0 ]; then
+      if [ "$bdfail" = 0 ] && [ "$(jq -r '.dependents // "unknown"' <<<"$row")" = 0 ]; then
+        bl='[]'
+      elif [ "$bdfail" = 0 ]; then
         wl_capture bdr dep list "$aid" --direction up --json; rc=$?; out=$WL_OUT
         if [ "$rc" != 0 ]; then
           failed "$(why "bd dep list $aid" "$rc")"; bdfail=1
@@ -328,7 +332,7 @@ case "$cmd" in
           failed "bd dep list $aid printed nothing readable"; bdfail=1; bl=null
         fi
       fi
-      withblocks=$(jq -c --argjson r "$row" --argjson b "$bl" '. + [$r + {blocks: $b}]' <<<"$withblocks")
+      withblocks=$(jq -c --argjson r "$row" --argjson b "$bl" '. + [($r | del(.dependents)) + {blocks: $b}]' <<<"$withblocks")
     done < <(jq -c '.[]' <<<"$rows")
     jq -n --arg seat "$seat" --argjson all "$all" --arg secs "$secs" --argjson asks "$withblocks" --argjson errors "$errors" \
       '{seat: (if $all == 1 then null else $seat end), all: ($all == 1),
