@@ -37,7 +37,7 @@
 #
 # Only a human, answering the refused seat's question, or the desk, after checking that the seat's
 # named session (<wheelhouse>-<command>) is absent from ListAgents, may pass --force. A seat never forces
-# on its own. A take's bd calls (up to 6, see call_secs below) each get half of WAKE_BD_SECS (default 20, so
+# on its own. A take's bd calls (up to 7, see call_secs below) each get half of WAKE_BD_SECS (default 20, so
 # 10), 60 seconds at most in all (the first-use path that finds another hold: read, create, re-find, take,
 # re-find, then the stand-down's update and close), kill grace not counted (WL_KILL_GRACE, 2, comes on top of a call that
 # reaches its limit); a release shares WAKE_BD_SECS between its read and its update. The read of the session
@@ -84,12 +84,13 @@ for tool in jq bd; do need "$tool"; done
 cd "$dir" || exit 2
 
 bd_secs="${WAKE_BD_SECS:-20}"
-# A take can make up to 6 bd calls: the read and the take, then the re-read after a lost race (4); or the
+# A take can make up to 7 bd calls: the read and the take, then the re-read after a lost race (3); or the
 # read, the create, the take and the re-read on first use (4), then, when it has the hold, one more re-find
 # (assistants #408, only while 2 x WAKE_BD_SECS is not yet spent) and, if that finds another hold, the
-# stand-down's update back to open and close (6 in all; a surplus-bead close before the take, then a re-find
-# after a lost take, is also within 6); or the read, the forced update and its comment (3).
-# Each gets half of WAKE_BD_SECS, so the worst case is 6 x half = 3 x WAKE_BD_SECS, the 60 seconds the
+# stand-down's update back to open and close (7 in all; a surplus-bead close before the take, then a re-find
+# after a lost take, is also within 7); or the read, the forced update and its comment (3).
+# Each gets half of WAKE_BD_SECS, but the gate on the second re-find (elapsed + call_secs <= 2 x WAKE_BD_SECS)
+# lets it start with at most 30 seconds spent, so the worst case is 3 x WAKE_BD_SECS, the 60 seconds the
 # wake's worst case counts for the session bead. A release makes the read and an update loop that share
 # WAKE_BD_SECS.
 call_secs=$bd_secs
