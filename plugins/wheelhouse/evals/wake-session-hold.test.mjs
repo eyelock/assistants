@@ -464,8 +464,8 @@ test("a release that cannot reach bd is owed, and the same session's next start 
     assert.equal(e.session, "unknown");
     rmSync(join(w.dir, "bd-down"));
     assert.equal(sessionBead(w).status, "in_progress");
-    // Another session is still refused; the same token, with the release owed, is not.
-    assert.equal(wake(w.dir, "bbb").status, 4);
+    // The same token, with the release owed, takes the hold back. (Another session would now take it
+    // too, as the ended marker says: see "a start takes the hold of a session that ended" below.)
     const again = wake(w.dir, "aaa");
     assert.equal(again.status, 0, again.stderr);
     const out = JSON.parse(again.stdout);
@@ -737,5 +737,128 @@ esac
     assert.equal(beads.find((b) => b.id === "ss-b2").status, "in_progress", "the other hold stays");
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// The ended marker (assistants #454): --end marks its session before any bd call, and the next start
+// takes the hold of a marked session without --force.
+const markerFile = (dir) => join(dir, ".wheelhouse", "sessions", "hynde.ended");
+const sessionSh = (dir, args, env = {}) =>
+  spawnSync("bash", [join(dir, "plugin", "skills", "wake", "scripts", "session.sh"), ...args], {
+    cwd: dir,
+    encoding: "utf8",
+    env: { ...process.env, PATH: `${join(dir, "bin")}:${process.env.PATH}`, ...env },
+  });
+
+test("session.sh ended writes the token to a git-ignored marker with no bd call; a vendor with no token writes none", () => {
+  const w = wheelhouse({ realBd: false });
+  try {
+    writeFileSync(join(w.dir, "bin", "bd"), `#!/bin/sh\necho "$@" >> "${w.dir}/bd.calls"\nexit 1\n`);
+    chmodSync(join(w.dir, "bin", "bd"), 0o755);
+    const clean = { WAKE_SESSION_TOKEN: "", CLAUDE_CODE_SESSION_ID: "" };
+    const none = sessionSh(w.dir, ["ended", "--seat", "hynde", "--dir", "."], clean);
+    assert.equal(JSON.parse(none.stdout).state, "no-token");
+    assert.throws(() => readFileSync(markerFile(w.dir)));
+    const r = sessionSh(w.dir, ["ended", "--seat", "hynde", "--dir", "."], {
+      ...clean,
+      WAKE_SESSION_TOKEN: "aaa",
+    });
+    assert.equal(JSON.parse(r.stdout).state, "marked");
+    assert.equal(readFileSync(markerFile(w.dir), "utf8"), "aaa\n");
+    assert.equal(
+      readFileSync(join(w.dir, ".wheelhouse", "sessions", ".gitignore"), "utf8").trim(),
+      "*",
+    );
+    const st = spawnSync("git", ["status", "--porcelain", "--", ".wheelhouse"], {
+      cwd: w.dir,
+      encoding: "utf8",
+    });
+    assert.equal(st.stdout.trim(), "", "the marker is ignored by git");
+    assert.throws(() => readFileSync(join(w.dir, "bd.calls")), "no bd call");
+  } finally {
+    rmSync(w.dir, { recursive: true, force: true });
+  }
+});
+
+test("a start takes the hold of a session that ended without releasing it, no --force, and comments which", {
+  skip: !hasBd,
+}, () => {
+  const w = wheelhouse();
+  try {
+    flakyBd(w.dir);
+    assert.equal(JSON.parse(wake(w.dir, "aaa").stdout).session.state, "held");
+    // The end finds bd locked: the release fails, but the end was marked before it.
+    writeFileSync(join(w.dir, "bd-down"), "");
+    assert.equal(JSON.parse(end(w.dir, "aaa").stdout).session, "unknown");
+    rmSync(join(w.dir, "bd-down"));
+    assert.equal(readFileSync(markerFile(w.dir), "utf8"), "aaa\n");
+    assert.equal(sessionBead(w).status, "in_progress");
+    // A new session (a new token) takes it.
+    const r = wake(w.dir, "bbb");
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.session.state, "held");
+    assert.equal(out.session.tookEnded, true);
+    assert.match(out.session.replaced.label, /aaa/);
+    assert.equal(JSON.parse(sessionBead(w).notes).token, "bbb");
+    const comments = JSON.parse(w.bd("comments", sessionBead(w).id, "--json").stdout);
+    assert.match(JSON.stringify(comments), /ended without releasing/);
+    // It is held for real now: a third session is refused.
+    assert.equal(wake(w.dir, "ccc").status, 4);
+  } finally {
+    rmSync(w.dir, { recursive: true, force: true });
+  }
+});
+
+test("a live holder is not taken: its token is not marked, so another start is refused", {
+  skip: !hasBd,
+}, () => {
+  const w = wheelhouse();
+  try {
+    assert.equal(wake(w.dir, "aaa").status, 0);
+    // Another session's end marks only its own token.
+    assert.equal(JSON.parse(end(w.dir, "zzz").stdout).session, "not-yours");
+    assert.equal(wake(w.dir, "bbb").status, 4);
+    assert.equal(JSON.parse(sessionBead(w).notes).token, "aaa");
+  } finally {
+    rmSync(w.dir, { recursive: true, force: true });
+  }
+});
+
+test("a session resumed after its end keeps its token and its new hold is not mistaken for an ended one", {
+  skip: !hasBd,
+}, () => {
+  const w = wheelhouse();
+  try {
+    flakyBd(w.dir);
+    assert.equal(wake(w.dir, "aaa").status, 0);
+    writeFileSync(join(w.dir, "bd-down"), "");
+    end(w.dir, "aaa");
+    rmSync(join(w.dir, "bd-down"));
+    // The same token starts again (owed release: taken back), then another session must be refused.
+    const again = JSON.parse(wake(w.dir, "aaa").stdout);
+    assert.equal(again.session.resumed, true);
+    assert.equal(readFileSync(markerFile(w.dir), "utf8"), "", "its token is no longer marked");
+    assert.equal(wake(w.dir, "bbb").status, 4);
+  } finally {
+    rmSync(w.dir, { recursive: true, force: true });
+  }
+});
+
+test("with no session token, a failed release leaves a hold that still needs --force", {
+  skip: !hasBd,
+}, () => {
+  const w = wheelhouse();
+  try {
+    flakyBd(w.dir);
+    assert.equal(wake(w.dir, "aaa").status, 0);
+    writeFileSync(join(w.dir, "bd-down"), "");
+    end(w.dir, "");
+    rmSync(join(w.dir, "bd-down"));
+    assert.throws(() => readFileSync(markerFile(w.dir)), "no token, no marker");
+    assert.equal(wake(w.dir, "bbb").status, 4);
+    assert.equal(wake(w.dir, "bbb", ["--force"]).status, 0);
+  } finally {
+    rmSync(w.dir, { recursive: true, force: true });
   }
 });

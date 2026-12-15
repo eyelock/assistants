@@ -110,7 +110,7 @@ third of it and the work sync gets what is left, so the whole stays inside it). 
 most the syncs take in all, kill grace included: a sync that ignores SIGTERM is given SIGKILL
 `WL_KILL_GRACE` (2) seconds after its limit, so each limit is the budget less the grace, because the session-end hook
 (`"timeout": 30` in the templates and the doctor's fix) kills the script at 30 seconds, before it
-can print anything: keep the budget under the hook's timeout. It first releases the seat's session hold (above). It prints
+can print anything: keep the budget under the hook's timeout. Before any `bd` call it marks the session ended (`session.sh ended`: its token in `.wheelhouse/sessions/<seat>.ended`, a folder that ignores itself in git), so when the release then gives up under load, the next start takes the hold without `--force` and comments which session it replaced (`session.state: held, tookEnded: true`); a vendor with no session token writes no marker, and `--force` stays for when liveness cannot be told. It first releases the seat's session hold (above). It prints
 `{seat, session, push: {memory, work}}`, each `pushed`, `skipped`, `timeout` (a sync still running at the end of the budget) or `failed`, and, for the last two, an
 `errors` object with the exit code and the first line the sync printed. It wakes nobody. It is best
 effort: a crash skips it, and the next wake's sync catches up.

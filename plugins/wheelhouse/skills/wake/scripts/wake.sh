@@ -198,6 +198,9 @@ if [ "$end" = 1 ]; then
   if [ "$headless" = 1 ]; then
     sessionstate=headless
   elif [ -f "$here/session.sh" ]; then
+    # Mark this session ended before any bd call, so a release that waits out bd's gate still leaves the
+    # next start able to take the hold without --force (session.sh ended; no bd call, a local file).
+    bash "$here/session.sh" ended --seat "$seat" --dir . >/dev/null 2>&1 || true
     relsecs=$(( budget / 3 )); [ "$relsecs" -ge 1 ] || relsecs=1
     relbegan=$SECONDS
     sessionstate=$(WAKE_BD_SECS="$relsecs" bash "$here/session.sh" release --seat "$seat" --dir . 2>/dev/null | jq -r '.state // "unknown"' 2>/dev/null)
