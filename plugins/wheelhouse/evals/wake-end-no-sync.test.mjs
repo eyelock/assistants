@@ -112,7 +112,9 @@ test("a patrol_pushes_work that is not true or false is a wheelhouse.json proble
   try {
     writeFileSync(join(dir, "wheelhouse.json"), JSON.stringify({ patrol_pushes_work: "yes" }));
     const lib = join(plugin, "skills", "work-graph", "scripts", "wheelhouse-lib.sh");
-    const r = spawnSync("bash", ["-c", `. "${lib}"; wl_conf_problems "${dir}"`], { encoding: "utf8" });
+    const r = spawnSync("bash", ["-c", `. "${lib}"; wl_conf_problems "${dir}"`], {
+      encoding: "utf8",
+    });
     assert.match(r.stdout, /patrol_pushes_work: must be true or false/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
