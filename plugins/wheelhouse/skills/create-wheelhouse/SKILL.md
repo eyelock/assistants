@@ -308,8 +308,8 @@ the files it finds, and would commit the human's.
    `scripts/` folder of the skill that owns each, and fixes land only in the plugin. The hooks in step 4 find
    `wake.sh` there (the `wake` skill's "The hook command"); a seat finds the rest from the folder its skills were
    loaded from (the skills' "Where the scripts are"). The Wheelhouse's `scripts/` holds only scripts of its own, if it
-   ever has any, and none that takes a plugin script's name. The one exception, the bare-session guard, is its own
-   piece of work (assistants #241).
+   ever has any, and none that takes a plugin script's name. The one exception is the bare-session guard, which step 8
+   copies as `scripts/bare-guard.sh`.
 6. `wheelhouse.json` at the Wheelhouse root, beside `tracker.json`, from questions 10 and 11:
    `{ "tasks": "beads", "memory": "ynm" }` or `{ "tasks": "beads", "memory": "beads" }`. Nothing in
    it is run. Without the file, or without the `memory` key, the scripts assume ynm. The file may also
