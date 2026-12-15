@@ -201,10 +201,22 @@ wl_queue_link() {
   return "$rc"
 }
 
+# wl_proxied [DIR]: 0 when the Wheelhouse at DIR (default WL_QUEUE_DIR, else .) runs bd in
+# proxied-server mode (.beads/metadata.json's dolt_mode). There one long-lived Dolt server serves every
+# bd call over loopback with no file gate, so calls run side by side and the queue below only puts them
+# back in single file (measured: 8 seats at once, a read's worst 2.89s through the queue, 0.47s
+# without). bd also refuses `bd sync`, `bd dolt push`, `bd dolt pull` and `bd dolt remote list` there:
+# the Wheelhouse's scheduled push goes through the server's dolt_push instead.
+wl_proxied() {
+  [ "$(jq -r '.dolt_mode // empty' "${1:-${WL_QUEUE_DIR:-.}}/.beads/metadata.json" 2>/dev/null)" = proxied-server ]
+}
+
 # wl_queue_enter: waits up to WL_QUEUE_SECS for its turn. 0 when it holds the lock (WL_QUEUE_GEN is
-# its generation), 1 when it does not (no queue, or its wait ran out).
+# its generation), 1 when it does not (no queue, or its wait ran out). In proxied-server mode there is
+# no queue (wl_proxied).
 wl_queue_enter() {
   [ "${WL_QUEUE:-1}" != 0 ] && [ -d "${WL_QUEUE_DIR:-.}/.beads" ] || return 1
+  ! wl_proxied || return 1
   local dir="${WL_QUEUE_DIR:-.}/.beads" wait="${WL_QUEUE_SECS:-60}" end state pid me="${BASHPID:-$$}" g f rc left
   case "$wait" in '' | *[!0-9]*) wait=60 ;; esac
   case "${WL_QUEUE_UNTIL:-}" in
@@ -444,8 +456,12 @@ wl_capture() {
 
 wl_has_git_remote() { git remote 2>/dev/null | grep -q .; }
 
+# wl_dolt_remote [SECS]: yes, no or busy (the check gave up or failed: never read as "no"). In
+# proxied-server mode it is "server" without asking bd, which refuses the check there: the work graph
+# is not synced by the session, the Wheelhouse's scheduled push carries it (wl_proxied).
 wl_dolt_remote() {
   local out rc
+  if wl_proxied .; then echo server; return 0; fi
   out=$(wl_retry "${1:-$WL_SYNC_SECS}" bd dolt remote list --json 2>/dev/null); rc=$?
   if [ "$rc" != 0 ]; then echo busy
   elif bd_data <<<"$out" 2>/dev/null | jq -e 'length > 0' >/dev/null 2>&1; then echo yes
