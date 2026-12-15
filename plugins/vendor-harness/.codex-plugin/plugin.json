@@ -1,7 +1,7 @@
 {
   "name": "vendor-harness",
   "version": "0.3.1",
-  "description": "Lifecycle management for LLM vendor harness artifacts — validate, diagnose, feedback, and keep current across Claude Code, Cursor, Codex, and Copilot CLI.",
+  "description": "Lifecycle management for LLM vendor harness artifacts — validate, diagnose, feedback, and keep current across Claude Code, Codex and Copilot CLI, with OpenCode as a supported run target (Cursor deprecated).",
   "author": {
     "name": "eyelock"
   }

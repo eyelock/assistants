@@ -49,7 +49,7 @@ gives one result for both. On either backend the block shows the shared facts (n
 (at most ten) as **What the Wheelhouse knows**. The command to retire your handoff note is the same on
 either backend, `bash <skills>/work-graph/scripts/memory.sh forget --id <id> --reason "picked up"`. A sync never stops the wake. If one fails, the block opens with
 **Not synced**, which names the cause in parentheses after "failed": the Dolt-remote check gave up or failed (bd busy
-or out of reach), or `bd sync` gave up at its limit, or `bd sync` exited with its code and first line of output. Say so in your reply, and run that
+or out of reach), or `bd sync` gave up at its limit, or `bd sync` exited with its code and first line of output, or `ynm sync` gave up at its limit or exited with its code and first line of output (the JSON's `sync.why` holds the same text; both reasons are joined when both syncs fail). Say so in your reply, and run that
 sync yourself before relying on what the block shows. `--no-sync` skips both.
 A worker's wake (a seat in the `workers` group) leaves the work graph's sync out: the patrol's push and every
 session's end sync keep the remote current, and `bd sync` was the slowest wait under load (22.6 s measured, ynw-8p27d).
@@ -85,11 +85,11 @@ its limit (exit 142) or a stale guard (exit 13) is never tried again.
 So a busy Wheelhouse costs a wait for each call, not one wait for the wake: a read that waits its turn in vain and then
 succeeds has not given up. All the turns of one wake share a budget, `WAKE_QUEUE_BUDGET_SECS` (45): once it is spent, a
 call goes without the queue (as one whose own `WL_QUEUE_SECS` wait ran out does), so the wake's queue waits add up to
-at most 45 seconds. The worst case is then the Dolt-remote check (45), `bd sync` (45), the session bead (up to 4 calls, `session.sh`'s
-take, each half of `WAKE_BD_SECS`, 4 x 10) and the three reads (3 x 20) after that budget: 190 seconds of bd, plus the
+at most 45 seconds. The worst case is then the Dolt-remote check (45), `bd sync` (45), the session bead (up to 7 calls, `session.sh`'s
+take, each half of `WAKE_BD_SECS`, held to 60 by its gate, and one `ynh ps` of at most 5 seconds, which checks that the id the hold records is the run's own and, on a hold that is found, whether its holder is live: 65) and the three reads (3 x 20) after that budget: 215 seconds of bd, plus the
 recalls and ynm sync (65) and, for the desk, the inbox (30) and the asks (90, each run twice if the first fails):
-540 seconds of limits for the desk. A call that reaches its limit is given `WL_KILL_GRACE` (2) more before SIGKILL, and
-at most 12 can, 24 seconds, so 564 seconds for the desk with the grace counted, under the 600
+565 seconds of limits for the desk. A call that reaches its limit is given `WL_KILL_GRACE` (2) more before SIGKILL, and
+at most 15 can, 30 seconds, so 595 seconds for the desk with the grace counted, under the 600
 seconds Claude Code gives a session-start hook, past which the hook is killed and its whole block discarded. A raised
 `WAKE_QUEUE_BUDGET_SECS` or a raised limit moves that arithmetic; keep the sum under the hook's timeout. The usual wait
 is far below it: the lock is passed from one call to the next, so a call waits for the holders ahead of it, about a
@@ -150,8 +150,8 @@ below; if either fails too, say it couldn't be read, never that nothing is waiti
 Every seat, the desk included, holds one live session per command; there is no list of single seats. The wake
 takes the seat's session bead (one per seat, made on first use, labelled `session:<command>`, never work): it
 claims it (status in progress, assigned to the seat) and writes who holds it, and when it started, in its notes.
-`<skills>/wake/scripts/session.sh` does this, and each of a take's bd calls (up to 4) is bounded by half of
-`WAKE_BD_SECS` (10 by default), 40 seconds in all, while a release shares `WAKE_BD_SECS` between its read and its update.
+`<skills>/wake/scripts/session.sh` does this, and each of a take's bd calls (up to 7, on the first-use path that finds another hold and stands down) is bounded by half of
+`WAKE_BD_SECS` (10 by default), 60 seconds in all, while a release shares `WAKE_BD_SECS` between its read and its update.
 The read of the session bead and the take are tried again when bd is busy (up to 3 tries, inside their limit), never
 after a timeout or on a stale guard (exit 13: someone else took the hold meanwhile). The hold is
 the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and nothing runs `bd reclaim` on it.
@@ -181,7 +181,23 @@ the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and no
   start of that seat by the same session, finding a hold with its own token and that note, takes the hold back
   (`session.state: held, resumed: true`, and the block says **Hold taken back**) rather than being refused by its own
   earlier run. Without the note, a hold with the same token is still refused: another subagent of the seat may be live.
-- **A crash leaves the hold.** Nothing lapses, so the next start is refused, naming the old session, until it is forced.
+- **A crash leaves the hold, unless its ynh session is known to be gone.** Nothing lapses, so after a crash, a closed
+  session or a usage limit the hold stays. The hold's notes carry the holder's own ynh session id (`ynh`), written only
+  when `ynh ps` lists that session and one of its processes is an ancestor of the wake: an id inherited from an outer
+  session (a delegate's, a shell another session started, a seat on a vendor ynh gives no id of its own: ynh #1222) is
+  never written, since that session can end while the holder lives. A start that finds a hold whose ynh session is
+  absent from `ynh ps` takes it back by itself, with no `--force`: the session state is `held` with `recovered`
+  `{label, started}`, the block says **Dead hold taken back**, and a comment on the session bead says which session was
+  replaced. Two starts that find the same dead hold cannot both take it: the second is refused, naming the first. What
+  still needs `--force`: no `ynh` installed, `ynh ps` failing or unreadable, a hold with no `ynh` id (taken before this,
+  by a vendor with no id of its own, or by a session whose id was inherited), a hold the desk's own subagents took
+  (they share the desk's session, which is live while the desk is), and a start that died between the two writes of a
+  recovery, which leaves the hold assigned to `<seat>.recovering`. Otherwise the next start is refused, naming the
+  old session, until it is forced.
+- **A first-use race can refuse both wakes.** If two wakes of a seat make their session bead in the same second, each
+  may find the other's bead held and stand down (put its own back and close it). Both are then refused, naming a holder
+  that has already let go. That is not a crash: nothing is held, so a plain start again (no `--force`) succeeds and is
+  the next step. Ask to force only when a plain start is refused again, or after a crash.
 - **`wake.sh --force` takes the hold over**: it reassigns the session bead (a `--force` on a bead another session holds)
   and comments which session it replaced; the block says **Forced start**. Only two parties may force: a human,
   answering the refused seat's question (the refused seat asks through the question tool whether to take over, and
@@ -201,7 +217,7 @@ the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and no
 | Record sensors (the desk only) | the patrol's last record-sensor counts, from `.wheelhouse/record-sensors.json`: one line per sensor above zero (with "rose from N" when it rose), one for a sensor that could not be counted, and a warning when the counts are older than twice the patrol's interval. Absent when every count is zero and fresh, or when no patrol has run. In the JSON it is `recordSensors`. Relay it to the human at the desk |
 | Asks between seats (the desk only) | every open ask, from `<skills>/work-graph/scripts/ask.sh show --all`: kind, asker, answering seat, age and what it blocks, oldest first. Say so in your reply when they couldn't be read (never "no open asks"); route a return and chase an old one. Bounded by `WAKE_ASK_SECS` (90) |
 | What the Wheelhouse knows | the shared facts (`memory.sh recall --shared`), at most ten; shown when there are any |
-| Who you are | your identity, pinned in your namespace `seat/<command>`; or, when your memory couldn't be read, **Memory couldn't be read** in its place |
+| Who you are | your identity, pinned in your namespace `seat/<command>`; or, when your memory couldn't be read, **Memory couldn't be read** in its place; or, when the memory sync failed and the local copy holds no identity, **Memory sync failed, showing local state** in place of the birth line (the identity may exist on the remote) |
 | Your purpose | the mandate in your charter |
 | Your scratch home | `Your scratch home: <path>`, right after your purpose: `<scratch_root>/<command>`, where the Wheelhouse's `worktrees.json` names a `scratch_root` (`~` and `$HOME` expand), so a headless seat with no Claude scratchpad knows where to put its worktrees and scratch files. Absent when `worktrees.json` has no `scratch_root`; the folder is only named, never made. In the JSON it is `scratchHome` (null without one) |
 | Where you left off | your latest handoff notes; **Memory couldn't be read** when your memory couldn't be read |
@@ -236,6 +252,7 @@ the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and no
    already live, and ask for what its role is for: the CI watcher for the open pull requests and CI, the releaser for the release in
    hand. Relay both reports together with the inbox, and don't check GitHub yourself.
 1. **Memory couldn't be read?** If the block says **Memory couldn't be read** (the JSON has `memoryRead: false`), your identity, handoff notes and Kudos are missing, not empty: say so in your reply, don't use the `birth` skill, and run the recalls under "If there is no wake script" yourself before deciding you have no identity.
+   **Memory sync failed, showing local state?** If the block says so, nothing about you is in the local copy, which may only mean it has not synced: this may not be your first session, so don't use the `birth` skill and don't write a new identity. Run `ynm sync` by hand and recall your identity again, or ask the desk to check memory with the `doctor` skill. A `--format json` reader checks `sync.memory` first: `firstWake: true` with `sync.memory: "failed"` is this case, not a birth.
    **First session?** Otherwise, if the block says you have no identity yet, this is your birth: use the
    `birth` skill before anything else. It ends with your identity written in `seat/<command>`
    and kept in front of you (`memory.sh` pins it), so you see it every time you wake.

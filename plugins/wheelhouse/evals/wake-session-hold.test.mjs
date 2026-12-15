@@ -9,8 +9,16 @@
 // stubbed bd. These cases verify take, refuse, force and release only where bd is installed (run them
 // locally before a change to session.sh or wake.sh).
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import {
+  chmodSync,
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -99,8 +107,11 @@ function run(dir, token, args, env = {}) {
 const wake = (dir, token, extra = [], env = {}) =>
   run(dir, token, ["--format", "json", ...extra], env);
 const end = (dir, token) => run(dir, token, ["--end"]);
+// The seat's live session bead: a closed one is a surplus a lost first-use race left behind.
 const sessionBead = ({ bd }) =>
-  JSON.parse(bd("list", "--label", "session:hynde", "--all", "--json").stdout)[0];
+  JSON.parse(bd("list", "--label", "session:hynde", "--all", "--json").stdout).find(
+    (b) => b.status !== "closed",
+  );
 
 test("a first wake takes the seat's session bead, and the bead is not work", {
   skip: !hasBd,
@@ -366,6 +377,65 @@ test("with no session id, two refused sessions ending in any order leave the liv
   }
 });
 
+// Three wakes of one seat started at the same moment (#406): exactly one takes the hold, the rest are refused.
+function startWake(dir, token) {
+  return new Promise((resolve) => {
+    const child = spawn(
+      "bash",
+      [
+        join(dir, "plugin", "skills", "wake", "scripts", "wake.sh"),
+        "--seat",
+        "hynde",
+        "--no-sync",
+        "--format",
+        "json",
+      ],
+      {
+        cwd: dir,
+        env: {
+          ...process.env,
+          PATH: `${join(dir, "bin")}:${process.env.PATH}`,
+          BEADS_ACTOR: "",
+          CLAUDE_CODE_SESSION_ID: "",
+          YNH_DELEGATION_RECORD: "",
+          WAKE_HEADLESS: "",
+          YNH_SESSION_ID: "",
+          TMPDIR: dir,
+          WAKE_SESSION_TOKEN: token,
+        },
+      },
+    );
+    let stdout = "";
+    child.stdout.on("data", (d) => {
+      stdout += d;
+    });
+    child.on("close", (status) => resolve({ status, stdout }));
+  });
+}
+
+test("three wakes of one seat started at once: exactly one proceeds, the others are refused", {
+  skip: !hasBd,
+}, async () => {
+  const w = wheelhouse();
+  try {
+    for (let round = 0; round < 3; round++) {
+      const results = await Promise.all(["aaa", "bbb", "ccc"].map((t) => startWake(w.dir, t)));
+      const statuses = results.map((r) => r.status).sort();
+      assert.deepEqual(statuses, [0, 4, 4], `round ${round}: ${JSON.stringify(statuses)}`);
+      const winner = results.findIndex((r) => r.status === 0);
+      const token = ["aaa", "bbb", "ccc"][winner];
+      assert.equal(
+        JSON.parse(sessionBead(w).notes).token,
+        token,
+        "the hold is the proceeding wake's",
+      );
+      assert.equal(JSON.parse(end(w.dir, token).stdout).session, "released");
+    }
+  } finally {
+    rmSync(w.dir, { recursive: true, force: true });
+  }
+});
+
 // A bd in front of the real one that fails while <dir>/bd-down exists, and fails the first `update`
 // when <dir>/bd-fail-first-update exists (then removes it): a bd that is busy for a moment, or locked.
 function flakyBd(dir) {
@@ -435,12 +505,14 @@ test("--end retries a release that bd refuses the first time", { skip: !hasBd },
   }
 });
 
-// A stub `ynh ps --json` listing the given session ids as live (or failing, with ids === null).
-function stubYnh(dir, ids) {
+// A stub `ynh ps --json` listing the given session ids as live (or failing, with ids === null). A live
+// session's vendor_pid is this test's own process (an ancestor of every script it runs) unless `pid` says
+// otherwise, so its id is one the run lives in; `delay` makes ps slow, so two starts overlap.
+function stubYnh(dir, ids, { pid = process.pid, delay = 0 } = {}) {
   const body =
     ids === null
       ? "exit 1"
-      : `echo '${JSON.stringify({ sessions: ids.map((id) => ({ session_id: id, status: "live" })) })}'`;
+      : `${delay ? `sleep ${delay}\n` : ""}echo '${JSON.stringify({ sessions: ids.map((id) => ({ session_id: id, status: "live", vendor_pid: pid, wrapper_pid: pid })) })}'`;
   writeFileSync(join(dir, "bin", "ynh"), `#!/bin/sh\n${body}\n`);
   chmodSync(join(dir, "bin", "ynh"), 0o755);
 }
@@ -491,5 +563,146 @@ test("when liveness cannot be told, the hold is refused and --force stays", {
     assert.equal(wake(w.dir, "eee", [], { WAKE_YNH_SESSION_ID: "new-3" }).status, 4);
   } finally {
     rmSync(w.dir, { recursive: true, force: true });
+  }
+});
+
+test("the hold records no ynh id that is inherited from an outer session, so a live holder is never taken (assistants #445)", {
+  skip: !hasBd,
+}, () => {
+  const w = wheelhouse();
+  try {
+    // The outer session is live now, but no process of it is an ancestor of this run: its id is not the run's own.
+    stubYnh(w.dir, ["outer-1"], { pid: 1 });
+    assert.equal(wake(w.dir, "aaa", [], { YNH_SESSION_ID: "outer-1" }).status, 0);
+    assert.equal(JSON.parse(sessionBead(w).notes).ynh, undefined);
+    // The outer session ends while the holder lives: with no id recorded, the hold cannot be told dead.
+    stubYnh(w.dir, []);
+    assert.equal(wake(w.dir, "bbb", [], { WAKE_YNH_SESSION_ID: "new-2" }).status, 4);
+    assert.equal(JSON.parse(sessionBead(w).notes).token, "aaa");
+    // A session whose own process is listed records its id.
+    assert.equal(end(w.dir, "aaa").status, 0);
+    stubYnh(w.dir, ["own-3"]);
+    assert.equal(wake(w.dir, "ccc", [], { YNH_SESSION_ID: "own-3" }).status, 0);
+    assert.equal(JSON.parse(sessionBead(w).notes).ynh, "own-3");
+  } finally {
+    rmSync(w.dir, { recursive: true, force: true });
+  }
+});
+
+test("two starts that find the same dead hold: one takes it, the other is refused (assistants #445)", {
+  skip: !hasBd,
+}, async () => {
+  const w = wheelhouse();
+  try {
+    stubYnh(w.dir, ["live-1"]);
+    assert.equal(wake(w.dir, "aaa", [], { WAKE_YNH_SESSION_ID: "live-1" }).status, 0);
+    // The holder dies; ps is slow, so both starts read the dead hold before either writes.
+    stubYnh(w.dir, [], { delay: 2 });
+    const start = (token) =>
+      new Promise((resolve) => {
+        const c = spawn(
+          "bash",
+          [
+            join(w.dir, "plugin", "skills", "wake", "scripts", "session.sh"),
+            "take",
+            "--seat",
+            "hynde",
+          ],
+          {
+            cwd: w.dir,
+            env: {
+              ...process.env,
+              PATH: `${join(w.dir, "bin")}:${process.env.PATH}`,
+              TMPDIR: w.dir,
+              WAKE_SESSION_TOKEN: token,
+              WAKE_YNH_SESSION_ID: "",
+              YNH_SESSION_ID: "",
+            },
+          },
+        );
+        let out = "";
+        c.stdout.on("data", (d) => (out += d));
+        c.on("close", () => resolve(JSON.parse(out)));
+      });
+    const [a, b] = await Promise.all([start("bbb"), start("ccc")]);
+    const states = [a.state, b.state].sort();
+    assert.deepEqual(states, ["held", "refused"], JSON.stringify([a, b]));
+    const winner = a.state === "held" ? "bbb" : "ccc";
+    assert.equal(JSON.parse(sessionBead(w).notes).token, winner);
+    assert.equal(sessionBead(w).assignee, "hynde");
+  } finally {
+    rmSync(w.dir, { recursive: true, force: true });
+  }
+});
+
+// A bd stub on a file: a first list finds nothing, and its create also makes the bead another wake made
+// in the same second, held and sorting after ours (the same created_at, a higher id): the window the
+// first-use re-read cannot see. Ours sorts first, so it is the oldest and every wake would pick it.
+test("a first-use wake that finds another wake's bead held stands down and closes its own", () => {
+  const dir = mkdtempSync(join(tmpdir(), "wheelhouse-session-race-"));
+  try {
+    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
+    writeFileSync(join(dir, "skills", "roster", "assets", "roster.json"), JSON.stringify(roster));
+    mkdirSync(join(dir, "plugin", "skills", "wake", "scripts"), { recursive: true });
+    mkdirSync(join(dir, "plugin", "skills", "work-graph", "scripts"), { recursive: true });
+    for (const [skill, f] of [
+      ["wake", "session.sh"],
+      ["work-graph", "wheelhouse-lib.sh"],
+    ]) {
+      copyFileSync(
+        join(plugin, "skills", skill, "scripts", f),
+        join(dir, "plugin", "skills", skill, "scripts", f),
+      );
+    }
+    mkdirSync(join(dir, "bin"));
+    const state = join(dir, "state.json");
+    writeFileSync(state, "[]");
+    writeFileSync(
+      join(dir, "bin", "bd"),
+      `#!/bin/sh
+S="${state}"
+case "$1" in
+  list) cat "$S" ;;
+  create)
+    T=2026-12-13T10:00:00Z
+    jq -c --arg t "$T" '. + [{id:"ss-a1",status:"open",assignee:"",notes:"",created_at:$t},{id:"ss-b2",status:"in_progress",assignee:"hynde",notes:({token:"bbb",label:"hynde session bbb",started:$t}|tojson),created_at:$t}]' "$S" > "$S.n" && mv "$S.n" "$S"
+    echo ss-a1 ;;
+  update)
+    id=$2; shift 2; st=""; asg=""
+    while [ $# -gt 0 ]; do case "$1" in --status) st=$2; shift 2 ;; --assignee) asg=$2; shift 2 ;; --notes) shift 2 ;; --if-*|--actor) shift 2 ;; *) shift ;; esac; done
+    jq -c --arg id "$id" --arg st "$st" --arg a "$asg" 'map(if .id==$id then .status=$st|.assignee=$a else . end)' "$S" > "$S.n" && mv "$S.n" "$S" ;;
+  close) jq -c --arg id "$2" 'map(if .id==$id then .status="closed" else . end)' "$S" > "$S.n" && mv "$S.n" "$S" ;;
+esac
+`,
+    );
+    chmodSync(join(dir, "bin", "bd"), 0o755);
+    const r = spawnSync(
+      "bash",
+      [join(dir, "plugin", "skills", "wake", "scripts", "session.sh"), "take", "--seat", "hynde"],
+      {
+        cwd: dir,
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          PATH: `${join(dir, "bin")}:${process.env.PATH}`,
+          TMPDIR: dir,
+          WAKE_SESSION_TOKEN: "aaa",
+        },
+      },
+    );
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.state, "refused");
+    assert.equal(out.bead, "ss-b2");
+    assert.match(out.holder.label, /session bbb/);
+    const beads = JSON.parse(readFileSync(state, "utf8"));
+    assert.equal(
+      beads.find((b) => b.id === "ss-a1").status,
+      "closed",
+      "the surplus bead is closed",
+    );
+    assert.equal(beads.find((b) => b.id === "ss-b2").status, "in_progress", "the other hold stays");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

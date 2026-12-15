@@ -168,6 +168,11 @@ rules:
     message: "*'network' detected*"
     reason: "The wake runs gh pr view, read-only and time-limited, to tell whether a bead's noted pull request is still open, through the declared Bash tool, because the skill spec has no network permission field. LP1 accepted on assistants #218, 2026-11-10."
 
+  - id: "LP1"
+    path: "plugins/wheelhouse/skills/report/scripts/report.sh"
+    message: "*'network' detected*"
+    reason: "report.sh makes no network call: it runs bd and ynh ps and reads local files (the patrol snapshot). The scanner's 'network' finding is a false positive on this path. LP1 accepted by the human on 2026-12-13."
+
   - id: "PE5"
     path: "plugins/media-management/skills/rip-cd/scripts/*.sh"
     message: "*--device /dev/*"

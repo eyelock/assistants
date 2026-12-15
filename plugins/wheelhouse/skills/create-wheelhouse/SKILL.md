@@ -195,7 +195,9 @@ the files it finds, and would commit the human's.
    the humans as the `comms` skill says, asking what waits on them through the question tool
    with options, never as a list in prose. The desk starts every session
    with its wake (the `wake` skill's `wake.sh --seat <desk> --format text`, which its session-start hook
-   runs; run it yourself if the hook didn't), whose block opens with the humans' inbox. Who is at
+   runs; run it yourself if the hook didn't), whose block opens with the humans' inbox. After the inbox the
+   desk runs the `report` skill's `report.sh --map`, which the wake does not run: the board, then the
+   initiative map, shown to the human as the picture of what is waiting, blocked and stalled. Who is at
    the desk is per session: with no name, the wake shows the default human's inbox; when a person names
    themselves ("it's me, <name>"), it runs the `work-graph` skill's `inbox.sh show --name <Name>`, so it shows
    their own inbox for that session as well as the default human's, and seats can assign work to them by their lowercase name.

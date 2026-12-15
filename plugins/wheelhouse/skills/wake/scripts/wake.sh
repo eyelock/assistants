@@ -34,9 +34,9 @@
 #     ends the rest (a busy bd costs that one limit, not two), and none at all when the remote
 #     check already found it busy. A read that fails fast (bd busy with another seat's write) is
 #     tried again, up to 3 times inside its WAKE_BD_SECS (wl_retry), before it counts as failed;
-#   - the session bead: up to 4 bd calls (the read, a create on first use, the take, the re-read after a
-#     lost race; or the read, a forced update and its comment), each half of WAKE_BD_SECS (10) after a
-#     turn of up to 60, 40 seconds in all (session.sh);
+#   - the session bead: up to 7 bd calls (the first-use path that finds another hold: read, create, re-find,
+#     take, re-find, then the stand-down's update and close), each half of WAKE_BD_SECS (10) after a
+#     turn of up to 60, and 60 seconds in all, which is the gate's bound (session.sh);
 #   - the two memory.sh recalls (the seat's own, and the shared facts) and each gh pr view:
 #     WAKE_YNM_SECS (default 10) each;
 #   - the desk's inbox.sh show: WAKE_INBOX_SECS (default 30), twice when the first run fails for
@@ -46,11 +46,11 @@
 #     a reason other than the bound (ask.sh bounds its own bd calls too).
 # The worst case, with every turn waited out: the queue waits of the whole wake add up to at most
 # WAKE_QUEUE_BUDGET_SECS (default 45, WL_QUEUE_UNTIL for the calls), and each call's own limit comes on
-# top: the remote check (45), bd sync (45), the session bead (4 x 10) and the three reads (3 x 20), 190
+# top: the remote check (45), bd sync (45), the session bead (60) and the three reads (3 x 20), 210
 # seconds of bd, plus the recalls (20) and the ynm sync (45), and for the desk the inbox (30, or 60)
-# and the asks (90, or 180): 540 seconds of limits for the desk. A call that reaches its limit is given
-# WL_KILL_GRACE (2) more before SIGKILL; at most 12 can (the remote check, bd sync, the session bead's 4,
-# the first read to give up, the 2 recalls, the ynm sync, the inbox and the asks), 24 seconds: 564
+# and the asks (90, or 180): 560 seconds of limits for the desk. A call that reaches its limit is given
+# WL_KILL_GRACE (2) more before SIGKILL; at most 14 can (the remote check, bd sync, the 6 session-bead calls that fit in its 60,
+# the first read to give up, the 2 recalls, the ynm sync, the inbox and the asks), 28 seconds: 588
 # seconds for the desk with the grace counted, under the 600 the session-start hook is given
 # (Claude Code's default; a hook killed at its timeout has its output discarded, so the block would
 # vanish). A call that finds the budget spent goes without the queue, as one whose own wait ran out does.
