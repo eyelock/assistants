@@ -113,13 +113,18 @@ repo_shared() {
 }
 
 # split_cmd: the command line on stdin as one simple command per line. ; | & ( ) ` and a newline end a
-# command only outside quotes, so a quoted sentence that mentions a git command is not read as one.
+# command only outside quotes, so a quoted sentence that mentions a git command is not read as one. A
+# backslash escapes the next character outside quotes and inside double quotes, never inside single quotes.
 split_cmd() {
   local line=$1 out="" c q="" i n=${#1}
   for ((i = 0; i < n; i++)); do
     c=${line:i:1}
     if [ -n "$q" ]; then
-      [ "$c" != "$q" ] || q=""
+      if [ "$c" = "\\" ] &&[ "$q" = '"' ]; then  # a backslash in double quotes escapes the next character; in single quotes it is literal
+        out+=$c; i=$((i + 1)); c=${line:i:1}
+      else
+        [ "$c" != "$q" ] || q=""
+      fi
       [ "$c" != $'\n' ] || c=" "
       out+=$c
       continue

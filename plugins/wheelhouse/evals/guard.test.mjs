@@ -235,6 +235,20 @@ test("quoted text is never read as a command, but a command after a quote still 
   for (const c of refused) assert.equal(hook(w, bash(c)).code, 2, c);
 });
 
+test("a backslash inside double quotes escapes the next character; inside single quotes it is literal", () => {
+  const w = world();
+  const allowed = [
+    `cd ${w.shared} && echo "a \\"; git checkout main"`,
+    `cd ${w.shared} && bd comment x "the rule: \\"never\\"; git stash is refused"`,
+  ];
+  for (const c of allowed) assert.equal(hook(w, bash(c)).code, 0, c);
+  const refused = [
+    `cd ${w.shared} && echo "a\\\\"; git checkout main`, // an escaped backslash, then the quote closes
+    `cd ${w.shared} && echo 'a\\'; git checkout main`, // single quotes keep the backslash literal
+  ];
+  for (const c of refused) assert.equal(hook(w, bash(c)).code, 2, c);
+});
+
 test("a fetch refspec that creates a local branch without the seat's prefix is refused in a shared repository", () => {
   const w = world();
   const refused = [
