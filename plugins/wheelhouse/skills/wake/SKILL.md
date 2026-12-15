@@ -177,7 +177,8 @@ the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and no
 - **A native subagent that finds no hold takes it** (a ynh delegate run takes none, see above), and releases it when it finishes: its last step is
   `bash <skills>/wake/scripts/wake.sh --seat <command> --end`, as a seat in its own session has a hook run it.
 - **The hold is released by the handoff.** The session-end hook's `--end` lets go of it before it syncs, so the
-  release reaches the other machines, and prints `session: released`. A session lets go only of the hold it took
+  release reaches the other machines, and prints `session: released`. With `patrol_pushes_work` set there is no
+  work sync at the end: the hold is still released, and the release reaches the other machines with the patrol's next push. A session lets go only of the hold it took
   (`not-yours` otherwise), so a refused session's own session-end hook leaves the live one alone. The token that tells
   sessions apart is a short hash of the vendor's session id (Claude Code sets `CLAUDE_CODE_SESSION_ID`, checked in
   a live session; the id is never printed or written). A vendor with no session id (Codex, Copilot, OpenCode and
