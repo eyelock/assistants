@@ -178,6 +178,11 @@ seat. Asked for several workers, seat one, and the next when it is official or d
   leave changes uncommitted in the working tree (never commit or push), or commit them on a
   branch and open a **draft** pull request. If the constitution says nothing, leave them
   uncommitted.
+- **Holds** are in the constitution's `## Holds` section (if it has one). The charter says that
+  before any outward action (a push, a pull request, a post, a release) the seat reads that
+  section, and where a hold names the action it keeps its work local unless the hold is lifted for
+  the branch it works on. The charter points at the section and does not copy a hold, so a lift
+  changes one place.
 - Its standing order is `next`: take the next bead, build it and hand it over; a bead with a pull
   request stays in progress and closes when the pull request merges, one without closes with what
   actually happened.

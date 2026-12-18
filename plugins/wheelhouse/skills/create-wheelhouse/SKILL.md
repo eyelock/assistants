@@ -163,12 +163,26 @@ the files it finds, and would commit the human's.
        session start. Such a change is reviewed like code, and the guard stays output-only: it
        prints a notice and exits 0, and never reads files, writes anything or runs another command.
 
+   14. **Keep work local while a hold stands.** The constitution's `## Holds` section names every
+       hold on outward actions (a push, a pull request, a post, a release, a send) and the branches
+       or work each is lifted for. While a hold stands, a seat keeps its work local, in its own
+       worktree, and takes no outward action the hold names; a lift applies only to the branch it
+       names, never to another. A hold lives there, written and shared, and never only in one seat's
+       memory, so a reviewer or another seat can find it. Only a human adds or lifts a hold, in
+       their own message, and the constitution is changed to record it.
+
    The numbered rules stay in the constitution, which wins where it and a skill differ. Seats work from the
    `seat-conduct` skill (and, for the seats that build a bead into a pull request, `worker-conduct`), which
    holds these rules' working detail once, so no charter repeats them.
 
    Write rule 9 with examples from this Wheelhouse's own reach: one of its repositories on the
    web, and a path in one of its checkouts.
+
+   A `## Holds` section lists each hold on outward actions, one line each: what is held (for
+   example "push, pull request and post"), why, and the lift per branch, such as "lifted on
+   `feature/login` only". Start it with the line "No hold stands." when the human has asked for
+   none, so a seat reading it knows the section was looked at. Seats and reviewers read this
+   section, not a seat's memory, to learn whether an outward action is allowed on a branch.
 
    A `## What it reaches` section lists the repositories, each with where it is checked out
    relative to the Wheelhouse root (such as "`ynh`: `../ynh`"), and the platforms. Seats ask for
