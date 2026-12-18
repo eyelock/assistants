@@ -150,7 +150,7 @@ Write the report as a comment on the cycle bead:
    wheelhouse plugin, and gaps in the tools the Wheelhouse builds. Wellbeing as themes only. Anything from a 1:1 only
    as the seat agreed, unnamed.
 
-Also total the `miss:` labels on every seat's review fixes in the window as themes (for example, "docs
+Also total the `miss:` kinds on every seat's review fixes in the window (one count for each checklist item of a round bead, not one for each bead) as themes (for example, "docs
 left saying the old thing: 21"), from each seat's health check or `bd list --all --label review-fix
 --updated-after <window start>`. Never by seat and never as a ranking.
 

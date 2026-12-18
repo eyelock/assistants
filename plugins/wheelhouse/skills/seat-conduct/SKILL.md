@@ -125,18 +125,20 @@ seats. Never switch branches, check out, detach, commit, reset or stash in one.
 
 ## A review fix on your pull request
 
-When you wrote the pull request, a review fix bead on it is yours to fix and not yours to close.
+When you wrote the pull request, a review round's bead on it (one bead for each ❌ round, holding a
+checklist of the findings) is yours to fix and not yours to close.
 
 1. Push the fix to that pull request. Never run `open-pr.sh` for it: a review fix bead's `external_ref`
    is its pull request's URL, and `open-pr.sh` refuses it.
-2. Reply on the review thread, and note the commit on the bead.
-3. Comment one line on the fix bead, `missed because ...`, giving the cause as you see it: what the
-   process or your reading let slip, never blame.
+2. Reply on each review thread, and note the commit on the bead.
+3. Post one comment on the round bead: the commit, then one line `missed because ...` for each checklist
+   item, in order, giving the cause as you see it: what the process or your reading let slip, never blame.
 4. Leave the bead open and still claimed. The reviewer closes it, with `--force` because you hold the
-   claim, once satisfied.
+   claim, once satisfied with every item.
 
-The reviewer labels each fix `miss:<kind>`. If you think the label is wrong, say so in the same line, and
-the reviewer may relabel. The kinds, and how a fix is filed and labelled, are in
+The reviewer gives each checklist item a `miss:<kind>`. If you think a kind is wrong, say so in that item's
+`missed because` line, and the reviewer may relabel. The kinds, and how a round bead is filed and
+labelled (with a worked example), are in
 `references/review-fixes.md` beside this file.
 
 ## Retro beads
