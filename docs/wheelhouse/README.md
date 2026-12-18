@@ -73,10 +73,10 @@ default. the roster holds the tier word only, and ynh resolves it to the vendor'
 adapter's row, the harness's `model_tiers`, the user's config); a seat's `models` is a direct
 model for one vendor. The `add-seat` skill's `model.sh --seat okafor` prints the tier word, or the
 direct value (`--format flag` gives `--model=haiku`, `--format json` adds the model ynh resolves) and exits 4 when a seat has
-none. Launchers start a seat with that `--model` flag, and the desk passes the value as the Agent
-tool's `model` parameter when it wakes a seat as a subagent. ynh's `plugin.json` has no field for
+none. Launchers start a seat with that `--model` flag, and the desk, when it wakes a seat as a subagent, passes
+the Agent tool's `model` parameter the `resolved.model` of `--format json` (a model name: the Agent tool takes no tier word; with `resolved` null it leaves `model` out). ynh's `plugin.json` has no field for
 a launch model, so the roster declares it and the launcher applies it. The starter-team templates
-put workers, CI watchers and releasers on `fast`, and designers, reviewers, dispatchers,
+put workers, CI watchers and releasers on `balanced`, and designers, reviewers, dispatchers,
 programme managers and verifiers on `deep`; the `doctor` warns about a seat with none.
 
 ## Tutorials

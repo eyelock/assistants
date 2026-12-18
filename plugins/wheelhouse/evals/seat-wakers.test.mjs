@@ -95,7 +95,7 @@ test("a renamed dispatcher is found by its role, so the rename changes nothing",
   const w = run(waker, ["write", "--dir", dir, "--seat", "wanda", "--harness", "harnesses/wanda"]);
   assert.equal(w.status, 0, w.stderr);
   assert.deepEqual(manifest(dir, SEATS.other).delegates_to, [
-    { git: "../..", path: "harnesses/wanda", model: "sonnet", auto_approve: "all" },
+    { git: "../..", path: "harnesses/wanda", model: "balanced", auto_approve: "all" },
   ]);
   clean(dir);
 });
@@ -105,7 +105,7 @@ test("with no dispatcher the desk wakes the workers", () => {
   assert.equal(find(dir, "wanda").waker, "deskly");
   run(waker, ["write", "--dir", dir, "--seat", "wanda", "--harness", "harnesses/wanda"]);
   assert.deepEqual(manifest(dir, SEATS.desk).delegates_to, [
-    { git: ".", path: "harnesses/wanda", model: "sonnet", auto_approve: "all" },
+    { git: ".", path: "harnesses/wanda", model: "balanced", auto_approve: "all" },
   ]);
   clean(dir);
 });
@@ -116,7 +116,7 @@ test("write is once only, and a non-worker's entry carries no auto_approve", () 
     run(waker, ["write", "--dir", dir, "--seat", "crewe", "--harness", "harnesses/crewe"]);
   }
   assert.deepEqual(manifest(dir, SEATS.desk).delegates_to, [
-    { git: ".", path: "harnesses/crewe", model: "opus" },
+    { git: ".", path: "harnesses/crewe", model: "deep" },
   ]);
   assert.deepEqual(manifest(dir, SEATS.disp).delegates_to, []);
   clean(dir);

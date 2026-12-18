@@ -199,7 +199,7 @@ stronger model; watching, releasing and building get the cheaper one. The roster
 vendor-agnostic way, so the Wheelhouse is not tied to one vendor's model names:
 
 - A seat's `model` is a **tier**: `fast`, `balanced` or `deep`. A starter-team template carries
-  its tier (workers, specialist workers, CI watchers and releasers `fast`; designers, reviewers,
+  its tier (workers, specialist workers, CI watchers and releasers `balanced`; designers, reviewers,
   programme managers, verifiers and dispatchers `deep`); copy it to the roster seat, and ask only when you can't tell.
 - A seat's optional `models` overrides the tier per vendor: `"models": {"claude": "haiku"}`.
 - The roster holds tier words only: ynh resolves a tier to the vendor's model (the vendor adapter's
@@ -219,7 +219,10 @@ skill's folder, run from the Wheelhouse root or with `--dir`) prints a seat's ti
 per-vendor override), and exits 4 when there is none; its `json` adds the model ynh resolves for the
 seat's harness. **Launch with it:** pass `$(model.sh --seat <command> --format flag)`
 (`--model=balanced`) when starting a seat from a launcher, and its `value` as the model of the
-`delegate_to_<seat>` call, or of the Agent tool when waking it as a subagent; ynh resolves the tier word. ynh's `plugin.json` has no field for a launch
+`delegate_to_<seat>` call (ynh resolves the tier word). Claude Code's Agent tool takes its own model names
+(`sonnet`, `opus`, `haiku`), never a tier word: when waking a seat as a subagent pass the `resolved.model`
+of `model.sh --seat <command> --format json`, and when that is `null` (ynh, or the harness, cannot say)
+leave the Agent tool's `model` out so the subagent inherits the parent's. ynh's `plugin.json` has no field for a launch
 model, so the roster is where it is declared, and the launcher or the Agent call is where it is
 applied. The `doctor` warns about a seat with no model, about a harness (or the desk's `delegates_to` entry) that resolves to another tier than the roster names, about a tier unmapped for the seat's vendor, and about a roster still naming `models.tiers`.
 

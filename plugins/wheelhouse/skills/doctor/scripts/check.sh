@@ -429,6 +429,18 @@ if [ -f "$roster" ]; then
   else
     add "roster model tiers" true info "the roster names tiers only, with no models.tiers table"
   fi
+  # Model tiers are ynh v0.20.0 (capabilities 0.13.0): an older ynh passes a tier word to the vendor as a literal model.
+  if command -v ynh >/dev/null 2>&1; then
+    ycaps=$(limited "${WL_YNH_SECS:-20}" ynh version --format json 2>/dev/null | jq -r '.capabilities // empty' 2>/dev/null)
+    if [ -n "$ycaps" ]; then
+      if [ "$(printf '%s\n0.13.0\n' "$ycaps" | sort -V | head -1)" = "0.13.0" ]; then
+        add "ynh model tiers" true info "ynh capabilities $ycaps resolve model tier words"
+      else
+        add "ynh model tiers" false warn "the installed ynh (capabilities $ycaps) predates model tiers, so a tier word such as balanced reaches the vendor as a literal model name" \
+          "install ynh v0.20.0 or later (capabilities 0.13.0)"
+      fi
+    fi
+  fi
   # Each seat's harness resolves, through ynh, to the tier the roster names (the desk's delegates_to entries too),
   # and every tier word has a model on the seat's vendor.
   if command -v ynh >/dev/null 2>&1; then

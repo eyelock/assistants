@@ -252,7 +252,7 @@ the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and no
    couldn't be read in full (bd or ynm failed), say so and why, never that nothing is waiting,
    relay what could be read, and check the Wheelhouse with the `doctor` skill.
 0a. **Wake first** (the desk only): when the block has a "Wake first" section, wake each seat it names at the
-   start of the session, on its roster model (`<skills>/add-seat/scripts/model.sh --seat <command>`), or send it a message if it is
+   start of the session, on its roster model (`<skills>/add-seat/scripts/model.sh --seat <command>`: the tier word for `delegate_to_<seat>`, the `resolved.model` of its `--format json` for the Agent tool), or send it a message if it is
    already live, and ask for what its role is for: the CI watcher for the open pull requests and CI, the releaser for the release in
    hand. Relay both reports together with the inbox, and don't check GitHub yourself.
 1. **Memory couldn't be read?** If the block says **Memory couldn't be read** (the JSON has `memoryRead: false`), your identity, handoff notes and Kudos are missing, not empty: say so in your reply, don't use the `birth` skill, and run the recalls under "If there is no wake script" yourself before deciding you have no identity.

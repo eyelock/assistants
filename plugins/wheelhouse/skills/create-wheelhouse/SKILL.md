@@ -215,8 +215,9 @@ the files it finds, and would commit the human's.
    reviewed work bead is blocked by its merge bead until the desk closes that with `inbox.sh close`,
    and the patrol closes it after that. The desk closes each reported inbox item with `inbox.sh close`, with a reason saying what happened.
    It starts every seat on the model the roster gives it: the Agent tool's
-   `model` parameter when it wakes a seat as a subagent, `--model` when it starts a launcher,
-   the model being what the `add-seat` skill says that seat starts on.
+   `model` parameter when it wakes a seat as a subagent (the `resolved.model` of the `add-seat` skill's
+   `model.sh --format json`, a model name, not a tier word; left out when `resolved` is `null`), `--model`
+   with the tier word when it starts a launcher, the model being what the `add-seat` skill says that seat starts on.
 
    And how the Wheelhouse cares for its seats, after Yegge's
    [model welfare](https://yegge.ai/essays/model-welfare/) principles:

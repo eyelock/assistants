@@ -71,12 +71,13 @@ function withYnh(files, fn) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-ynh-"));
   try {
     for (const [name, body] of Object.entries(files)) {
-      writeFileSync(join(dir, `${name}.json`), JSON.stringify(body));
+      if (name === "version") writeFileSync(join(dir, "version.out"), JSON.stringify(body));
+      else writeFileSync(join(dir, `${name}.json`), JSON.stringify(body));
     }
     const stub = join(dir, "ynh");
     writeFileSync(
       stub,
-      `#!/usr/bin/env bash\nn=$(basename "$2"); [ "$n" = . ] && n=desk\nf="${dir}/$n.json"\n[ -f "$f" ] && cat "$f" || exit 1\n`,
+      `#!/usr/bin/env bash\nif [ "$1" = version ]; then cat "${dir}/version.out" 2>/dev/null || exit 1; exit 0; fi\nn=$(basename "$2"); [ "$n" = . ] && n=desk\nf="${dir}/$n.json"\n[ -f "$f" ] && cat "$f" || exit 1\n`,
       { mode: 0o755 },
     );
     fn({ ...process.env, PATH: `${dir}:${process.env.PATH}` });
@@ -96,10 +97,14 @@ test("model.sh json carries the model ynh resolves for the seat's harness, and n
       assert.equal(j.tier, "deep");
       assert.equal(j.model, "deep");
       assert.deepEqual(j.resolved, { model: "opus", tier: "deep" });
-      const none = spawnSync("bash", [modelSh, "--dir", dir, "--seat", "okafor", "--format", "json"], {
-        encoding: "utf8",
-        env,
-      });
+      const none = spawnSync(
+        "bash",
+        [modelSh, "--dir", dir, "--seat", "okafor", "--format", "json"],
+        {
+          encoding: "utf8",
+          env,
+        },
+      );
       assert.equal(JSON.parse(none.stdout).resolved, null);
     });
   });
@@ -107,7 +112,10 @@ test("model.sh json carries the model ynh resolves for the seat's harness, and n
 
 test("a seat with no tier or no place in the roster exits 4", () => {
   withRoster(roster, (dir) => {
-    for (const args of [["--seat", "dredd"], ["--seat", "nobody"]]) {
+    for (const args of [
+      ["--seat", "dredd"],
+      ["--seat", "nobody"],
+    ]) {
       const r = model(dir, ...args);
       assert.equal(r.status, 4, args.join(" "));
       assert.equal(r.stdout, "");
@@ -116,7 +124,7 @@ test("a seat with no tier or no place in the roster exits 4", () => {
   });
 });
 
-test("the starter team puts workers and watchers on the cheaper tier, and designers, reviewers, verifiers and dispatchers on the stronger", () => {
+test("the starter team puts workers and watchers on the balanced tier, and designers, reviewers, verifiers and dispatchers on the stronger", () => {
   const tier = Object.fromEntries(
     readdirSync(team).map((f) => [
       f.replace(/\.md$/, ""),
@@ -124,15 +132,15 @@ test("the starter team puts workers and watchers on the cheaper tier, and design
     ]),
   );
   assert.deepEqual(tier, {
-    "ci-watcher": "fast",
+    "ci-watcher": "balanced",
     designer: "deep",
     dispatcher: "deep",
     "programme-manager": "deep",
-    releaser: "fast",
+    releaser: "balanced",
     reviewer: "deep",
-    "specialist-worker": "fast",
+    "specialist-worker": "balanced",
     verifier: "deep",
-    worker: "fast",
+    worker: "balanced",
   });
 });
 
@@ -193,7 +201,9 @@ const tiered = {
     seat("desk", "desk", { harness: "." }),
   ],
 };
-const resolvesAs = (m, tier) => ({ harness: { default_model: m, default_model_tier: tier, delegates_to: [] } });
+const resolvesAs = (m, tier) => ({
+  harness: { default_model: m, default_model_tier: tier, delegates_to: [] },
+});
 
 test("the doctor's model drift check passes when each harness resolves to the roster's tier or override", () => {
   withRoster({ ...tiered }, (dir) => {
@@ -206,7 +216,9 @@ test("the doctor's model drift check passes when each harness resolves to the ro
           harness: {
             default_model: "opus",
             default_model_tier: "deep",
-            delegates_to: [{ path: "harnesses/gore", model: "opus", model_tier: "deep", model_from: "entry" }],
+            delegates_to: [
+              { path: "harnesses/gore", model: "opus", model_tier: "deep", model_from: "entry" },
+            ],
           },
         },
       },
@@ -229,7 +241,14 @@ test("the doctor warns when a harness's default_model, or the desk's delegates_t
           harness: {
             default_model: "opus",
             default_model_tier: "deep",
-            delegates_to: [{ path: "harnesses/gore", model: "sonnet", model_tier: "balanced", model_from: "entry" }],
+            delegates_to: [
+              {
+                path: "harnesses/gore",
+                model: "sonnet",
+                model_tier: "balanced",
+                model_from: "entry",
+              },
+            ],
           },
         },
       },
@@ -266,14 +285,34 @@ test("the doctor warns when a seat's tier is unmapped for its vendor, which ynh 
 });
 
 test("the doctor flags a roster that still names models.tiers", () => {
-  withRoster({ ...tiered, models: { ...tiered.models, tiers: { deep: { claude: "opus" } } } }, (dir) => {
-    const c = driftCheck(dir, process.env, "roster model tiers");
-    assert.equal(c.ok, false);
-    assert.equal(c.level, "warn");
-    assert.match(c.detail, /models\.tiers/);
-    assert.match(c.fix ?? c.hint ?? JSON.stringify(c), /balanced/);
-  });
+  withRoster(
+    { ...tiered, models: { ...tiered.models, tiers: { deep: { claude: "opus" } } } },
+    (dir) => {
+      const c = driftCheck(dir, process.env, "roster model tiers");
+      assert.equal(c.ok, false);
+      assert.equal(c.level, "warn");
+      assert.match(c.detail, /models\.tiers/);
+      assert.match(c.fix ?? c.hint ?? JSON.stringify(c), /balanced/);
+    },
+  );
   withRoster({ ...tiered }, (dir) => {
     assert.equal(driftCheck(dir, process.env, "roster model tiers").ok, true);
+  });
+});
+
+test("the doctor warns when the installed ynh predates model tiers, and is silent when it cannot say", () => {
+  withRoster({ ...tiered }, (dir) => {
+    withYnh({ version: { capabilities: "0.12.0" } }, (env) => {
+      const c = driftCheck(dir, env, "ynh model tiers");
+      assert.equal(c.ok, false);
+      assert.match(c.detail, /predates model tiers/);
+      assert.match(JSON.stringify(c), /v0\.20\.0/);
+    });
+    withYnh({ version: { capabilities: "0.13.0" } }, (env) => {
+      assert.equal(driftCheck(dir, env, "ynh model tiers").ok, true);
+    });
+    withYnh({}, (env) => {
+      assert.equal(driftCheck(dir, env, "ynh model tiers"), undefined);
+    });
   });
 });
