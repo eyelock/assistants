@@ -327,6 +327,11 @@ fi
 # that was judged, and link the new one. A start that loses either step is refused, naming the hold in place.
 aside="$sessdir/$seat.taken.$nonce"
 if ! mv "$holdfile" "$aside" 2>/dev/null; then
+  # The start that won the rename has not yet linked its hold: give it a moment before calling the hold changed.
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+    [ -f "$holdfile" ] && break
+    sleep 0.1
+  done
   [ -f "$holdfile" ] || unknown "the hold changed while it was being taken"
   refuse_current
 fi
