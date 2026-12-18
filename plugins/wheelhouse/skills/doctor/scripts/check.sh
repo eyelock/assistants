@@ -305,7 +305,7 @@ if [ -f "$roster" ]; then
     add "seats push at end" false warn "seats whose session end leaves their writes on this machine until the next push or wake:$unpushed" \
       "add to each harness's hooks an on_session_end command that runs the installed wake.sh with --seat <command> --end, and \"timeout\": 30 (the wake skill's \"The hook command\"; needs ynh 0.14.0 or later), then ynh update"
   else
-    add "seats push at end" true info "every seat's session-end hook pushes memory and work"
+    add "seats push at end" true info "every seat's session-end hook pushes the memory it wrote, and the work graph too unless wheelhouse.json sets patrol_pushes_work (then the patrol pushes it)"
   fi
 
   # Every seat wakes by itself: its launch focus (ynh 0.15.0) opens a session

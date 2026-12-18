@@ -29,7 +29,7 @@
 #
 # --no-work-sync, at a start, skips the work graph's part alone: no Dolt-remote check and no bd sync
 # (work: skipped, remote: no), and memory (ynm sync) still runs. wake.sh passes it for a worker's
-# wake, because the patrol's push and the session-end sync already keep the work graph's remote
+# wake, because the patrol's push (and, unless patrol_pushes_work is set, the session-end sync) keeps the work graph's remote
 # current and bd's queue is the wake's slowest wait (ynw-8p27d: bd sync 22.6 s under load). With the
 # Beads backend memory and work are one database, so it skips that one sync for both. --end ignores it.
 #
