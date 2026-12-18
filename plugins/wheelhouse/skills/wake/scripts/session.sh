@@ -79,7 +79,7 @@
 #
 # Only a human, answering the refused seat's question, or the desk, after checking that the seat's
 # named session (<wheelhouse>-<command>) is absent from ListAgents, may pass --force. A seat never forces
-# on its own. A take's bd calls (up to 7, see call_secs below) each get half of WAKE_BD_SECS (default 20, so
+# on its own. A take's bd calls (7 on its longest path, plus the loser's wait-loop reads, whose number depends on the time left: see call_secs below) each get half of WAKE_BD_SECS (default 20, so
 # 10), 60 seconds at most in all (the first-use path that finds another hold: read, create, re-find, take,
 # re-find, then the stand-down's update and close), plus at most one `ynh ps` of ps_secs (5) when this run
 # has ynh to ask, so 65 in all; the recovery path is the read, `ynh ps`, a guarded update, a re-read,
@@ -131,7 +131,7 @@ for tool in jq bd; do need "$tool"; done
 cd "$dir" || exit 2
 
 bd_secs="${WAKE_BD_SECS:-20}"
-# A take can make up to 7 bd calls: the read and the take, then the re-read after a lost race (3); or the
+# A take's path makes up to 7 bd calls (the loser's wait for a winner's notes adds find_bead reads on top, each started only while the time since the take began leaves room, so the time bound below is what holds, not a count): the read and the take, then the re-read after a lost race (3); or the
 # read, the create, the take and the re-read on first use (4), then, when it has the hold, one more re-find
 # (assistants #408, only while 2 x WAKE_BD_SECS is not yet spent) and, if that finds another hold, the
 # stand-down's update back to open and close (7 in all; a surplus-bead close before the take, then a re-find

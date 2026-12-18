@@ -950,7 +950,12 @@ test("the wait for a winner's notes stops inside the take's bound when bd is slo
         const t0 = Date.now();
         const c = spawn(
           "bash",
-          [join(w.dir, "plugin", "skills", "wake", "scripts", "session.sh"), "take", "--seat", "hynde"],
+          [
+            join(w.dir, "plugin", "skills", "wake", "scripts", "session.sh"),
+            "take",
+            "--seat",
+            "hynde",
+          ],
           {
             cwd: w.dir,
             env: {
