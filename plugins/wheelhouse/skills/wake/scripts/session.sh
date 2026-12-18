@@ -73,7 +73,9 @@
 # session it replaced, and prints {state: held, bead, tookEnded: true, replaced: {label, started}}. The session
 # that holds a hold again removes its own token from the file, so a session resumed after its end (same token)
 # is never mistaken for an ended one. A vendor with no session token writes no marker and is refused as before,
-# and a live holder, whose token is not in the file, is refused; --force stays for when liveness cannot be told.
+# and a live holder, whose token is not in the file, is refused. The take is for a start of a different
+# session: a start with the hold's own token and an ended mark but no owed release is refused, since a
+# sibling run sharing that token may be live (the mark is then removed only by that token holding again). --force stays for when liveness cannot be told.
 #
 # Only a human, answering the refused seat's question, or the desk, after checking that the seat's
 # named session (<wheelhouse>-<command>) is absent from ListAgents, may pass --force. A seat never forces
@@ -94,6 +96,8 @@ Usage: session.sh take --seat <command> [--dir <wheelhouse repo>] [--force]
        session.sh ended   --seat <command> [--dir <wheelhouse repo>]
 
 take claims the seat's session bead, or reports who holds it; release lets go of it.
+ended marks this session's end (no bd call), so a start by a different session takes the hold without --force;
+a start with the hold's own token is never an ended take (a sibling run sharing the token may be live).
 --force (take only) takes over a hold: for a human, or the desk after checking, never the seat itself.
 EOF
 }
@@ -330,8 +334,11 @@ if [ "$status" = in_progress ]; then
       find_bead || unknown "bd could not be read (busy or failing)"
       [ "$(jq -r '.status // empty' <<<"$bead")" = in_progress ] || unknown "the hold changed while it was being taken back"
       # The winner is between its two writes: give it a moment to write its notes, so the refusal names it.
+      # Each look is gated on elapsed time, as the stand-down's re-find is, so a slow bd cannot push the take
+      # past its bound: a look is made only when it can finish inside twice WAKE_BD_SECS.
       for _ in $(seq 1 "$call_secs"); do
         [ "$(jq -r '.assignee // empty' <<<"$bead")" = "$recovering" ] || break
+        [ $(( SECONDS - began + 1 + call_secs )) -le $(( bd_secs * 2 )) ] || break
         sleep 1
         find_bead || break
       done

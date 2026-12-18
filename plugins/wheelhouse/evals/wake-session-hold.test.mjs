@@ -15,6 +15,7 @@ import {
   copyFileSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -897,6 +898,79 @@ test("a session resumed after its end keeps its token and its new hold is not mi
     assert.equal(again.session.resumed, true);
     assert.equal(readFileSync(markerFile(w.dir), "utf8"), "", "its token is no longer marked");
     assert.equal(wake(w.dir, "bbb").status, 4);
+  } finally {
+    rmSync(w.dir, { recursive: true, force: true });
+  }
+});
+
+test("a start with the hold's own token and an ended mark but no owed release is refused: a sibling run sharing the token may be live", {
+  skip: !hasBd,
+}, () => {
+  const w = wheelhouse();
+  try {
+    flakyBd(w.dir);
+    assert.equal(wake(w.dir, "aaa").status, 0);
+    writeFileSync(join(w.dir, "bd-down"), "");
+    end(w.dir, "aaa");
+    rmSync(join(w.dir, "bd-down"));
+    assert.equal(readFileSync(markerFile(w.dir), "utf8"), "aaa\n");
+    // Drop the owed-release note, leaving only the ended mark.
+    for (const f of readdirSync(w.dir))
+      if (f.startsWith("wheelhouse-session-release-owed.")) rmSync(join(w.dir, f));
+    assert.equal(wake(w.dir, "aaa").status, 4);
+    assert.equal(JSON.parse(sessionBead(w).notes).token, "aaa");
+    // A different session still takes it.
+    assert.equal(JSON.parse(wake(w.dir, "bbb").stdout).session.tookEnded, true);
+  } finally {
+    rmSync(w.dir, { recursive: true, force: true });
+  }
+});
+
+test("the wait for a winner's notes stops inside the take's bound when bd is slow", {
+  skip: !hasBd,
+}, async () => {
+  const w = wheelhouse();
+  try {
+    flakyBd(w.dir);
+    assert.equal(wake(w.dir, "aaa").status, 0);
+    writeFileSync(join(w.dir, "bd-down"), "");
+    end(w.dir, "aaa");
+    rmSync(join(w.dir, "bd-down"));
+    // Reads and writes take 3 s, and the winner's second write (the one with the notes) hangs, so the
+    // hold stays at <seat>.recovering and the loser waits for it. WAKE_BD_SECS=8 gives calls of 4 s and a
+    // bound of 16 s: ungated, the loser's wait ran up to 4 x (1 + 3) s on top of its read and first write.
+    const real = spawnSync("sh", ["-c", "command -v bd"], { encoding: "utf8" }).stdout.trim();
+    writeFileSync(
+      join(w.dir, "bin", "bd"),
+      `#!/bin/sh\ncase "$*" in *--notes*--if-assignee*) sleep 30;; esac\n[ "$1" = update ] && sleep 3\n[ "$1" = list ] && sleep 3\nexec "${real}" "$@"\n`,
+    );
+    chmodSync(join(w.dir, "bin", "bd"), 0o755);
+    const start = (token) =>
+      new Promise((resolve) => {
+        const t0 = Date.now();
+        const c = spawn(
+          "bash",
+          [join(w.dir, "plugin", "skills", "wake", "scripts", "session.sh"), "take", "--seat", "hynde"],
+          {
+            cwd: w.dir,
+            env: {
+              ...process.env,
+              PATH: `${join(w.dir, "bin")}:${process.env.PATH}`,
+              TMPDIR: w.dir,
+              WAKE_SESSION_TOKEN: token,
+              WAKE_BD_SECS: "8",
+              WL_QUEUE: "0",
+              WL_KILL_GRACE: "1",
+              WAKE_YNH_SESSION_ID: "",
+              YNH_SESSION_ID: "",
+            },
+          },
+        );
+        c.stdout.on("data", () => {});
+        c.on("close", () => resolve((Date.now() - t0) / 1000));
+      });
+    const took = await Promise.all([start("bbb"), start("ccc")]);
+    for (const t of took) assert.ok(t <= 20, `a take ran ${t} seconds, past its bound`);
   } finally {
     rmSync(w.dir, { recursive: true, force: true });
   }
