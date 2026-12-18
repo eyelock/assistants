@@ -76,8 +76,12 @@ show      Prints {you, humans: [{name, command,
           (asked of gh) is not open and ready is not in beads. It is in held (back in
           draft or conflicting: waits, returns by itself when ready), merged (done: the
           desk closes the item with inbox.sh close) or closed (the desk routes it: the
-          work is stuck), with why. Each human's entry has beads, held,
-          merged and closed: [{id, title, why, ref, ...}]. All states are read in one
+          work is stuck), with why. The default human's entry also has ready: the open work beads
+          whose latest review note ("review <sha7> ✅ merge:<method>", written by ready-for-merge.sh) is
+          ✅ at the pull request's current head, each {id, title, ref, sha, method}, the "Ready to merge"
+          list (no merge bead is filed for them); a moved head, a draft or a conflict puts one in held
+          instead, and a merged or closed pull request drops it. Each human's entry has beads, held,
+          merged, closed and ready: [{id, title, why, ref, ...}]. All states are read in one
           bounded gh call (WL_INBOX_GH_SECS, default 10); if it fails, every item is kept. --name is the human at
           the desk for this session ("it's me, <name>"): their inbox is the
           beads assigned to their command (the name in lowercase ASCII, [a-z0-9][a-z0-9-]*)
@@ -293,17 +297,17 @@ case "$cmd" in
 
     # The states of every pull request the merge items name, in ONE bounded gh call (a GraphQL
     # query with an alias per pull request), so a slow GitHub costs the inbox one budget and never
-    # one per item. Prints {url: "STATE isDraft mergeable"} for the ones it could read; nothing is
+    # one per item. Prints {url: "STATE isDraft mergeable head7"} for the ones it could read; nothing is
     # printed when gh is missing, slow or fails, and an item whose state is unknown is kept.
     pr_states() {
       command -v gh >/dev/null 2>&1 || return 0
       local urls="$1" q out
       q=$(jq -Rrn '[inputs | capture("^https://github\\.com/(?<o>[A-Za-z0-9_.-]+)/(?<r>[A-Za-z0-9_.-]+)/pull/(?<n>[0-9]+)$")]
-        | to_entries | map("p\(.key): repository(owner: \"\(.value.o)\", name: \"\(.value.r)\") { pullRequest(number: \(.value.n)) { url state isDraft mergeable } }")
+        | to_entries | map("p\(.key): repository(owner: \"\(.value.o)\", name: \"\(.value.r)\") { pullRequest(number: \(.value.n)) { url state isDraft mergeable headRefOid } }")
         | if length == 0 then empty else "query { " + join(" ") + " }" end' <<<"$urls" 2>/dev/null) || return 0
       [ -n "$q" ] || return 0
       out=$(limited "$WL_INBOX_GH_SECS" gh api graphql -f query="$q" 2>/dev/null) || return 0
-      jq -c '[.data // {} | .[] | select(. != null and .pullRequest != null) | .pullRequest | {key: .url, value: "\(.state) \(.isDraft) \(.mergeable)"}] | from_entries' <<<"$out" 2>/dev/null || return 0
+      jq -c '[.data // {} | .[] | select(. != null and .pullRequest != null) | .pullRequest | {key: .url, value: "\(.state) \(.isDraft) \(.mergeable) \(.headRefOid[0:7])"}] | from_entries' <<<"$out" 2>/dev/null || return 0
     }
     # What a merge item's pull request state means: held (draft, conflicting), merged (the desk
     # closes the inbox item) or closed (the desk decides what happens to the work). Ready or
@@ -313,7 +317,7 @@ case "$cmd" in
         MERGED* ) echo "merged" ;;
         CLOSED* ) echo "closed" ;;
         "OPEN true"*) echo "held:its pull request is back in draft" ;;
-        "OPEN false CONFLICTING") echo "held:its pull request conflicts with its base" ;;
+        "OPEN false CONFLICTING"*) echo "held:its pull request conflicts with its base" ;;
       esac
     }
 
@@ -367,6 +371,48 @@ case "$cmd" in
         closed=$(jq -c --argjson r "$classes" "$cls"' [.[] | select(cls == "closed") | . + {why: "its pull request was closed without merging"}]' <<<"$beads")
         beads=$(jq -c --argjson r "$classes" "$cls"' map(select(cls == ""))' <<<"$beads")
       fi
+      # Ready to merge: no bead was filed for it. The default human's inbox lists each open work bead whose
+      # latest review note ("review <sha7> ✅ merge:<method>", written by ready-for-merge.sh) is ✅ at its
+      # pull request's current head, as a link with its merge method. A moved head, a draft or a conflict
+      # holds it; a merged or closed pull request drops it (close-merged.sh closes the work bead on a merge, so
+      # it leaves by itself). An old-style merge bead for the same pull request wins: it is already above.
+      ready='[]'
+      if [ "$c" = "$dflt" ]; then
+        local wb wbj rstates rurls
+        if wb=$(limited "$WL_BD_SECS" bd list --status in_progress --limit 0 --json 2>/dev/null) && wbj=$(bd_data <<<"$wb" | jq -c 'if type == "array" then . else null end' 2>/dev/null) && [ "$wbj" != null ] && [ -n "$wbj" ]; then
+          local rmore
+          if rmore=$(limited "$WL_BD_SECS" bd list --status open --limit 0 --json 2>/dev/null) && rmore=$(bd_data <<<"$rmore" | jq -c 'if type == "array" then . else null end' 2>/dev/null) && [ "$rmore" != null ] && [ -n "$rmore" ]; then
+            wbj=$(jq -c --argjson m "$rmore" '. + $m' <<<"$wbj")
+          fi
+          ready=$(jq -c "$short"'
+            def prurl: ([(.notes // "") | scan("PR: (https://github.com/[^ \\n]+/pull/[0-9]+)") | .[0]] | first) // (if (.external_ref // "") | test("/pull/[0-9]+$") then .external_ref else null end);
+            def verdict: [(.notes // "") | split("\n")[] | select(test("^review [0-9a-f]{7} (✅|❌|❓)"))] | last // "";
+            [.[] | select((.labels // []) | any(. == "inbox" or . == "ask" or . == "retro" or . == "review-fix") | not)
+              | select(.issue_type != "epic") | . as $b | verdict as $v | select($v | test("^review [0-9a-f]{7} ✅"))
+              | prurl as $u | select($u != null)
+              | {id, title, askedBy: (.assignee // null), url: $u, ref: {short: ($u | short), url: $u},
+                 sha: ($v | capture("^review (?<s>[0-9a-f]{7})").s),
+                 method: ($v | capture("merge:(?<m>.*)$") // {m: null} | .m)}]' <<<"$wbj" 2>/dev/null) || { failed "inbox.sh show could not read the verdict notes on the work beads"; ready='[]'; }
+          # An open old-style merge bead for the same pull request already lists it.
+          ready=$(jq -c --argjson b "$beads" --argjson h "$held" '($b + $h | map(.ref.url // empty)) as $seen | map(select(.url as $u | $seen | index($u) | not))' <<<"$ready")
+          rurls=$(jq -r '.[].url' <<<"$ready" | sort -u)
+          if [ -n "$rurls" ]; then
+            rstates=$(pr_states "$rurls"); [ -n "$rstates" ] || rstates='{}'
+            ready=$(jq -c --argjson st "$rstates" '
+              map(. as $r | ($st[$r.url] // "") as $s | ($s | split(" ")) as $f
+                | if $s == "" then . + {state: "ready"}
+                  elif ($f[0] == "MERGED" or $f[0] == "CLOSED") then empty
+                  elif $f[1] == "true" then . + {state: "held", why: "its pull request is back in draft"}
+                  elif $f[2] == "CONFLICTING" then . + {state: "held", why: "its pull request conflicts with its base"}
+                  elif ($f[3] // "") != "" and $f[3] != $r.sha then . + {state: "held", why: "its head moved to \($f[3]) after the ✅ review at \($r.sha): it needs a new verdict"}
+                  else . + {state: "ready"} end)' <<<"$ready")
+            held=$(jq -c --argjson r "$ready" '. + [$r[] | select(.state == "held") | del(.state)]' <<<"$held")
+            ready=$(jq -c 'map(select(.state == "ready") | del(.state))' <<<"$ready")
+          fi
+        else
+          failed "bd list failed (reading the work beads' verdict notes)"
+        fi
+      fi
       if out=$(bash "$memory" recall --dir "$wroot" --human "$c" --kind note --limit 20 2>/dev/null) &&
         notes=$(jq -c 'map({memoryId: .id, content: (if .by then "From \(.by): \(.text)" else .text end), by, at})' <<<"$out" 2>/dev/null) &&
         [ -n "$notes" ]; then :; else
@@ -375,8 +421,8 @@ case "$cmd" in
         failed "${msg:-memory recall failed: no readable output}"
         notes=null
       fi
-      humans=$(jq -nc --arg n "$n" --arg c "$c" --arg role "$role" --argjson beads "$beads" --argjson held "$held" --argjson merged "$merged" --argjson closed "$closed" --argjson notes "$notes" --argjson hs "$humans" \
-        '$hs + [{name: $n, command: $c, role: $role, beads: $beads, held: $held, merged: $merged, closed: $closed, notes: $notes}]')
+      humans=$(jq -nc --arg n "$n" --arg c "$c" --arg role "$role" --argjson beads "$beads" --argjson held "$held" --argjson merged "$merged" --argjson closed "$closed" --argjson ready "$ready" --argjson notes "$notes" --argjson hs "$humans" \
+        '$hs + [{name: $n, command: $c, role: $role, beads: $beads, held: $held, merged: $merged, closed: $closed, ready: $ready, notes: $notes}]')
     }
     # One retire command for both backends: memory.sh knows which one holds the note.
     retire="bash $memory forget --id <its memoryId> --reason relayed"
@@ -392,8 +438,9 @@ case "$cmd" in
       '{you: $you, humans: $humans,
         errors: $errors,
         empty: (if ($errors | length) > 0 then null
-                else ($humans | all((.beads | length) == 0 and (.held | length) == 0 and (.merged | length) == 0 and (.closed | length) == 0 and (.notes | length) == 0)) end),
+                else ($humans | all((.beads | length) == 0 and (.held | length) == 0 and (.merged | length) == 0 and (.closed | length) == 0 and (.ready | length) == 0 and (.notes | length) == 0)) end),
         relay: ("Relay this to the human first. Retire each note you relay, in the same turn: \($retire). Leave the beads to the human."
+                + (if ($humans | any((.ready | length) > 0)) then " Items in ready are pull requests with a ✅ review at their current head, waiting for a human to merge: list each as a link with its merge method, never as a bead to close. They leave by themselves when the pull request merges." else "" end)
                 + (if ($humans | any((.held | length) > 0)) then " Items in held are merges whose pull request is draft or conflicting: do not ask the human for them; say they are held, and why, and leave them." else "" end)
                 + (if ($humans | any((.merged | length) > 0)) then " Items in merged are done: their pull request has merged. Close each yourself, with a reason saying so: bash <skills>/work-graph/scripts/inbox.sh close <id> --reason \"pull request merged\" --from <your command>." else "" end)
                 + (if ($humans | any((.closed | length) > 0)) then " Items in closed are merges whose pull request was closed without merging: the work behind them is stuck. Say so, and route each to the seat that should decide what happens next (or ask the human), rather than leaving it." else "" end)

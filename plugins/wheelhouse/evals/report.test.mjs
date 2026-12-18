@@ -246,6 +246,41 @@ test("the board names what needs a human, what is blocked and what stalled", () 
   assert.doesNotMatch(done, /D0/);
 });
 
+test("the stage reads a review note on the work bead, with no review or merge bead", () => {
+  const notesGraph = [
+    work("N1", 12, "gahan", { notes: `PR: ${P(12)}\nreview abc1234 ✅ merge:squash` }),
+    work("N2", 13, "gahan", { notes: `PR: ${P(13)}\nreview abc1234 ✅ merge:squash\nreview def5678 ❌ fixes:F9` }),
+    work("N3", 14, "gahan", { notes: `PR: ${P(14)}\nreview abc1234 ❓ decision:H9` }),
+    work("N4", 15, "gahan", { notes: `PR: ${P(15)}` }),
+  ];
+  const gf = join(tmp, "notes-graph.json");
+  writeFileSync(gf, JSON.stringify(notesGraph));
+  writePatrol({
+    at: nowS(),
+    interval_minutes: 5,
+    repos: {
+      "example/widget": {
+        prs: Object.fromEntries([
+          pr(12, "Twelve", "OPEN", false, "success"),
+          pr(13, "Thirteen", "OPEN", false, "success"),
+          pr(14, "Fourteen", "OPEN", false, "success"),
+          pr(15, "Fifteen", "OPEN", false, "success"),
+        ]),
+      },
+    },
+  });
+  const { rc, out } = run(["--no-map", "--no-save"], { GRAPH: gf });
+  assert.equal(rc, 0, out);
+  const play = section(out, "4. In play");
+  assert.match(play, /Twelve: ready to merge/);
+  assert.match(play, /Thirteen: fix needed/);
+  assert.match(play, /Fourteen: reviewed, awaiting a decision/);
+  assert.match(play, /Fifteen: awaiting review/);
+  const stalled = section(out, "3. Stalled");
+  assert.doesNotMatch(stalled, /widget #1[234]\]/, "a reviewed pull request is not a no-review stall");
+  assert.match(stalled, /\[no-review\] \[widget #15\]/);
+});
+
 test("a ready bead with a free worker slot is reported, and --json carries the stalls", () => {
   writePatrol(patrolSnapshot());
   const idle = run(["--no-map", "--no-save"], { REPORT_WORKER_CAP: "9" });

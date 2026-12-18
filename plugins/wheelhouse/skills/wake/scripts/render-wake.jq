@@ -33,12 +33,13 @@
           "### \(.name) (\(.role))\n",
           (if .beads == null then "Their beads couldn't be read.\n" else empty end),
           (if .notes == null then "Their notes couldn't be read.\n" else empty end),
-          (if .beads != null and .notes != null and (.beads | length) == 0 and (.notes | length) == 0 and ((.held // []) | length) == 0 and ((.merged // []) | length) == 0 and ((.closed // []) | length) == 0 then "Nothing waiting.\n"
+          (if .beads != null and .notes != null and (.beads | length) == 0 and (.notes | length) == 0 and ((.held // []) | length) == 0 and ((.merged // []) | length) == 0 and ((.closed // []) | length) == 0 and ((.ready // []) | length) == 0 then "Nothing waiting.\n"
            else
              ((.beads // []) | map(select(.kind != "report"))) as $todo
              | ((.beads // []) | map(select(.kind == "report"))) as $reports
              | (if ($todo | length) > 0 then ($todo | map(bead) | join("\n")) + "\n" else empty end),
              (if ($reports | length) > 0 then "Reports:\n" + ($reports | map(bead) | join("\n")) + "\n" else empty end),
+             (if ((.ready // []) | length) > 0 then "Ready to merge (a ✅ review at the current head; the human merges, nothing to close: each leaves by itself when its pull request merges):\n" + (.ready | map("- \(.ref.short // .id) (\(.ref.url)): \(.title), merge method \(.method // "as labelled"), work bead \(.id)") | join("\n")) + "\n" else empty end),
              (if ((.merged // []) | length) > 0 then "Done, close it (the pull request has merged; run `inbox.sh close <id> --reason \"pull request merged\"`, do not ask the human):\n" + (.merged | map(item("close it")) | join("\n")) + "\n" else empty end),
              (if ((.closed // []) | length) > 0 then "Needs a decision (the pull request was closed without merging, so the work behind it is stuck; route it, do not leave it):\n" + (.closed | map(item("decide what happens next")) | join("\n")) + "\n" else empty end),
              (if ((.held // []) | length) > 0 then "Held (not the human's to do yet; say so, and why):\n" + (.held | map(item(.why)) | join("\n")) + "\n" else empty end),

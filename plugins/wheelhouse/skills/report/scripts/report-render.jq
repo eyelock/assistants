@@ -23,7 +23,7 @@ sect("3. Stalled (no movement where there should be)"; .stalled.read;
 sect("4. In play"; .inPlay.read;
   (if (.inPlay.prs | length) == 0 then [] else
     ["- \(.inPlay.prs | length) open: " + (.inPlay.prs | group_by(.stage) | map("\(length) \(.[0].stage)") | join(", "))]
-    + fold(6; .inPlay.prs | map(select(.stage == "awaiting review" or .stage == "fix needed" or .stage == "ready to merge" or .stage == "reviewed, no merge bead")) | sort_by(.last // 0)
+    + fold(6; .inPlay.prs | map(select(.stage == "awaiting review" or .stage == "fix needed" or .stage == "ready to merge" or .stage == "reviewed, no merge bead" or .stage == "reviewed, awaiting a decision")) | sort_by(.last // 0)
         | map("- \(.url | short) \(.title | trunc): \(.stage), owner \(.owner), \(if .last then ago($now - .last) + " idle" else "idle unknown" end), CI \(.ci)")) end);
   "No open pull requests."),
 sect("5. Done since the last report"; .done.read;

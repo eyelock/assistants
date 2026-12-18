@@ -16,7 +16,8 @@
 #                  session; a patrol older than twice its interval. (Record sensors are the wake's,
 #                  not repeated here.)
 #   4. In play     each open pull request: stage (building, in review, fix needed, ready to
-#                  merge), owner seat, last movement, CI.
+#                  merge; read from the latest "review <sha7> ✅|❌|❓" note on the work bead, else from
+#                  review and merge beads), owner seat, last movement, CI.
 #   5. Done        beads closed and pull requests merged since the last report (the stored
 #                  timestamp in .wheelhouse/report.json) or --since.
 # The board is one screen: each section shows its first few lines and folds the rest to "and N more"
