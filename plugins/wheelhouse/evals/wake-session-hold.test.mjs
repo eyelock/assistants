@@ -753,7 +753,10 @@ const sessionSh = (dir, args, env = {}) =>
 test("session.sh ended writes the token to a git-ignored marker with no bd call; a vendor with no token writes none", () => {
   const w = wheelhouse({ realBd: false });
   try {
-    writeFileSync(join(w.dir, "bin", "bd"), `#!/bin/sh\necho "$@" >> "${w.dir}/bd.calls"\nexit 1\n`);
+    writeFileSync(
+      join(w.dir, "bin", "bd"),
+      `#!/bin/sh\necho "$@" >> "${w.dir}/bd.calls"\nexit 1\n`,
+    );
     chmodSync(join(w.dir, "bin", "bd"), 0o755);
     const clean = { WAKE_SESSION_TOKEN: "", CLAUDE_CODE_SESSION_ID: "" };
     const none = sessionSh(w.dir, ["ended", "--seat", "hynde", "--dir", "."], clean);
@@ -805,6 +808,60 @@ test("a start takes the hold of a session that ended without releasing it, no --
     assert.match(JSON.stringify(comments), /ended without releasing/);
     // It is held for real now: a third session is refused.
     assert.equal(wake(w.dir, "ccc").status, 4);
+  } finally {
+    rmSync(w.dir, { recursive: true, force: true });
+  }
+});
+
+test("two starts at once on an ended hold: only one takes it, the other is refused naming it", {
+  skip: !hasBd,
+}, async () => {
+  const w = wheelhouse();
+  try {
+    flakyBd(w.dir);
+    assert.equal(JSON.parse(wake(w.dir, "aaa").stdout).session.state, "held");
+    writeFileSync(join(w.dir, "bd-down"), "");
+    end(w.dir, "aaa");
+    rmSync(join(w.dir, "bd-down"));
+    // Widen the window between a start's read and its write, as a loaded bd gate does.
+    const real = spawnSync("sh", ["-c", "command -v bd"], { encoding: "utf8" }).stdout.trim();
+    writeFileSync(
+      join(w.dir, "bin", "bd"),
+      `#!/bin/sh\n[ "$1" = update ] && sleep 4\nexec "${real}" "$@"\n`,
+    );
+    chmodSync(join(w.dir, "bin", "bd"), 0o755);
+    const start = (token) =>
+      new Promise((resolve) => {
+        const c = spawn(
+          "bash",
+          [
+            join(w.dir, "plugin", "skills", "wake", "scripts", "session.sh"),
+            "take",
+            "--seat",
+            "hynde",
+          ],
+          {
+            cwd: w.dir,
+            env: {
+              ...process.env,
+              PATH: `${join(w.dir, "bin")}:${process.env.PATH}`,
+              TMPDIR: w.dir,
+              WAKE_SESSION_TOKEN: token,
+              WAKE_YNH_SESSION_ID: "",
+              YNH_SESSION_ID: "",
+            },
+          },
+        );
+        let out = "";
+        c.stdout.on("data", (d) => (out += d));
+        c.on("close", () => resolve(JSON.parse(out)));
+      });
+    const [a, b] = await Promise.all([start("bbb"), start("ccc")]);
+    assert.deepEqual([a.state, b.state].sort(), ["held", "refused"], JSON.stringify([a, b]));
+    const winner = a.state === "held" ? "bbb" : "ccc";
+    const loser = a.state === "held" ? b : a;
+    assert.equal(JSON.parse(sessionBead(w).notes).token, winner);
+    assert.match(loser.holder.label, new RegExp(winner));
   } finally {
     rmSync(w.dir, { recursive: true, force: true });
   }

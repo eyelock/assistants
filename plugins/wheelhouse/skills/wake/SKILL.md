@@ -175,12 +175,12 @@ the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and no
   sessions apart is a short hash of the vendor's session id (Claude Code sets `CLAUDE_CODE_SESSION_ID`, checked in
   a live session; the id is never printed or written). A vendor with no session id (Codex, Copilot, OpenCode and
   Cursor today) gives no token, so each refused start adds one to a count for the seat in `TMPDIR`, and each `--end` with no token spends one and releases nothing; an `--end` that finds the count empty releases the hold. With the live session and N refused ones, the first N ends release nothing and only the last frees the hold, so no number of refused sessions can free a live one's hold. Chosen over "release whatever the seat holds", which lets a refused session free the live one's hold, and over one flag, which a second refused session's end would find spent. If the live session ends among the first N, the hold stays until a start is forced: the safe side.
-- **A release that cannot reach bd is retried, then owed.** The `--end` release retries `bd` until its budget (a third of
+- **A release that cannot reach bd is retried, then owed, and the end is marked.** The `--end` release retries `bd` until its budget (a third of
   the end budget) is spent. A seat the desk runs as a subagent shares the desk's token, so if the release still failed
   (`session: unknown`), `session.sh` left a note in `TMPDIR` that this token owes the seat a release, and the next
   start of that seat by the same session, finding a hold with its own token and that note, takes the hold back
   (`session.state: held, resumed: true`, and the block says **Hold taken back**) rather than being refused by its own
-  earlier run. Without the note, a hold with the same token is still refused: another subagent of the seat may be live.
+  earlier run. Without the note or an ended mark, a hold with the same token is still refused: another subagent of the seat may be live.
 - **A crash leaves the hold, unless its ynh session is known to be gone.** Nothing lapses, so after a crash, a closed
   session or a usage limit the hold stays. The hold's notes carry the holder's own ynh session id (`ynh`): the session `ynh ps` lists whose process is the nearest ancestor of the wake. The environment's `YNH_SESSION_ID` is not read, because a run ynh gave no id of its own (a delegate, a nested run, an OpenCode or Cursor seat, a shell another session started) inherits an outer session's, which can end while the holder lives. A ynh delegate has its own entry in `ynh ps`, so it records its own id and its hold dies with it, not with its parent; a native subagent lives in its parent's process and records the parent's. A run no `ynh ps` session is an ancestor of (not started by ynh) records no id. A start that finds a hold whose ynh session is
   absent from `ynh ps` takes it back by itself, with no `--force`: the session state is `held` with `recovered`
@@ -191,6 +191,15 @@ the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and no
   (they share the desk's session, which is live while the desk is), and a start that died between the two writes of a
   recovery, which leaves the hold assigned to `<seat>.recovering`. Otherwise the next start is refused, naming the
   old session, until it is forced.
+- **An ended session's hold is taken by any new start.** `--end` first marks its session ended (`session.sh ended`: its
+  token in `.wheelhouse/sessions/<seat>.ended`, a folder that ignores itself in git), before any `bd` call, so the mark is
+  on disk even when the release then gives up under load. A later start, by any session and not only the same one, that
+  finds a hold whose token is in that file takes it with no `--force`: the session state is `held` with `tookEnded: true`
+  and `replaced` `{label, started}`, the block says **Hold taken from an ended session** (beside **Hold taken back**,
+  which is the same session's own return), and a comment on the session bead says which session was replaced. It takes the hold
+  through the same two writes as a dead hold, so two starts at once cannot both take it: the second is refused,
+  naming the first. A live holder's token is never in the file, so it is refused as before; a vendor with no session token writes no mark, so its hold
+  still needs `--force`, and so does a crash, where no end ran to write one.
 - **A first-use race can refuse both wakes.** If two wakes of a seat make their session bead in the same second, each
   may find the other's bead held and stand down (put its own back and close it). Both are then refused, naming a holder
   that has already let go. That is not a crash: nothing is held, so a plain start again (no `--force`) succeeds and is

@@ -16,8 +16,10 @@
 #   {state: held, bead, resumed: true}          only when a hold with this session's own token and an owed-release
 #                                                note was taken back (see below); the wake shows **Hold taken back**.
 #                                                Absent on an ordinary take, never false.
+#   {state: marked|no-token}                     ended: this session's end was marked (no bd call)
 #   {state: refused, bead, holder: {label, started}}   another session holds it: the wake must stop
 #   {state: held, bead, recovered: {label, started}}  a dead hold (its ynh session is gone) was taken back, no --force
+#   {state: held, bead, tookEnded: true, replaced: {label, started}}  an ended session's hold (its end marked it) was taken, no --force
 #   {state: forced, bead, replaced: {label, started}}  --force took it over and commented which it replaced
 #   {state: unknown, why}                        bd could not be read or written; the wake carries on
 # release prints {state: released|not-held|not-yours|unknown, bead}. A session releases only the hold
@@ -276,7 +278,12 @@ unmark() {
   grep -vxF -- "$token" "$endedfile" >"$endedfile.new" 2>/dev/null
   mv "$endedfile.new" "$endedfile" 2>/dev/null || true
 }
-held() { unmark; rm -f "$owed" 2>/dev/null; jq -nc --arg b "$id" '{state: "held", bead: $b}'; exit 0; }
+held() {
+  rm -f "$owed" 2>/dev/null
+  unmark
+  jq -nc --arg b "$id" '{state: "held", bead: $b}'
+  exit 0
+}
 refused() { [ -n "$token" ] || echo refused >>"$marker" 2>/dev/null; jq -nc --arg b "$id" --argjson h "$holder" '{state: "refused", bead: $b, holder: {label: $h.label, started: $h.started}}'; exit 0; }
 
 # True only when the holder's ynh session is known and `ynh ps` (live sessions only) read fine and does not
@@ -322,6 +329,12 @@ if [ "$status" = in_progress ]; then
       [ "$rc" -eq 13 ] || unknown "bd would not let the hold be taken back"
       find_bead || unknown "bd could not be read (busy or failing)"
       [ "$(jq -r '.status // empty' <<<"$bead")" = in_progress ] || unknown "the hold changed while it was being taken back"
+      # The winner is between its two writes: give it a moment to write its notes, so the refusal names it.
+      for _ in $(seq 1 "$call_secs"); do
+        [ "$(jq -r '.assignee // empty' <<<"$bead")" = "$recovering" ] || break
+        sleep 1
+        find_bead || break
+      done
       read_bead
       refused
     fi
