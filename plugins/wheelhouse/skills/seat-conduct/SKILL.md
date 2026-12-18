@@ -108,7 +108,7 @@ seats. Never switch branches, check out, detach, commit, reset or stash in one.
   | `ask:question` | something you need to know | the seat that answers | your bead | you close it |
   | `ask:request` | something you need done | the seat that answers | your bead | you close it |
   | `ask:return` | a bead you hand back | the desk | nothing new | the desk re-routes it |
-  | `ask:report` | something to read, no answer | the desk | nothing | the desk closes it once read |
+  | `ask:report` | something to read, no answer | the desk | nothing | the desk relays it, then retires it (it is a ynm note, not a bead) |
 
   The answering seat comments and re-assigns the ask to the asker (`ask.sh answer`); the asker sees it
   under "Waiting for you" at its next wake and closes it. Run `ask.sh show` at each natural break: after

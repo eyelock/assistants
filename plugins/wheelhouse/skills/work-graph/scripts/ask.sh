@@ -43,7 +43,7 @@ Usage: ask.sh open --to <seat|desk> --kind question|request|report --title <titl
                    [--bead <bead>]  (report only)
        ask.sh answer <ask> --text <answer> --from <seat>
        ask.sh return <bead> --reason <text> --from <seat>
-       ask.sh show [--seat <command>] [--all] [--older-than <duration>]
+       ask.sh show [--seat <command>] [--all] [--older-than <duration>] [--no-reports]
 
 Common: --dir <wheelhouse repo> (default: the current directory).
 --from defaults to $BEADS_ACTOR; every command that changes the graph needs it, as a
@@ -80,7 +80,8 @@ show      Prints {seat, all, olderThanSeconds, count, asks: [{id, title, kind, a
           open asks assigned to --seat (default: $BEADS_ACTOR); --all for every seat's. answered is true for a question or request the answering seat
           has handed back to its asker. --older-than keeps asks at least that old (a number
           and one of s, m, h or d: 30m, 24h, 2d). A read that fails is never an empty list:
-          errors says what failed and show exits 3.
+          errors says what failed and show exits 3. --no-reports leaves the desk's reports out and
+          does not read ynm at all, for a caller that wants only the asks (the patrol's ages).
 USAGE
 }
 
@@ -100,11 +101,12 @@ esac
 
 dir="."
 to=""; kind=""; title=""; from="${BEADS_ACTOR:-}"; blocks=""; repo=""; description=""; priority=""
-text=""; reason=""; seat=""; all=0; older=""; id=""; aboutbead=""
+text=""; reason=""; seat=""; all=0; older=""; id=""; aboutbead=""; noreports=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --help | -h) usage; exit 0 ;;
     --all) all=1; shift ;;
+    --no-reports) noreports=1; shift ;;
     --dir | --to | --kind | --title | --from | --blocks | --repo | --description | --priority | --text | --reason | --seat | --older-than | --bead)
       [ $# -ge 2 ] || { usage >&2; exit 1; }
       v="$2"
@@ -257,7 +259,7 @@ case "$cmd" in
     case "$akind" in
       question | request) ;;
       return) die 1 "$id is a returned bead: the desk re-routes it, nothing is answered" ;;
-      report) die 1 "$id is a report: it needs no answer, and the desk closes it once read" ;;
+      report) die 1 "$id is a report: it needs no answer, and the desk retires it once read" ;;
       *) die 1 "$id has no ask kind (ask:question or ask:request)" ;;
     esac
     [ "$(jq -r '.status // ""' <<<"$bead")" != closed ] || die 1 "$id is already closed"
@@ -371,7 +373,7 @@ case "$cmd" in
     # read, so --all and the desk's own --seat list them; another seat has none. A failed read is named
     # in errors, never shown as none. --older-than filters beads by their age, not these.
     reports='[]'
-    if [ "$all" = 1 ] || [ "$seat" = "$desk" ]; then
+    if [ "$noreports" = 0 ] && { [ "$all" = 1 ] || [ "$seat" = "$desk" ]; }; then
       memsh="$here/memory.sh"
       [ -f "$memsh" ] || memsh="$here/../../work-graph/scripts/memory.sh"
       if [ ! -f "$memsh" ]; then
