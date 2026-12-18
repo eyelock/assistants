@@ -66,7 +66,8 @@
 # and the notes left for them, from inbox.sh show (in the work-graph skill, beside
 # the wake skill). Other seats' wakes have no inbox.
 # It also wakes to every open ask, with its kind, asker, answering seat and age, from
-# ask.sh show --all (in the work-graph skill, beside the wake skill), so a request left unanswered is seen; a seat's own asks already show
+# ask.sh show --all (in the work-graph skill, beside the wake skill), so a request left unanswered is seen, and the reports seats left
+# the desk (ynm memories of kind report, in the same JSON as reports); a seat's own asks already show
 # under "Waiting for you".
 #
 # A seat's session-start hook runs it with --format text, and the seat starts
