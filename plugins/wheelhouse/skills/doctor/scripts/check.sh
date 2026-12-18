@@ -559,7 +559,27 @@ fi
 if command -v bd >/dev/null 2>&1 && [ -d "$dir/.beads" ] && url=$(git -C "$dir" remote get-url origin 2>/dev/null); then
   share="bd dolt remote add origin $url --allow-git-origin, then bd config set dolt.auto-push true and commit .beads/config.yaml, then bd dolt push"
   remote=$(cd "$dir" && wl_dolt_remote "$WL_BD_SECS")
-  if [ "$remote" != yes ]; then
+  if [ "$remote" = server ]; then
+    # Proxied-server mode: bd refuses `bd dolt remote list` and `bd dolt push`, so the remote is read
+    # from the server and the scheduled push must call the server's dolt_push.
+    srv=$(cd "$dir" && wl_server_remote "$WL_BD_SECS")
+    scheduled=""
+    for d in scripts harnesses .github/workflows .agents; do
+      [ -d "$dir/$d" ] && scheduled=$(grep -rIlF "dolt_push" "$dir/$d" 2>/dev/null | head -1)
+      [ -n "$scheduled" ] && break
+    done
+    if [ "$srv" = yes ] && [ -n "$scheduled" ]; then
+      add "work graph shared" true info "proxied-server mode: the work graph has a Dolt remote and a scheduled push calls the server's dolt_push (${scheduled#"$dir"/})"
+    elif [ "$srv" = busy ]; then
+      add "work graph shared" false warn "proxied-server mode: the server's Dolt remotes could not be read (bd gave up or failed)" "cd $dir && bd sql \"select * from dolt_remotes\", and read the error"
+    elif [ "$srv" = no ]; then
+      add "work graph shared" false warn "proxied-server mode: the work graph has no Dolt remote, so work stays on this machine (bd refuses bd dolt remote add in this mode)" \
+        "bd sql \"call dolt_remote('add','origin','git+$url')\", then schedule bd sql \"call dolt_push('origin','main')\""
+    else
+      add "work graph shared" false warn "proxied-server mode: the work graph has a Dolt remote but no scheduled push calls the server's dolt_push (bd refuses bd dolt push and bd sync in this mode, so no session pushes it)" \
+        "schedule bd sql \"call dolt_push('origin','main')\" in a script, harness or workflow"
+    fi
+  elif [ "$remote" != yes ]; then
     add "work graph shared" false warn "the repository has a git remote but the work graph has no Dolt remote, so work stays on this machine (git push doesn't carry it)" "$share"
   elif [ "$(cd "$dir" && limited "$WL_BD_SECS" bd config get dolt.auto-push --json 2>/dev/null | jq -r '.value // empty')" != "true" ]; then
     # Auto-push off is a choice some Wheelhouses make (ynw does), pushing on a schedule instead.

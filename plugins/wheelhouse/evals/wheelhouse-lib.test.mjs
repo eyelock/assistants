@@ -252,6 +252,45 @@ test("wl_dolt_remote says yes, no or busy, and busy when bd gives up or fails", 
   }
 });
 
+test("proxied-server mode: wl_proxied reads dolt_mode, wl_dolt_remote says server without asking bd, and there is no queue", () => {
+  const s = scratch();
+  try {
+    mkdirSync(join(s.dir, ".beads"));
+    // bd refuses the remote check in this mode; a call to it would leave a mark.
+    stub(
+      s.dir,
+      "bd",
+      `touch "${join(s.dir, "bd-called")}"; echo "Error: dolt remote list is not supported in proxied-server mode" >&2; exit 1`,
+    );
+    writeFileSync(join(s.dir, ".beads", "metadata.json"), '{"dolt_mode":"embedded"}');
+    assert.equal(run(s.dir, "wl_proxied && echo yes || echo no").stdout, "no\n");
+    assert.equal(run(s.dir, "wl_queue_enter; echo $?; wl_queue_leave").stdout, "0\n");
+    writeFileSync(join(s.dir, ".beads", "metadata.json"), '{"dolt_mode":"proxied-server"}');
+    assert.equal(run(s.dir, "wl_proxied && echo yes || echo no").stdout, "yes\n");
+    assert.equal(run(s.dir, "wl_dolt_remote 5").stdout, "server\n");
+    assert.equal(existsSync(join(s.dir, "bd-called")), false, "bd was not asked for its remotes");
+    // The embedded step above left the queue's head (a "free" generation, kept by design).
+    const gens = () =>
+      readdirSync(join(s.dir, ".beads"))
+        .filter((f) => f.startsWith("wl-bd.g"))
+        .sort();
+    const before = gens();
+    assert.equal(run(s.dir, "wl_queue_enter; echo $?").stdout, "1\n");
+    assert.deepEqual(gens(), before, "no queue generation was taken");
+    // WL_QUEUE_DIR names another Wheelhouse: its mode counts, not the working directory's.
+    const other = join(s.dir, "other");
+    mkdirSync(join(other, ".beads"), { recursive: true });
+    writeFileSync(join(other, ".beads", "metadata.json"), '{"dolt_mode":"embedded"}');
+    assert.equal(
+      run(s.dir, "wl_queue_enter; echo $?; wl_queue_leave", { env: { WL_QUEUE_DIR: other } })
+        .stdout,
+      "0\n",
+    );
+  } finally {
+    s.done();
+  }
+});
+
 test("wl_identity_pinned reads the seat's own namespace from ynm, and returns 1 when memory can't say", () => {
   const s = scratch();
   try {

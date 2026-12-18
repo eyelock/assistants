@@ -21,7 +21,8 @@ const bdStub = `#!/bin/sh
 case "$1" in
   version) echo "bd version 1.3.2 (stub)" ;;
   memories) echo '{"schema_version":1}' ;;
-  dolt) echo '[{"name":"origin"}]' ;;
+  dolt) if [ -n "$PROXIED" ]; then echo "Error: not supported in proxied-server mode" >&2; exit 1; fi; echo '[{"name":"origin"}]' ;;
+  sql) if [ "$SERVER_REMOTES" = fail ]; then exit 1; fi; printf '[{"n":%s}]' "\${SERVER_REMOTES:-0}" ;;
   config) printf '{"value":"%s"}' "$AUTO_PUSH" ;;
   *) echo '[]' ;;
 esac
@@ -58,13 +59,19 @@ function wheelhouse() {
       mkdirSync(dirname(join(wh, rel)), { recursive: true });
       writeFileSync(join(wh, rel), text);
     },
-    shared(autoPush) {
+    proxied() {
+      writeFileSync(join(wh, ".beads", "metadata.json"), '{"dolt_mode":"proxied-server"}');
+    },
+    checks(autoPush, env = {}) {
       const out = spawnSync(bash, [join(skills, "doctor/scripts/check.sh"), "--dir", wh], {
         encoding: "utf8",
-        env: { PATH: `${bin}:/usr/bin:/bin`, HOME: dir, AUTO_PUSH: autoPush },
+        env: { PATH: `${bin}:/usr/bin:/bin`, HOME: dir, AUTO_PUSH: autoPush, ...env },
       });
       assert.equal(out.status, 0, out.stderr);
-      return JSON.parse(out.stdout).checks.find((c) => c.name === "work graph shared");
+      return JSON.parse(out.stdout).checks;
+    },
+    shared(autoPush, env) {
+      return this.checks(autoPush, env).find((c) => c.name === "work graph shared");
     },
     done: () => rmSync(dir, { recursive: true, force: true }),
   };
@@ -108,6 +115,72 @@ test("auto-push off with no scheduled push: information naming both options, not
     assert.match(c.detail, /no scheduled push was found/);
     assert.match(c.detail, /turn on dolt\.auto-push/);
     assert.match(c.detail, /schedule a bd dolt push/);
+  } finally {
+    w.done();
+  }
+});
+
+// Proxied-server mode: bd refuses `bd dolt remote list` and `bd dolt push`, so the remote is read from the
+// server's dolt_remotes table and the scheduled push must call the server's dolt_push.
+const SERVER = { PROXIED: "1" };
+
+test("proxied-server mode, a server remote and a scheduled dolt_push: accepted", () => {
+  const w = wheelhouse();
+  try {
+    w.proxied();
+    w.file("scripts/bd-push.sh", "#!/bin/sh\nbd sql \"call dolt_push('origin','main')\"\n");
+    const checks = w.checks("false", { ...SERVER, SERVER_REMOTES: "1" });
+    const c = checks.find((x) => x.name === "work graph shared");
+    assert.equal(c.ok, true);
+    assert.match(c.detail, /proxied-server mode/);
+    assert.match(c.detail, /scripts\/bd-push\.sh/);
+    // A Wheelhouse that keeps its memory in Beads reads the same remote, not a false "no remote".
+    const m = checks.find((x) => x.name === "beads memory shared");
+    assert.equal(m.ok, true, m.detail);
+  } finally {
+    w.done();
+  }
+});
+
+test("proxied-server mode, a server remote but only a bd dolt push scheduled: warns, naming dolt_push", () => {
+  const w = wheelhouse();
+  try {
+    w.proxied();
+    w.file("scripts/bd-push.sh", "#!/bin/sh\nbd dolt push\n");
+    const c = w.shared("false", { ...SERVER, SERVER_REMOTES: "1" });
+    assert.equal(c.ok, false);
+    assert.match(c.detail, /no scheduled push calls the server's dolt_push/);
+    assert.match(c.fix, /call dolt_push/);
+  } finally {
+    w.done();
+  }
+});
+
+test("proxied-server mode, no server remote: warns, with the server's way to add one", () => {
+  const w = wheelhouse();
+  try {
+    w.proxied();
+    const checks = w.checks("false", { ...SERVER, SERVER_REMOTES: "0" });
+    const c = checks.find((x) => x.name === "work graph shared");
+    assert.equal(c.ok, false);
+    assert.match(c.detail, /no Dolt remote/);
+    assert.match(c.fix, /call dolt_remote\('add'/);
+    const m = checks.find((x) => x.name === "beads memory shared");
+    assert.equal(m.ok, false);
+    assert.match(m.fix, /call dolt_remote\('add'/);
+    assert.doesNotMatch(m.fix, /bd dolt (remote add|push)/);
+  } finally {
+    w.done();
+  }
+});
+
+test("proxied-server mode, the server's remotes unreadable: warns that it could not read them, not that there is none", () => {
+  const w = wheelhouse();
+  try {
+    w.proxied();
+    const c = w.shared("false", { ...SERVER, SERVER_REMOTES: "fail" });
+    assert.equal(c.ok, false);
+    assert.match(c.detail, /could not be read/);
   } finally {
     w.done();
   }

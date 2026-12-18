@@ -45,10 +45,16 @@ case "$cmd" in
     else
       out=$(jq -nc --arg f "cd $dir && bd memories, and read the error" '[{name: "beads memory readable", ok: false, level: "error", detail: "bd --readonly memories --json gave no memory map", fix: $f}]')
     fi
-    if [ "$(cd "$dir" && wl_dolt_remote "$WL_BD_SECS")" = yes ]; then
+    remote=$(cd "$dir" && wl_dolt_remote "$WL_BD_SECS")
+    # Proxied-server mode: bd refuses the remote check, so the server's own table is read instead.
+    [ "$remote" != server ] || remote=$(cd "$dir" && wl_server_remote "$WL_BD_SECS")
+    if [ "$remote" = yes ]; then
       jq -c '. + [{name: "beads memory shared", ok: true, level: "info", detail: "the work graph has a Dolt remote", fix: null}]' <<<"$out"
     else
-      jq -c '. + [{name: "beads memory shared", ok: false, level: "warn", detail: "no Dolt remote, so memory stays on this machine", fix: "bd dolt remote add origin <git URL> --allow-git-origin, then bd dolt push"}]' <<<"$out"
+      fix="bd dolt remote add origin <git URL> --allow-git-origin, then bd dolt push"
+      # Proxied-server mode refuses both: the remote is added and pushed through the server.
+      wl_proxied "$dir" && fix="bd sql \"call dolt_remote('add','origin','git+<git URL>')\", then schedule bd sql \"call dolt_push('origin','main')\""
+      jq -c --arg fix "$fix" '. + [{name: "beads memory shared", ok: false, level: "warn", detail: "no Dolt remote, so memory stays on this machine", fix: $fix}]' <<<"$out"
     fi ;;
   born)
     # ynm: read from the project mount only, so a slow remote can't hold it up.

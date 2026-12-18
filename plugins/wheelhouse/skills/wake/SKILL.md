@@ -55,6 +55,10 @@ A worker's wake (a seat in the `workers` group) leaves the work graph's sync out
 session's end sync keep the remote current, and `bd sync` was the slowest wait under load (22.6 s measured, ynw-8p27d).
 With ynm its memory still syncs; with Beads memory and work are one database and one `bd sync`, so a worker's wake
 skips both. `--sync` (or `WAKE_WORKER_SYNC=1`) puts the work sync back; the desk and the crew always sync.
+In bd's proxied-server mode (`dolt_mode: proxied-server` in `.beads/metadata.json`) no wake syncs the work graph, the
+desk's and the crew's included: bd refuses `bd sync` and the Dolt-remote check there, so the check answers `server`
+without calling bd, the work sync is skipped (`remote: server` in the JSON), and the Wheelhouse's scheduled push, which
+calls the server's `dolt_push`, keeps the remote current. With ynm, memory still syncs.
 The wake reads the work graph with three `bd` calls, not four: the seat's closed beads (the 50 updated most recently, for
 its record), its in-progress beads in a call of their own with no limit (a claimed bead's update time does not move, so
 sharing a recent-first list would drop it once newer closings pushed it out), and one `bd ready` for everyone, split by
@@ -80,7 +84,9 @@ together a read waited up to 42 seconds against the 20-second limit. The turn is
 `WL_QUEUE_SECS` (60) per call, then the call runs without it; `WL_QUEUE=0` turns the queue off, and the session-end
 sync turns it off for itself, because its budget is a hard deadline. The queue covers the Dolt-remote check, the start's
 `bd sync`, the three bd reads, the session bead's read and take, and each read of `ask.sh show`. A call that gave up at
-its limit (exit 142) or a stale guard (exit 13) is never tried again.
+its limit (exit 142) or a stale guard (exit 13) is never tried again. In proxied-server mode there is no queue: one
+long-lived Dolt server answers every call with no gate, so a turn would only put the calls back in single file (8 seats
+at once: a read's worst 2.89 s through the queue, 0.47 s without).
 
 So a busy Wheelhouse costs a wait for each call, not one wait for the wake: a read that waits its turn in vain and then
 succeeds has not given up. All the turns of one wake share a budget, `WAKE_QUEUE_BUDGET_SECS` (45): once it is spent, a
@@ -103,7 +109,8 @@ removed by the next take once they are over 2 minutes old.
 
 When the session ends, the seat's session-end hook runs the script again with `--end`. It only
 syncs what the session wrote: memory (`ynm sync`) and the work graph (`bd sync`), each skipped
-when there is no remote (with Beads, one `bd sync` reported for both). It syncs rather than only pushing: once another seat has pushed, a push
+when there is no remote (with Beads, one `bd sync` reported for both), and the work graph's sync is skipped in
+proxied-server mode, where the scheduled push carries it. It syncs rather than only pushing: once another seat has pushed, a push
 alone is rejected until it merges. The two syncs run side by side and share one budget of 25
 seconds (`WHEELHOUSE_END_SYNC_SECS` changes it, to at most 28; the Dolt-remote check takes at most a
 third of it and the work sync gets what is left, so the whole stays inside it). The budget is the

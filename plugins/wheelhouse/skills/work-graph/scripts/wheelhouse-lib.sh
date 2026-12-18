@@ -22,7 +22,7 @@
 #                            twice that, plus up to a second of jitter, between tries, all inside the
 #                            SECS: a bd busy with another seat's write often frees within a second or
 #                            two. Each call first waits its turn in a per-Wheelhouse queue (WL_QUEUE_SECS,
-#                            60; WL_QUEUE=0 turns it off), outside the SECS, because bd makes seats
+#                            60; WL_QUEUE=0 turns it off; none in proxied-server mode), outside the SECS, because bd makes seats
 #                            starting together wait on one another and the limit would cut the last off. A command that gave up
 #                            at the limit (142) or a stale guard (13) is not tried again. Prints the
 #                            last try's output and returns its exit code.
@@ -54,8 +54,12 @@
 #   wl_is_seat ROSTER DIR C  C is in the roster's seats, or is a seat on trial
 #   wl_default_humans ROSTER print how many humans the roster marks "default": true
 #   wl_has_git_remote        the current git repository has a remote
-#   wl_dolt_remote [SECS]    print yes, no or busy: whether bd has a Dolt remote; busy when the
-#                            check gave up or failed (a bd that can't be reached is not "no")
+#   wl_dolt_remote [SECS]    print yes, no, busy or server: whether bd has a Dolt remote; busy when the
+#                            check gave up or failed (a bd that can't be reached is not "no"); server in
+#                            proxied-server mode, where bd refuses the check and sessions don't sync
+#   wl_server_remote [SECS]  print yes, no or busy: whether the Dolt server (proxied-server mode) has a
+#                            remote, read from its dolt_remotes table
+#   wl_proxied [DIR]         DIR's work graph runs in bd's proxied-server mode (.beads/metadata.json)
 #   WL_BD_MIN                the oldest bd the plugin's scripts work with (1.3.0: `bd update --if-assignee`
 #                            and `--if-status`, which exit 13 on a stale guard, session.sh and the claim
 #                            semantics rest on them); raise it with the first script that needs a newer bd
@@ -201,10 +205,22 @@ wl_queue_link() {
   return "$rc"
 }
 
+# wl_proxied [DIR]: 0 when the Wheelhouse at DIR (default WL_QUEUE_DIR, else .) runs bd in
+# proxied-server mode (.beads/metadata.json's dolt_mode). There one long-lived Dolt server serves every
+# bd call over loopback with no file gate, so calls run side by side and the queue below only puts them
+# back in single file (measured: 8 seats at once, a read's worst 2.89s through the queue, 0.47s
+# without). bd also refuses `bd sync`, `bd dolt push`, `bd dolt pull` and `bd dolt remote list` there:
+# the Wheelhouse's scheduled push goes through the server's dolt_push instead.
+wl_proxied() {
+  [ "$(jq -r '.dolt_mode // empty' "${1:-${WL_QUEUE_DIR:-.}}/.beads/metadata.json" 2>/dev/null)" = proxied-server ]
+}
+
 # wl_queue_enter: waits up to WL_QUEUE_SECS for its turn. 0 when it holds the lock (WL_QUEUE_GEN is
-# its generation), 1 when it does not (no queue, or its wait ran out).
+# its generation), 1 when it does not (no queue, or its wait ran out). In proxied-server mode there is
+# no queue (wl_proxied).
 wl_queue_enter() {
   [ "${WL_QUEUE:-1}" != 0 ] && [ -d "${WL_QUEUE_DIR:-.}/.beads" ] || return 1
+  ! wl_proxied || return 1
   local dir="${WL_QUEUE_DIR:-.}/.beads" wait="${WL_QUEUE_SECS:-60}" end state pid me="${BASHPID:-$$}" g f rc left
   case "$wait" in '' | *[!0-9]*) wait=60 ;; esac
   case "${WL_QUEUE_UNTIL:-}" in
@@ -444,12 +460,25 @@ wl_capture() {
 
 wl_has_git_remote() { git remote 2>/dev/null | grep -q .; }
 
+# wl_dolt_remote [SECS]: yes, no or busy (the check gave up or failed: never read as "no"). In
+# proxied-server mode it prints "server" and runs no bd call, because bd refuses the check there: the
+# session does not sync the work graph, the Wheelhouse's scheduled push carries it (wl_proxied).
 wl_dolt_remote() {
   local out rc
+  if wl_proxied .; then echo server; return 0; fi
   out=$(wl_retry "${1:-$WL_SYNC_SECS}" bd dolt remote list --json 2>/dev/null); rc=$?
   if [ "$rc" != 0 ]; then echo busy
   elif bd_data <<<"$out" 2>/dev/null | jq -e 'length > 0' >/dev/null 2>&1; then echo yes
   else echo no; fi
+}
+
+# wl_server_remote [SECS]: yes, no or busy, from the Dolt server's dolt_remotes table (the way to read
+# the remote in proxied-server mode, where bd refuses `bd dolt remote list`).
+wl_server_remote() {
+  local out n
+  out=$(limited "${1:-$WL_SYNC_SECS}" bd sql --json "select count(*) as n from dolt_remotes" 2>/dev/null) || { echo busy; return 0; }
+  n=$(jq -r '(.data? // .) | .[0].n // empty' <<<"$out" 2>/dev/null)
+  case "$n" in '' | *[!0-9]*) echo busy ;; 0) echo no ;; *) echo yes ;; esac
 }
 
 wl_version_ge() {
