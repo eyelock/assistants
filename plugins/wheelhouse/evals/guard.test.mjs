@@ -1,0 +1,325 @@
+// hooks/guard.sh: the guard dispatcher and its shared-checkout guard. Each refused command is refused (exit 2, a
+// message saying what to do), each allowed one runs (exit 0), log mode runs the call and writes one line, and a call
+// no guard has an opinion on is never blocked, with or without wheelhouse.json. Real git repositories in a temp folder.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const guard = join(here, "..", "hooks", "guard.sh");
+
+const run = (cwd, args) => {
+  const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], {
+    cwd,
+    encoding: "utf8",
+    env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null" },
+  });
+  assert.equal(r.status, 0, r.stderr);
+};
+
+// A folder with a Wheelhouse "ynw" (its wheelhouse.json lists ../shared) and a git checkout "shared" beside it.
+function world({ conf = { shared_checkouts: ["../shared"] } } = {}) {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "wheelhouse-guard-")));
+  const wh = join(base, "ynw");
+  const shared = join(base, "shared");
+  const scratch = join(base, "scratch");
+  for (const d of [wh, shared, scratch]) mkdirSync(d);
+  if (conf !== null)
+    writeFileSync(
+      join(wh, "wheelhouse.json"),
+      typeof conf === "string" ? conf : JSON.stringify(conf),
+    );
+  run(shared, ["init", "-q", "-b", "develop"]);
+  writeFileSync(join(shared, "a.txt"), "a\n");
+  run(shared, ["add", "a.txt"]);
+  run(shared, ["commit", "-q", "-m", "first"]);
+  return { base, wh, shared, scratch };
+}
+
+// Run the hook on one tool call. The session's directory defaults to the scratchpad.
+function hook(w, call, { cwd, env = {} } = {}) {
+  const payload = { hook_event_name: "PreToolUse", cwd: cwd ?? w.scratch, ...call };
+  const r = spawnSync("bash", [guard], {
+    input: JSON.stringify(payload),
+    encoding: "utf8",
+    env: { ...process.env, WHEELHOUSE_ROOT: w.wh, YNH_LABELS: "seat:gahan", ...env },
+  });
+  return { code: r.status, err: r.stderr };
+}
+const bash = (command) => ({ tool_name: "Bash", tool_input: { command } });
+
+test("refuses what changes a shared checkout, and says what to do instead", () => {
+  const w = world();
+  const refused = [
+    `git -C ${w.shared} checkout develop`,
+    `git -C ${w.shared} switch -c x`,
+    `git -C ${w.shared} commit -m x`,
+    `git -C ${w.shared} reset --hard`,
+    `cd ${w.shared} && git commit -m x`,
+    `cd ${w.shared} && git stash`,
+    `git -C ${w.shared} worktree prune`,
+    `git -C ${w.shared} worktree move a b`,
+    `git -C ${w.shared} worktree lock a`,
+    `git -C ${w.shared} worktree repair`,
+    `git -C ${w.shared} worktree remove --force ${w.scratch}/wt`,
+    `git -C ${w.shared} worktree add ${w.scratch}/wt -b elsewhere/x origin/develop`,
+    `git -C ${w.shared} worktree add ${w.shared}/inside`,
+    `git -C ${w.shared} branch other/x`,
+    `git stash`,
+    `FOO=1 git -C ${w.shared} commit -m x`,
+  ];
+  for (const c of refused) {
+    const r = hook(w, bash(c));
+    assert.equal(r.code, 2, `${c}: ${r.err}`);
+    assert.match(r.err, /shared-checkout/);
+  }
+  assert.match(hook(w, bash(`git -C ${w.shared} commit -m x`)).err, /worktree/);
+  assert.match(hook(w, bash("git stash")).err, /throwaway branch/);
+});
+
+test("allows reading a shared checkout and worktree add or remove in the scratchpad", () => {
+  const w = world();
+  const allowed = [
+    `git -C ${w.shared} show HEAD`,
+    `git -C ${w.shared} diff`,
+    `git -C ${w.shared} log --oneline`,
+    `cd ${w.shared} && git status`,
+    `git -C ${w.shared} worktree add ${w.scratch}/wt -b gahan/x origin/develop`,
+    `git -C ${w.shared} worktree remove ${w.scratch}/wt`,
+    `git -C ${w.shared} worktree list`,
+    `git -C ${w.shared} branch gahan/x`,
+    `cd ${w.scratch} && git -C ${w.scratch} commit -m x`,
+    "ls -l",
+  ];
+  for (const c of allowed) {
+    const r = hook(w, bash(c));
+    assert.equal(r.code, 0, `${c}: ${r.err}`);
+  }
+});
+
+test("a worktree of the shared repository is guarded for prune and force-remove, but free to commit in", () => {
+  const w = world();
+  const wt = join(w.scratch, "wt");
+  run(w.shared, ["worktree", "add", "-q", "-b", "gahan/t", wt]);
+  assert.equal(hook(w, bash(`git -C ${wt} commit -m x`)).code, 0);
+  assert.equal(hook(w, bash(`git -C ${wt} worktree prune`)).code, 2);
+  assert.equal(hook(w, bash(`cd ${wt} && git worktree remove --force x`)).code, 2);
+  assert.equal(hook(w, bash(`git -C ${wt} worktree remove x`)).code, 0);
+});
+
+test("Edit and Write into a shared checkout are refused; the scratchpad's are not", () => {
+  const w = world();
+  for (const tool_name of ["Edit", "Write"]) {
+    assert.equal(
+      hook(w, { tool_name, tool_input: { file_path: join(w.shared, "a.txt") } }).code,
+      2,
+    );
+    assert.equal(
+      hook(w, { tool_name, tool_input: { file_path: join(w.shared, "new", "b.txt") } }).code,
+      2,
+    );
+    assert.equal(
+      hook(w, { tool_name, tool_input: { file_path: join(w.scratch, "a.txt") } }).code,
+      0,
+    );
+  }
+});
+
+test("log mode lets the call run and writes exactly one line the guard-log sensor reads", () => {
+  const w = world({ conf: { shared_checkouts: ["../shared"], guards: { mode: "log" } } });
+  const r = hook(w, bash(`git -C ${w.shared} commit -m x\ngit status`));
+  assert.equal(r.code, 0);
+  assert.match(r.err, /log mode/);
+  const lines = readFileSync(join(w.wh, ".wheelhouse", "guard.log"), "utf8")
+    .trimEnd()
+    .split("\n");
+  assert.equal(lines.length, 1);
+  assert.match(
+    lines[0],
+    /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ gahan shared-checkout git -C .*commit -m x git status$/,
+  );
+  assert.equal(hook(w, bash("ls")).code, 0);
+  assert.equal(
+    readFileSync(join(w.wh, ".wheelhouse", "guard.log"), "utf8")
+      .trimEnd()
+      .split("\n").length,
+    1,
+  );
+});
+
+test("an override puts one guard in log mode while the rest block", () => {
+  const w = world({
+    conf: { shared_checkouts: ["../shared"], guards: { overrides: { "shared-checkout": "log" } } },
+  });
+  assert.equal(hook(w, bash(`git -C ${w.shared} commit -m x`)).code, 0);
+});
+
+test("no guard has an opinion on a command: never blocked, with or without wheelhouse.json", () => {
+  for (const conf of [null, "not json {", { guards: { mode: "nonsense" } }, {}]) {
+    const w = world({ conf });
+    for (const c of [
+      "ls",
+      "git status",
+      "git commit -m x",
+      `git -C ${w.scratch} log`,
+      "echo git stash",
+    ]) {
+      assert.equal(hook(w, bash(c)).code, 0, `${JSON.stringify(conf)}: ${c}`);
+    }
+    for (const call of [
+      { tool_name: "Read", tool_input: { file_path: join(w.shared, "a.txt") } },
+      { tool_name: "mcp__github__merge_pull_request", tool_input: {} },
+    ]) {
+      assert.equal(hook(w, call).code, 0);
+    }
+  }
+});
+
+test("a missing or unreadable wheelhouse.json blocks what a guard objects to", () => {
+  for (const conf of [null, "not json {", { guards: { mode: "nonsense" } }]) {
+    const w = world({ conf });
+    assert.equal(hook(w, bash("git stash")).code, 2, JSON.stringify(conf));
+  }
+});
+
+test("with no seat known, the prefix rule is skipped but the rest still blocks", () => {
+  const w = world();
+  assert.equal(
+    hook(w, bash(`git -C ${w.shared} branch other/x`), { env: { YNH_LABELS: "" } }).code,
+    0,
+  );
+  assert.equal(hook(w, bash("git stash"), { env: { YNH_LABELS: "" } }).code, 2);
+});
+
+test("the root comes from ynh info of the seat when WHEELHOUSE_ROOT is not set", () => {
+  const w = world();
+  const bin = join(w.base, "bin");
+  mkdirSync(bin);
+  mkdirSync(join(w.wh, "harnesses", "gahan"), { recursive: true });
+  writeFileSync(
+    join(bin, "ynh"),
+    `#!/bin/sh\necho '{"harness":{"path":"${w.wh}/harnesses/gahan"}}'\n`,
+  );
+  chmodSync(join(bin, "ynh"), 0o755);
+  const r = hook(w, bash(`git -C ${w.shared} commit -m x`), {
+    env: { WHEELHOUSE_ROOT: "", PATH: `${bin}:${process.env.PATH}` },
+  });
+  assert.equal(r.code, 2, r.err);
+});
+
+test("quoted text is never read as a command, but a command after a quote still is", () => {
+  const w = world();
+  const allowed = [
+    'bd comment ynw-1 "workers never run (git stash) here"',
+    `cd ${w.shared} && echo "a; git checkout main"`,
+    `echo 'x | git -C ${w.shared} commit -m y'`,
+    `git -C ${w.scratch} commit -m "fix (git stash) and git checkout; docs"`,
+  ];
+  for (const c of allowed) assert.equal(hook(w, bash(c)).code, 0, c);
+  const refused = [
+    `echo "ok" && git -C ${w.shared} commit -m "x (y)"`,
+    `echo 'a'; git stash`,
+    `cd ${w.shared} && echo "a b" ; git checkout main`,
+  ];
+  for (const c of refused) assert.equal(hook(w, bash(c)).code, 2, c);
+});
+
+test("a backslash inside double quotes escapes the next character; inside single quotes it is literal", () => {
+  const w = world();
+  const allowed = [
+    `cd ${w.shared} && echo "a \\"; git checkout main"`,
+    `cd ${w.shared} && bd comment x "the rule: \\"never\\"; git stash is refused"`,
+  ];
+  for (const c of allowed) assert.equal(hook(w, bash(c)).code, 0, c);
+  const refused = [
+    `cd ${w.shared} && echo "a\\\\"; git checkout main`, // an escaped backslash, then the quote closes
+    `cd ${w.shared} && echo 'a\\'; git checkout main`, // single quotes keep the backslash literal
+  ];
+  for (const c of refused) assert.equal(hook(w, bash(c)).code, 2, c);
+});
+
+test("a fetch refspec that creates a local branch without the seat's prefix is refused in a shared repository", () => {
+  const w = world();
+  const refused = [
+    `git -C ${w.shared} fetch origin pull/1/head:other/x`,
+    `git -C ${w.shared} fetch origin +pull/1/head:other/x`,
+    `git -C ${w.shared} fetch origin pull/1/head:refs/heads/other/x`,
+    `cd ${w.shared} && git fetch origin pull/1/head:x`,
+  ];
+  for (const c of refused) {
+    const r = hook(w, bash(c));
+    assert.equal(r.code, 2, `${c}: ${r.err}`);
+    assert.match(r.err, /gahan\/other\/x|gahan\/x/);
+  }
+  const allowed = [
+    `git -C ${w.shared} fetch origin pull/1/head:gahan/pr-1`,
+    `git -C ${w.shared} fetch origin develop`,
+    `git -C ${w.shared} fetch origin develop:refs/remotes/origin/develop`,
+    `git -C ${w.shared} fetch --all`,
+    `git -C ${w.shared} fetch git@github.com:eyelock/x.git develop`,
+    `git -C ${w.scratch} fetch origin pull/1/head:other/x`,
+  ];
+  for (const c of allowed) assert.equal(hook(w, bash(c)).code, 0, c);
+});
+
+test("pull, merge, rebase, cherry-pick, revert, am, restore and clean are refused in a shared checkout only", () => {
+  const w = world();
+  for (const sub of [
+    "pull",
+    "merge x",
+    "rebase x",
+    "cherry-pick x",
+    "revert x",
+    "am x",
+    "restore a.txt",
+    "clean -fd",
+  ]) {
+    assert.equal(hook(w, bash(`git -C ${w.shared} ${sub}`)).code, 2, sub);
+    assert.equal(hook(w, bash(`git -C ${w.scratch} ${sub}`)).code, 0, `${sub} in the scratchpad`);
+  }
+  assert.equal(hook(w, bash(`git -C ${w.shared} merge-base a b`)).code, 0);
+});
+
+test("the guard message names no person", () => {
+  const w = world();
+  const r = hook(w, bash(`git -C ${w.shared} commit -m x`));
+  assert.equal(r.code, 2);
+  assert.match(r.err, /the humans and the other seats/);
+  assert.doesNotMatch(r.err, /David/);
+});
+
+test("the desk's root is found when its harness is the Wheelhouse root, and a seat's when it is harnesses/<seat>", () => {
+  for (const sub of ["", "harnesses/gahan"]) {
+    const w = world();
+    const bin = join(w.base, "bin");
+    mkdirSync(bin);
+    const hp = join(w.wh, sub);
+    mkdirSync(hp, { recursive: true });
+    writeFileSync(join(bin, "ynh"), `#!/bin/sh\necho '{"harness":{"path":"${hp}"}}'\n`);
+    chmodSync(join(bin, "ynh"), 0o755);
+    const r = hook(w, bash(`git -C ${w.shared} commit -m x`), {
+      env: { WHEELHOUSE_ROOT: "", PATH: `${bin}:${process.env.PATH}` },
+    });
+    assert.equal(r.code, 2, `harness at ${sub || "the root"}: ${r.err}`);
+  }
+});
+
+test("a payload that is not JSON never blocks", () => {
+  const r = spawnSync("bash", [guard], { input: "{{", encoding: "utf8" });
+  assert.equal(r.status, 0);
+});
+
+test("--help prints usage and exits 0", () => {
+  assert.equal(spawnSync("bash", [guard, "--help"], { encoding: "utf8" }).status, 0);
+});

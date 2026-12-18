@@ -96,8 +96,14 @@ test("the doctor warns about a harness carrying another Wheelhouse's label", () 
 
 test("add-seat, create-wheelhouse and the doctor document the label, and name no Wheelhouse or human", () => {
   const read = (...p) => readFileSync(join(plugin, "skills", ...p), "utf8");
-  assert.match(read("add-seat", "SKILL.md"), /"labels": \{ "wheelhouse": "<wheelhouse>" \}/);
-  assert.match(read("create-wheelhouse", "SKILL.md"), /"labels": \{ "wheelhouse": "<name>" \}/);
+  assert.match(
+    read("add-seat", "SKILL.md"),
+    /"labels": \{ "wheelhouse": "<wheelhouse>", "seat": "<command>" \}/,
+  );
+  assert.match(
+    read("create-wheelhouse", "SKILL.md"),
+    /"labels": \{ "wheelhouse": "<name>", "seat": "<desk command>" \}/,
+  );
   assert.match(read("doctor", "SKILL.md"), /ynr query runs --label wheelhouse:<name>/);
   for (const f of [
     ["add-seat", "SKILL.md"],
@@ -111,4 +117,41 @@ test("add-seat, create-wheelhouse and the doctor document the label, and name no
       `${f.join("/")} names a Wheelhouse in a label`,
     );
   }
+});
+
+const seatLabelled = (dir) => {
+  const r = spawnSync("bash", [checkSh, "--dir", dir], { encoding: "utf8" });
+  return JSON.parse(r.stdout).checks.find((c) => c.name === "seats carry their seat label");
+};
+
+test("the doctor passes seats that carry their own command as the seat label", () => {
+  withWheelhouse(
+    {
+      desk: manifest("hq", { wheelhouse: "hq" }),
+      seats: { okafor: manifest("okafor", { wheelhouse: "hq", seat: "okafor" }) },
+    },
+    (dir) => assert.equal(seatLabelled(dir).ok, true),
+  );
+});
+
+test("the doctor warns about a seat with no seat label, or another seat's, and says how to fix it", () => {
+  withWheelhouse(
+    {
+      desk: manifest("hq", { wheelhouse: "hq" }),
+      seats: {
+        okafor: manifest("okafor", { wheelhouse: "hq", seat: "okafor" }),
+        gore: manifest("gore", { wheelhouse: "hq" }),
+        pike: manifest("pike", { wheelhouse: "hq", seat: "gore" }),
+      },
+    },
+    (dir) => {
+      const c = seatLabelled(dir);
+      assert.equal(c.ok, false);
+      assert.equal(c.level, "warn");
+      assert.match(c.detail, /without a seat label: gore/);
+      assert.match(c.detail, /not their command: pike/);
+      assert.doesNotMatch(c.detail, /okafor/);
+      assert.match(c.fix, /"seat": "<command>"/);
+    },
+  );
 });
