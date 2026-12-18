@@ -139,6 +139,16 @@ The reviewer labels each fix `miss:<kind>`. If you think the label is wrong, say
 the reviewer may relabel. The kinds, and how a fix is filed and labelled, are in
 `references/review-fixes.md` beside this file.
 
+## Outward actions
+
+Before any outward action (a push, a pull request, a post, a release, a send), read the constitution's
+`## Freezes` section (`AGENTS.md`), whatever your seat is: a worker, a reviewer, a standing role or the
+desk. Where a freeze names the action, keep your work local, in your own worktree, unless the freeze is
+lifted for the branch or work you are on; a lift covers only what it names. Never copy a freeze into a
+charter, a bead or a note, and never rely on one seat's memory of it: the section is the one place.
+Only a human adds or lifts a freeze, in their own message. A freeze is not a session hold (the wake's
+claim on a seat's session).
+
 ## Retro beads
 
 A bead labelled `retro` is never next work for you, even when it is assigned to you and ready. It is not
