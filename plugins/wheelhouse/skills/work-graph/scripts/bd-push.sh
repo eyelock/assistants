@@ -83,7 +83,7 @@ if [ "$proxied" = 1 ]; then
       mkdir -p .wheelhouse
       # A failed or timed-out GC keeps the old time, so the next run tries again.
       [ "$gc" = ran ] && keep=$now || keep=$last
-      jq -nc --argjson t "$keep" --arg r "$gc" --arg d "$(printf '%s\n' "$WL_OUT" | grep -m1 'Dolt GC:' | sed 's/^ *//')" \
+      jq -nc --argjson t "$keep" --arg r "$gc" --arg d "$(grep -m1 'Dolt GC:' <<<"$WL_OUT" | sed 's/^ *//')" \
         '{last: $t, result: $r, detail: $d}' >"$stamp.tmp" && mv "$stamp.tmp" "$stamp"
     fi
   fi
