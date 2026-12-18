@@ -275,8 +275,8 @@ the files it finds, and would commit the human's.
    warns on a seat with no waker entry, and on an entry for a seat off the roster.
 
    `models` says which model each seat starts on, by tier (`fast`, `balanced`, `deep`), and the
-   `add-seat` skill explains it: a seat's `model` overrides its group's default, `models.tiers`
-   maps tiers to models per vendor, and the desk wakes its subagents with the Agent tool's
+   `add-seat` skill explains it: a seat's `model` overrides its group's default, ynh resolves each tier
+   word to a model per vendor, and the desk wakes its subagents with the Agent tool's
    `model` parameter and starts launchers with `--model`, the model being what the `add-seat` skill says each seat starts on.
 
    `humans` holds only the default human, beside `seats` and never in it: `name`, `command` (the

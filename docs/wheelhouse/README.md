@@ -60,20 +60,19 @@ vendor's models:
 ```json
 {
   "models": {
-    "groups": { "desk": "deep", "crew": "deep", "standing": "fast", "workers": "fast" },
-    "tiers": { "deep": { "claude": "opus", "codex": "<model>" } }
+    "groups": { "desk": "deep", "crew": "deep", "standing": "balanced", "workers": "balanced" }
   },
   "seats": [
-    { "name": "Okafor", "group": "workers", "command": "okafor", "model": "fast", "models": { "claude": "haiku" } }
+    { "name": "Okafor", "group": "workers", "command": "okafor", "model": "balanced", "models": { "claude": "haiku" } }
   ]
 }
 ```
 
 A seat's `model` is a tier (`fast`, `balanced` or `deep`); without one it takes its group's
-default. `models.tiers` says which model each tier is on each vendor (the plugin's own table is
-`sonnet` for `fast` and `balanced` and `opus` for `deep` on `claude`), and a seat's `models`
-overrides the tier for one vendor. the `add-seat` skill's `model.sh --seat okafor` prints the result
-(`--format flag` gives `--model=haiku`, `--format json` the tier too) and exits 4 when a seat has
+default. the roster holds the tier word only, and ynh resolves it to the vendor's model (the vendor
+adapter's row, the harness's `model_tiers`, the user's config); a seat's `models` is a direct
+model for one vendor. The `add-seat` skill's `model.sh --seat okafor` prints the tier word, or the
+direct value (`--format flag` gives `--model=haiku`, `--format json` adds the model ynh resolves) and exits 4 when a seat has
 none. Launchers start a seat with that `--model` flag, and the desk passes the value as the Agent
 tool's `model` parameter when it wakes a seat as a subagent. ynh's `plugin.json` has no field for
 a launch model, so the roster declares it and the launcher applies it. The starter-team templates

@@ -421,6 +421,58 @@ if [ -f "$roster" ]; then
   else
     add "seat models" true info "every seat has a model"
   fi
+  # The roster names each seat's model tier only; ynh resolves it. A roster still carrying models.tiers
+  # (the plugin's old tier table) is flagged: the table now lives in ynh (the adapter's row, a harness's
+  # model_tiers, the user's config).
+  if jq -e '(.models // {}) | has("tiers")' "$roster" >/dev/null 2>&1; then
+    add "roster model tiers" false warn "the roster still names models.tiers, which the plugin no longer reads: ynh resolves a seat's tier word"       "remove models.tiers from the roster; to change what a tier means for a vendor use the harness's model_tiers or ynh's config. The plugin's fast meant Sonnet and ynh's means Haiku: a seat that relied on fast moves to balanced"
+  else
+    add "roster model tiers" true info "the roster names tiers only, with no models.tiers table"
+  fi
+  # Each seat's harness resolves, through ynh, to the tier the roster names (the desk's delegates_to entries too),
+  # and every tier word has a model on the seat's vendor.
+  if command -v ynh >/dev/null 2>&1; then
+    drift=""
+    unmapped=""
+    # tier-state <label> <expected tier> <override> <model> <tier>: sets drift and unmapped
+    tier_state() {
+      local label="$1" want="$2" over="$3" got="$4" gtier="$5"
+      if [ -n "$over" ]; then
+        [ "$got" = "$over" ] || drift="$drift $label(roster $over, harness ${got:-none})"
+      elif [ "$gtier" = "$want" ]; then :
+      elif [ -z "$got" ]; then drift="$drift $label(roster $want, harness none)"
+      elif [ -z "$gtier" ] && [ "$got" = "$want" ]; then unmapped="$unmapped $label($want)"
+      else drift="$drift $label(roster $want, harness ${gtier:-$got})"
+      fi
+    }
+    while IFS=$'\t' read -r cmd harness want over; do
+      [ -n "$want" ] || [ "$harness" = "." ] || continue
+      info=$(limited "${WL_YNH_SECS:-20}" ynh info "$dir/$harness" --format json 2>/dev/null) || continue
+      got=$(jq -r '.harness.default_model // empty' <<<"$info" 2>/dev/null)
+      gtier=$(jq -r '.harness.default_model_tier // empty' <<<"$info" 2>/dev/null)
+      [ -z "$want" ] || tier_state "$cmd" "$want" "$over" "$got" "$gtier"
+      if [ "$harness" = "." ]; then
+        while IFS=$'\t' read -r dpath dmodel dtier; do
+          dcmd=$(basename "$dpath")
+          dwant=$(jq -r --arg c "$dcmd" '. as $r | [.seats[] | select(.command == $c)][0] | (.model // (($r.models.groups // {})[.group]) // "")' "$roster" 2>/dev/null)
+          dover=$(jq -r --arg c "$dcmd" '[.seats[] | select(.command == $c)][0].models.claude // ""' "$roster" 2>/dev/null)
+          [ -n "$dwant" ] || continue
+          tier_state "desk>$dcmd" "$dwant" "$dover" "$dmodel" "$dtier"
+        done < <(jq -r '.harness.delegates_to[]? | select(.model_from == "entry") | [.path, (.model // ""), (.model_tier // "")] | @tsv' <<<"$info" 2>/dev/null)
+      fi
+    done < <(jq -r '. as $r | .seats[] | [.command, .harness, (.model // (($r.models.groups // {})[.group]) // ""), (.models.claude // "")] | @tsv' "$roster" 2>/dev/null)
+    if [ -n "$drift" ] || [ -n "$unmapped" ]; then
+      detail=""
+      [ -n "$drift" ] && detail="seats whose harness (or the desk's delegates_to entry) resolves to a different model tier than the roster names:$drift"
+      [ -n "$unmapped" ] && detail="${detail:+$detail; }seats whose tier has no model on their vendor, so ynh cannot resolve it:$unmapped"
+      add "model drift" false warn "$detail" \
+        "set the harness's default_model (and the desk's delegates_to entry model) to the roster's tier, or the roster to the harness's; for an unmapped tier add the vendor's model to the harness's model_tiers or ynh's config (the add-seat skill)"
+    else
+      add "model drift" true info "every seat's harness, and the desk's delegates_to entries, resolve through ynh to the tier the roster names"
+    fi
+  else
+    add "model drift" true info "ynh is not installed here, so seat model tiers were not checked against it"
+  fi
   # Specialist workers hand their overflow to a general-purpose worker.
   specialists=$(jq -r '[.seats[] | select(.group == "workers" and ((.specialities // []) | length) > 0) | .command] | join(" ")' "$roster" 2>/dev/null)
   general=$(jq '[.seats[] | select(.group == "workers" and ((.specialities // []) | length) == 0)] | length' "$roster" 2>/dev/null)
