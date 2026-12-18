@@ -34,9 +34,9 @@
 #     ends the rest (a busy bd costs that one limit, not two), and none at all when the remote
 #     check already found it busy. A read that fails fast (bd busy with another seat's write) is
 #     tried again, up to 3 times inside its WAKE_BD_SECS (wl_retry), before it counts as failed;
-#   - the session bead: up to 7 bd calls (the first-use path that finds another hold: read, create, re-find,
-#     take, re-find, then the stand-down's update and close), each half of WAKE_BD_SECS (10) after a
-#     turn of up to 60, and 60 seconds in all, which is the gate's bound (session.sh);
+#   - the session hold: a local file (session.sh), so no bd call on a start from the machine of the seat's
+#     last start; a start from another machine makes one read and one write, each half of WAKE_BD_SECS (10),
+#     and at most one `ynh ps` of 5: 25 seconds in all;
 #   - the two memory.sh recalls (the seat's own, and the shared facts) and each gh pr view:
 #     WAKE_YNM_SECS (default 10) each;
 #   - the desk's inbox.sh show: WAKE_INBOX_SECS (default 30), twice when the first run fails for
@@ -46,11 +46,11 @@
 #     a reason other than the bound (ask.sh bounds its own bd calls too).
 # The worst case, with every turn waited out: the queue waits of the whole wake add up to at most
 # WAKE_QUEUE_BUDGET_SECS (default 45, WL_QUEUE_UNTIL for the calls), and each call's own limit comes on
-# top: the remote check (45), bd sync (45), the session bead (60) and the three reads (3 x 20), 210
+# top: the remote check (45), bd sync (45), the session hold (25) and the three reads (3 x 20), 175
 # seconds of bd, plus the recalls (20) and the ynm sync (45), and for the desk the inbox (30, or 60)
-# and the asks (90, or 180): 560 seconds of limits for the desk. A call that reaches its limit is given
-# WL_KILL_GRACE (2) more before SIGKILL; at most 14 can (the remote check, bd sync, the 6 session-bead calls that fit in its 60,
-# the first read to give up, the 2 recalls, the ynm sync, the inbox and the asks), 28 seconds: 588
+# and the asks (90, or 180): 525 seconds of limits for the desk. A call that reaches its limit is given
+# WL_KILL_GRACE (2) more before SIGKILL; at most 11 can (the remote check, bd sync, the 3 session calls (two of bd, one `ynh ps`),
+# the first read to give up, the 2 recalls, the ynm sync, the inbox and the asks), 22 seconds: 547
 # seconds for the desk with the grace counted, under the 600 the session-start hook is given
 # (Claude Code's default; a hook killed at its timeout has its output discarded, so the block would
 # vanish). A call that finds the budget spent goes without the queue, as one whose own wait ran out does.
@@ -84,7 +84,7 @@
 # Output: JSON on stdout by default, {seat, group, backend, firstWake, identity, mandate,
 # handoff, handoffId, facts (the Wheelhouse's shared facts, at most 10), kudos, closeNotes [{bead, note}], record, inProgress, assigned,
 # retro (the seat's own beads labelled retro, in progress and ready, kept apart from the two before it),
-# unassignedReady (titles, most urgent first, retro beads skipped), workRead (false when bd was too slow to read), memoryRead (false when the seat's own memory could not be read; firstWake is then false too), sync {memory, work: synced|skipped|failed}, session {state: held|forced|unknown|unchecked, bead, ...; held may carry resumed, recovered or tookEnded; see session.sh}, scratchHome (the seat's scratch folder, <worktrees.json scratch_root>/<seat>; null without a scratch_root), inbox (the desk's
+# unassignedReady (titles, most urgent first, retro beads skipped), workRead (false when bd was too slow to read), memoryRead (false when the seat's own memory could not be read; firstWake is then false too), sync {memory, work: synced|skipped|failed}, session {state: held|forced|unknown|unchecked, hold, ...; held may carry resumed, recovered or tookEnded; see session.sh}, scratchHome (the seat's scratch folder, <worktrees.json scratch_root>/<seat>; null without a scratch_root), inbox (the desk's
 # only: inbox.sh show's JSON, with errors when bd or ynm failed, or {error};
 # null for other seats), asks (the desk's only: ask.sh show --all's JSON, with errors when a bd
 # read failed, or {error}; null for other seats), retroDue (the desk's only: [{id, title, dueSince, waitingDays}], each open "Go-ahead for retro cycle" bead from the first Tuesday after it was filed, WAKE_TODAY=YYYY-MM-DD overriding today; null for other seats), wakeFirst (the desk's only: the roster's ci-watcher and releaser seats as [{name, command, role, for}],
@@ -116,7 +116,7 @@ session-end hook, only syncs memory and work (memory only when wheelhouse.json s
 patrol_pushes_work, as the patrol pushes the work graph), and prints the result as JSON;
 --end --no-sync syncs neither and reports both as skipped.
 
-A seat holds one live session: the wake takes the seat's session bead and stops (exit 4) when another
+A seat holds one live session: the wake takes the seat's hold (a file in .wheelhouse/sessions) and stops (exit 4) when another
 session holds it, naming the holder. --end lets go of it, and marks the session ended first, so the next start takes the hold
 without --force if the release failed (a vendor with no session token writes no mark). --force takes a hold over: only for a human
 answering the refused seat's question, or the desk after checking the seat's session is not live; a seat
@@ -249,8 +249,8 @@ memsync=$(jq -r .memory <<<"$syncjson")
 worksync=$(jq -r .work <<<"$syncjson")
 syncwhy=$(jq -r '.why // ""' <<<"$syncjson")
 
-# One live session per seat: take the seat's session bead, or stop when another session holds it. A
-# hold that cannot be read (bd busy or failing) never stops a wake: the block says it was not checked.
+# One live session per seat: take the seat's hold (a local file), or stop when another session holds it. A
+# hold that cannot be read or written never stops a wake: the block says it was not checked.
 sessionjson='{"state":"unchecked"}'
 if [ "$headless" = 1 ]; then
   sessionjson='{"state":"headless"}'
@@ -265,7 +265,7 @@ if [ "$(jq -r .state <<<"$sessionjson")" = refused ]; then
     jq -nc --arg seat "$seat" --argjson s "$sessionjson" '{seat: $seat, refused: true, session: $s}'
   else
     printf '# Not waking: %s is already live\n\n' "$seat"
-    printf 'Another session of %s holds the seat (session bead %s): %s.\n\n' "$seat" "$(jq -r .bead <<<"$sessionjson")" "$holder"
+    printf 'Another session of %s holds the seat (hold %s): %s.\n\n' "$seat" "$(jq -r .hold <<<"$sessionjson")" "$holder"
     printf 'Stop here: do not work as %s, and do not run wake.sh --force yourself. If you were started by a human, ask them with the question tool whether to take the seat over; on yes, run wake.sh --force. If the desk woke you as a subagent, report this to the desk, which opens an ask on the live session instead.\n' "$seat"
   fi
   exit 4

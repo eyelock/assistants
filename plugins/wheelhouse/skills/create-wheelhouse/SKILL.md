@@ -97,7 +97,7 @@ anything else, or is a git repository with uncommitted changes, stop and ask: `b
 the files it finds, and would commit the human's.
 
 1. `git init -b main`, unless the folder is already a fresh repository.
-   Session ends leave a local marker in `.wheelhouse/sessions/`; the folder writes its own `.gitignore` (`*`), so nothing to add to the Wheelhouse's.
+   Seats' session holds are local files in `.wheelhouse/sessions/`; the folder writes its own `.gitignore` (`*`), so nothing to add to the Wheelhouse's.
 2. `AGENTS.md`, the constitution: what the Wheelhouse is for, its layers (the table above, made
    specific), and these rules, adjusted with the human:
 

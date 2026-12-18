@@ -4,7 +4,15 @@
 // shown as an empty section.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
@@ -38,15 +46,6 @@ const merge = (id, n, created) =>
     external_ref: P(n),
     created_at: ago(created),
   });
-const session = (id, seat) =>
-  task(id, `Session: ${seat}`, {
-    status: "in_progress",
-    assignee: seat,
-    labels: [`session:${seat}`],
-    updated_at: ago(9 * H),
-    created_at: ago(9 * H),
-  });
-
 const graph = [
   work("W1", 1, "gahan"),
   task("R1", "Review one", {
@@ -94,8 +93,6 @@ const graph = [
     dependencies: [{ type: "blocks", depends_on_id: "H1", created_at: ago(5 * H) }],
   }),
   task("RD1", "A ready task"),
-  session("S1", "entwistle"),
-  session("S2", "gahan"),
   task("D1", "Done lately", {
     status: "closed",
     assignee: "gahan",
@@ -147,7 +144,13 @@ before(() => {
   bin = join(tmp, "bin");
   mkdirSync(bin);
   mkdirSync(join(wh, ".beads"), { recursive: true });
-  mkdirSync(join(wh, ".wheelhouse"));
+  mkdirSync(join(wh, ".wheelhouse", "sessions"), { recursive: true });
+  // Two seats hold their session in a file for 9 hours (the hold is a file, not a bead); a released seat has none.
+  for (const seat of ["entwistle", "gahan"])
+    writeFileSync(
+      join(wh, ".wheelhouse", "sessions", `${seat}.json`),
+      JSON.stringify({ token: "t", label: `${seat} session t`, started: ago(9 * H) }),
+    );
   writeFileSync(join(tmp, "graph.json"), JSON.stringify(graph));
   writeFileSync(
     join(tmp, "ps.json"),
@@ -226,7 +229,7 @@ test("the board names what needs a human, what is blocked and what stalled", () 
   assert.match(stalled, /\[no-rereview\] \[widget #4\]/);
   assert.match(stalled, /\[no-review\] \[widget #6\]/);
   assert.match(stalled, /\[no-review\] \[widget #7\]/);
-  assert.match(stalled, /S1 holds seat entwistle/);
+  assert.match(stalled, /seat entwistle has held its session for .*sessions\/entwistle\.json/);
   assert.doesNotMatch(stalled, /seat gahan/);
   assert.doesNotMatch(stalled, /widget #8\]/);
   assert.doesNotMatch(stalled, /widget #10\]/);
@@ -328,6 +331,21 @@ test("a ✅ note at an older sha than the pull request's head is not ready to me
   const play = section(out, "4. In play");
   assert.match(play, /Sixteen: ready to merge/);
   assert.doesNotMatch(play, /Seventeen: ready to merge/);
+});
+
+test("a held-session stall reads the hold files: a released hold shows none, and a bead named session: is no hold", () => {
+  clearState();
+  writePatrol(patrolSnapshot());
+  const file = join(wh, ".wheelhouse", "sessions", "entwistle.json");
+  const kept = readFileSync(file, "utf8");
+  try {
+    rmSync(file);
+    const { rc, out } = run(["--no-map", "--no-save"]);
+    assert.equal(rc, 0, out);
+    assert.doesNotMatch(section(out, "3. Stalled"), /seat entwistle/);
+  } finally {
+    writeFileSync(file, kept);
+  }
 });
 
 test("a ready bead with a free worker slot is reported, and --json carries the stalls", () => {

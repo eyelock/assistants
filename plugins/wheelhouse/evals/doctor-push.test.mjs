@@ -55,6 +55,10 @@ function wheelhouse() {
   const bash = spawnSync("sh", ["-c", "command -v bash"], { encoding: "utf8" }).stdout.trim();
   return {
     wh,
+    dir,
+    bin,
+    skills,
+    bash,
     file(rel, text) {
       mkdirSync(dirname(join(wh, rel)), { recursive: true });
       writeFileSync(join(wh, rel), text);
@@ -207,6 +211,29 @@ test("proxied-server mode, the server's remotes unreadable: warns that it could 
     const c = w.shared("false", { ...SERVER, SERVER_REMOTES: "fail" });
     assert.equal(c.ok, false);
     assert.match(c.detail, /could not be read/);
+  } finally {
+    w.done();
+  }
+});
+
+test("session holds: the doctor fails when .wheelhouse/sessions is not git-ignored, and passes when it is", () => {
+  const w = wheelhouse();
+  const check = () => {
+    const out = spawnSync(w.bash, [join(w.skills, "doctor/scripts/check.sh"), "--dir", w.wh], {
+      encoding: "utf8",
+      env: { PATH: `${w.bin}:/usr/bin:/bin`, HOME: w.dir, AUTO_PUSH: "true" },
+    });
+    return JSON.parse(out.stdout).checks.find((c) => c.name === "session holds ignored");
+  };
+  try {
+    assert.equal(check().ok, true, "no folder yet: nothing to ignore");
+    w.file(".wheelhouse/sessions/hynde.json", "{}");
+    const bad = check();
+    assert.equal(bad.ok, false);
+    assert.equal(bad.level, "error");
+    assert.match(bad.fix, /\.gitignore/);
+    w.file(".wheelhouse/sessions/.gitignore", "*\n");
+    assert.equal(check().ok, true);
   } finally {
     w.done();
   }

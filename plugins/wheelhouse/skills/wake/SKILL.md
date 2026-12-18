@@ -83,7 +83,7 @@ named `wl-bd.g<number>.lock`, ignored by git). bd lets one process in at a time 
 together a read waited up to 42 seconds against the 20-second limit. The turn is awaited outside the limit, for at most
 `WL_QUEUE_SECS` (60) per call, then the call runs without it; `WL_QUEUE=0` turns the queue off, and the session-end
 sync turns it off for itself, because its budget is a hard deadline. The queue covers the Dolt-remote check, the start's
-`bd sync`, the three bd reads, the session bead's read and take, and each read of `ask.sh show`. A call that gave up at
+`bd sync`, the three bd reads and each read of `ask.sh show`. A call that gave up at
 its limit (exit 142) or a stale guard (exit 13) is never tried again. In proxied-server mode there is no queue: one
 long-lived Dolt server answers every call with no gate, so a turn would only put the calls back in single file (8 seats
 at once: a read's worst 2.89 s through the queue, 0.47 s without).
@@ -91,11 +91,10 @@ at once: a read's worst 2.89 s through the queue, 0.47 s without).
 So a busy Wheelhouse costs a wait for each call, not one wait for the wake: a read that waits its turn in vain and then
 succeeds has not given up. All the turns of one wake share a budget, `WAKE_QUEUE_BUDGET_SECS` (45): once it is spent, a
 call goes without the queue (as one whose own `WL_QUEUE_SECS` wait ran out does), so the wake's queue waits add up to
-at most 45 seconds. The worst case is then the Dolt-remote check (45), `bd sync` (45), the session bead (7 calls on its longest path plus the loser's wait-loop reads, which are gated on elapsed time so the 60 seconds hold; `session.sh`'s
-take, each half of `WAKE_BD_SECS`, held to 60 by its gate, and one `ynh ps` of at most 5 seconds, which checks that the id the hold records is the run's own and, on a hold that is found, whether its holder is live: 65) and the three reads (3 x 20) after that budget: 215 seconds of bd, plus the
+at most 45 seconds. The worst case is then the Dolt-remote check (45), `bd sync` (45), the session hold (a local file: only a start from another machine calls bd, two calls of half of `WAKE_BD_SECS` each, plus one `ynh ps` of at most 5 seconds, which checks that the id the hold records is the run's own and, on a hold that is found, whether its holder is live: 25) and the three reads (3 x 20) after that budget: 175 seconds of bd, plus the
 recalls and ynm sync (65) and, for the desk, the inbox (30) and the asks (90, each run twice if the first fails):
-565 seconds of limits for the desk. A call that reaches its limit is given `WL_KILL_GRACE` (2) more before SIGKILL, and
-at most 15 can, 30 seconds, so 595 seconds for the desk with the grace counted, under the 600
+525 seconds of limits for the desk. A call that reaches its limit is given `WL_KILL_GRACE` (2) more before SIGKILL, and
+at most 12 can, 24 seconds, so 549 seconds for the desk with the grace counted, under the 600
 seconds Claude Code gives a session-start hook, past which the hook is killed and its whole block discarded. A raised
 `WAKE_QUEUE_BUDGET_SECS` or a raised limit moves that arithmetic; keep the sum under the hook's timeout. The usual wait
 is far below it: the lock is passed from one call to the next, so a call waits for the holders ahead of it, about a
@@ -155,14 +154,19 @@ below; if either fails too, say it couldn't be read, never that nothing is waiti
 ## One live session per seat
 
 Every seat, the desk included, holds one live session per command; there is no list of single seats. The wake
-takes the seat's session bead (one per seat, made on first use, labelled `session:<command>`, never work): it
-claims it (status in progress, assigned to the seat) and writes who holds it, and when it started, in its notes.
-`<skills>/wake/scripts/session.sh` does this, and each of a take's bd calls (7 on the first-use path that finds another hold and stands down, plus the loser's wait-loop reads, which start only while the time spent leaves room, so the time bound holds whatever the count) is bounded by half of
-`WAKE_BD_SECS` (10 by default), 60 seconds in all, while a release shares `WAKE_BD_SECS` between its read and its update.
-The read of the session bead and the take are tried again when bd is busy (up to 3 tries, inside their limit), never
-after a timeout or on a stale guard (exit 13: someone else took the hold meanwhile). The hold is
-the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and nothing runs `bd reclaim` on it.
+takes the seat's hold: a local file, `.wheelhouse/sessions/<command>.json`, holding who holds it (`token`, `label`),
+when it started and the machine it started on. `<skills>/wake/scripts/session.sh` takes it, with no `bd` call (assistants #458; the hold was a
+session bead, which cost bd writes behind its single gate at every start and end). The folder writes its own
+`.gitignore` (`*`), so git never sees a hold, and the doctor fails when it does. A hold is taken atomically (the new
+file is linked into place with `ln`, which fails when the file exists), so of two starts at once one holds and the
+other is refused, naming it. Nothing heartbeats the hold, no lease expires on it, and nothing reclaims it.
 
+- **One machine.** The file guards the machine it sits on. So a start on a machine other than the one of the seat's
+  last start there (the machine is `hostname -s`, or `WAKE_MACHINE`; the last one is kept in
+  `.wheelhouse/sessions/<command>.machine`) makes exactly one bd write: a comment on the seat's long-lived
+  `session:<command>` bead, or that bead's creation when the seat has none. The block then says **Started on a
+  different machine**, with whether the write succeeded, so say it and check the seat is not live elsewhere. A start
+  on the same machine makes no bd call at all. (The human's decision of 2026-12-15, option B.)
 - **A second start is refused.** An interactive session or a native subagent (one the desk woke with the Agent tool, with no
   delegation record) that finds the hold
   prints a block naming the holding session and when it started, and the wake exits 4. Stop there: read nothing,
@@ -176,50 +180,44 @@ the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and no
   so it is exempt too.
 - **A native subagent that finds no hold takes it** (a ynh delegate run takes none, see above), and releases it when it finishes: its last step is
   `bash <skills>/wake/scripts/wake.sh --seat <command> --end`, as a seat in its own session has a hook run it.
-- **The hold is released by the handoff.** The session-end hook's `--end` lets go of it before it syncs, so the
-  release reaches the other machines, and prints `session: released`. With `patrol_pushes_work` set there is no
-  work sync at the end: the hold is still released, and the release reaches the other machines with the patrol's next push. A session lets go only of the hold it took
+- **The hold is released by the handoff.** The session-end hook's `--end` deletes the file, and prints `session: released`. A session lets go only of the hold it took
   (`not-yours` otherwise), so a refused session's own session-end hook leaves the live one alone. The token that tells
   sessions apart is a short hash of the vendor's session id (Claude Code sets `CLAUDE_CODE_SESSION_ID`, checked in
   a live session; the id is never printed or written). A vendor with no session id (Codex, Copilot, OpenCode and
   Cursor today) gives no token, so each refused start adds one to a count for the seat in `TMPDIR`, and each `--end` with no token spends one and releases nothing; an `--end` that finds the count empty releases the hold. With the live session and N refused ones, the first N ends release nothing and only the last frees the hold, so no number of refused sessions can free a live one's hold. Chosen over "release whatever the seat holds", which lets a refused session free the live one's hold, and over one flag, which a second refused session's end would find spent. If the live session ends among the first N, the hold stays until a start is forced: the safe side.
-- **A release that cannot reach bd is retried, then owed, and the end is marked.** The `--end` release retries `bd` until its budget (a third of
-  the end budget) is spent. A seat the desk runs as a subagent shares the desk's token, so if the release still failed
+- **A release that cannot finish is owed, and the end is marked.** With the hold a file, a release fails only when the file cannot be deleted. A seat the desk runs as a subagent shares the desk's token, so if the release failed
   (`session: unknown`), `session.sh` left a note in `TMPDIR` that this token owes the seat a release, and the next
   start of that seat by the same session, finding a hold with its own token and that note, takes the hold back
   (`session.state: held, resumed: true`, and the block says **Hold taken back**) rather than being refused by its own
   earlier run. Without the note, a hold with the same token is still refused, an ended mark or not: another subagent of the seat sharing the token may be live.
 - **A crash leaves the hold, unless its ynh session is known to be gone.** Nothing lapses, so after a crash, a closed
-  session or a usage limit the hold stays. The hold's notes carry the holder's own ynh session id (`ynh`): the session `ynh ps` lists whose process is the nearest ancestor of the wake. The environment's `YNH_SESSION_ID` is not read, because a run ynh gave no id of its own (a delegate, a nested run, an OpenCode or Cursor seat, a shell another session started) inherits an outer session's, which can end while the holder lives. A ynh delegate has its own entry in `ynh ps`, so it records its own id and its hold dies with it, not with its parent; a native subagent lives in its parent's process and records the parent's. A run no `ynh ps` session is an ancestor of (not started by ynh) records no id. A start that finds a hold whose ynh session is
+  session or a usage limit the hold stays. The hold carries the holder's own ynh session id (`ynh`): the session `ynh ps` lists whose process is the nearest ancestor of the wake. The environment's `YNH_SESSION_ID` is not read, because a run ynh gave no id of its own (a delegate, a nested run, an OpenCode or Cursor seat, a shell another session started) inherits an outer session's, which can end while the holder lives. A ynh delegate has its own entry in `ynh ps`, so it records its own id and its hold dies with it, not with its parent; a native subagent lives in its parent's process and records the parent's. A run no `ynh ps` session is an ancestor of (not started by ynh) records no id. A start that finds a hold whose ynh session is
   absent from `ynh ps` takes it back by itself, with no `--force`: the session state is `held` with `recovered`
-  `{label, started}`, the block says **Dead hold taken back**, and a comment on the session bead says which session was
-  replaced. Two starts that find the same dead hold cannot both take it: the second is refused, naming the first. What
-  still needs `--force`: no `ynh` installed, `ynh ps` failing or unreadable, a hold with no `ynh` id (taken before this,
-  or by a run ynh did not start), a hold the desk's own subagents took
-  (they share the desk's session, which is live while the desk is), and a start that died between the two writes of a
-  recovery, which leaves the hold assigned to `<seat>.recovering`. Otherwise the next start is refused, naming the
+  `{label, started}`, and the block says **Dead hold taken back**. Two starts that find the same dead hold cannot both take it: the one that moves the old file aside first wins, and the second is refused, naming the first. What
+  still needs `--force`: no `ynh` installed, `ynh ps` failing or unreadable, a hold with no `ynh` id (taken outside ynh), and a hold the desk's own subagents took
+  (they share the desk's session, which is live while the desk is). Otherwise the next start is refused, naming the
   old session, until it is forced.
 - **An ended session's hold is taken by a new session's start.** `--end` first marks its session ended (`session.sh ended`: its
-  token in `.wheelhouse/sessions/<seat>.ended`, a folder that ignores itself in git), before any `bd` call, so the mark is
-  on disk even when the release then gives up under load. A later start by a different session (a different token; a start with the hold's own token is refused unless a release is owed, as above) that
+  token in `.wheelhouse/sessions/<seat>.ended`), before it deletes the file, so the mark is
+  on disk even when the delete then fails. A later start by a different session (a different token; a start with the hold's own token is refused unless a release is owed, as above) that
   finds a hold whose token is in that file takes it with no `--force`: the session state is `held` with `tookEnded: true`
-  and `replaced` `{label, started}`, the block says **Hold taken from an ended session** (beside **Hold taken back**,
-  which is the same session's own return), and a comment on the session bead says which session was replaced. It takes the hold
-  through the same two writes as a dead hold, so two starts at once cannot both take it: the second is refused,
+  and `replaced` `{label, started}`, and the block says **Hold taken from an ended session** (beside **Hold taken back**,
+  which is the same session's own return). It takes the hold
+  the same way as a dead one, so two starts at once cannot both take it: the second is refused,
   naming the first. A live holder's token is never in the file, so it is refused as before; a vendor with no session token writes no mark, so its hold
   still needs `--force`, and so does a crash, where no end ran to write one.
-- **A first-use race can refuse both wakes.** If two wakes of a seat make their session bead in the same second, each
-  may find the other's bead held and stand down (put its own back and close it). Both are then refused, naming a holder
-  that has already let go. That is not a crash: nothing is held, so a plain start again (no `--force`) succeeds and is
-  the next step. Ask to force only when a plain start is refused again, or after a crash.
-- **`wake.sh --force` takes the hold over**: it reassigns the session bead (a `--force` on a bead another session holds)
-  and comments which session it replaced; the block says **Forced start**. Only two parties may force: a human,
+- **`wake.sh --force` takes the hold over**: it moves the old hold aside and writes its own. It appends one line to
+  `.wheelhouse/sessions/forced.log` (when, the seat, who forced, whom it replaced) and, with ynm, writes a report note
+  to the desk (namespace `seat/<desk>`, tag `report`), so a takeover stays on the record; the block says **Forced start**. Only two parties may force: a human,
   answering the refused seat's question (the refused seat asks through the question tool whether to take over, and
   on yes runs `wake.sh --force`); or the desk, after checking that the seat's named session
   (`<wheelhouse>-<command>`, add-seat's "Name the session") is absent from ListAgents, so is probably dead (Claude
   only: on other vendors only a human forces). **A seat never forces on its own.**
-- **A hold that can't be read doesn't stop a wake.** When bd is busy or failing the block opens with **Live-session
+- **A hold that can't be read or written doesn't stop a wake.** When the sessions folder cannot be made or the file cannot be written the block opens with **Live-session
   check not made**: say so in your reply, and check before changing anything.
+- **The session beads of before are left alone.** The Wheelhouse closes the old `session:<command>` beads once, by hand,
+  after the switch; the `session:` label filters in the wake, the report and the sensors stay for one release, as
+  dead code.
 
 ## What the block holds
 
