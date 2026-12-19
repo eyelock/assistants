@@ -692,6 +692,8 @@ test("pr: the byline must name the seat; with no seat known any byline passes", 
   const w = world();
   const other = `gh pr comment 1 --body "**Hannett** · ynw review seat\\n\\nx"`;
   assert.equal(hook(w, bash(other)).code, 2);
+  const refused = hook(w, bash(`gh pr comment 1 --body "no byline"`));
+  assert.doesNotMatch(refused.err, /Hannett/);
   assert.equal(hook(w, bash(other), { env: { YNH_LABELS: "" } }).code, 0);
   assert.equal(
     hook(w, bash(`gh pr comment 1 --body "no byline"`), { env: { YNH_LABELS: "" } }).code,

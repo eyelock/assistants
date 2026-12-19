@@ -465,8 +465,10 @@ body_text() {
 
 # pr_body_check LABEL TEXT: refuses a body whose first line is not the seat's byline.
 pr_body_check() {
+  local ex='**<Name>** · <role>'
+  [ -z "$seat" ] || ex="**$(printf %s "${seat:0:1}" | tr '[:lower:]' '[:upper:]')${seat:1}** · <role>"
   byline_ok "$2" ||
-    refuse pr "the body of $1 must start with your byline on its own first line, such as **Hannett** · ynw review seat, then the text. Put the byline first and run it again"
+    refuse pr "the body of $1 must start with your byline on its own first line, such as $ex, then the text. Put the byline first and run it again"
 }
 
 guard_pr() {
