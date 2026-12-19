@@ -430,6 +430,45 @@ test("outward: the GitHub MCP tools, with or without a plugin prefix", () => {
   }
 });
 
+test("outward: a tag pushed by its short name, and HEAD or @ as the destination", () => {
+  const w = outwardWorld();
+  run(w.shared, ["tag", "v1.2.3"]);
+  for (const c of [
+    "git push origin v1.2.3",
+    "git push origin v1.2.3:v1.2.3",
+    "git push origin HEAD",
+    "git push origin @",
+    "git push origin HEAD:HEAD",
+    "git push origin @:@",
+  ]) {
+    const r = hook(w, bash(c), { cwd: w.shared });
+    assert.equal(r.code, 2, `${c}: ${r.err}`);
+    assert.match(r.err, /guard outward refused/, c);
+  }
+  // A name that is no tag, and HEAD from the seat's own branch, still run.
+  assert.equal(hook(w, bash("git push origin gahan/x"), { cwd: w.shared }).code, 0);
+  run(w.shared, ["checkout", "-q", "-b", "gahan/x"]);
+  for (const c of ["git push origin HEAD", "git push origin @", "git push -u origin HEAD"])
+    assert.equal(hook(w, bash(c), { cwd: w.shared }).code, 0, c);
+});
+
+test("outward: the GitHub MCP file tools to a protected branch", () => {
+  const w = outwardWorld();
+  for (const t of ["create_or_update_file", "delete_file"]) {
+    for (const [input, code] of [
+      [{ branch: "main" }, 2],
+      [{}, 2],
+      [{ branch: "gahan/x" }, 0],
+    ]) {
+      assert.equal(
+        hook(w, { tool_name: `mcp__plugin_gahan_github__${t}`, tool_input: input }).code,
+        code,
+        `${t} ${JSON.stringify(input)}`,
+      );
+    }
+  }
+});
+
 test("outward: log mode runs the call and writes one line, an override beats the mode", () => {
   const w = world({
     conf: {

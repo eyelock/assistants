@@ -29,8 +29,9 @@
 #   outward          a seat never merges, releases or publishes: gh pr merge, gh release create, a git push of
 #                    a tag, of a branch in wheelhouse.json "protected_branches" (also --all and --mirror, and a
 #                    bare push from such a branch), npm/pnpm/yarn/cargo/uv/poetry publish, twine upload and
-#                    gem push; and the GitHub MCP tools merge_pull_request, and push_files to a protected
-#                    branch (the tool name may carry any plugin_<harness>_ prefix). A push to the seat's own
+#                    gem push; and the GitHub MCP tools merge_pull_request, and push_files, create_or_update_file
+#                    and delete_file to a protected branch (the tool name may carry any plugin_<harness>_ prefix).
+#                    A refspec naming HEAD or @ is read as the current branch, and a bare name that is a local tag is a tag. A push to the seat's own
 #                    branch runs (assistants #309).
 set -uo pipefail
 
@@ -260,7 +261,7 @@ guard_outward() {
   case "$tool" in
     *merge_pull_request)
       refuse outward "$tool merges a pull request, and a seat never merges: $msg_pr"; return 0 ;;
-    *push_files)
+    *push_files | *create_or_update_file | *delete_file)
       local br
       br=$(jq -r '.tool_input.branch // ""' <<<"$payload" 2>/dev/null)
       if [ -z "$br" ] || is_protected "$br"; then
@@ -334,7 +335,13 @@ guard_outward() {
           dst=${w#+}; dst=${dst##*:}
           case "$dst" in
             refs/tags/*) refuse outward "git push of $w pushes a tag, and a seat never tags a release: $msg_pr"; return 0 ;;
+            HEAD | @) # the current branch, by another name
+              cur=$(limited git -C "$dir" symbolic-ref --short -q HEAD 2>/dev/null)
+              [ -z "$cur" ] || dst=$cur ;;
           esac
+          if [ -n "$dst" ] && limited git -C "$dir" show-ref --verify -q "refs/tags/$dst" 2>/dev/null; then
+            refuse outward "git push of $w pushes the tag $dst, and a seat never tags a release: $msg_pr"; return 0
+          fi
           if is_protected "$dst"; then
             refuse outward "git push of $w updates the protected branch ${dst#refs/heads/}. Push a branch of your own and $msg_pr"; return 0
           fi
@@ -351,7 +358,7 @@ guard_outward() {
 }
 
 # Which guards look at which tool: Bash commands and file edits, and the GitHub MCP tools that merge or push.
-case "$tool" in Bash | Edit | Write | MultiEdit | NotebookEdit | *merge_pull_request | *push_files) ;; *) exit 0 ;; esac
+case "$tool" in Bash | Edit | Write | MultiEdit | NotebookEdit | *merge_pull_request | *push_files | *create_or_update_file | *delete_file) ;; *) exit 0 ;; esac
 
 GUARD="" REASON=""
 guard_shared_checkout
