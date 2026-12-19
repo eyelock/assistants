@@ -270,7 +270,7 @@ else
     add "beads version" true info "$bdnumber is at least $WL_BD_MIN"
   else
     add "beads installed" true info "$bdversion"
-    add "beads version" false error "bd $bdnumber is older than $WL_BD_MIN, the oldest the plugin's scripts work with: claims and session holds rely on bd update --if-assignee and --if-status (exit 13 on a stale guard), which older bd lacks" \
+    add "beads version" false error "bd $bdnumber is older than $WL_BD_MIN, the oldest the plugin's scripts work with: the claim, ask and close-merged scripts rely on bd update --if-assignee and --if-status (exit 13 on a stale guard), which older bd lacks" \
       "brew upgrade beads (needs $WL_BD_MIN or later)"
   fi
   if [ ! -d "$dir/.beads" ]; then
