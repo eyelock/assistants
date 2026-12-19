@@ -149,7 +149,7 @@ bd list --status closed --assignee <command> --json |
 
 Then your charter, and your work with `bd list --status in_progress --assignee <command> --json`
 and `bd ready --assignee <command> --json`. The desk also runs `bash <skills>/work-graph/scripts/inbox.sh show` for the
-humans' inbox and `bash <skills>/work-graph/scripts/ask.sh show --all` for the open asks, and opens its reply with them, as
+humans' inbox and `bash <skills>/work-graph/scripts/ask.sh show --all` for the open asks, (its `reports` are the unread `ask:report` notes, shown as **Reports to read**), and opens its reply with them, as
 below; if either fails too, say it couldn't be read, never that nothing is waiting.
 
 ## One live session per seat
@@ -228,7 +228,7 @@ the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and no
 | Retro cycle due (the desk only) | after the inbox and before Wake first: each open "Go-ahead for retro cycle" bead from the first Tuesday after it was filed (a bead filed on a Tuesday is due the next one), as its title, id, days open and the day it fell due. Absent when none is due. In the JSON it is `retroDue` (`null` for every other seat). `WAKE_TODAY=YYYY-MM-DD` overrides today's date for it. Tell the human a retro cycle is due and that nothing starts until they give the go-ahead; close the go-ahead with `inbox.sh close`, giving their OK as the reason |
 | Wake first (the desk only) | the roster's seats with the role `ci-watcher` and `releaser`, right after the inbox: "Wake first: <CI watcher> (open PRs and CI), <releaser> (release in hand: next on the route)". Absent when the roster has neither role. In the JSON it is `wakeFirst` |
 | Record sensors (the desk only) | the patrol's last record-sensor counts, from `.wheelhouse/record-sensors.json`: one line per sensor above zero (with "rose from N" when it rose), one for a sensor that could not be counted, and a warning when the counts are older than twice the patrol's interval. Absent when every count is zero and fresh, or when no patrol has run. In the JSON it is `recordSensors`. Relay it to the human at the desk |
-| Asks between seats (the desk only) | every open ask, from `<skills>/work-graph/scripts/ask.sh show --all`: kind, asker, answering seat, age and what it blocks, oldest first. Say so in your reply when they couldn't be read (never "no open asks"); route a return and chase an old one. Bounded by `WAKE_ASK_SECS` (90) |
+| Asks between seats (the desk only) | every open ask, from `<skills>/work-graph/scripts/ask.sh show --all`: kind, asker, answering seat, age and what it blocks, oldest first. Say so in your reply when they couldn't be read (never "no open asks"); route a return and chase an old one. Beside them, **Reports to read**: the desk's unread `ask:report` notes (ynm memories, not beads), which the desk relays and then retires with `memory.sh forget`. Bounded by `WAKE_ASK_SECS` (90) |
 | What the Wheelhouse knows | the shared facts (`memory.sh recall --shared`), at most ten; shown when there are any |
 | Who you are | your identity, pinned in your namespace `seat/<command>`; or, when your memory couldn't be read, **Memory couldn't be read** in its place; or, when the memory sync failed and the local copy holds no identity, **Memory sync failed, showing local state** in place of the birth line (the identity may exist on the remote) |
 | Your purpose | the mandate in your charter |
@@ -260,6 +260,7 @@ the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and no
    with its notes relayed and retired, and theirs is added beside it. Nothing is registered or saved: no roster entry, no email, no username. If the inbox couldn't be read, or
    couldn't be read in full (bd or ynm failed), say so and why, never that nothing is waiting,
    relay what could be read, and check the Wheelhouse with the `doctor` skill.
+0b. **Reports to read** (the desk only): each `ask:report` is a ynm note in your namespace, not a bead. Relay each in your reply, then retire it in the same turn with `bash <skills>/work-graph/scripts/memory.sh forget --id <its id> --reason relayed`, so it is not shown twice. Nothing is closed and nothing handed back.
 0a. **Wake first** (the desk only): when the block has a "Wake first" section, wake each seat it names at the
    start of the session, on its roster model (`<skills>/add-seat/scripts/model.sh --seat <command>`), or send it a message if it is
    already live, and ask for what its role is for: the CI watcher for the open pull requests and CI, the releaser for the release in

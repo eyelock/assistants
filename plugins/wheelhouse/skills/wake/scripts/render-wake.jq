@@ -65,7 +65,11 @@
       else empty end),
      (if (.asks.asks | length) == 0
       then (if ((.asks.errors // []) | length) > 0 then "None could be read.\n" else "No open asks.\n" end)
-      else "Oldest first. An answered ask waits for its asker to close it; a return (kind return) waits for you to route it.\n\n" + (.asks.asks | map(ask) | join("\n")) + "\n" end)
+      else "Oldest first. An answered ask waits for its asker to close it; a return (kind return) waits for you to route it.\n\n" + (.asks.asks | map(ask) | join("\n")) + "\n" end),
+     ((.asks.reports // []) as $reports
+      | if ($reports | length) == 0 then empty
+        else "### Reports to read\n\nSeats left these for you; none needs an answer. Relay each to the human with the inbox, then retire it in the same turn, so it is not shown twice: `bash \($memsh) forget --id <its id> --reason relayed`.\n\n"
+          + ($reports | map("- \(.title)" + (if .bead then " (\(.bead))" else "" end) + ", from \(.askedBy // "a seat") (report \(.id))" + (if (.text | contains("\n")) then ":\n" + (.text | split("\n")[1:] | map(select(. != "")) | map("  " + .) | join("\n")) else "" end)) | join("\n")) + "\n" end)
    end),
   (if .recordSensors == null then empty
    elif .recordSensors.error then "## Record sensors\n\n\(.recordSensors.error): say so when you reply; don't say nothing was counted.\n"

@@ -407,7 +407,7 @@ An ask is a bead labelled `ask` plus one kind:
 | `ask:question` | something you need to know | the seat that answers it | your bead | you close it after reading the answer |
 | `ask:request` | something you need done | the seat that does it | your bead | you close it after checking it was done |
 | `ask:return` | a bead handed back as outside your charter, unclear or unsafe (no new bead) | the desk (`--to desk`) | nothing new | the desk reroutes it or asks the human |
-| `ask:report` | something to know, needing no answer | the desk (`--to desk`) | nothing | the desk closes it once it has relayed or acted on it |
+| `ask:report` | something to know, needing no answer (a ynm memory in the desk's namespace, not a bead) | the desk (`--to desk`) | nothing | the desk retires it with `memory.sh forget` once it has relayed or acted on it |
 
 1. **Open it** (a question, a request or a report):
    `bash <skills>/work-graph/scripts/ask.sh open --to <seat> --kind question --title "<what you need>" --from <you> --blocks <your bead>`.
@@ -425,14 +425,18 @@ An ask is a bead labelled `ask` plus one kind:
 3. **Return** a bead that is outside your charter, unclear or unsafe:
    `bash <skills>/work-graph/scripts/ask.sh return <bead> --reason "<why>" --from <you>` comments why, releases your claim and
    re-assigns the same bead to the desk as `ask:return`. No new bead is made. A report is not returned.
-4. **Report** something that needs no answer with `--kind report`, assigned to the desk (`--to desk`): the desk closes
-   it once it has relayed or acted on it, with no hand-back.
+4. **Report** something that needs no answer with `--kind report` (to the desk, the default): `bash <skills>/work-graph/scripts/ask.sh open --kind report --title "<bead id and what>" --description "<detail>" --bead <the bead it concerns> --from <you>`.
+   It creates no bead: it writes one ynm memory in the desk's namespace (kind `report`, tagged with the bead), as
+   `inbox.sh note` does for a human. The desk's wake lists it under "Reports to read" and retires it with
+   `memory.sh forget` once relayed, with no hand-back. Report only what no sensor sees (blocked, failed, gave up): a
+   pull request that opened, or whose head moved, is already printed by `ready-for-review.sh`. A report bead made
+   before this stays an ask until the desk closes it.
 5. **Check in.** Run `bash <skills>/work-graph/scripts/ask.sh show` at each natural break: after closing or handing back a
    bead, and before picking up the next. It lists the open asks assigned to you with their age, and
    exits 3 saying what failed when it couldn't read them, never an empty list. Do this on every vendor:
    a nudge may not reach you.
 
-The desk's wake lists every open ask with its age, and, once [assistants #263](https://github.com/eyelock/assistants/pull/263) merges, the patrol will flag one left
+The desk's wake lists every open ask with its age (and, beside them, the unread reports: `ask.sh show --all` prints them as `reports`), and, once [assistants #263](https://github.com/eyelock/assistants/pull/263) merges, the patrol will flag one left
 unanswered past a threshold, once (planned: `patrol.sh` has no ask kind yet). Asking a human is different: that is the inbox, above.
 
 ## Closing

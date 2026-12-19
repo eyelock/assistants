@@ -43,7 +43,14 @@ const ASKS = [
 // default is where ynh installs them: skills/wake/scripts/wake.sh finding skills/work-graph/scripts/ask.sh).
 function run(
   seat,
-  { asks = ASKS, listFails = false, noAskSh = false, askShBroken = false, beside = false } = {},
+  {
+    asks = ASKS,
+    listFails = false,
+    noAskSh = false,
+    askShBroken = false,
+    beside = false,
+    reports = [],
+  } = {},
 ) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-wake-asks-"));
   try {
@@ -70,6 +77,7 @@ function run(
     );
     mkdirSync(join(dir, "bin"));
     writeFileSync(join(dir, "asks.json"), JSON.stringify(asks));
+    writeFileSync(join(dir, "reports.json"), JSON.stringify(reports));
     const stubs = {
       bd: `#!/bin/bash
 case "$*" in
@@ -79,7 +87,7 @@ case "$*" in
   *) echo '[]' ;;
 esac
 `,
-      ynm: "#!/bin/sh\necho '[]'\n",
+      ynm: `#!/bin/sh\ncase "$1" in recall) cat "${join(dir, "reports.json")}" ;; *) echo '[]' ;; esac\n`,
       gh: "#!/bin/sh\nexit 1\n",
     };
     for (const [name, body] of Object.entries(stubs)) {
@@ -171,4 +179,34 @@ test("another seat's wake carries no asks section", () => {
   const { text, json } = run("tess");
   assert.doesNotMatch(text.stdout, /Asks between seats/);
   assert.equal(json.asks, null);
+});
+
+test("the desk's wake lists unread reports with their bead tags and says how to retire each", () => {
+  const reports = [
+    {
+      memoryId: "M7",
+      namespace: "seat/ynw",
+      tags: ["report"],
+      subject: "seat:ynw",
+      content: "x-9 opened a pull request\n\nhead abc1234\n\nBead: x-9\nreport albarn x-9",
+      data: { kind: "report", by: "albarn", bead: "x-9" },
+      updatedAt: "2026-12-18T10:00:00Z",
+    },
+  ];
+  const { text, json } = run("ynw", { reports });
+  assert.match(text.stdout, /### Reports to read/);
+  assert.match(
+    text.stdout,
+    /- x-9 opened a pull request \(x-9\), from albarn \(report M7\):\n {2}head abc1234/,
+  );
+  assert.match(text.stdout, /memory\.sh forget --id <its id> --reason relayed/);
+  assert.deepEqual(
+    json.asks.reports.map((r) => [r.id, r.bead]),
+    [["M7", "x-9"]],
+  );
+});
+
+test("no reports: the desk's wake has no Reports section", () => {
+  const { text } = run("ynw");
+  assert.doesNotMatch(text.stdout, /Reports to read/);
 });
