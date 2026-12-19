@@ -60,9 +60,9 @@ A claim carries a lease that runs out five minutes after the claim or the last h
 says when ("Lease: expires in 4 mins"). The lease is `bd`'s own and its length is not configurable,
 so a Wheelhouse cannot lengthen it: seats refresh it.
 
-- **Heartbeat while you hold a bead:** `bd heartbeat <id> --actor <you>` (alias `bd hb`) at least
-  every few minutes, and at every natural pause, such as before a long build, a test run or a
-  review wait. It writes no history, so the cadence costs nothing, and only the holder can refresh.
+- **Heartbeat while you hold a bead:** `bd heartbeat <id> --actor <you>` (alias `bd hb`) at each
+  natural pause, such as before a long build, a test run or a review wait, not on a timer; a bead
+  whose pull request is open needs none. Only the holder can refresh.
   A seat that cannot heartbeat for a long stretch (one blocking command) hands off rather than
   letting the lease run out.
 - **What a lapsed lease does on its own:** nothing. The bead stays in progress and assigned to its

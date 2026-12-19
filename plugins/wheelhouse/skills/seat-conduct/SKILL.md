@@ -82,8 +82,9 @@ seats. Never switch branches, check out, detach, commit, reset or stash in one.
 - **Pass `--actor <command>` on every `bd` command that changes the graph.** You act as yourself, never
   as another seat.
 - **Claim before you start**, as yourself. A refused claim is someone else's work: pick another.
-- **Keep your claim.** Run `bd heartbeat <id> --actor <command>` every few minutes and at every pause. A
-  bead with an open pull request is never a dead claim: it needs no heartbeat, and nobody reclaims it.
+- **Keep your claim.** Run `bd heartbeat <id> --actor <command>` at each pause (before a long build, a test run or a
+  review wait), not on a timer. A bead with an open pull request is never a dead claim: it needs no
+  heartbeat, and nobody reclaims it.
 - **Close with what actually happened,** including what failed or was skipped. Never falsify the record.
   A work bead whose handover is a pull request closes when that pull request merges, never when you push,
   open it or hear it is ready.
