@@ -241,8 +241,14 @@ test("a push after a GC is bounded by --big-secs, the flag clears on success, an
     assert.equal(h.run("mid", args).json.push, "pushed");
     assert.equal(JSON.parse(readFileSync(stampPath, "utf8")).pending, false);
     // A pending push that times out keeps the flag.
-    writeFileSync(stampPath, JSON.stringify({ last: Math.floor(Date.now() / 1000), pending: true }));
-    assert.equal(h.run("slow", ["--dir", wh, "--secs", "1", "--big-secs", "2"]).json.push, "timeout");
+    writeFileSync(
+      stampPath,
+      JSON.stringify({ last: Math.floor(Date.now() / 1000), pending: true }),
+    );
+    assert.equal(
+      h.run("slow", ["--dir", wh, "--secs", "1", "--big-secs", "2"]).json.push,
+      "timeout",
+    );
     assert.equal(JSON.parse(readFileSync(stampPath, "utf8")).pending, true);
   } finally {
     h.done();
@@ -255,9 +261,14 @@ test("BD_PUSH_GC_EVERY sets the GC interval, and --gc-every beats it", () => {
     proxied(h);
     assert.equal(h.run("ok").json.gc, "ran");
     assert.equal(h.run("ok").json.gc, "skipped");
-    assert.equal(h.run("ok", ["--dir", join(h.dir, "wh")], undefined, { BD_PUSH_GC_EVERY: "0" }).json.gc, "off");
     assert.equal(
-      h.run("ok", ["--dir", join(h.dir, "wh"), "--gc-every", "0"], undefined, { BD_PUSH_GC_EVERY: "5" }).json.gc,
+      h.run("ok", ["--dir", join(h.dir, "wh")], undefined, { BD_PUSH_GC_EVERY: "0" }).json.gc,
+      "off",
+    );
+    assert.equal(
+      h.run("ok", ["--dir", join(h.dir, "wh"), "--gc-every", "0"], undefined, {
+        BD_PUSH_GC_EVERY: "5",
+      }).json.gc,
       "off",
     );
   } finally {
