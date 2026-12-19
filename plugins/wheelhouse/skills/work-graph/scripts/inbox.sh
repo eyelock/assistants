@@ -385,7 +385,7 @@ case "$cmd" in
             wbj=$(jq -c --argjson m "$rmore" '. + $m' <<<"$wbj")
           fi
           ready=$(jq -c "$short"'
-            def prurl: ([(.notes // "") | scan("PR: (https://github.com/[^ \\n]+/pull/[0-9]+)") | .[0]] | first) // (if (.external_ref // "") | test("/pull/[0-9]+$") then .external_ref else null end);
+            def prurl: ([(.notes // "") | scan("PR: (https://github\\.com/[^ \\n]+/pull/[0-9]+)") | .[0]] | first) // (if (.external_ref // "") | test("/pull/[0-9]+$") then .external_ref else null end);
             def verdict: [(.notes // "") | split("\n")[] | select(test("^review [0-9a-f]{7} (✅|❌|❓)"))] | last // "";
             [.[] | select((.labels // []) | any(. == "inbox" or . == "ask" or . == "retro" or . == "review-fix") | not)
               | select(.issue_type != "epic") | . as $b | verdict as $v | select($v | test("^review [0-9a-f]{7} ✅"))

@@ -62,7 +62,7 @@ Eight advisory sensors under `sensors/record/` count what the Wheelhouse's own r
 |---|---|
 | `stale-claims` | in-progress beads whose lease has lapsed and that no open pull request is waiting on |
 | `merged-not-closed` | open beads whose `PR: <url>` note names a merged pull request |
-| `ready-without-ask` | pull requests out of draft whose review holds `✅ ready to merge`, with no open merge bead (label `inbox:merge`) |
+| `ready-without-ask` | pull requests out of draft whose review holds `✅ ready to merge`, with neither an open merge bead (label `inbox:merge`) nor a work bead whose latest review note is `review <sha7> ✅ merge:<method>` |
 | `ask-for-merged` | open merge beads whose pull request is merged or closed |
 | `finished-uncut` | open milestones with nothing open, a closed issue and no tag for their version |
 | `scope-after-open` | issues put into an open milestone on a later day than it was created (from the repository's issue events, last 100) |

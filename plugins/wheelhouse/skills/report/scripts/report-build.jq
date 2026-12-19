@@ -58,7 +58,7 @@ def prurl: ([(.notes // "") | scan("PR: (https://github.com/[^ \\n]+/pull/[0-9]+
     | {url, repo, num, title, draft, ci, merge, patrolStalled: .stalled, last: $last,
        owner: (([$fxopen[].assignee, $work[].assignee] | map(select(. != null)) | first) // ($work[0].assignee // "unowned")),
        beads: ($rel | map(select(.status != "closed") | .id)),
-       hasReview: (($rv | length > 0) or $vk != ""), hasMerge: (($mg | length > 0) or $vk == "ok"), verdict: $vk, openReview: ($rvopen | length > 0),
+       hasReview: (($rv | length > 0) or $vk != ""), hasMerge: (($mg | length > 0) or $vk == "ok"), mergeBead: ($mg | length > 0), verdict: $vk, openReview: ($rvopen | length > 0),
        openFix: ($fxopen | length > 0),
        fixPushed: ($fxopen | any((.notes // "") | test("push|fixed|re-review"; "i"))),
        stage: (if ($fxopen | length) > 0 then "fix needed"
@@ -70,6 +70,9 @@ def prurl: ([(.notes // "") | scan("PR: (https://github.com/[^ \\n]+/pull/[0-9]+
                elif ($p.draft | not) then "awaiting review"
                elif ($rv | length) == 0 and ($work | any(prurl == $p.url)) then "awaiting review"
                else "building" end)})) as $play
+# a pull request out of draft, green, whose work bead's latest review note is a ✅ and with no merge bead: a human merges it
+| ($play | map(select(.verdict == "ok" and (.draft | not) and .ci == "success" and (.mergeBead | not))
+    | {id: (.beads[0] // "?"), title, assignee: .owner, ageSeconds: ($now - (.last // $now)), merge: true, ready: true, url})) as $rdy
 # stalled
 | ($live | map(select(.status == "in_progress" and (isnoise | not)))) as $busy
 | (($busy | map(.assignee) | unique | length)) as $nbusy
@@ -107,7 +110,7 @@ def prurl: ([(.notes // "") | scan("PR: (https://github.com/[^ \\n]+/pull/[0-9]+
     | select($all | any((prurl == $p.url or .external_ref == $p.url) and .status == "closed" and ((.closed_at // .updated_at) | ts) != null and ((.closed_at // .updated_at) | ts) >= $since))
     | {url, title})) as $merged
 | {generatedAt: $now, since: $since, sinceFrom: $sincefrom, unread: $unread,
-   needsYou: {read: (unread("beads") | not), mergeRead: ((unread("beads") or unread("patrol snapshot")) | not), shown: ($needs | map({id, title, assignee, ageSeconds: ($now - (.created_at | ts)), merge: .ismerge, url: (.external_ref // null)})), mergesHeld: $mergehold, mergeBeads: $mergecount},
+   needsYou: {read: (unread("beads") | not), mergeRead: ((unread("beads") or unread("patrol snapshot")) | not), shown: (($needs | map({id, title, assignee, ageSeconds: ($now - (.created_at | ts)), merge: .ismerge, url: (.external_ref // null)})) + $rdy), mergesHeld: $mergehold, mergeBeads: $mergecount},
    blocked: {read: (unread("beads") | not), count: ($blocked | length), roots: $roots, items: $blocked},
    stalled: {read: ((unread("beads") or unread("patrol snapshot") or unread("ynh ps")) | not), items: $stalled},
    inPlay: {read: (unread("patrol snapshot") | not), prs: $play},

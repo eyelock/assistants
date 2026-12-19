@@ -42,7 +42,7 @@ done
 [ -n "$url" ] || die 1 "--url is required"
 [ -n "$bead" ] || die 1 "--bead is required (the bead the pull request closes)"
 [ -n "$method" ] || die 1 "--method is required"
-[ -n "$from" ] || die 1 "say which seat is filing the merge bead: --from <seat>, or set BEADS_ACTOR"
+[ -n "$from" ] || die 1 "say which seat is filing the verdict: --from <seat>, or set BEADS_ACTOR"
 [[ "$url" =~ ^https://github\.com/([^/]+)/([^/]+)/pull/([0-9]+)$ ]] || die 1 "--url must be a pull request URL, https://github.com/<owner>/<repo>/pull/<n>"
 owner="${BASH_REMATCH[1]}" repo="${BASH_REMATCH[2]}"
 for t in gh bd jq; do need "$t"; done
@@ -68,7 +68,7 @@ case "${state% *}" in
   *) die 1 "$url is not open (${state% *}): no ✅ note" ;;
 esac
 [[ "$head7" =~ ^[0-9a-f]{7}$ ]] || die 3 "gh gave no head commit for $url"
-workbead=$(wl_read_bead "$bead") || exit $?
+workbead=$(cd "$dir" && wl_read_bead "$bead") || exit $?
 latest=$(wl_latest_review_note <<<"$workbead")
 case "$latest" in
   "review $head7 ✅"*) die 1 "$bead already has '$latest': a ✅ at the same head ($head7) is not written twice" ;;

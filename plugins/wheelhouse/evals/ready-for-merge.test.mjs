@@ -29,7 +29,7 @@ const url = "https://github.com/example/widget/pull/129";
 const bdStub = `#!/bin/sh
 echo "bd $*" >>"$LOG"
 if [ "$1" = list ]; then echo "\${BD_LIST:-[]}"; fi
-if [ "$1" = show ]; then if [ -n "\${BD_SHOW:-}" ]; then printf '%s\\n' "$BD_SHOW"; else echo '[{"id":"w-1","notes":"PR: https://github.com/example/widget/pull/129"}]'; fi; fi
+if [ "$1" = show ]; then case "$PWD" in */wh) ;; *) echo "Error: no beads database found" >&2; exit 1 ;; esac; if [ -n "\${BD_SHOW:-}" ]; then printf '%s\\n' "$BD_SHOW"; else echo '[{"id":"w-1","notes":"PR: https://github.com/example/widget/pull/129"}]'; fi; fi
 exit 0
 `;
 const ghStub = `#!/bin/sh
