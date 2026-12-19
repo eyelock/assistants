@@ -433,7 +433,8 @@ if [ -f "$roster" ]; then
   if command -v ynh >/dev/null 2>&1; then
     ycaps=$(limited "${WL_YNH_SECS:-20}" ynh version --format json 2>/dev/null | jq -r '.capabilities // empty' 2>/dev/null)
     if [ -n "$ycaps" ]; then
-      if [ "$(printf '%s\n0.13.0\n' "$ycaps" | sort -V | head -1)" = "0.13.0" ]; then
+      tier_ok=$(jq -rn --arg v "$ycaps" '($v | split(".") | map(tonumber? // 0)) as $a | ([0,13,0]) as $b | if $a >= $b then "yes" else "no" end' 2>/dev/null)
+      if [ "$tier_ok" = "yes" ]; then
         add "ynh model tiers" true info "ynh capabilities $ycaps resolve model tier words"
       else
         add "ynh model tiers" false warn "the installed ynh (capabilities $ycaps) predates model tiers, so a tier word such as balanced reaches the vendor as a literal model name" \
