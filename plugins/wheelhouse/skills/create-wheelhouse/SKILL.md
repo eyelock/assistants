@@ -163,6 +163,10 @@ the files it finds, and would commit the human's.
        session start. Such a change is reviewed like code, and the guard stays output-only: it
        prints a notice and exits 0, and never reads files, writes anything or runs another command.
 
+   The numbered rules stay in the constitution, which wins where it and a skill differ. Seats work from the
+   `seat-conduct` skill (and, for the seats that build a bead into a pull request, `worker-conduct`), which
+   holds these rules' working detail once, so no charter repeats them.
+
    Write rule 9 with examples from this Wheelhouse's own reach: one of its repositories on the
    web, and a path in one of its checkouts.
 

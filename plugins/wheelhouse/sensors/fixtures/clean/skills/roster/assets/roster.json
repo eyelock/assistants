@@ -6,10 +6,10 @@
   "humans": [{ "name": "Stakker", "command": "stakker", "default": true }],
   "skills": {
     "groups": {
-      "desk": ["roster", "wake"],
-      "crew": ["roster", "wake"],
-      "standing": ["roster", "wake"],
-      "workers": ["roster", "wake", "work-graph"]
+      "desk": ["roster", "seat-conduct", "wake"],
+      "crew": ["roster", "seat-conduct", "wake"],
+      "standing": ["roster", "seat-conduct", "wake"],
+      "workers": ["roster", "seat-conduct", "wake", "work-graph", "worker-conduct"]
     }
   }
 }

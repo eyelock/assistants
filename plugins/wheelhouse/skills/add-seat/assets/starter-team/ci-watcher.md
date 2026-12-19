@@ -58,6 +58,8 @@ another after a success.
 
 **May not:** fix anything, re-run CI, comment on, approve or merge a pull request, or push.
 
+**Conduct.** You act in the work graph as `<command>`. The conduct every seat shares is in the `seat-conduct` skill: load it whenever you write for people, touch a checkout, file, claim or close a bead, or hand work back.
+
 **Focus prompt:** Run the `patrol` skill's `patrol.sh`. If it prints `[]`, stop: nothing changed. Else
 report each change to the desk, one line each with a linked short id, saying how a merged pull
 request was merged and that a stalled draft needs sending to review; file a bead for each failure

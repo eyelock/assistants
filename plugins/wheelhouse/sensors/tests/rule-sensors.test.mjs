@@ -215,7 +215,7 @@ test("references-exist.sh accepts a skill of the plugin, a placeholder, another 
 test("references-exist.sh accepts a skill picked by a manifest and a skill folder of the Wheelhouse", () => {
   const dir = scratch();
   edit(dir, "harnesses/eno/.agents/harness/plugin.json", (t) =>
-    t.replace('"skills/roster"]', '"skills/roster", "skills/ynm-memory"]'),
+    t.replace('"skills/seat-conduct"]', '"skills/seat-conduct", "skills/ynm-memory"]'),
   );
   appendFileSync(join(dir, "AGENTS.md"), "\nSee the ynm-memory skill and the roster skill.\n");
   assert.equal(run("references-exist", dir).code, 0);
@@ -351,7 +351,7 @@ test("seat-skills-match-role.sh names the seat, its group and the skill, and rea
 test("seat-skills-match-role.sh takes a seat's own skills, skips a group with no list and a roster with none", () => {
   const dir = scratch();
   edit(dir, "harnesses/eno/.agents/harness/plugin.json", (t) =>
-    t.replace('"skills/roster"]', '"skills/roster", "skills/vet-skill"]'),
+    t.replace('"skills/seat-conduct"]', '"skills/seat-conduct", "skills/vet-skill"]'),
   );
   assert.equal(run("seat-skills-match-role", dir).code, 1);
   edit(dir, "skills/roster/assets/roster.json", (t) =>
@@ -359,7 +359,9 @@ test("seat-skills-match-role.sh takes a seat's own skills, skips a group with no
   );
   assert.equal(run("seat-skills-match-role", dir).code, 0);
   edit(dir, "skills/roster/assets/roster.json", (t) =>
-    t.replace('"skills": ["vet-skill"],', "").replace('"crew": ["roster", "wake"],', ""),
+    t
+      .replace('"skills": ["vet-skill"],', "")
+      .replace('"crew": ["roster", "seat-conduct", "wake"],', ""),
   );
   assert.equal(run("seat-skills-match-role", dir).code, 0, "no list for crew, so not checked");
   edit(dir, "skills/roster/assets/roster.json", (t) =>
@@ -500,6 +502,55 @@ test("charter-dupes.sh reads the conduct skills' names from wheelhouse.json", ()
   assert.equal(run("charter-dupes", dir).code, 1, "an unnamed skill's pointer sentence repeats");
   writeFileSync(join(dir, "wheelhouse.json"), JSON.stringify({ conduct_skills: ["house-rules"] }));
   const r = run("charter-dupes", dir);
+  assert.equal(r.code, 0, r.out);
+  rmSync(dir, { recursive: true });
+});
+
+test("seat-skills-match-role.sh passes a seat of each group picking add-seat's template pick under its skills.groups example", () => {
+  const doc = readFileSync(join(plugin, "skills", "add-seat", "SKILL.md"), "utf8");
+  const example = JSON.parse(`{${doc.match(/```json\n("skills": \{[\s\S]*?\n\})\n```/)[1]}}`).skills
+    .groups;
+  const template = JSON.parse(doc.match(/"pick": (\["skills\/add-seat"[^\]]*\])/)[1]).map((s) =>
+    s.replace("skills/", ""),
+  );
+  const dir = scratch();
+  const groups = ["desk", "crew", "standing", "workers"];
+  for (const group of groups) {
+    for (const s of [...template, "roster"]) {
+      assert.ok(example[group].includes(s), `${group} list names ${s}, which the template picks`);
+    }
+  }
+  writeFileSync(
+    join(dir, "skills/roster/assets/roster.json"),
+    JSON.stringify({
+      seats: groups.map((g) => ({
+        name: g,
+        group: g,
+        command: g,
+        harness: g === "desk" ? "." : `harnesses/${g}`,
+      })),
+      humans: [{ name: "Stakker", command: "stakker", default: true }],
+      skills: { groups: example },
+    }),
+  );
+  for (const g of groups) {
+    const manifest = {
+      name: g,
+      version: "0.1.0",
+      includes: [
+        {
+          git: "https://github.com/eyelock/assistants",
+          path: "plugins/wheelhouse",
+          pick: template.map((s) => `skills/${s}`),
+        },
+        { git: "../..", hooks: false, pick: ["skills/roster"] },
+      ],
+    };
+    const home = g === "desk" ? dir : join(dir, "harnesses", g);
+    mkdirSync(join(home, ".agents", "harness"), { recursive: true });
+    writeFileSync(join(home, ".agents", "harness", "plugin.json"), JSON.stringify(manifest));
+  }
+  const r = run("seat-skills-match-role", dir);
   assert.equal(r.code, 0, r.out);
   rmSync(dir, { recursive: true });
 });
