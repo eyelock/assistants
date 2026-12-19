@@ -43,7 +43,8 @@
 #                    role) and its via is that bd call (same subcommand and the flags with values it gives); a via
 #                    naming a script (inbox.sh close, wake.sh --force) allows no raw bd call (assistants #310).
 #   work-graph       bd remember and bd prime are refused; a bd command that writes (bd sql only for a query that
-#                    does not start with select, show, describe or explain) needs --actor, or an inline
+#                    does not start with select, show, describe or explain, or holds a second statement; dep, label, provenance, vc and dolt
+#                    only for their writing second word) needs --actor, or an inline
 #                    BEADS_ACTOR=<seat> (an exported one is not read), and it must be the seat.
 # Quoted text is one word to force and work-graph, never read as a flag.
 set -uo pipefail
@@ -588,7 +589,8 @@ tokenize() {
 }
 
 # bd_calls: the bd commands in the command line, one per line, fields split by \037: actor, sub, second,
-# force 0|1, the words after bd joined by spaces. <actor> is --actor's value, else BEADS_ACTOR's, set inline
+# force 0|1, the words after bd joined by spaces (a quoted word starts with \036 and has its spaces turned to \035,
+# so it is never read as a flag). <actor> is --actor's value, else BEADS_ACTOR's, set inline
 # only; <sub> is the first word that is not a flag or a flag's value (bd's global flags that take a value
 # are skipped); force is -f, --force or --force=<anything but false>, alone or in a short-flag cluster.
 bd_calls() {
@@ -629,7 +631,11 @@ bd_calls() {
         *) if [ -z "$sub" ]; then sub=$w; elif [ -z "$sec" ]; then sec=$w; fi ;;
       esac
     done
-    printf '%s\037%s\037%s\037%s\037%s\n' "$act" "$sub" "$sec" "$force" "${W[*]}"
+    local words=() k
+    for ((k = 0; k < n; k++)); do
+      if [ "${QD[$k]}" = 1 ]; then words+=($'\036'"${W[$k]// /$'\035'}"); else words+=("${W[$k]}"); fi
+    done
+    printf '%s\037%s\037%s\037%s\037%s\n' "$act" "$sub" "$sec" "$force" "${words[*]}"
   done < <(split_cmd "$cmd")
 }
 
@@ -641,21 +647,35 @@ seat_ids() {
 }
 
 # via_allows VIA SUB LINE: the sanctioned_force entry's "via" is a raw bd call that allows this one: it starts
-# with bd, names the same subcommand, and every flag with a value it gives (other than --force) is in the call.
-# A via naming a script (inbox.sh close, wake.sh --force) allows no raw bd call.
+# with bd, names the same subcommand, and every flag with a value it gives (other than --force) is in the call,
+# as the long flag (--assignee martin, --assignee=martin) or its short one (-a martin, -a=martin). Quoted text in
+# the call (marked \036 by bd_calls) is a value, never a flag. A via naming a script (inbox.sh close,
+# wake.sh --force) allows no raw bd call.
+via_short() { case "$1" in --assignee) echo -a ;; --priority) echo -p ;; --status) echo -s ;; --reason) echo -r ;; --description) echo -d ;; --type) echo -t ;; esac; }
 via_allows() {
-  local via=$1 sub=$2 line=" $3 " vs vsub="" i n v
-  tokenize "$via"; vs=(${W[@]+"${W[@]}"}); n=${#vs[@]}
+  local via=$1 sub=$2 vsub="" i j n m v flag short found
+  local lw=($3) vs
+  tokenize "$via"; vs=(${W[@]+"${W[@]}"}); n=${#vs[@]}; m=${#lw[@]}
   [ "$n" -gt 0 ] && [ "${vs[0]}" = bd ] || return 1
   for ((i = 1; i < n; i++)); do
     case "${vs[$i]}" in
       --force | -f) ;;
-      --*=*) case "$line" in *" ${vs[$i]} "*) ;; *) return 1 ;; esac ;;
-      --*) v=${vs[$((i + 1))]:-}; i=$((i + 1))
-        case "$line" in *" ${vs[$((i - 1))]} $v "* | *" ${vs[$((i - 1))]}=$v "*) ;; *) return 1 ;; esac ;;
-      -*) ;;
-      *) [ -n "$vsub" ] || vsub=${vs[$i]} ;;
+      --*=*) flag=${vs[$i]%%=*}; v=${vs[$i]#*=}; short=$(via_short "$flag") ;;
+      --*) flag=${vs[$i]}; v=${vs[$((i + 1))]:-}; i=$((i + 1)); short=$(via_short "$flag") ;;
+      -*) continue ;;
+      *) [ -n "$vsub" ] || vsub=${vs[$i]}; continue ;;
     esac
+    case "${vs[$i]}" in --force | -f) continue ;; esac
+    found=0
+    for ((j = 0; j < m; j++)); do
+      case "${lw[$j]}" in
+        "$flag=$v") found=1 ;;
+        "$flag" | "$short") [ "${lw[$((j + 1))]#$'\036'}" = "${v}" ] && found=1 ;;
+        "$short=$v") [ -z "$short" ] || found=1 ;;
+      esac
+      [ "$found" = 0 ] || break
+    done
+    [ "$found" = 1 ] || return 1
   done
   [ "$vsub" = "$sub" ]
 }
@@ -687,15 +707,24 @@ guard_force() {
 bd_writes() {
   local sub=$1 sec=$2 line=" $3 " q
   case "$sub" in
-    create | update | close | reopen | claim | unclaim | heartbeat | assign | delete | defer | undefer | label | dep | link | move | reparent | edit | note | set-state | comment | rename | rename-prefix | supersede | merge | split | promote | rm | q | new | block | unblock | start | done | finish | reclaim | tag | untag | priority | forget | duplicate | batch | compact | purge | prune | flatten | gc | import | restore | ship | create-form | migrate-personal) return 0 ;;
+    create | update | close | reopen | claim | unclaim | heartbeat | assign | delete | defer | undefer | link | move | reparent | edit | note | set-state | comment | rename | rename-prefix | supersede | merge | split | promote | rm | q | new | block | unblock | start | done | finish | reclaim | tag | untag | priority | forget | duplicate | batch | compact | purge | prune | flatten | gc | import | restore | ship | create-form | migrate-personal) return 0 ;;
     comments) [ "$sec" != add ] || return 0 ;;
+    dep) case "$sec" in add | remove | relate | unrelate) return 0 ;; *) return 1 ;; esac ;;
+    label) case "$sec" in add | remove | propagate) return 0 ;; *) return 1 ;; esac ;;
+    provenance) [ "$sec" != record ] || return 0 ;;
+    vc) case "$sec" in commit | merge) return 0 ;; *) return 1 ;; esac ;;
+    dolt) case "$sec" in commit | push | pull | set | remote | clean-databases | killall | start | stop) return 0 ;; *) return 1 ;; esac ;;
+    recompute-blocked) return 0 ;;
     kv) case "$sec" in set | clear | delete | rm | unset) return 0 ;; *) return 1 ;; esac ;;
     config) case "$sec" in set | unset) return 0 ;; *) return 1 ;; esac ;;
     todo) case "$sec" in "" | list | ls | show) return 1 ;; *) return 0 ;; esac ;;
     epic | gate | mol | swarm | merge-slot | formula | state-set) case "$sec" in "" | list | ls | show | status | validate) return 1 ;; *) return 0 ;; esac ;;
     duplicates) case "$line" in *" --auto-merge "*) return 0 ;; *) return 1 ;; esac ;;
     sql) # read-only only for a query that starts with select, show, describe, desc or explain
-      q=$(tr '[:upper:]' '[:lower:]' <<<"$sec"); q=${q#"${q%%[![:space:]]*}"}; q=${q%%[[:space:]]*}
+      # and has no second statement: the text after the first ; must be blank
+      q=$(tr '[:upper:]' '[:lower:]' <<<"${sec//$'\035'/ }"); q=${q#"${q%%[![:space:]]*}"}
+      case "$q" in *\;*[![:space:]\;]*) return 0 ;; esac
+      q=${q%%[[:space:]]*}
       case "$q" in select | show | describe | desc | explain) return 1 ;; *) return 0 ;; esac ;;
   esac
   return 1
