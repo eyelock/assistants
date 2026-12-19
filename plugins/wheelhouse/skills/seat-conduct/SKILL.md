@@ -84,7 +84,8 @@ seats. Never switch branches, check out, detach, commit, reset or stash in one.
 - **Claim before you start**, as yourself. A refused claim is someone else's work: pick another.
 - **Keep your claim.** Run `bd heartbeat <id> --actor <command>` at each pause (before a long build, a test run or a
   review wait), not on a timer. A bead with an open pull request is never a dead claim: it needs no
-  heartbeat, and nobody reclaims it.
+  heartbeat, and nobody reclaims it. A lease that lapsed between two pauses is routine: heartbeat at the
+  next pause, and report a lapse only on another seat's bead whose holder looks gone.
 - **Close with what actually happened,** including what failed or was skipped. Never falsify the record.
   A work bead whose handover is a pull request closes when that pull request merges, never when you push,
   open it or hear it is ready.

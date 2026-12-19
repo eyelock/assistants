@@ -58,18 +58,21 @@ Add `--json` to every `bd` command and read the result, rather than parsing the 
 
 A claim carries a lease that runs out five minutes after the claim or the last heartbeat, and `bd show`
 says when ("Lease: expires in 4 mins"). The lease is `bd`'s own and its length is not configurable,
-so a Wheelhouse cannot lengthen it: seats refresh it.
+so a Wheelhouse cannot lengthen it: seats refresh it at their pauses, and between pauses it lapses.
 
 - **Heartbeat while you hold a bead:** `bd heartbeat <id> --actor <you>` (alias `bd hb`) at each
   natural pause, such as before a long build, a test run or a review wait, not on a timer; a bead
   whose pull request is open needs none. Only the holder can refresh.
-  A seat that cannot heartbeat for a long stretch (one blocking command) hands off rather than
-  letting the lease run out.
+  A lease on a bead under active work lapses in the course of ordinary work (any stretch of more than
+  five minutes between pauses, a long build or test run included), so a seat does not hand off, or
+  stop, to keep it from running out: it heartbeats at the next pause. A refused heartbeat is the sign
+  of a lost bead (below), not a lapsed lease.
 - **What a lapsed lease does on its own:** nothing. The bead stays in progress and assigned to its
   holder, and another seat's `--claim` is still refused. It only looks abandoned in `bd show`
   ("Lease: expires expired"). Nothing reclaims it on a timer: it stays held until the dispatcher acts. A
-  seat that sees a lapsed claim, its own or another's, tells the dispatcher (or the desk, where
-  there is none) and leaves the bead alone.
+  lapse alone is routine and needs no report: a seat that sees one on its own bead heartbeats it, and on
+  another's leaves it alone. A seat tells the dispatcher (or the desk, where there is none) only when
+  the holder looks gone: no live session, and the lease long expired.
 - **A bead with an open pull request is never a dead claim.** (It has a `PR: <url>` note that is
   `OPEN` in `gh pr view <url> --json state`, as in [Dispatching](#dispatching) step 2.) A build bead stays in progress until
   its pull request merges ([Closing](#closing)), so its holder may end its session and wait days
