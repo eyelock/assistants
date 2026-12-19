@@ -362,8 +362,9 @@ if [ -f "$roster" ]; then
     fi
   fi
   # Every harness, the desk's too, carries seat:<its own command> in its labels, an object {"seat": "<command>"}:
-  # the guard hook (hooks/guard.sh) learns who is acting only from the seat run label, and without it skips the
-  # branch-prefix rule and cannot find the Wheelhouse root. The command is the roster's.
+  # the guard hook (hooks/guard.sh) learns who is acting only from the seat run label, and without it the
+  # branch-prefix rule is skipped, the force guard cannot tell whose sanctioned case applies, the work-graph guard
+  # cannot check that --actor is the seat, and the hook cannot find the Wheelhouse root. The command is the roster's.
   noseat=""
   wrongseat=""
   while IFS=$'\t' read -r cmd harness; do
