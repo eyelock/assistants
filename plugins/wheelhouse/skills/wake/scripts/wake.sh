@@ -192,9 +192,9 @@ inbox_secs="${WAKE_INBOX_SECS:-30}"; ask_secs="${WAKE_ASK_SECS:-$WL_ASK_SECS}"; 
 # At the end of a session sync.sh syncs what it wrote and prints the result (--no-sync skips both).
 if [ "$end" = 1 ]; then
   [ -f "$here/sync.sh" ] || { echo "no sync.sh beside wake.sh in the wake skill: reinstall the seat (ynh update)" >&2; exit 3; }
-  # First let go of the seat's session hold (session.sh), so the sync pushes the release (with
-  # patrol_pushes_work set there is no work sync: the release reaches the remote on the patrol's next
-  # push). It takes at most a third of the sync budget, and what it takes comes off the budget sync.sh is given.
+  # First let go of the seat's session hold (session.sh): the hold is a local file and the release
+  # deletes it, with no bd call and nothing to push. It takes at most a third of the sync budget, and
+  # what it takes comes off the budget sync.sh is given.
   sessionstate=none
   budget="${WHEELHOUSE_END_SYNC_SECS:-25}"
   case "$budget" in '' | *[!0-9]*) budget=25 ;; esac
@@ -202,8 +202,8 @@ if [ "$end" = 1 ]; then
   if [ "$headless" = 1 ]; then
     sessionstate=headless
   elif [ -f "$here/session.sh" ]; then
-    # Mark this session ended before any bd call, so a release that waits out bd's gate still leaves the
-    # next start able to take the hold without --force (session.sh ended; no bd call, a local file).
+    # Mark this session ended first (session.sh ended, a local file), so a release that fails (the hold
+    # file cannot be deleted) still leaves the next start able to take the hold without --force.
     bash "$here/session.sh" ended --seat "$seat" --dir . >/dev/null 2>&1 || true
     relsecs=$(( budget / 3 )); [ "$relsecs" -ge 1 ] || relsecs=1
     relbegan=$SECONDS
