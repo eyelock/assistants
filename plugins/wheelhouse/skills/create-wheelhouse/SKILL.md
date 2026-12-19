@@ -347,7 +347,7 @@ the files it finds, and would commit the human's.
 6. `wheelhouse.json` at the Wheelhouse root, beside `tracker.json`, from questions 10 and 11:
    `{ "tasks": "beads", "memory": "ynm" }` or `{ "tasks": "beads", "memory": "beads" }`. Nothing in
    it is run. Without the file, or without the `memory` key, the scripts assume ynm. The file may also
-   hold `shared_checkouts`, `protected_branches`, `sanctioned_force`, `conduct_skills`, `budgets`, `merge_labels` and `guards`, read by
+   hold `shared_checkouts`, `protected_branches`, `sanctioned_force`, `conduct_skills`, `budgets`, `merge_labels`, `guards` and `patrol_pushes_work` (true when the patrol keeps the work graph's remote current, so `wake.sh --end` skips the work-graph sync and still releases the session hold, which travels with the patrol's next push; default false), read by
    the plugin's scripts and checked by the doctor; each is optional and has a default. `merge_labels` maps a merge
    method to the label that names it on a pull request, `{ "merge commit": "merge: merge commit", "squash": "merge: squash" }`
    by default; `ready-for-merge.sh` reads it, and the label must exist in the repository (its `labels.tf`).
@@ -441,7 +441,7 @@ config and no ynm push sync.
    between pushes. The doctor accepts either. The wake of a crew seat or the desk runs `bd sync`
    (and `ynm sync` with ynm memory), so it starts current; a worker's wake leaves `bd sync` out (the
    patrol's push keeps the remote current; `--sync` puts it back) and still runs `ynm sync`. Every
-   seat's session-end hook pushes the stores. With Beads memory that is one store, so the one `bd sync` and push carry both. The first push (`git push -u origin main`, then
+   seat's session-end hook pushes the stores (with `patrol_pushes_work` set in `wheelhouse.json`, the memory only: the patrol pushes the work graph). With Beads memory that is one store, so the one `bd sync` and push carry both. The first push (`git push -u origin main`, then
    `bd dolt push`) publishes the Wheelhouse, so don't run it: offer to, in the report, and run it
    when the human says yes. If there is no remote yet, say in the report to do this once
    there is one.

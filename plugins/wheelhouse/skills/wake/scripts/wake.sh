@@ -112,7 +112,8 @@ seats. Run it as bash <wheelhouse>/scripts/wake.sh, and pass --dir <wheelhouse>
 when the current directory is not the Wheelhouse's root. --dir defaults to the
 current directory; --format to json. --no-sync skips the sync. A worker's wake leaves the work
 graph's sync (bd sync) out, as the patrol pushes it; --sync puts it back. --end, for the
-session-end hook, only syncs memory and work, and prints the result as JSON;
+session-end hook, only syncs memory and work (memory only when wheelhouse.json sets
+patrol_pushes_work, as the patrol pushes the work graph), and prints the result as JSON;
 --end --no-sync syncs neither and reports both as skipped.
 
 A seat holds one live session: the wake takes the seat's session bead and stops (exit 4) when another
@@ -191,8 +192,9 @@ inbox_secs="${WAKE_INBOX_SECS:-30}"; ask_secs="${WAKE_ASK_SECS:-$WL_ASK_SECS}"; 
 # At the end of a session sync.sh syncs what it wrote and prints the result (--no-sync skips both).
 if [ "$end" = 1 ]; then
   [ -f "$here/sync.sh" ] || { echo "no sync.sh beside wake.sh in the wake skill: reinstall the seat (ynh update)" >&2; exit 3; }
-  # First let go of the seat's session hold (session.sh), so the sync pushes the release. It takes at
-  # most a third of the sync budget, and what it takes comes off the budget sync.sh is given.
+  # First let go of the seat's session hold (session.sh), so the sync pushes the release (with
+  # patrol_pushes_work set there is no work sync: the release reaches the remote on the patrol's next
+  # push). It takes at most a third of the sync budget, and what it takes comes off the budget sync.sh is given.
   sessionstate=none
   budget="${WHEELHOUSE_END_SYNC_SECS:-25}"
   case "$budget" in '' | *[!0-9]*) budget=25 ;; esac

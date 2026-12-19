@@ -117,7 +117,7 @@ third of it and the work sync gets what is left, so the whole stays inside it). 
 most the syncs take in all, kill grace included: a sync that ignores SIGTERM is given SIGKILL
 `WL_KILL_GRACE` (2) seconds after its limit, so each limit is the budget less the grace, because the session-end hook
 (`"timeout": 30` in the templates and the doctor's fix) kills the script at 30 seconds, before it
-can print anything: keep the budget under the hook's timeout. Before any `bd` call it marks the session ended (`session.sh ended`: its token in `.wheelhouse/sessions/<seat>.ended`, a folder that ignores itself in git), so when the release then gives up under load, the next start by a different session takes the hold without `--force` and comments which session it replaced (`session.state: held, tookEnded: true`); a start with the same token and no owed release is still refused, since a sibling run sharing the token may be live; a vendor with no session token writes no marker, and `--force` stays for when liveness cannot be told. It first releases the seat's session hold (above). It prints
+can print anything: keep the budget under the hook's timeout. Before any `bd` call it marks the session ended (`session.sh ended`: its token in `.wheelhouse/sessions/<seat>.ended`, a folder that ignores itself in git), so when the release then gives up under load, the next start by a different session takes the hold without `--force` and comments which session it replaced (`session.state: held, tookEnded: true`); a start with the same token and no owed release is still refused, since a sibling run sharing the token may be live; a vendor with no session token writes no marker, and `--force` stays for when liveness cannot be told. A Wheelhouse whose patrol keeps the work graph's remote current sets `"patrol_pushes_work": true` in `wheelhouse.json`: `--end` then skips the work-graph sync (`work: skipped`, with a `skipped` line saying why, so it never reads as a failed sync) and still syncs memory; with the Beads backend, where memory and work are one database, it skips that one sync for both and says so. Unset or `false` it syncs as above. It first releases the seat's session hold (above). It prints
 `{seat, session, push: {memory, work}}`, each `pushed`, `skipped`, `timeout` (a sync still running at the end of the budget) or `failed`, and, for the last two, an
 `errors` object with the exit code and the first line the sync printed. It wakes nobody. It is best
 effort: a crash skips it, and the next wake's sync catches up.
@@ -177,7 +177,8 @@ the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and no
 - **A native subagent that finds no hold takes it** (a ynh delegate run takes none, see above), and releases it when it finishes: its last step is
   `bash <skills>/wake/scripts/wake.sh --seat <command> --end`, as a seat in its own session has a hook run it.
 - **The hold is released by the handoff.** The session-end hook's `--end` lets go of it before it syncs, so the
-  release reaches the other machines, and prints `session: released`. A session lets go only of the hold it took
+  release reaches the other machines, and prints `session: released`. With `patrol_pushes_work` set there is no
+  work sync at the end: the hold is still released, and the release reaches the other machines with the patrol's next push. A session lets go only of the hold it took
   (`not-yours` otherwise), so a refused session's own session-end hook leaves the live one alone. The token that tells
   sessions apart is a short hash of the vendor's session id (Claude Code sets `CLAUDE_CODE_SESSION_ID`, checked in
   a live session; the id is never printed or written). A vendor with no session id (Codex, Copilot, OpenCode and

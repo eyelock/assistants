@@ -384,8 +384,9 @@ rules. In short:
   `wake.sh` (the `wake` skill's, where ynh put it: the hook command is in the `wake` skill, "The hook command"; nothing is copied into the Wheelhouse), and the seat
   starts with who it is, where it left off, its Kudos and what is waiting for it. The hook names
   the seat (`--seat <command>`).
-- The `on_session_end` hook pushes what the session wrote (`--end`: memory and the work graph),
-  so nothing is left on this machine. Keep its `timeout`: without one, Claude Code gives it
+- The `on_session_end` hook pushes what the session wrote (`--end`: memory and the work graph;
+  with `patrol_pushes_work` set, memory only, and the work graph waits for the patrol's next push; with Beads, where both are one database, neither is pushed),
+  so nothing else is left on this machine. Keep its `timeout`: without one, Claude Code gives it
   about 1.5 seconds. It is best effort; the next wake's sync catches anything it misses.
 
 `harnesses/<command>/AGENTS.md` is the seat's charter:
