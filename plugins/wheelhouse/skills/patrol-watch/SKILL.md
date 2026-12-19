@@ -22,7 +22,7 @@ off. Run from the Wheelhouse, `<skills>` being the folder holding this skill's f
 bash <skills>/patrol-watch/scripts/watch.sh --interval 300
 ```
 
-Each tick it also pushes the work graph (the work-graph skill's `bd-push.sh`: `bd dolt push` bounded to 120s, or in bd's proxied-server mode `bd sql "call dolt_push('origin','main')"`, followed at most once an hour by `bd gc --skip-decay --force` bounded to 300s, so a tick's push step can take up to 120s + 300s) and prints
+Each tick it also pushes the work graph (the work-graph skill's `bd-push.sh`: `bd dolt push` bounded to 120s, or in bd's proxied-server mode `bd sql "call dolt_push('origin','main')"`, followed at most once a day (`BD_PUSH_GC_EVERY` minutes) by `bd gc --skip-decay --force` bounded to 300s, with the push right after it bounded to 900s because a GC rewrites the table files, so a tick's push step can take up to 120s + 300s, or 900s after a GC) and prints
 `push timeout: ...` or `push failed: ...` once for each watch, when a run of failed pushes starts (silent until a push
 succeeds again). The memory is the watch's own, so a watch re-armed every 30 minutes (or a `--once` run) prints a continuing failure again. The CI watcher's charter says to report it to the desk as an `ask:report`; when the desk holds
 the watch (the fallback), its charter says what to do with the line. Each line it prints is one change (a JSON object with `kind`, `repo`, `number`, `url`), or
