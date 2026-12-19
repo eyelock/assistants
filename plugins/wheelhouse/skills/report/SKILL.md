@@ -26,7 +26,8 @@ a stall wakes.
    live session (a delegate runs under its parent's harness name, so check before forcing); a patrol
    snapshot older than twice its interval.
 4. **In play**: a count by stage (building, in review, fix needed, awaiting review, reviewed, ready to
-   merge), then the pull requests that need someone, oldest first, with owner seat, idle time and CI.
+   merge; the stage reads the latest `review <sha7> ✅|❌|❓` note on a pull request's work bead, and
+   falls back to review and merge beads for old ones), then the pull requests that need someone, oldest first, with owner seat, idle time and CI.
 5. **Done**: beads closed, and pull requests merged, since the last report.
 
 Movement of a pull request is the latest update of any bead that names it: the patrol holds no push times.

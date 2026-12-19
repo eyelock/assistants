@@ -29,9 +29,16 @@
 #
 # --no-work-sync, at a start, skips the work graph's part alone: no Dolt-remote check and no bd sync
 # (work: skipped, remote: no), and memory (ynm sync) still runs. wake.sh passes it for a worker's
-# wake, because the patrol's push and the session-end sync already keep the work graph's remote
+# wake, because the patrol's push (and, unless patrol_pushes_work is set, the session-end sync) keeps the work graph's remote
 # current and bd's queue is the wake's slowest wait (ynw-8p27d: bd sync 22.6 s under load). With the
 # Beads backend memory and work are one database, so it skips that one sync for both. --end ignores it.
+#
+# wheelhouse.json "patrol_pushes_work": true says another process keeps the work graph's remote current
+# (ynw's patrol runs bd-push.sh every tick), so --end skips the work-graph sync: bd sync's pull holds
+# bd's gate as a write for several seconds and, under load, runs out its limit. Memory (ynm sync) still
+# syncs. It prints work: skipped and a "skipped" note saying why, so it never looks like a failed sync.
+# With the Beads backend memory and work are one database, so the one sync is skipped for both and the
+# note says so. Unset or false, --end behaves as before. It does not change a start.
 #
 # Usage: sync.sh [--end] [--no-sync] [--no-work-sync] [--seat <name>] [--dir <wheelhouse repo>]
 # Exit codes: 0 printed, 1 bad args, 2 not a Wheelhouse, 3 a tool it needs (jq, bd, ynm) is missing.
@@ -93,6 +100,16 @@ if [ "$end" = 1 ]; then
   # The queue (wl_retry waits its turn outside a call's limit, up to WL_QUEUE_SECS) is for starts
   # that crowd bd; the end has a hard deadline and its calls are not in that crowd, so none waits.
   export WL_QUEUE=0
+  # A Wheelhouse whose patrol keeps the work graph's remote current has the work sync skipped.
+  patrol_work=$(wl_conf patrol_pushes_work .) || patrol_work=false
+  skipnote=""
+  if [ "$patrol_work" = true ] && [ "$sync" = 1 ]; then
+    if [ "$backend" = beads ]; then
+      skipnote="memory and work skipped: one database, kept current by the patrol (wheelhouse.json patrol_pushes_work)"
+    else
+      skipnote="work skipped: kept current by the patrol (wheelhouse.json patrol_pushes_work)"
+    fi
+  fi
   grace="${WL_KILL_GRACE:-2}"
   case "$grace" in '' | *[!0-9]*) grace=2 ;; esac
   [ "$grace" -ge "$budget" ] && grace=$(( budget / 3 ))
@@ -131,9 +148,9 @@ if [ "$end" = 1 ]; then
   results=$(
     if [ "$backend" = ynm ]; then
       if [ "$sync" = 1 ] && wl_has_git_remote; then endsync "$budget" mem ynm sync --quiet & fi
-      if [ "$sync" = 1 ]; then endwork & fi
+      if [ "$sync" = 1 ] && [ "$patrol_work" != true ]; then endwork & fi
     else
-      if [ "$sync" = 1 ]; then endwork & fi
+      if [ "$sync" = 1 ] && [ "$patrol_work" != true ]; then endwork & fi
     fi
     wait
   )
@@ -157,8 +174,8 @@ if [ "$end" = 1 ]; then
   }
   endresult "$memrc" "$memtext" mempush memerr
   endresult "$workrc" "$worktext" workpush workerr
-  jq -nc --arg seat "$seat" --arg m "$mempush" --arg w "$workpush" --arg me "$memerr" --arg we "$workerr" \
-    '{seat: $seat, push: {memory: $m, work: $w}} + (if $me != "" or $we != "" then {errors: ({memory: $me, work: $we} | with_entries(select(.value != "")))} else {} end)'
+  jq -nc --arg seat "$seat" --arg m "$mempush" --arg w "$workpush" --arg me "$memerr" --arg we "$workerr" --arg sn "$skipnote" \
+    '{seat: $seat, push: {memory: $m, work: $w}} + (if $sn != "" then {skipped: $sn} else {} end) + (if $me != "" or $we != "" then {errors: ({memory: $me, work: $we} | with_entries(select(.value != "")))} else {} end)'
   exit 0
 fi
 

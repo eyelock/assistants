@@ -305,7 +305,7 @@ if [ -f "$roster" ]; then
     add "seats push at end" false warn "seats whose session end leaves their writes on this machine until the next push or wake:$unpushed" \
       "add to each harness's hooks an on_session_end command that runs the installed wake.sh with --seat <command> --end, and \"timeout\": 30 (the wake skill's \"The hook command\"; needs ynh 0.14.0 or later), then ynh update"
   else
-    add "seats push at end" true info "every seat's session-end hook pushes memory and work"
+    add "seats push at end" true info "every seat's session-end hook pushes the memory it wrote, and the work graph too unless wheelhouse.json sets patrol_pushes_work (then the patrol pushes it)"
   fi
 
   # Every seat wakes by itself: its launch focus (ynh 0.15.0) opens a session
@@ -588,12 +588,19 @@ if command -v bd >/dev/null 2>&1 && [ -d "$dir/.beads" ] && url=$(git -C "$dir" 
     # from the server and the scheduled push must call the server's dolt_push.
     srv=$(cd "$dir" && wl_server_remote "$WL_BD_SECS")
     scheduled=""
+    # The plugin's own patrol-watch pushes every tick through its work-graph bd-push.sh, so a Wheelhouse
+    # that has both skills needs no push script of its own.
+    plugin_push=""
+    [ -f "$here/../../patrol-watch/scripts/watch.sh" ] && grep -qF "dolt_push" "$here/../../work-graph/scripts/bd-push.sh" 2>/dev/null &&
+      plugin_push="the wheelhouse plugin's patrol-watch (work-graph/scripts/bd-push.sh)"
     for d in scripts harnesses .github/workflows .agents; do
       [ -d "$dir/$d" ] && scheduled=$(grep -rIlF "dolt_push" "$dir/$d" 2>/dev/null | head -1)
       [ -n "$scheduled" ] && break
     done
     if [ "$srv" = yes ] && [ -n "$scheduled" ]; then
       add "work graph shared" true info "proxied-server mode: the work graph has a Dolt remote and a scheduled push calls the server's dolt_push (${scheduled#"$dir"/})"
+    elif [ "$srv" = yes ] && [ -n "$plugin_push" ]; then
+      add "work graph shared" true info "proxied-server mode: the work graph has a Dolt remote and $plugin_push calls the server's dolt_push on every tick, once the watch is armed"
     elif [ "$srv" = busy ]; then
       add "work graph shared" false warn "proxied-server mode: the server's Dolt remotes could not be read (bd gave up or failed)" "cd $dir && bd sql \"select * from dolt_remotes\", and read the error"
     elif [ "$srv" = no ]; then
@@ -613,6 +620,9 @@ if command -v bd >/dev/null 2>&1 && [ -d "$dir/.beads" ] && url=$(git -C "$dir" 
       [ -d "$dir/$d" ] && scheduled=$(grep -rIlF "bd dolt push" "$dir/$d" 2>/dev/null | head -1)
       [ -n "$scheduled" ] && break
     done
+    if [ -z "$scheduled" ] && [ -f "$here/../../patrol-watch/scripts/watch.sh" ] && grep -qF "bd dolt push" "$here/../../work-graph/scripts/bd-push.sh" 2>/dev/null; then
+      scheduled="the wheelhouse plugin's patrol-watch (work-graph/scripts/bd-push.sh)"
+    fi
     if [ -n "$scheduled" ]; then
       add "work graph shared" true info "the work graph has a Dolt remote, dolt.auto-push is off, and a scheduled push runs bd dolt push (${scheduled#"$dir"/})"
     else

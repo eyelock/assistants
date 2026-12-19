@@ -11,6 +11,7 @@
   (if .session.state == "forced" then "**Forced start:** you took this seat over from \(.session.replaced.label)" + (if .session.replaced.started then " (started \(.session.replaced.started))" else "" end) + ". The session bead says so. Say so in your reply.\n"
    elif .session.state == "unknown" then "**Live-session check not made:** \(.session.why). Nothing stopped this start, so another session of you may be live: say so in your reply, and check before you change anything.\n"
    elif .session.recovered then "**Dead hold taken back:** the earlier session of this seat (\(.session.recovered.label)" + (if .session.recovered.started then ", started \(.session.recovered.started)" else "" end) + ") is no longer live and never released its hold, so you took it back. Nothing was forced. Say so in your reply.\n"
+   elif .session.tookEnded == true then "**Hold taken from an ended session:** \(.session.replaced.label // "an earlier session") ended without releasing its hold (bd was busy at its end), so you took it. Nothing was forced.\n"
    elif .session.resumed == true then "**Hold taken back:** an earlier run of this seat in your session could not release its hold (bd was busy), so you took it back. Nothing was forced.\n"
    else empty end),
   (if .inbox == null then empty
@@ -33,12 +34,13 @@
           "### \(.name) (\(.role))\n",
           (if .beads == null then "Their beads couldn't be read.\n" else empty end),
           (if .notes == null then "Their notes couldn't be read.\n" else empty end),
-          (if .beads != null and .notes != null and (.beads | length) == 0 and (.notes | length) == 0 and ((.held // []) | length) == 0 and ((.merged // []) | length) == 0 and ((.closed // []) | length) == 0 then "Nothing waiting.\n"
+          (if .beads != null and .notes != null and (.beads | length) == 0 and (.notes | length) == 0 and ((.held // []) | length) == 0 and ((.merged // []) | length) == 0 and ((.closed // []) | length) == 0 and ((.ready // []) | length) == 0 then "Nothing waiting.\n"
            else
              ((.beads // []) | map(select(.kind != "report"))) as $todo
              | ((.beads // []) | map(select(.kind == "report"))) as $reports
              | (if ($todo | length) > 0 then ($todo | map(bead) | join("\n")) + "\n" else empty end),
              (if ($reports | length) > 0 then "Reports:\n" + ($reports | map(bead) | join("\n")) + "\n" else empty end),
+             (if ((.ready // []) | length) > 0 then "Ready to merge (a ✅ review at the current head; the human merges, nothing to close: each leaves by itself when its pull request merges):\n" + (.ready | map("- \(.ref.short // .id) (\(.ref.url)): \(.title), merge method \(.method // "as labelled"), work bead \(.id)") | join("\n")) + "\n" else empty end),
              (if ((.merged // []) | length) > 0 then "Done, close it (the pull request has merged; run `inbox.sh close <id> --reason \"pull request merged\"`, do not ask the human):\n" + (.merged | map(item("close it")) | join("\n")) + "\n" else empty end),
              (if ((.closed // []) | length) > 0 then "Needs a decision (the pull request was closed without merging, so the work behind it is stuck; route it, do not leave it):\n" + (.closed | map(item("decide what happens next")) | join("\n")) + "\n" else empty end),
              (if ((.held // []) | length) > 0 then "Held (not the human's to do yet; say so, and why):\n" + (.held | map(item(.why)) | join("\n")) + "\n" else empty end),
@@ -64,7 +66,11 @@
       else empty end),
      (if (.asks.asks | length) == 0
       then (if ((.asks.errors // []) | length) > 0 then "None could be read.\n" else "No open asks.\n" end)
-      else "Oldest first. An answered ask waits for its asker to close it; a return (kind return) waits for you to route it.\n\n" + (.asks.asks | map(ask) | join("\n")) + "\n" end)
+      else "Oldest first. An answered ask waits for its asker to close it; a return (kind return) waits for you to route it.\n\n" + (.asks.asks | map(ask) | join("\n")) + "\n" end),
+     ((.asks.reports // []) as $reports
+      | if ($reports | length) == 0 then empty
+        else "### Reports to read\n\nSeats left these for you; none needs an answer. Relay each to the human with the inbox, then retire it in the same turn, so it is not shown twice: `bash \($memsh) forget --id <its id> --reason relayed`.\n\n"
+          + ($reports | map("- \(.title)" + (if .bead then " (\(.bead))" else "" end) + ", from \(.askedBy // "a seat") (report \(.id))" + (if (.text | contains("\n")) then ":\n" + (.text | split("\n")[1:] | map(select(. != "")) | map("  " + .) | join("\n")) else "" end)) | join("\n")) + "\n" end)
    end),
   (if .recordSensors == null then empty
    elif .recordSensors.error then "## Record sensors\n\n\(.recordSensors.error): say so when you reply; don't say nothing was counted.\n"

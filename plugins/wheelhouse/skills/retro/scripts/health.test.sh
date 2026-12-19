@@ -263,6 +263,19 @@ tout=$(bash "$health" --seat tess --dir "$wh" --format text 2>/dev/null)
 for want in "## Review fixes since" "### miss:docs-drift (2)" "- f-1: docs still say old" "Missed because I read only" "### (no miss: label) (1)"; do
   grep -qF -- "$want" <<<"$tout" && echo "ok   review fixes text: $want" || { echo "FAIL review fixes text: missing '$want'"; fails=$((fails+1)); }
 done
+# A round bead: one bead, a checklist of two findings (two kinds, one repeated), one comment with a missed because line for each.
+reset
+cat >"$fix/bd_fixes.json" <<'J'
+[{"id":"r-1","title":"ynh #9 review fixes at abc1234","labels":["review-fix","miss:docs-drift","miss:coverage"],
+  "description":"Findings:\n- [ ] miss:docs-drift README still says old ([comment](https://example.test/1))\n- [x] miss:coverage no test for the flag ([comment](https://example.test/2))\n- [ ] miss:docs-drift help text too ([comment](https://example.test/3))"}]
+J
+echo '[{"text":"pushed def5678\nmissed because I grepped only the diff files\nmissed because I wrote no test first\nmissed because I did not read the help"}]' >"$fix/bd_comments_r-1.json"
+run
+check "round bead: counted for each checklist item, not once" 0 \
+  '(.review_fixes | map_values(length)) == {"miss:docs-drift":2,"miss:coverage":1}'
+check "round bead: each item takes its own missed because line" 0 \
+  '.review_fixes["miss:coverage"][0].missed_because == "missed because I wrote no test first" and .review_fixes["miss:docs-drift"][1].missed_because == "missed because I did not read the help"'
+check "round bead: the item text is listed, not the bead title" 0 '.review_fixes["miss:coverage"][0].title | startswith("miss:coverage no test")'
 reset; run
 check "review fixes: none gives an empty object" 0 '.review_fixes == {}'
 tout=$(bash "$health" --seat tess --dir "$wh" --format text 2>/dev/null)

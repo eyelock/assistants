@@ -304,7 +304,7 @@ else
   if [ -z "$recent" ]; then recent=null; beads_error="bd list answered with something that is not a list of beads"; fi
 fi
 
-# --- Review fixes: grouped by miss: label --------------------------------------
+# --- Review fixes: grouped by miss: kind (one for each checklist item of a round bead) --------------------------------------
 fixes_error=""
 fraw=$(limited "$WL_BD_SECS" bd list --all --label review-fix --assignee "$seat" --updated-after "$beads_since" --limit 0 --json 2>/dev/null)
 frc=$?
@@ -319,11 +319,18 @@ else
     while IFS= read -r fb; do
       [ -n "$fb" ] || continue
       fid=$(jq -r .id <<<"$fb")
-      # The last comment with a line that opens "missed because" (any case).
-      mb=$(limited "$WL_BD_SECS" bd comments "$fid" --json 2>/dev/null | jq -r '[(.data? // .)[]? | (.text // "") | split("\n")[] | select(test("^\\s*missed because"; "i"))] | last // ""' 2>/dev/null)
+      # Every line that opens "missed because" (any case), in order: a round bead has one for each checklist item.
+      mbs=$(limited "$WL_BD_SECS" bd comments "$fid" --json 2>/dev/null | jq -c '[(.data? // .)[]? | (.text // "") | split("\n")[] | select(test("^\\s*missed because"; "i"))]' 2>/dev/null)
+      [ -n "$mbs" ] || mbs='[]'
+      # A round bead (one for each pull request review round) holds a checklist: one "- [ ] miss:<kind> ..." line for each finding.
+      items=$(jq -c '[(.description // "") | split("\n")[] | select(test("^\\s*[-*] \\[[ xX]\\]")) | {k: (capture("(?<k>miss:[a-z-]+)").k? // null), t: sub("^\\s*[-*] \\[[ xX]\\]\\s*"; "")} | select(.k != null)]' <<<"$fb" 2>/dev/null)
+      [ -n "$items" ] || items='[]'
+      # A bead with no checklist (filed before rounds) counts once, by its miss: label.
       kind=$(jq -r '[(.labels // [])[] | select(startswith("miss:"))][0] // "(no miss: label)"' <<<"$fb")
-      fixes=$(jq -c --arg k "$kind" --arg mb "$mb" --argjson b "$fb" \
-        '.[$k] = ((.[$k] // []) + [{id: $b.id, title: $b.title, missed_because: $mb}])' <<<"$fixes")
+      fixes=$(jq -c --arg k "$kind" --argjson mbs "$mbs" --argjson items "$items" --argjson b "$fb" \
+        'if ($items | length) > 0
+         then reduce range(0; $items | length) as $i (.; .[$items[$i].k] = ((.[$items[$i].k] // []) + [{id: $b.id, title: $items[$i].t, missed_because: ($mbs[$i] // "")}]))
+         else .[$k] = ((.[$k] // []) + [{id: $b.id, title: $b.title, missed_because: ($mbs | last // "")}]) end' <<<"$fixes")
     done < <(jq -c 'sort_by(.id)[]' <<<"$flist")
   fi
 fi

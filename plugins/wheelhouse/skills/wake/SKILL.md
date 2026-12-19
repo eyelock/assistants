@@ -91,7 +91,7 @@ at once: a read's worst 2.89 s through the queue, 0.47 s without).
 So a busy Wheelhouse costs a wait for each call, not one wait for the wake: a read that waits its turn in vain and then
 succeeds has not given up. All the turns of one wake share a budget, `WAKE_QUEUE_BUDGET_SECS` (45): once it is spent, a
 call goes without the queue (as one whose own `WL_QUEUE_SECS` wait ran out does), so the wake's queue waits add up to
-at most 45 seconds. The worst case is then the Dolt-remote check (45), `bd sync` (45), the session bead (up to 7 calls, `session.sh`'s
+at most 45 seconds. The worst case is then the Dolt-remote check (45), `bd sync` (45), the session bead (7 calls on its longest path plus the loser's wait-loop reads, which are gated on elapsed time so the 60 seconds hold; `session.sh`'s
 take, each half of `WAKE_BD_SECS`, held to 60 by its gate, and one `ynh ps` of at most 5 seconds, which checks that the id the hold records is the run's own and, on a hold that is found, whether its holder is live: 65) and the three reads (3 x 20) after that budget: 215 seconds of bd, plus the
 recalls and ynm sync (65) and, for the desk, the inbox (30) and the asks (90, each run twice if the first fails):
 565 seconds of limits for the desk. A call that reaches its limit is given `WL_KILL_GRACE` (2) more before SIGKILL, and
@@ -117,7 +117,7 @@ third of it and the work sync gets what is left, so the whole stays inside it). 
 most the syncs take in all, kill grace included: a sync that ignores SIGTERM is given SIGKILL
 `WL_KILL_GRACE` (2) seconds after its limit, so each limit is the budget less the grace, because the session-end hook
 (`"timeout": 30` in the templates and the doctor's fix) kills the script at 30 seconds, before it
-can print anything: keep the budget under the hook's timeout. It first releases the seat's session hold (above). It prints
+can print anything: keep the budget under the hook's timeout. Before any `bd` call it marks the session ended (`session.sh ended`: its token in `.wheelhouse/sessions/<seat>.ended`, a folder that ignores itself in git), so when the release then gives up under load, the next start by a different session takes the hold without `--force` and comments which session it replaced (`session.state: held, tookEnded: true`); a start with the same token and no owed release is still refused, since a sibling run sharing the token may be live; a vendor with no session token writes no marker, and `--force` stays for when liveness cannot be told. A Wheelhouse whose patrol keeps the work graph's remote current sets `"patrol_pushes_work": true` in `wheelhouse.json`: `--end` then skips the work-graph sync (`work: skipped`, with a `skipped` line saying why, so it never reads as a failed sync) and still syncs memory; with the Beads backend, where memory and work are one database, it skips that one sync for both and says so. Unset or `false` it syncs as above. It first releases the seat's session hold (above). It prints
 `{seat, session, push: {memory, work}}`, each `pushed`, `skipped`, `timeout` (a sync still running at the end of the budget) or `failed`, and, for the last two, an
 `errors` object with the exit code and the first line the sync printed. It wakes nobody. It is best
 effort: a crash skips it, and the next wake's sync catches up.
@@ -149,7 +149,7 @@ bd list --status closed --assignee <command> --json |
 
 Then your charter, and your work with `bd list --status in_progress --assignee <command> --json`
 and `bd ready --assignee <command> --json`. The desk also runs `bash <skills>/work-graph/scripts/inbox.sh show` for the
-humans' inbox and `bash <skills>/work-graph/scripts/ask.sh show --all` for the open asks, and opens its reply with them, as
+humans' inbox and `bash <skills>/work-graph/scripts/ask.sh show --all` for the open asks, (its `reports` are the unread `ask:report` notes, shown as **Reports to read**), and opens its reply with them, as
 below; if either fails too, say it couldn't be read, never that nothing is waiting.
 
 ## One live session per seat
@@ -157,7 +157,7 @@ below; if either fails too, say it couldn't be read, never that nothing is waiti
 Every seat, the desk included, holds one live session per command; there is no list of single seats. The wake
 takes the seat's session bead (one per seat, made on first use, labelled `session:<command>`, never work): it
 claims it (status in progress, assigned to the seat) and writes who holds it, and when it started, in its notes.
-`<skills>/wake/scripts/session.sh` does this, and each of a take's bd calls (up to 7, on the first-use path that finds another hold and stands down) is bounded by half of
+`<skills>/wake/scripts/session.sh` does this, and each of a take's bd calls (7 on the first-use path that finds another hold and stands down, plus the loser's wait-loop reads, which start only while the time spent leaves room, so the time bound holds whatever the count) is bounded by half of
 `WAKE_BD_SECS` (10 by default), 60 seconds in all, while a release shares `WAKE_BD_SECS` between its read and its update.
 The read of the session bead and the take are tried again when bd is busy (up to 3 tries, inside their limit), never
 after a timeout or on a stale guard (exit 13: someone else took the hold meanwhile). The hold is
@@ -177,17 +177,18 @@ the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and no
 - **A native subagent that finds no hold takes it** (a ynh delegate run takes none, see above), and releases it when it finishes: its last step is
   `bash <skills>/wake/scripts/wake.sh --seat <command> --end`, as a seat in its own session has a hook run it.
 - **The hold is released by the handoff.** The session-end hook's `--end` lets go of it before it syncs, so the
-  release reaches the other machines, and prints `session: released`. A session lets go only of the hold it took
+  release reaches the other machines, and prints `session: released`. With `patrol_pushes_work` set there is no
+  work sync at the end: the hold is still released, and the release reaches the other machines with the patrol's next push. A session lets go only of the hold it took
   (`not-yours` otherwise), so a refused session's own session-end hook leaves the live one alone. The token that tells
   sessions apart is a short hash of the vendor's session id (Claude Code sets `CLAUDE_CODE_SESSION_ID`, checked in
   a live session; the id is never printed or written). A vendor with no session id (Codex, Copilot, OpenCode and
   Cursor today) gives no token, so each refused start adds one to a count for the seat in `TMPDIR`, and each `--end` with no token spends one and releases nothing; an `--end` that finds the count empty releases the hold. With the live session and N refused ones, the first N ends release nothing and only the last frees the hold, so no number of refused sessions can free a live one's hold. Chosen over "release whatever the seat holds", which lets a refused session free the live one's hold, and over one flag, which a second refused session's end would find spent. If the live session ends among the first N, the hold stays until a start is forced: the safe side.
-- **A release that cannot reach bd is retried, then owed.** The `--end` release retries `bd` until its budget (a third of
+- **A release that cannot reach bd is retried, then owed, and the end is marked.** The `--end` release retries `bd` until its budget (a third of
   the end budget) is spent. A seat the desk runs as a subagent shares the desk's token, so if the release still failed
   (`session: unknown`), `session.sh` left a note in `TMPDIR` that this token owes the seat a release, and the next
   start of that seat by the same session, finding a hold with its own token and that note, takes the hold back
   (`session.state: held, resumed: true`, and the block says **Hold taken back**) rather than being refused by its own
-  earlier run. Without the note, a hold with the same token is still refused: another subagent of the seat may be live.
+  earlier run. Without the note, a hold with the same token is still refused, an ended mark or not: another subagent of the seat sharing the token may be live.
 - **A crash leaves the hold, unless its ynh session is known to be gone.** Nothing lapses, so after a crash, a closed
   session or a usage limit the hold stays. The hold's notes carry the holder's own ynh session id (`ynh`): the session `ynh ps` lists whose process is the nearest ancestor of the wake. The environment's `YNH_SESSION_ID` is not read, because a run ynh gave no id of its own (a delegate, a nested run, an OpenCode or Cursor seat, a shell another session started) inherits an outer session's, which can end while the holder lives. A ynh delegate has its own entry in `ynh ps`, so it records its own id and its hold dies with it, not with its parent; a native subagent lives in its parent's process and records the parent's. A run no `ynh ps` session is an ancestor of (not started by ynh) records no id. A start that finds a hold whose ynh session is
   absent from `ynh ps` takes it back by itself, with no `--force`: the session state is `held` with `recovered`
@@ -198,6 +199,15 @@ the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and no
   (they share the desk's session, which is live while the desk is), and a start that died between the two writes of a
   recovery, which leaves the hold assigned to `<seat>.recovering`. Otherwise the next start is refused, naming the
   old session, until it is forced.
+- **An ended session's hold is taken by a new session's start.** `--end` first marks its session ended (`session.sh ended`: its
+  token in `.wheelhouse/sessions/<seat>.ended`, a folder that ignores itself in git), before any `bd` call, so the mark is
+  on disk even when the release then gives up under load. A later start by a different session (a different token; a start with the hold's own token is refused unless a release is owed, as above) that
+  finds a hold whose token is in that file takes it with no `--force`: the session state is `held` with `tookEnded: true`
+  and `replaced` `{label, started}`, the block says **Hold taken from an ended session** (beside **Hold taken back**,
+  which is the same session's own return), and a comment on the session bead says which session was replaced. It takes the hold
+  through the same two writes as a dead hold, so two starts at once cannot both take it: the second is refused,
+  naming the first. A live holder's token is never in the file, so it is refused as before; a vendor with no session token writes no mark, so its hold
+  still needs `--force`, and so does a crash, where no end ran to write one.
 - **A first-use race can refuse both wakes.** If two wakes of a seat make their session bead in the same second, each
   may find the other's bead held and stand down (put its own back and close it). Both are then refused, naming a holder
   that has already let go. That is not a crash: nothing is held, so a plain start again (no `--force`) succeeds and is
@@ -215,11 +225,11 @@ the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and no
 
 | Section | Where it comes from |
 |---|---|
-| For the humans (the desk only) | the humans' inbox, from `<skills>/work-graph/scripts/inbox.sh show`: what seats asked of the human at the desk and of the default human, and the notes left for them; a merge item whose pull request is not ready is listed apart, never dropped: **Done, close it** (merged), **Needs a decision** (closed without merging) and **Held** (draft or conflicting, with why) |
+| For the humans (the desk only) | the humans' inbox, from `<skills>/work-graph/scripts/inbox.sh show`: what seats asked of the human at the desk and of the default human, and the notes left for them; a merge item whose pull request is not ready is listed apart, never dropped: **Done, close it** (merged), **Needs a decision** (closed without merging) and **Held** (draft or conflicting, with why) and **Ready to merge** (a `✅` review note at the pull request's current head: the human merges, nothing to close) |
 | Retro cycle due (the desk only) | after the inbox and before Wake first: each open "Go-ahead for retro cycle" bead from the first Tuesday after it was filed (a bead filed on a Tuesday is due the next one), as its title, id, days open and the day it fell due. Absent when none is due. In the JSON it is `retroDue` (`null` for every other seat). `WAKE_TODAY=YYYY-MM-DD` overrides today's date for it. Tell the human a retro cycle is due and that nothing starts until they give the go-ahead; close the go-ahead with `inbox.sh close`, giving their OK as the reason |
 | Wake first (the desk only) | the roster's seats with the role `ci-watcher` and `releaser`, right after the inbox: "Wake first: <CI watcher> (open PRs and CI), <releaser> (release in hand: next on the route)". Absent when the roster has neither role. In the JSON it is `wakeFirst` |
 | Record sensors (the desk only) | the patrol's last record-sensor counts, from `.wheelhouse/record-sensors.json`: one line per sensor above zero (with "rose from N" when it rose), one for a sensor that could not be counted, and a warning when the counts are older than twice the patrol's interval. Absent when every count is zero and fresh, or when no patrol has run. In the JSON it is `recordSensors`. Relay it to the human at the desk |
-| Asks between seats (the desk only) | every open ask, from `<skills>/work-graph/scripts/ask.sh show --all`: kind, asker, answering seat, age and what it blocks, oldest first. Say so in your reply when they couldn't be read (never "no open asks"); route a return and chase an old one. Bounded by `WAKE_ASK_SECS` (90) |
+| Asks between seats (the desk only) | every open ask, from `<skills>/work-graph/scripts/ask.sh show --all`: kind, asker, answering seat, age and what it blocks, oldest first. Say so in your reply when they couldn't be read (never "no open asks"); route a return and chase an old one. Beside them, **Reports to read**: the desk's unread `ask:report` notes (ynm memories, not beads), which the desk relays and then retires with `memory.sh forget`. Bounded by `WAKE_ASK_SECS` (90) |
 | What the Wheelhouse knows | the shared facts (`memory.sh recall --shared`), at most ten; shown when there are any |
 | Who you are | your identity, pinned in your namespace `seat/<command>`; or, when your memory couldn't be read, **Memory couldn't be read** in its place; or, when the memory sync failed and the local copy holds no identity, **Memory sync failed, showing local state** in place of the birth line (the identity may exist on the remote) |
 | Your purpose | the mandate in your charter |
@@ -238,7 +248,7 @@ the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and no
    section for the human at the desk (`<name> (you)`, only when they have named themselves this
    session) and one for the default human (`<name> (anyone)`): the ready beads assigned to them, each with who asked
    and how many beads it unblocks, then any reports to read under `Reports:`, then the merge items whose pull request is not ready, then the notes left
-   for them. Those items are not the human's to do, and each has a next action for you: **Done, close it** is a merged pull request, so close its inbox item yourself with `inbox.sh close <id> --reason "pull request merged" --from <your command>` and don't ask the human; **Needs a decision** is a pull request closed without merging, which leaves its work stuck, so say so and route it to the seat that should decide, or ask the human; **Held** is draft or conflicting, so say it is held and why, and leave it (it returns by itself once the pull request is ready). They count as waiting: the inbox is never empty while any is listed. Your reply opens with it, before
+   for them. Those items are not the human's to do, and each has a next action for you: **Done, close it** is a merged pull request, so close its inbox item yourself with `inbox.sh close <id> --reason "pull request merged" --from <your command>` and don't ask the human; **Needs a decision** is a pull request closed without merging, which leaves its work stuck, so say so and route it to the seat that should decide, or ask the human; **Held** is draft or conflicting, or its head moved after the ✅, so say it is held and why, and leave it (it returns by itself once the pull request is ready); **Ready to merge** lists each pull request with a ✅ review at its current head and its merge method: say so as a link, and leave it, since it leaves by itself when the pull request merges. They count as waiting: the inbox is never empty while any is listed. Your reply opens with it, before
    anything else, even your own introduction, naming each pull request or page by its short form
    as a Markdown link. Your reply is how the human sees a note, so putting it there is relaying
    it, and the note's job is done: retire each note you relay in the same turn, before you
@@ -251,6 +261,7 @@ the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and no
    with its notes relayed and retired, and theirs is added beside it. Nothing is registered or saved: no roster entry, no email, no username. If the inbox couldn't be read, or
    couldn't be read in full (bd or ynm failed), say so and why, never that nothing is waiting,
    relay what could be read, and check the Wheelhouse with the `doctor` skill.
+0b. **Reports to read** (the desk only): each `ask:report` is a ynm note in your namespace, not a bead. Relay each in your reply, then retire it in the same turn with `bash <skills>/work-graph/scripts/memory.sh forget --id <its id> --reason relayed`, so it is not shown twice. Nothing is closed and nothing handed back.
 0a. **Wake first** (the desk only): when the block has a "Wake first" section, wake each seat it names at the
    start of the session, on its roster model (`<skills>/add-seat/scripts/model.sh --seat <command>`), or send it a message if it is
    already live, and ask for what its role is for: the CI watcher for the open pull requests and CI, the releaser for the release in

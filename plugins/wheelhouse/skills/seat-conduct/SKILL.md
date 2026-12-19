@@ -1,6 +1,6 @@
 ---
 name: seat-conduct
-description: The conduct every seat of a Wheelhouse shares, held once - how to word anything a person reads, why a seat works only in its own worktree, how to act in the work graph, how to hand a bead back or ask another seat or a human, what to do on a review fix of your own pull request, and what a retro bead is. Use whenever you draft a pull request, review, comment, bead or note, work in a repository, claim, close or reassign a bead, open or fix a pull request, hand a bead back, ask for a decision, or meet a bead labelled retro.
+description: The conduct every seat of a Wheelhouse shares, held once - how to word anything a person reads, why a seat works only in its own worktree, how to act in the work graph, how to hand a bead back or ask another seat or a human, what to do on a review fix of your own pull request, what outward actions (a push, a pull request, a post, a release, a send) a freeze in the constitution forbids, and what a retro bead is. Use whenever you draft a pull request, review, comment, bead or note, work in a repository, push, post, tag, release or send anything outward, claim, close or reassign a bead, open or fix a pull request, hand a bead back, ask for a decision, or meet a bead labelled retro.
 allowed-tools: Bash Read
 ---
 
@@ -60,7 +60,11 @@ seats. Never switch branches, check out, detach, commit, reset or stash in one.
 - To work on or test a branch, use your own worktree in your scratch home, branched from
   `origin/<default branch>` and named with your own command. With the `worktrees` skill, make it with its
   `worktree.sh add`; without it, use `git -C <shared checkout> worktree add` at a path under your scratch
-  home. To read a branch, use `git show` or `git diff`.
+  home. To read a branch, use `git show` or `git diff`. A pull request that targets another branch than the
+  default is branched from `origin/<the branch your pull request targets>`. When the branch is already
+  checked out elsewhere, branch anew, tracking the remote branch
+  (`git worktree add -b <new branch> <path> --track origin/<remote branch>`), and push with
+  `git -c push.default=upstream push`.
 - Never use `git stash`, even in your own worktree: every worktree of a repository shares one stash
   list, so a stash lands in the shared checkout too. To set work aside, commit it to a throwaway branch
   in your worktree.
@@ -78,8 +82,10 @@ seats. Never switch branches, check out, detach, commit, reset or stash in one.
 - **Pass `--actor <command>` on every `bd` command that changes the graph.** You act as yourself, never
   as another seat.
 - **Claim before you start**, as yourself. A refused claim is someone else's work: pick another.
-- **Keep your claim.** Run `bd heartbeat <id> --actor <command>` every few minutes and at every pause. A
-  bead with an open pull request is never a dead claim: it needs no heartbeat, and nobody reclaims it.
+- **Keep your claim.** Run `bd heartbeat <id> --actor <command>` at each pause (before a long build, a test run or a
+  review wait), not on a timer. A bead with an open pull request is never a dead claim: it needs no
+  heartbeat, and nobody reclaims it. A lease that lapsed between two pauses is routine: heartbeat at the
+  next pause, and report a lapse only on another seat's bead whose holder looks gone.
 - **Close with what actually happened,** including what failed or was skipped. Never falsify the record.
   A work bead whose handover is a pull request closes when that pull request merges, never when you push,
   open it or hear it is ready.
@@ -108,7 +114,7 @@ seats. Never switch branches, check out, detach, commit, reset or stash in one.
   | `ask:question` | something you need to know | the seat that answers | your bead | you close it |
   | `ask:request` | something you need done | the seat that answers | your bead | you close it |
   | `ask:return` | a bead you hand back | the desk | nothing new | the desk re-routes it |
-  | `ask:report` | something to read, no answer | the desk | nothing | the desk closes it once read |
+  | `ask:report` | something to read, no answer | the desk | nothing | the desk relays it, then retires it (it is a ynm note, not a bead) |
 
   The answering seat comments and re-assigns the ask to the asker (`ask.sh answer`); the asker sees it
   under "Waiting for you" at its next wake and closes it. Run `ask.sh show` at each natural break: after
@@ -125,18 +131,20 @@ seats. Never switch branches, check out, detach, commit, reset or stash in one.
 
 ## A review fix on your pull request
 
-When you wrote the pull request, a review fix bead on it is yours to fix and not yours to close.
+When you wrote the pull request, a review round's bead on it (one bead for each ❌ round, holding a
+checklist of the findings) is yours to fix and not yours to close.
 
 1. Push the fix to that pull request. Never run `open-pr.sh` for it: a review fix bead's `external_ref`
    is its pull request's URL, and `open-pr.sh` refuses it.
-2. Reply on the review thread, and note the commit on the bead.
-3. Comment one line on the fix bead, `missed because ...`, giving the cause as you see it: what the
-   process or your reading let slip, never blame.
+2. Reply on each review thread, and note the commit on the bead.
+3. Post one comment on the round bead: the commit, then one line `missed because ...` for each checklist
+   item, in order, giving the cause as you see it: what the process or your reading let slip, never blame.
 4. Leave the bead open and still claimed. The reviewer closes it, with `--force` because you hold the
-   claim, once satisfied.
+   claim, once satisfied with every item.
 
-The reviewer labels each fix `miss:<kind>`. If you think the label is wrong, say so in the same line, and
-the reviewer may relabel. The kinds, and how a fix is filed and labelled, are in
+The reviewer gives each checklist item a `miss:<kind>`. If you think a kind is wrong, say so in that item's
+`missed because` line, and the reviewer may relabel. The kinds, and how a round bead is filed and
+labelled (with a worked example), are in
 `references/review-fixes.md` beside this file.
 
 ## Outward actions

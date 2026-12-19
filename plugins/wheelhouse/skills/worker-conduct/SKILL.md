@@ -41,14 +41,15 @@ once satisfied.
 
 ## Ending a headless run
 
-A headless run ends with no one listening for its result, so the last thing a worker does, once its pull
-request is open (or its review fix pushed) and noted on the bead, is file one report to the desk:
-`bash <skills>/work-graph/scripts/ask.sh open --kind report --to <wheelhouse> --from <command> --repo <repo> --title <title> --description <text>`
-(a report goes to the desk, whose command is `<wheelhouse>`), the title naming the bead and the
-description naming the bead, the pull request as a link and its head commit (the short SHA you pushed).
-Do it once, and not for a run that opened nothing. Where the Wheelhouse's patrol runs a finished-work
-sensor, it flags the same finish from the record within one patrol tick, so this report is the worker's
-own word, not the only signal.
+A headless run ends with no one listening for its result. A pull request that opened, or whose head moved, needs
+no report from you: where the Wheelhouse's patrol runs a finished-work sensor (`ready-for-review.sh`), it prints
+that finish from the record within one patrol tick. Report only what no sensor sees: work that is blocked, failed
+or given up. File one report to the desk:
+`bash <skills>/work-graph/scripts/ask.sh open --kind report --to <wheelhouse> --from <command> --repo <repo> --bead <bead> --title <title> --description <text>`
+(a report goes to the desk, whose command is `<wheelhouse>`; it is a ynm note, not a bead, and the desk retires it
+once relayed), the title naming the bead and the description naming the bead and what stopped it. Do it once.
+Where the Wheelhouse has no such sensor, a finished pull request is still reported this way, with the pull request
+as a link and its head commit.
 
 ## Asks
 

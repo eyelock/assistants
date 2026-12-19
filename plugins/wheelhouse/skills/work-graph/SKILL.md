@@ -58,18 +58,21 @@ Add `--json` to every `bd` command and read the result, rather than parsing the 
 
 A claim carries a lease that runs out five minutes after the claim or the last heartbeat, and `bd show`
 says when ("Lease: expires in 4 mins"). The lease is `bd`'s own and its length is not configurable,
-so a Wheelhouse cannot lengthen it: seats refresh it.
+so a Wheelhouse cannot lengthen it: seats refresh it at their pauses, and between pauses it lapses.
 
-- **Heartbeat while you hold a bead:** `bd heartbeat <id> --actor <you>` (alias `bd hb`) at least
-  every few minutes, and at every natural pause, such as before a long build, a test run or a
-  review wait. It writes no history, so the cadence costs nothing, and only the holder can refresh.
-  A seat that cannot heartbeat for a long stretch (one blocking command) hands off rather than
-  letting the lease run out.
+- **Heartbeat while you hold a bead:** `bd heartbeat <id> --actor <you>` (alias `bd hb`) at each
+  natural pause, such as before a long build, a test run or a review wait, not on a timer; a bead
+  whose pull request is open needs none. Only the holder can refresh.
+  A lease on a bead under active work lapses in the course of ordinary work (any stretch of more than
+  five minutes between pauses, a long build or test run included), so a seat does not hand off, or
+  stop, to keep it from running out: it heartbeats at the next pause. A refused heartbeat is the sign
+  of a lost bead (below), not a lapsed lease.
 - **What a lapsed lease does on its own:** nothing. The bead stays in progress and assigned to its
   holder, and another seat's `--claim` is still refused. It only looks abandoned in `bd show`
   ("Lease: expires expired"). Nothing reclaims it on a timer: it stays held until the dispatcher acts. A
-  seat that sees a lapsed claim, its own or another's, tells the dispatcher (or the desk, where
-  there is none) and leaves the bead alone.
+  lapse alone is routine and needs no report: a seat that sees one on its own bead heartbeats it, and on
+  another's leaves it alone. A seat tells the dispatcher (or the desk, where there is none) only when
+  the holder looks gone: no live session, and the lease long expired.
 - **A bead with an open pull request is never a dead claim.** (It has a `PR: <url>` note that is
   `OPEN` in `gh pr view <url> --json state`, as in [Dispatching](#dispatching) step 2.) A build bead stays in progress until
   its pull request merges ([Closing](#closing)), so its holder may end its session and wait days
@@ -301,15 +304,21 @@ bash <skills>/work-graph/scripts/ready-for-merge.sh --url <pull request URL> --b
   --method <merge method> [--from <seat>] [--dir <the Wheelhouse>]
 ```
 
-It sets the pull request's merge label, takes it out of draft and files the merge bead for the human
-(`inbox.sh assign --kind merge`, blocking `--bead`). `--method` is a key of `wheelhouse.json`'s `merge_labels`
+It sets the pull request's merge label, takes it out of draft and writes the verdict as one note on the work
+bead: `review <sha7> ✅ merge:<method>` (`<sha7>` the pull request's head). No review bead and no merge bead is
+filed. For the other verdicts, write the note yourself with `bd note <work bead> "review <sha7> ❌ fixes:<round bead>"`
+or `"review <sha7> ❓ decision:<inbox bead>"`. `inbox.sh show` lists every open work bead whose latest review note
+is ✅ at its pull request's current head under "Ready to merge", each as a link with its merge method; a moved
+head, a draft or a conflict holds it, and it leaves by itself when the work bead closes on the merge. A human
+still merges. Readers still accept an old-style review or merge bead. `inbox.sh assign --kind merge` stays for
+the rare pull request no review covers. `--method` is a key of `wheelhouse.json`'s `merge_labels`
 (`merge commit` or `squash` by default). `--from` defaults to `$BEADS_ACTOR`, and the script refuses with neither.
-It refuses, changing nothing, when a merge bead for that URL is still open, the pull request is merged or
-closed, or the repository lacks the label (declared in its `labels.tf`, never created by the script). It never merges.
+It refuses, changing nothing, when the work bead's latest note is already a ✅ at the same head, an old-style merge
+bead for that URL is still open, the pull request is merged or closed, or the repository lacks the label (declared in its `labels.tf`, never created by the script). It never merges.
 
 Never run it for a trial seat's pull request (a branch that adds a `harnesses/<command>/`, opened as a trial): that
 pull request stays in draft whatever the verdict, and the script can't tell it from any other, so it would take it
-out of draft and file the merge bead. Post the verdict, say it is ready if it is, and leave the pull request in draft.
+out of draft and write the ✅ note that lists it under "Ready to merge". Post the verdict, say it is ready if it is, and leave the pull request in draft.
 
 ## Who's working on what
 
@@ -407,7 +416,7 @@ An ask is a bead labelled `ask` plus one kind:
 | `ask:question` | something you need to know | the seat that answers it | your bead | you close it after reading the answer |
 | `ask:request` | something you need done | the seat that does it | your bead | you close it after checking it was done |
 | `ask:return` | a bead handed back as outside your charter, unclear or unsafe (no new bead) | the desk (`--to desk`) | nothing new | the desk reroutes it or asks the human |
-| `ask:report` | something to know, needing no answer | the desk (`--to desk`) | nothing | the desk closes it once it has relayed or acted on it |
+| `ask:report` | something to know, needing no answer (a ynm memory in the desk's namespace, not a bead) | the desk (`--to desk`) | nothing | the desk retires it with `memory.sh forget` once it has relayed or acted on it |
 
 1. **Open it** (a question, a request or a report):
    `bash <skills>/work-graph/scripts/ask.sh open --to <seat> --kind question --title "<what you need>" --from <you> --blocks <your bead>`.
@@ -425,14 +434,18 @@ An ask is a bead labelled `ask` plus one kind:
 3. **Return** a bead that is outside your charter, unclear or unsafe:
    `bash <skills>/work-graph/scripts/ask.sh return <bead> --reason "<why>" --from <you>` comments why, releases your claim and
    re-assigns the same bead to the desk as `ask:return`. No new bead is made. A report is not returned.
-4. **Report** something that needs no answer with `--kind report`, assigned to the desk (`--to desk`): the desk closes
-   it once it has relayed or acted on it, with no hand-back.
+4. **Report** something that needs no answer with `--kind report` (to the desk, the default): `bash <skills>/work-graph/scripts/ask.sh open --kind report --title "<bead id and what>" --description "<detail>" --bead <the bead it concerns> --from <you>`.
+   It creates no bead: it writes one ynm memory in the desk's namespace (kind `report`, tagged with the bead), as
+   `inbox.sh note` does for a human. The desk's wake lists it under "Reports to read" and retires it with
+   `memory.sh forget` once relayed, with no hand-back. Report only what no sensor sees (blocked, failed, gave up): a
+   pull request that opened, or whose head moved, is already printed by `ready-for-review.sh`. A report bead made
+   before this stays an ask until the desk closes it.
 5. **Check in.** Run `bash <skills>/work-graph/scripts/ask.sh show` at each natural break: after closing or handing back a
    bead, and before picking up the next. It lists the open asks assigned to you with their age, and
    exits 3 saying what failed when it couldn't read them, never an empty list. Do this on every vendor:
    a nudge may not reach you.
 
-The desk's wake lists every open ask with its age, and, once [assistants #263](https://github.com/eyelock/assistants/pull/263) merges, the patrol will flag one left
+The desk's wake lists every open ask with its age (and, beside them, the unread reports: `ask.sh show --all` prints them as `reports`), and, once [assistants #263](https://github.com/eyelock/assistants/pull/263) merges, the patrol will flag one left
 unanswered past a threshold, once (planned: `patrol.sh` has no ask kind yet). Asking a human is different: that is the inbox, above.
 
 ## Closing
@@ -441,9 +454,9 @@ When a bead closes depends on what kind it is:
 
 - **A build bead closes when its pull request merges**, never at review and never when the pull
   request opens. The patrol's `close-merged.sh` closes it, releasing the author's claim, on the
-  first patrol after the merge; it skips a bead blocked by an open bead, so a reviewed bead waits
+  first patrol after the merge; it skips a bead blocked by an open bead, so an old-style reviewed bead waits
   for the desk to close its `inbox:merge` bead (`inbox.sh close`) and closes on the patrol after
-  that. A review fix bead, and anything the patrol reports as an `error`, are closed by hand. Until then it stays in progress with the worker, and a ready review does not
+  that; a bead reviewed with a ✅ note has no merge bead and closes on the first patrol after the merge. A review fix bead, and anything the patrol reports as an `error`, are closed by hand. Until then it stays in progress with the worker, and a ready review does not
   release it. `<skills>/work-graph/scripts/open-pr.sh` notes the pull request on the bead (`PR: <url>`) when it opens it:
   that note is the one signal everything else reads to see a pull request is open (the dispatcher's
   idle check, the wake, the dead-claim check). Open pull requests only with the script; if its

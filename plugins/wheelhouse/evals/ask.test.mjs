@@ -19,6 +19,7 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const askSh = join(here, "..", "skills", "work-graph", "scripts", "ask.sh");
 const bdStub = join(here, "files", "ask-bd-stub.sh");
+const ynmStub = join(here, "files", "ask-ynm-stub.js");
 
 const roster = {
   seats: [
@@ -73,6 +74,9 @@ function world(beads = []) {
   const ynhPath = join(dir, "bin", "ynh");
   writeFileSync(ynhPath, "#!/usr/bin/env bash\nexit 1\n");
   chmodSync(ynhPath, 0o755);
+  // ynm holds the desk's reports (memory.sh kind report): a stateful stand-in on PATH.
+  copyFileSync(ynmStub, join(dir, "bin", "ynm"));
+  chmodSync(join(dir, "bin", "ynm"), 0o755);
   const store = join(dir, "store.json");
   writeFileSync(store, JSON.stringify({ beads, edges: [] }));
   const env = {
@@ -81,6 +85,7 @@ function world(beads = []) {
     BD_STORE: store,
     BD_LOG: join(dir, "bd.log"),
     BD_NOW: "2026-11-10T12:00:00Z",
+    STUB_DIR: dir,
     BEADS_ACTOR: "",
   };
   const ask = (args, extra = {}) =>
@@ -102,6 +107,14 @@ function world(beads = []) {
     state,
     bead,
     log: () => readFileSync(join(dir, "bd.log"), "utf8"),
+    // The ynm stand-in's live (not forgotten) memories.
+    memories: () => {
+      try {
+        return JSON.parse(readFileSync(join(dir, "ynm.json"), "utf8")).filter((m) => !m.tombstoned);
+      } catch {
+        return [];
+      }
+    },
     done: () => rmSync(dir, { recursive: true, force: true }),
   };
 }
@@ -180,42 +193,147 @@ test("open a request to the desk by its alias: the desk's session address is the
   }
 });
 
-test("open a report blocking nothing: it goes to the desk by default, and takes no --blocks or other seat", () => {
+test("open a report: a ynm memory for the desk, tagged with its bead, and no bead at all", () => {
   const w = world([seed("hq-1")]);
   try {
     const out = json(
-      w.ask(["open", "--kind", "report", "--title", "PR 12 merged", "--from", "gore"]),
+      w.ask(
+        [
+          "open",
+          "--kind",
+          "report",
+          "--title",
+          "hq-1: PR 12 opened",
+          "--description",
+          "head abc1234",
+          "--bead",
+          "hq-1",
+          "--repo",
+          "assistants",
+          "--from",
+          "gore",
+        ],
+        { BD_FAIL_CREATE: "1" },
+      ),
     );
     assert.equal(out.to, "hq");
+    assert.equal(out.kind, "report");
+    assert.equal(out.store, "memory");
+    assert.equal(out.bead, "hq-1");
     assert.equal(out.blocks, null);
-    assert.deepEqual(w.bead(out.id).labels.sort(), ["ask", "ask:report"]);
-    assert.deepEqual(w.state().edges, []);
-    const blocking = w.ask([
-      "open",
-      "--kind",
-      "report",
-      "--title",
-      "x",
-      "--from",
-      "gore",
-      "--blocks",
-      "hq-1",
-    ]);
-    assert.equal(blocking.status, 1);
-    assert.match(blocking.stderr, /blocks nothing/);
-    const other = w.ask([
-      "open",
-      "--to",
-      "dalglish",
-      "--kind",
-      "report",
-      "--title",
-      "x",
-      "--from",
-      "gore",
-    ]);
-    assert.equal(other.status, 1);
-    assert.match(other.stderr, /goes to the desk/);
+    assert.equal(w.state().beads.length, 1, "no bead was made");
+    const [m] = w.memories();
+    assert.equal(m.memoryId, out.id);
+    assert.equal(m.namespace, "seat/hq");
+    assert.ok(m.tags.includes("report"));
+    assert.equal(m.data.bead, "hq-1");
+    assert.equal(m.data.by, "gore");
+    assert.match(m.content, /^hq-1: PR 12 opened\n\nhead abc1234/);
+  } finally {
+    w.done();
+  }
+});
+
+test("open a report refuses --blocks, --priority, another seat and a stray --bead on a question; ynm failing is exit 3", () => {
+  const w = world([seed("hq-1")]);
+  try {
+    const refused = (args, pattern, extra = {}) => {
+      const r = w.ask(args, extra);
+      assert.notEqual(r.status, 0, args.join(" "));
+      assert.match(r.stderr, pattern);
+      return r;
+    };
+    const base = ["open", "--kind", "report", "--title", "x", "--from", "gore"];
+    refused([...base, "--blocks", "hq-1"], /blocks nothing/);
+    refused([...base, "--priority", "1"], /no priority/);
+    refused([...base, "--to", "dalglish"], /goes to the desk/);
+    refused(
+      [
+        "open",
+        "--to",
+        "gore",
+        "--kind",
+        "question",
+        "--title",
+        "x",
+        "--from",
+        "dalglish",
+        "--bead",
+        "hq-1",
+      ],
+      /--bead tags a report/,
+    );
+    const down = refused(base, /memory\.sh remember failed/, { STUB_FAIL: "ynm" });
+    assert.equal(down.status, 3);
+    assert.equal(w.memories().length, 0);
+  } finally {
+    w.done();
+  }
+});
+
+test("show lists the desk's reports beside the asks, for --all and the desk's own --seat, and not for another seat", () => {
+  const w = showWorld();
+  try {
+    json(
+      w.ask([
+        "open",
+        "--kind",
+        "report",
+        "--title",
+        "hq-1 done",
+        "--bead",
+        "hq-1",
+        "--from",
+        "gore",
+      ]),
+    );
+    const all = json(w.ask(["show", "--all"], { ASK_NOW: NOW }));
+    assert.equal(all.reports.length, 1);
+    assert.equal(all.reports[0].title, "hq-1 done");
+    assert.equal(all.reports[0].bead, "hq-1");
+    assert.equal(all.reports[0].askedBy, "gore");
+    assert.deepEqual(
+      all.asks.map((a) => a.id),
+      ["hq-4", "hq-1", "hq-3", "hq-2"],
+      "the old report bead is still an ask",
+    );
+    const desk = json(w.ask(["show", "--seat", "hq"], { ASK_NOW: NOW }));
+    assert.equal(desk.reports.length, 1);
+    const other = json(w.ask(["show", "--seat", "gore"], { ASK_NOW: NOW }));
+    assert.deepEqual(other.reports, []);
+    // Retired with memory.sh forget, as the wake says: it is gone from show.
+    const forget = spawnSync(
+      "bash",
+      [
+        join(dirname(askSh), "memory.sh"),
+        "forget",
+        "--id",
+        all.reports[0].id,
+        "--reason",
+        "relayed",
+      ],
+      {
+        cwd: w.dir,
+        encoding: "utf8",
+        env: { ...process.env, PATH: `${join(w.dir, "bin")}:${process.env.PATH}`, STUB_DIR: w.dir },
+      },
+    );
+    assert.equal(forget.status, 0, forget.stderr);
+    assert.deepEqual(json(w.ask(["show", "--all"], { ASK_NOW: NOW })).reports, []);
+  } finally {
+    w.done();
+  }
+});
+
+test("show with no report present still works, and a ynm that fails is named in errors with exit 3", () => {
+  const w = showWorld();
+  try {
+    assert.deepEqual(json(w.ask(["show", "--all"], { ASK_NOW: NOW })).reports, []);
+    const r = w.ask(["show", "--all"], { ASK_NOW: NOW, STUB_FAIL: "ynm" });
+    assert.equal(r.status, 3);
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.count, 4, "the asks that could be read are still printed");
+    assert.match(out.errors.join(" "), /reports/);
   } finally {
     w.done();
   }
@@ -728,7 +846,7 @@ test("session address: the live interactive session's ynh address, ahead of a de
     assert.equal(out.session, "ynh:i-1");
     assert.match(out.nudge, /send ynh:i-1 one line/);
     const desk = json(
-      w.ask(["open", "--to", "desk", "--kind", "report", "--title", "t", "--from", "gore"]),
+      w.ask(["open", "--to", "desk", "--kind", "request", "--title", "t", "--from", "gore"]),
     );
     assert.equal(desk.session, "ynh:h-1");
   } finally {

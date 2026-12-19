@@ -46,7 +46,7 @@ if (a[0] === "remember") {
 } else if (a[0] === "forget") {
   delete db[a[a.length - 1]];
   fs.writeFileSync(f, JSON.stringify(db));
-} else if (a[0] === "ready") {
+} else if (a[0] === "ready" || a[0] === "list") {
   console.log("[]");
 } else if (a[0] === "dolt") {
   console.log(process.env.STUB_REMOTE ? '[{"name":"origin"}]' : "[]");

@@ -197,7 +197,7 @@ done
 # queue's lock costs nothing: a holder that has gone is outvoted at the next call.
 asknow='null'
 if [ -n "$asksh" ] && [ -d .beads ] && command -v bd >/dev/null 2>&1; then
-  shown=$(limited "$WL_ASK_SECS" bash "$asksh" show --all --dir . 2>/dev/null); askrc=$?
+  shown=$(limited "$WL_ASK_SECS" bash "$asksh" show --all --no-reports --dir . 2>/dev/null); askrc=$?
   if [ "$askrc" = 0 ] && asknow=$(jq -c --argjson t "$overdue_secs" '
       if type == "object" and (.asks | type) == "array" then
         .asks | map(select(.kind != "report"))
@@ -206,7 +206,7 @@ if [ -n "$asksh" ] && [ -d .beads ] && command -v bd >/dev/null 2>&1; then
       else error("no asks list") end' <<<"$shown" 2>/dev/null) && [ -n "$asknow" ]; then :; else
     if [ "$askrc" = 142 ]; then detail="ask.sh show gave up after ${WL_ASK_SECS}s"
     else
-      detail=$(limited "$WL_ASK_SECS" bash "$asksh" show --all --dir . 2>&1 >/dev/null | head -1)
+      detail=$(limited "$WL_ASK_SECS" bash "$asksh" show --all --no-reports --dir . 2>&1 >/dev/null | head -1)
       detail="ask.sh show failed: ${detail:-no readable output}"
     fi
     errors=$(jq -c --arg d "$detail" '. + [{kind: "error", source: "asks", detail: $d}]' <<<"$errors")

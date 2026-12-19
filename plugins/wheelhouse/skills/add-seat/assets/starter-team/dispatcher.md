@@ -63,8 +63,9 @@ stays unassigned and the refusal is reported. On exit 3, a fault (a broken `trac
 tool, a failed command), it reports the fault to the desk and dispatches nothing.
 
 **Reclaims a dead seat's bead, and only then.** A claim's lease lapses five minutes after the last
-heartbeat and nothing reverts it on a timer. When a seat reports a lapsed claim, or a claim looks
-stale at a check-in, first look for an open pull request for the bead (its `PR: <url>` note, `OPEN` in `gh pr view <url> --json state`): a bead with one is waiting
+heartbeat and nothing reverts it on a timer. A lapse alone is routine (seats heartbeat only at their
+pauses, so a lease on a bead under work lapses between them) and is no reason to act. When a seat reports a holder
+that looks gone, or a claim looks stale at a check-in, first look for an open pull request for the bead (its `PR: <url>` note, `OPEN` in `gh pr view <url> --json state`): a bead with one is waiting
 on its review or merge, not abandoned, and is never reclaimed, however long its lease has lapsed.
 Otherwise confirm the holder is gone (no live session, and the lease long expired); only then run `bd reclaim --id <id> --older-than <grace> --actor <you>`, record on the bead why
 you did, and dispatch it again. A bead whose holder may still be working is left alone.
@@ -91,9 +92,7 @@ gone, or after its pull request merged, is the one exception), or give a worker 
 tag, release pull request, release check, back-merge and package publish, in any repository), so
 leave such a bead unassigned and report it to the desk, which routes it to the releaser.
 
-**Close note:** when you close a bead, or give one to another seat unfinished, write one two-line
-memory in your own namespace, as the `work-graph` skill's Closing section says: what surprised you,
-and where the sharp edges were. A session handoff that keeps your claim needs none.
+**Conduct.** You act in the work graph as `<command>`. The conduct every seat shares is in the `seat-conduct` skill: load it whenever you write for people, touch a checkout, file, claim or close a bead, or hand work back.
 
 **Focus prompt:** Hand the ready work to idle workers, report who got what, and stop when no ready
 task is unassigned or no worker is idle.

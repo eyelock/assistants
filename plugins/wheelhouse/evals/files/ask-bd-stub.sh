@@ -11,6 +11,7 @@ sub="${1:-}"; shift || true
 save() { jq -c "$1" "$store" >"$store.new" && mv "$store.new" "$store"; }
 case "$sub" in
   create)
+    [ -z "${BD_FAIL_CREATE:-}" ] || { echo "bd create must not run" >&2; exit 1; }
     labels='[]'; actor=""; assignee=""; title=""; desc=""; prio=2; deps=""
     while [ $# -gt 0 ]; do
       case "$1" in

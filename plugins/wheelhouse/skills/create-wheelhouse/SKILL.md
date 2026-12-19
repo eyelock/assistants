@@ -101,6 +101,7 @@ anything else, or is a git repository with uncommitted changes, stop and ask: `b
 the files it finds, and would commit the human's.
 
 1. `git init -b main`, unless the folder is already a fresh repository.
+   Session ends leave a local marker in `.wheelhouse/sessions/`; the folder writes its own `.gitignore` (`*`), so nothing to add to the Wheelhouse's.
 2. `AGENTS.md`, the constitution: what the Wheelhouse is for, its layers (the table above, made
    specific), and these rules, adjusted with the human:
 
@@ -174,6 +175,10 @@ the files it finds, and would commit the human's.
        seat's memory, so a reviewer or another seat can find it. Only a human adds or lifts a
        freeze, in their own message, and the constitution is changed to record it.
 
+   The numbered rules stay in the constitution, which wins where it and a skill differ. Seats work from the
+   `seat-conduct` skill (and, for the seats that build a bead into a pull request, `worker-conduct`), which
+   holds these rules' working detail once, so no charter repeats them.
+
    Write rule 9 with examples from this Wheelhouse's own reach: one of its repositories on the
    web, and a path in one of its checkouts.
 
@@ -230,8 +235,9 @@ the files it finds, and would commit the human's.
    request ready or merged) it signals the CI watcher to reap, then passes the merged pull
    requests, reported as bead then pull request, to the dispatcher. The patrol closes most merged
    work beads itself (a `bead-closed` change), so the dispatcher closes only those it leaves: a
-   reviewed work bead is blocked by its merge bead until the desk closes that with `inbox.sh close`,
-   and the patrol closes it after that. The desk closes each reported inbox item with `inbox.sh close`, with a reason saying what happened.
+   reviewed work bead is no longer blocked by a merge bead: the reviewer writes its verdict as a
+   `review <sha7> ✅ merge:<method>` note on the work bead, the inbox lists it under Ready to merge, and the patrol closes the
+   work bead when the pull request merges (an old merge bead still blocks its work bead until the desk closes it with `inbox.sh close`). The desk closes each reported inbox item with `inbox.sh close`, with a reason saying what happened.
    It starts every seat on the model the roster gives it: the Agent tool's
    `model` parameter when it wakes a seat as a subagent, `--model` when it starts a launcher,
    the model being what the `add-seat` skill says that seat starts on.
@@ -359,7 +365,7 @@ the files it finds, and would commit the human's.
 6. `wheelhouse.json` at the Wheelhouse root, beside `tracker.json`, from questions 10 and 11:
    `{ "tasks": "beads", "memory": "ynm" }` or `{ "tasks": "beads", "memory": "beads" }`. Nothing in
    it is run. Without the file, or without the `memory` key, the scripts assume ynm. The file may also
-   hold `shared_checkouts`, `protected_branches`, `sanctioned_force`, `conduct_skills`, `budgets`, `merge_labels` and `guards`, read by
+   hold `shared_checkouts`, `protected_branches`, `sanctioned_force`, `conduct_skills`, `budgets`, `merge_labels`, `guards` and `patrol_pushes_work` (true when the patrol keeps the work graph's remote current, so `wake.sh --end` skips the work-graph sync and still releases the session hold, which travels with the patrol's next push; default false), read by
    the plugin's scripts and checked by the doctor; each is optional and has a default. `merge_labels` maps a merge
    method to the label that names it on a pull request, `{ "merge commit": "merge: merge commit", "squash": "merge: squash" }`
    by default; `ready-for-merge.sh` reads it, and the label must exist in the repository (its `labels.tf`).
@@ -449,11 +455,11 @@ config and no ynm push sync.
 
    With auto-push on, the graph pushes itself after each write. A scheduled push is an accepted
    alternative: keep `dolt.auto-push` off (`bd config set dolt.auto-push false`) and have a standing
-   seat or a timer run `bd dolt push` on a schedule, at the cost that the remote lags the local graph
+   seat or a timer run `bd dolt push` on a schedule (the `patrol-watch` skill is such a timer: it runs the work-graph skill's `bd-push.sh` every tick), at the cost that the remote lags the local graph
    between pushes. The doctor accepts either. The wake of a crew seat or the desk runs `bd sync`
    (and `ynm sync` with ynm memory), so it starts current; a worker's wake leaves `bd sync` out (the
    patrol's push keeps the remote current; `--sync` puts it back) and still runs `ynm sync`. Every
-   seat's session-end hook pushes the stores. With Beads memory that is one store, so the one `bd sync` and push carry both. The first push (`git push -u origin main`, then
+   seat's session-end hook pushes the stores (with `patrol_pushes_work` set in `wheelhouse.json`, the memory only: the patrol pushes the work graph). With Beads memory that is one store, so the one `bd sync` and push carry both. The first push (`git push -u origin main`, then
    `bd dolt push`) publishes the Wheelhouse, so don't run it: offer to, in the report, and run it
    when the human says yes. If there is no remote yet, say in the report to do this once
    there is one.

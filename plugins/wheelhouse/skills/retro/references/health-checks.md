@@ -57,9 +57,10 @@ only a comment_count, so finding them costs one `bd comments <id>` per bead.
 
 Review fixes section (not a check; it never changes the verdict either): the seat's
 review-fix beads (label review-fix, assigned to the seat) updated since the same
-date, grouped by the miss:<kind> label the reviewer gave each one, with a count per kind,
-and each bead's "missed because ..." line from its comments, if the seat wrote one.
-A bead with no miss: label is grouped under "(no miss: label)". In the JSON,
+date, grouped by miss:<kind>, with a count per kind. A round bead (one for each review round) counts once for each
+line of its checklist (`- [ ] miss:<kind> ...` in its description), and each item takes its own "missed
+because ..." line from the bead's comments, in order, if the seat wrote one. A bead with no checklist is
+counted once, by its miss: label; with no miss: label, under "(no miss: label)". In the JSON,
 review_fixes: {<kind>: [{id, title, missed_because}]}. The list of kinds lives in the
 seat-conduct skill, references/review-fixes.md.
 
