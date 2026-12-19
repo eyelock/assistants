@@ -465,6 +465,28 @@ test("guards-not-relaxed.sh reports guards.mode log and each override in log mod
   rmSync(dir, { recursive: true });
 });
 
+// The starter wheelhouse.json that create-wheelhouse writes (step 3.6 of its SKILL.md): a new Wheelhouse
+// passes every blocking rule sensor with it, and the guards it leaves in log mode are only reported.
+test("the starter wheelhouse.json from create-wheelhouse passes every blocking sensor", () => {
+  const skill = readFileSync(
+    join(plugin, "skills", "create-wheelhouse", "SKILL.md"),
+    "utf8",
+  );
+  const starter = skill.match(/`(\{ "tasks": "beads", "memory": "ynm", [^`]*\})`/);
+  assert.ok(starter, "SKILL.md shows the starter wheelhouse.json for ynm memory");
+  const conf = JSON.parse(starter[1]);
+  assert.equal(conf.guards.mode, "log");
+  assert.deepEqual(conf.protected_branches, ["main"]);
+  const dir = scratch();
+  writeFileSync(join(dir, "wheelhouse.json"), JSON.stringify(conf));
+  for (const name of SENSORS) {
+    const r = run(name, dir);
+    if (name === "guards-not-relaxed") assert.equal(r.code, 1, "reports the guards left in log");
+    else assert.equal(r.code, 0, `${name}: ${r.out}`);
+  }
+  rmSync(dir, { recursive: true });
+});
+
 test("every sensor answers --help without a Wheelhouse", () => {
   for (const name of SENSORS) {
     const r = spawnSync(join(rules, `${name}.sh`), ["--help"], {

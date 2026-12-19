@@ -49,3 +49,4 @@
 * **Advanced: Wheelhouse**
   * [Overview](/wheelhouse/README.md)
   * [Build a Wheelhouse](/wheelhouse/build-a-wheelhouse.md)
+  * [Adopt guards and sensors](/wheelhouse/adopt-guards-and-sensors.md)
