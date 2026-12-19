@@ -37,7 +37,7 @@
 #                    `gh pr comment`, `gh pr review`, `gh issue comment` or the GitHub MCP tools create_pull_request,
 #                    add_issue_comment and create_pull_request_review starts with the seat's byline, `**<Name>** · ...`,
 #                    on its own first line (an inline body or one read from --body-file). A body that is not known
-#                    (stdin, a variable, a command substitution other than a heredoc) is not checked.
+#                    (a pipe, a variable, a command substitution other than a heredoc) is not checked; a body file named by a variable is refused.
 set -uo pipefail
 
 [ "${1:-}" != "--help" ] || { sed -n 2,3p "$0"; exit 0; }
@@ -363,10 +363,13 @@ guard_outward() {
 }
 
 # tokenize_cmd: the command line as words in TOKS, quotes removed and a newline kept inside a quote, with
-# $'\001' ending each simple command (same separators as split_cmd).
+# $'\037' ending each simple command (same separators as split_cmd; \037 survives an array on bash 3.2, which
+# stores \001 twice). A heredoc (`<<EOF`, `<<-EOF`, quoted or not) is not read as commands: its marker becomes
+# one word, $'\036' and an index, and its body is kept in HDOCS[index].
 tokenize_cmd() {
-  local line=$1 c q="" cur="" have=0 i n=${#1}
-  TOKS=()
+  local line=$1 c q="" cur="" have=0 i n=${#1} j k d q2 strip pos rest l adv body cmp
+  local hd_delim=() hd_strip=() hd_idx=()
+  TOKS=(); HDOCS=()
   for ((i = 0; i < n; i++)); do
     c=${line:i:1}
     if [ -n "$q" ]; then
@@ -381,9 +384,54 @@ tokenize_cmd() {
       \\) i=$((i + 1)); [ "${line:i:1}" = $'\n' ] || { cur+=${line:i:1}; have=1; } ;;
       "'" | '"') q=$c; have=1 ;;
       ' ' | $'\t') [ "$have" = 0 ] || { TOKS+=("$cur"); cur=""; have=0; } ;;
-      ';' | '|' | '&' | '(' | ')' | '`' | $'\n')
+      ';' | '|' | '&' | '(' | ')' | '`')
         [ "$have" = 0 ] || { TOKS+=("$cur"); cur=""; have=0; }
-        TOKS+=($'\001') ;;
+        TOKS+=($'\037') ;;
+      $'\n')
+        [ "$have" = 0 ] || { TOKS+=("$cur"); cur=""; have=0; }
+        TOKS+=($'\037')
+        if [ "${#hd_delim[@]}" -gt 0 ]; then
+          pos=$((i + 1))
+          for ((k = 0; k < ${#hd_delim[@]}; k++)); do
+            body="" ; d=${hd_delim[$k]}
+            while [ "$pos" -lt "$n" ]; do
+              rest=${line:pos}
+              if [[ $rest == *$'\n'* ]]; then l=${rest%%$'\n'*}; adv=$((${#l} + 1)); else l=$rest; adv=${#rest}; fi
+              pos=$((pos + adv)); cmp=$l
+              [ "${hd_strip[$k]}" != 1 ] || cmp=${cmp#"${cmp%%[!$'\t']*}"}
+              [ "$cmp" != "$d" ] || { HDOCS[${hd_idx[$k]}]=$body; break; }
+              body+=$l$'\n'
+            done
+          done
+          hd_delim=(); hd_strip=(); hd_idx=()
+          i=$((pos - 1))
+        fi ;;
+      '<')
+        if [ "${line:i:2}" = '<<' ] && [ "${line:i:3}" != '<<<' ]; then
+          [ "$have" = 0 ] || { TOKS+=("$cur"); cur=""; have=0; }
+          j=$((i + 2)); strip=0
+          [ "${line:j:1}" != - ] || { strip=1; j=$((j + 1)); }
+          while [ "${line:j:1}" = " " ] || [ "${line:j:1}" = $'\t' ]; do j=$((j + 1)); done
+          d=""; q2=""
+          while [ "$j" -lt "$n" ]; do
+            c=${line:j:1}
+            if [ -n "$q2" ]; then
+              [ "$c" != "$q2" ] || { q2=""; j=$((j + 1)); continue; }
+              d+=$c
+            else
+              case "$c" in
+                "'" | '"') q2=$c ;;
+                \\) ;;
+                ' ' | $'\t' | $'\n' | ';' | '|' | '&' | '(' | ')' | '<' | '>') break ;;
+                *) d+=$c ;;
+              esac
+            fi
+            j=$((j + 1))
+          done
+          hd_delim+=("$d"); hd_strip+=("$strip"); hd_idx+=("${#TOKS[@]}")
+          TOKS+=($'\036'"${#TOKS[@]}")
+          i=$((j - 1))
+        else cur+=$c; have=1; fi ;;
       *) cur+=$c; have=1 ;;
     esac
   done
@@ -423,7 +471,7 @@ pr_body_check() {
 
 guard_pr() {
   local msg_open="open pull requests only with open-pr.sh (run from the repository's worktree), which signs the body, links the issue and notes the pull request on the bead"
-  local w=() t i n sub1 sub2 label body have f v
+  local w=() t i n sub1 sub2 label body have f v bf
   case "$tool" in
     *create_pull_request)
       body=$(jq -r '.tool_input.body // ""' <<<"$payload" 2>/dev/null)
@@ -438,11 +486,12 @@ guard_pr() {
   [ "$tool" = Bash ] || return 0
   case "$cmd" in *gh*) ;; *) return 0 ;; esac
   tokenize_cmd "$cmd"
-  local cur=$cwd
-  for t in "${TOKS[@]+"${TOKS[@]}"}" $'\001'; do
-    if [ "$t" != $'\001' ]; then w+=("$t"); continue; fi
+  local cur=$cwd hd=""
+  for t in "${TOKS[@]+"${TOKS[@]}"}" $'\037'; do
+    case "$t" in $'\036'*) [ -n "$hd" ] || hd=${t#$'\036'}; continue ;; esac
+    if [ "$t" != $'\037' ]; then w+=("$t"); continue; fi
     n=${#w[@]}
-    if [ "$n" -gt 1 ] && [ "${w[0]}" = cd ]; then cur=$(norm "${w[1]}" "$cur"); w=(); continue; fi
+    if [ "$n" -gt 1 ] && [ "${w[0]}" = cd ]; then cur=$(norm "${w[1]}" "$cur"); w=(); hd=""; continue; fi
     i=0
     while [ "$i" -lt "$n" ]; do
       case "${w[$i]}" in *=* | env | command | exec | sudo | time) i=$((i + 1)) ;; *) break ;; esac
@@ -457,33 +506,36 @@ guard_pr() {
       case "$sub1 $sub2" in
         "pr create") refuse pr "gh pr create is not used: $msg_open"; return 0 ;;
         "pr comment" | "pr review" | "issue comment")
-          have=0; body=""; f=""
+          have=0; body=""; f=""; bf=0
           local j=$((i + 2))
           while [ "$j" -lt "$n" ]; do
             case "${w[$j]}" in
               --body | -b) have=1; body=${w[$((j + 1))]:-}; j=$((j + 1)) ;;
               --body=*) have=1; body=${w[$j]#--body=} ;;
-              --body-file | -F) f=${w[$((j + 1))]:-}; j=$((j + 1)) ;;
-              --body-file=*) f=${w[$j]#--body-file=} ;;
+              --body-file | -F) bf=1; f=${w[$((j + 1))]:-}; j=$((j + 1)) ;;
+              --body-file=*) bf=1; f=${w[$j]#--body-file=} ;;
             esac
             j=$((j + 1))
           done
-          if [ -n "$f" ]; then
-            if [ "$f" = - ]; then
-              # a heredoc piped in: its first line is the line after the one holding <<
-              v=$(awk 'f { print; exit } /<</ { f = 1 }' <<<"$cmd")
-              [ -n "$v" ] && pr_body_check "$label" "$v"
-            else
-              f=$(norm "$f" "$cur")
-              [ -f "$f" ] && pr_body_check "$label" "$(cat "$f" 2>/dev/null)"
-            fi
+          if [ "$bf" = 1 ]; then
+            case "$f" in
+              "") refuse pr "the body file is named by a substitution, so its byline cannot be checked here. Write the body to a literal path (--body-file /path/to/body.md), starting with your byline, and run it again" ;;
+              - | /dev/stdin)
+                # the heredoc attached to this gh call; stdin from anything else is not known
+                if [ -n "$hd" ] && [ "${HDOCS[$hd]+x}" = x ]; then pr_body_check "$label" "${HDOCS[$hd]}"; fi ;;
+              *[\$\`]*)
+                refuse pr "the body file $f is named by a variable or a substitution, so its byline cannot be checked here. Write the body to a literal path (--body-file /path/to/body.md), starting with your byline, and run it again" ;;
+              *)
+                f=$(norm "$f" "$cur")
+                [ -f "$f" ] && pr_body_check "$label" "$(cat "$f" 2>/dev/null)" ;;
+            esac
           elif [ "$have" = 1 ]; then
             v=$(body_text "$body") && pr_body_check "$label" "$v"
           fi
           [ -z "$GUARD" ] || return 0 ;;
       esac
     fi
-    w=()
+    w=(); hd=""
   done
   return 0
 }
