@@ -205,6 +205,21 @@ test("the merge refuses, changing nothing, a file that is not an object or has a
   }
 });
 
+test("add-bare-guard-hook.sh exits 2 on an unknown option, a bad vendor or a missing folder", () => {
+  const dir = mkdtempSync(join(tmpdir(), "wheelhouse-hook-"));
+  try {
+    for (const args of [
+      ["--dir", dir, "--vendor", "claude", "--bogus"],
+      ["--dir", dir, "--vendor", "nope"],
+      ["--dir", join(dir, "missing"), "--vendor", "claude"],
+    ]) {
+      assert.equal(spawnSync("bash", [addHookSh, ...args]).status, 2);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("a merged file satisfies the doctor, and the hook command runs the guard from the repository root", () => {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-hook-"));
   try {
