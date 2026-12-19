@@ -272,3 +272,75 @@ test("patrol-pins.sh run by itself prints one grouped line for each include URL 
     h.done();
   }
 });
+
+test("a develop-commit pin is due once a release at or above the exception's version exists, and not before; with no setting it is skipped", () => {
+  const h = harness();
+  try {
+    h.desk([inc("example/tool", C)]);
+    h.tags("tool", [tag(A, "v0.5.0"), tag(B, "v0.6.0")]);
+    assert.deepEqual(h.pins(h.patrol()), [], "no setting: skipped, as before");
+
+    writeFileSync(
+      join(h.wh, "wheelhouse.json"),
+      JSON.stringify({ pin_exceptions: { "example/tool": { from: "0.6.0" } } }),
+    );
+    h.tags("tool", [tag(A, "v0.5.0")]);
+    assert.deepEqual(h.pins(h.patrol()), [], "the set release has not shipped yet");
+
+    h.tags("tool", [tag(A, "v0.5.0"), tag(B, "v0.6.0")]);
+    const due = h.pins(h.patrol());
+    assert.deepEqual(
+      due.map((c) => [c.repo, c.pinned, c.pinned_tag, c.tag, c.commit, c.seats]),
+      [["example/tool", C, "", "v0.6.0", B, ["desk"]]],
+    );
+    assert.equal(due[0].title, "Bump example/tool pin to v0.6.0");
+    assert.deepEqual(h.pins(h.patrol()), [], "shown once");
+  } finally {
+    h.done();
+  }
+});
+
+test("a pin exception names its tag family, and covers only its own repository", () => {
+  const h = harness();
+  try {
+    h.desk([inc("example/tool", C), inc("example/other", C)]);
+    h.tags("tool", [tag(A, "v9.0.0"), tag(B, "@scope/tool@0.6.0")]);
+    h.tags("other", [tag(A, "v0.6.0")]);
+    writeFileSync(
+      join(h.wh, "wheelhouse.json"),
+      JSON.stringify({
+        pin_exceptions: { "example/tool": { prefix: "@scope/tool@", from: "0.6.0" } },
+      }),
+    );
+    const due = h.pins(h.patrol());
+    assert.deepEqual(
+      due.map((c) => [c.repo, c.tag]),
+      [["example/tool", "@scope/tool@0.6.0"]],
+      "another family's v9.0.0 and another repository's release do not end it",
+    );
+  } finally {
+    h.done();
+  }
+});
+
+test("a malformed pin_exceptions is a wheelhouse.json problem", () => {
+  const h = harness();
+  try {
+    writeFileSync(
+      join(h.wh, "wheelhouse.json"),
+      JSON.stringify({ pin_exceptions: { "example/tool": { from: "soon" } } }),
+    );
+    const r = spawnSync(
+      "bash",
+      [
+        "-c",
+        `. "${plugin}/skills/work-graph/scripts/wheelhouse-lib.sh"; wl_conf_problems "${h.wh}"`,
+      ],
+      { encoding: "utf8" },
+    );
+    assert.notEqual(r.status, 0);
+    assert.match(r.stdout, /pin_exceptions: must map each repository/);
+  } finally {
+    h.done();
+  }
+});
