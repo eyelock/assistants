@@ -84,3 +84,8 @@ programme managers and verifiers on `deep`; the `doctor` warns about a seat with
 
 - [Build a Wheelhouse](build-a-wheelhouse.md): build `tower` by hand, seat the whole team, and
   move one piece of work through every seat, from design to release.
+
+## How-to guides
+
+- [Adopt guards and sensors](adopt-guards-and-sensors.md): pin the plugin, let its hooks run, fill
+  `wheelhouse.json`, commit a baseline, and turn each guard from `log` to `block`.

@@ -305,7 +305,7 @@ the files it finds, and would commit the human's.
      "default_vendor": "claude",
      "labels": { "wheelhouse": "<name>", "seat": "<desk command>" },
      "includes": [
-       { "git": "https://github.com/eyelock/assistants", "path": "plugins/wheelhouse", "ref": "@eyelock-assistants/wheelhouse@<version>" },
+       { "git": "https://github.com/eyelock/assistants", "path": "plugins/wheelhouse", "ref": "@eyelock-assistants/wheelhouse@<version>", "hooks": true },
        { "git": "https://github.com/eyelock/ynh", "pick": ["skills/ynh-compose", "skills/ynh-troubleshoot"] }
      ],
      "hooks": {
@@ -344,8 +344,17 @@ the files it finds, and would commit the human's.
    loaded from (the skills' "Where the scripts are"). The Wheelhouse's `scripts/` holds only scripts of its own, if it
    ever has any, and none that takes a plugin script's name. The one exception is the bare-session guard, which step 8
    copies as `scripts/bare-guard.sh`.
-6. `wheelhouse.json` at the Wheelhouse root, beside `tracker.json`, from questions 10 and 11:
-   `{ "tasks": "beads", "memory": "ynm" }` or `{ "tasks": "beads", "memory": "beads" }`. Nothing in
+6. `wheelhouse.json` at the Wheelhouse root, beside `tracker.json`, from questions 10 and 11, as a starter that
+   gives the Wheelhouse its guards and sensors from the first commit (`docs/wheelhouse/adopt-guards-and-sensors.md`
+   is the how-to the human follows from here):
+   `{ "tasks": "beads", "memory": "ynm", "guards": { "mode": "log" }, "shared_checkouts": [], "protected_branches": ["main"] }`,
+   or the same with `"memory": "beads"`. `guards.mode` starts at `log`, so the guards allow every call and write
+   one line to `.wheelhouse/guard.log` for each they would have refused; the human turns it to `block`
+   once the log is quiet. `protected_branches` names the branch step 3.1 made (`main`). `shared_checkouts` starts empty:
+   add each folder seats share (other repositories checked out beside the Wheelhouse) with an absolute path or a path
+   relative to the Wheelhouse, as the human names them. A Wheelhouse made this way passes `ynh check` with nothing
+   declared by hand: the rule sensors are blocking, and `guards-not-relaxed` is advisory, so a guard left in `log` is
+   reported and never fails the check. Nothing in
    it is run. Without the file, or without the `memory` key, the scripts assume ynm. The file may also
    hold `shared_checkouts`, `protected_branches`, `sanctioned_force`, `conduct_skills`, `budgets`, `merge_labels`, `guards` and `patrol_pushes_work` (true when the patrol keeps the work graph's remote current, so `wake.sh --end` skips the work-graph sync and still releases the session hold, which travels with the patrol's next push; default false), read by
    the plugin's scripts and checked by the doctor; each is optional and has a default. `merge_labels` maps a merge
