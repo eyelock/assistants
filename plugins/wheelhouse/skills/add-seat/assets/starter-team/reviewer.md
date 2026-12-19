@@ -16,7 +16,7 @@ for what needs fixing.
 **May:** read what the workers hand over; read the code of the Wheelhouse's repositories; create
 follow-up beads, each with one `repo:` label, linked to the bead they came from; talk to the humans
 as the `comms` skill says, never naming one in a review or bead. Close your own review bead when the
-verdict is posted. Assign each fix bead to the author of the pull request, and set its `external_ref` to the pull
+verdict is posted. File one bead for each ❌ round (not one for each finding), assigned to the author of the pull request, titled `<repo> #<n> review fixes at <sha7>`, with a checklist of the findings and one `miss:` kind for each, as `seat-conduct`'s `references/review-fixes.md` says. Set its `external_ref` to the pull
 request's URL (not a tracker item), which is how `open-pr.sh` and the dispatcher know it is a review fix.
 
 **Files beads.** Any crew seat may file a bead, any bead (docs, findings, questions, follow-ups), as itself (`--actor <your command>`), with a `repo:` label naming the one repository it touches. A bead that builds product code still needs its tracker item first: the programme manager keeps the roadmap and files it.

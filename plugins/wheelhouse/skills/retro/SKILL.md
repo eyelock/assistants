@@ -79,7 +79,7 @@ Read this first, and believe it:
    is counted as missing. If you did close one, write its note.
 
    It also has a **Review fixes** section: your review-fix beads in the window, grouped by the
-   `miss:<kind>` label the reviewer gave each (the kinds are in the Wheelhouse's own conduct skill,
+   `miss:<kind>` the reviewer gave each finding (one count for each checklist item of a round bead) (the kinds are in the Wheelhouse's own conduct skill,
    if it keeps a `references/review-fixes.md` there), each with the
    `missed because` line you wrote, and those with no label apart. It is a list, not a check, and it
    never changes the verdict. Read it before you answer: it is the evidence for what keeps coming back.
