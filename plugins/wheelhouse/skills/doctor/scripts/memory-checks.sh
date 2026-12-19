@@ -50,6 +50,9 @@ case "$cmd" in
     [ "$remote" != server ] || remote=$(cd "$dir" && wl_server_remote "$WL_BD_SECS")
     if [ "$remote" = yes ]; then
       jq -c '. + [{name: "beads memory shared", ok: true, level: "info", detail: "the work graph has a Dolt remote", fix: null}]' <<<"$out"
+    elif [ "$remote" = busy ]; then
+      # bd gave up or failed: the remote is unknown, so don't advise adding one.
+      jq -c --arg fix "cd $dir && bd dolt remote list (or, in proxied-server mode, bd sql \"select * from dolt_remotes\"), and read the error" '. + [{name: "beads memory shared", ok: false, level: "warn", detail: "the work graph'"'"'s Dolt remote could not be read (bd gave up or failed)", fix: $fix}]' <<<"$out"
     else
       fix="bd dolt remote add origin <git URL> --allow-git-origin, then bd dolt push"
       # Proxied-server mode refuses both: the remote is added and pushed through the server.
