@@ -32,6 +32,7 @@ esac
 `;
 const pushStub = `#!/usr/bin/env bash
 echo "push args: $*" >>"$PUSH_LOG"
+echo "gc every: \${BD_PUSH_GC_EVERY:-unset}" >>"$PUSH_LOG.gc"
 case "\${PUSH_MODE:-pushed}" in
   pushed) echo '{"push":"pushed","detail":"ok"}' ;;
   timeout) echo '{"push":"timeout","detail":"slow"}'; exit 3 ;;
@@ -191,5 +192,13 @@ withHarness(
     const r = h.run({ BD_PUSH_SH: "" });
     assert.equal(r.status, 0, r.stderr);
     assert.ok(!/not found/.test(r.stdout), "bd-push.sh is found in the plugin");
+  },
+);
+
+withHarness(
+  "the GC interval the Wheelhouse sets in the watch's environment reaches bd-push.sh",
+  (h) => {
+    h.run({ BD_PUSH_GC_EVERY: "720" });
+    assert.equal(readFileSync(join(h.dir, "pushlog.gc"), "utf8").trim(), "gc every: 720");
   },
 );

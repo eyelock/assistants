@@ -513,3 +513,9 @@ Beads ships its own memory (`bd remember`, `bd memories`) and `bd prime` tells a
 | Retire a memory | `bash <skills>/work-graph/scripts/memory.sh forget --id <id> --reason "..."` |
 
 Likewise, don't track work in Markdown files, TODO lists or memory. If it is work, it is a bead.
+
+## Pushing the work graph
+
+`<skills>/work-graph/scripts/bd-push.sh` pushes the work graph to its Dolt remote, bounded to 120s (`--secs`); the patrol watch runs it every tick. In bd's proxied-server mode it pushes with `bd sql "call dolt_push('origin','main')"` and then, at most every `--gc-every` minutes (default 1440, a day), runs `bd gc --skip-decay --force` bounded to 300s. A GC rewrites the table files, so the next push uploads them again and cannot fit 120s: any GC attempt marks the next push `pending` in `.wheelhouse/bd-gc.json`, and a pending push is bounded by `--big-secs` (default 900) until one succeeds.
+
+The Wheelhouse sets the GC interval with `BD_PUSH_GC_EVERY` (minutes; 0 turns GC off) in the environment of the process that runs the push. The watch runs it with its own environment, so set the variable where the session that arms the watch gets its environment (under `env` in the harness's settings, or exported before the session starts). `--gc-every` beats the variable when `bd-push.sh` is run by hand.
