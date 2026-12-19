@@ -34,6 +34,7 @@ def stalled($ci):
   prs: ($prs | map({key: (.number | tostring), value: {
     title, url, state, draft: .isDraft, base: .baseRefName, merge: .mergeStateStatus,
     mergeCommit: (.mergeCommit.oid? // null),
+    head: (.commits // [] | last | .oid? // null),
     ci: (if .state == "OPEN" then (.statusCheckRollup // [] | overall) else null end),
     stalled: stalled(if .state == "OPEN" then (.statusCheckRollup // [] | overall) else null end)
   }}) | from_entries),

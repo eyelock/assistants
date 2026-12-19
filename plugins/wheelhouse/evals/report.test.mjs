@@ -294,6 +294,36 @@ test("the stage reads a review note on the work bead, with no review or merge be
   assert.match(stalled, /\[no-review\] \[widget #15\]/);
 });
 
+test("a ✅ note at an older sha than the pull request's head is not ready to merge", () => {
+  const graph = [
+    work("M1", 16, "gahan", { notes: `PR: ${P(16)}\nreview abc1234 ✅ merge:squash` }),
+    work("M2", 17, "gahan", { notes: `PR: ${P(17)}\nreview abc1234 ✅ merge:squash` }),
+  ];
+  const gf = join(tmp, "moved-graph.json");
+  writeFileSync(gf, JSON.stringify(graph));
+  const withHead = (entry, head) => [entry[0], { ...entry[1], head }];
+  writePatrol({
+    at: nowS(),
+    interval_minutes: 5,
+    repos: {
+      "example/widget": {
+        prs: Object.fromEntries([
+          withHead(pr(16, "Sixteen", "OPEN", false, "success"), "abc1234ffffffffffffffffffffffffffffffff"),
+          withHead(pr(17, "Seventeen", "OPEN", false, "success"), "def5678ffffffffffffffffffffffffffffffff"),
+        ]),
+      },
+    },
+  });
+  const { rc, out } = run(["--no-map", "--no-save"], { GRAPH: gf });
+  assert.equal(rc, 0, out);
+  const needs = section(out, "1. Needs you");
+  assert.match(needs, /ready to merge: M1 .*widget #16\]/, "a ✅ at the head is ready");
+  assert.doesNotMatch(needs, /widget #17\]/, "a head pushed after the ✅ is not ready");
+  const play = section(out, "4. In play");
+  assert.match(play, /Sixteen: ready to merge/);
+  assert.doesNotMatch(play, /Seventeen: ready to merge/);
+});
+
 test("a ready bead with a free worker slot is reported, and --json carries the stalls", () => {
   writePatrol(patrolSnapshot());
   const idle = run(["--no-map", "--no-save"], { REPORT_WORKER_CAP: "9" });

@@ -51,7 +51,9 @@ def prurl: ([(.notes // "") | scan("PR: (https://github.com/[^ \\n]+/pull/[0-9]+
     | ($rel | map(select(has("inbox:merge") and .status != "closed"))) as $mg
     | ($rel | map(select((isfix or has("review") or has("inbox") or (.title | test("^Review "))) | not))) as $work
     | ([$work[] | verdict | select(. != "")] | last // "") as $vnote
-    | ($vnote | if test("✅") then "ok" elif test("❌") then "fix" elif test("❓") then "ask" else "" end) as $vk
+    | ($vnote | if test("^review [0-9a-f]{7}") then capture("^review (?<s>[0-9a-f]{7})").s else null end) as $vsha
+    | (($p.head // "") as $h | $vsha != null and $h != "" and ($h[0:7] != $vsha)) as $vmoved
+    | (if $vmoved then "" else ($vnote | if test("✅") then "ok" elif test("❌") then "fix" elif test("❓") then "ask" else "" end) end) as $vk
     | ($rv | map(select(.status != "closed"))) as $rvopen
     | ($fx | map(select(.status != "closed"))) as $fxopen
     | ($rel | map(.updated_at | ts) | map(select(. != null)) | max) as $last
