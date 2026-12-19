@@ -158,10 +158,14 @@ the files it finds, and would commit the human's.
        question tool (in Claude Code, `AskUserQuestion`), and every report ends with Status, Work
        in progress and Your action; the `comms` skill says how.
    13. **Review the bare-session guard like code.** Every session anyone opens in the repository
-       runs `scripts/bare-guard.sh`, from `.claude/settings.json`, `.codex/hooks.json` and
-       `.cursor/hooks.json`, so a change to the guard or to one of those three files runs on every
-       session start. Such a change is reviewed like code, and the guard stays output-only: it
+       runs `scripts/bare-guard.sh`, from `.claude/settings.json`, `.codex/hooks.json`,
+       `.cursor/hooks.json` and `.github/hooks/bare-guard.json`, so a change to the guard or to one
+       of those four files runs on every session start. Such a change is reviewed like code, and the guard stays output-only: it
        prints a notice and exits 0, and never reads files, writes anything or runs another command.
+   14. **A session is a seat only if it woke with a wake block naming it.** Any other session is a
+       plain session: it must not act as the desk or any seat, claim beads or write seat memory
+       (`seat/<name>`). This line is in the constitution because every vendor reads it, including
+       those where no session-start hook can say it (step 8 lists them).
 
    The numbered rules stay in the constitution, which wins where it and a skill differ. Seats work from the
    `seat-conduct` skill (and, for the seats that build a bead into a pull request, `worker-conduct`), which
@@ -359,17 +363,17 @@ the files it finds, and would commit the human's.
    `references/tracker.md`. Write `{ "kind": "none" }` for no tracker. The constitution's
    "Handing over work" section says that a build bead's `external_ref` holds its tracker item.
 8. **The bare-session guard.** A vendor session opened in this repository without ynh (plain
-   `claude`, `codex` or Cursor) would otherwise read the constitution and act as the desk, claim
+   `claude`, `codex`, Cursor or Copilot CLI) would otherwise read the constitution and act as the desk, claim
    beads or write seat memory. Copy this skill's `scripts/bare-guard.sh` into the Wheelhouse as
    `scripts/bare-guard.sh`, then, for each vendor the desk and seats run on (their
    `default_vendor`; `claude` when none is set), run this skill's `scripts/add-bare-guard-hook.sh
-   --dir <the Wheelhouse> --vendor <claude|codex|cursor>`. You write the hook files, with that
+   --dir <the Wheelhouse> --vendor <claude|codex|cursor|copilot>`. You write the hook files, with that
    script and nothing else: it creates the file when absent, and when it exists appends the
    guard's entry to the event's array, keeps every other key and hook (a permissions block, other
    hooks), adds nothing when an entry running `bare-guard.sh` is already there, and refuses,
    changing nothing, a file that is not a JSON object. Never overwrite a hook file, and never
    merge one with `jq`'s `*`, which replaces the event's array and drops the hooks already in it.
-   The human sees the three files in the diff before the commit (step 9), and the report lists
+   The human sees the hook files in the diff before the commit (step 9), and the report lists
    them.
 
    | Vendor | File | Event | Command |
@@ -377,6 +381,7 @@ the files it finds, and would commit the human's.
    | Claude Code | `.claude/settings.json` | `SessionStart`, nested: `{"hooks": [{"type": "command", "command": ...}]}` | `bash "$CLAUDE_PROJECT_DIR/scripts/bare-guard.sh" --vendor claude` |
    | Codex | `.codex/hooks.json` | `SessionStart`, nested as Claude Code | `bash "$(git rev-parse --show-toplevel)/scripts/bare-guard.sh" --vendor codex` |
    | Cursor | `.cursor/hooks.json` (`"version": 1`) | `sessionStart`, flat: `{"command": ...}` | `bash "$(git rev-parse --show-toplevel)/scripts/bare-guard.sh" --vendor cursor` |
+   | Copilot CLI | `.github/hooks/bare-guard.json` (`"version": 1`) | `sessionStart`, flat: `{"type": "command", "bash": ..., "timeoutSec": 10}` | `bash "$(git rev-parse --show-toplevel)/scripts/bare-guard.sh" --vendor copilot` |
 
    Every command is anchored on the repository root, not the session's directory, so it finds the
    guard wherever the vendor starts the hook from.
@@ -395,11 +400,19 @@ the files it finds, and would commit the human's.
    from the project root, but no live session of either has been run; say that plainly in the
    report rather than claiming the guard works, and leave the live check to the verifier.
 
-   Copilot CLI and OpenCode are not guarded, and the report says so rather than faking it: ynh
-   has no verified project-level session-start file for plain Copilot that adds context, and
-   OpenCode has no configuration hook at all (ynh runs its session-start hooks itself, so there
-   is nothing to run in a plain OpenCode session). The doctor names these vendors and does not
-   count them as missing.
+   Copilot CLI: checked live on 1.0.127 (2026-12-19). It reads `.github/hooks/*.json`, runs a
+   `sessionStart` hook there, and adds the hook's output to the model's context only as JSON,
+   `{"additionalContext": "..."}`; plain text on stdout is ignored, so `bare-guard.sh --vendor
+   copilot` prints that form. Copilot loads repository hooks only from a folder the human trusts
+   (a prompt, or `trustedFolders` in `~/.copilot/config.json`); in an untrusted folder it skips them
+   with a warning, and the constitution's line is then the only guard. Not checked: later Copilot
+   versions, and the guard's own text through Copilot (the check used a stand-in hook with the same
+   shape, in a scratch folder).
+
+   OpenCode has the line alone (rule 14), and the report says so rather than faking a hook: its
+   `session.created` event cannot add context to the session, and ynh runs its session-start hooks
+   itself, so there is nothing to run in a plain OpenCode session. The doctor names OpenCode, and
+   any other vendor with no project-level hook, and does not count it as missing.
 9. Commit: `git add -A && git commit -m "feat: the <name> Wheelhouse"`. The tree must be clean
    before Beads starts.
 
