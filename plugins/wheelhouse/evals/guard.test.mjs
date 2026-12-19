@@ -604,6 +604,13 @@ test("force: a forced call passes only when the seat's entry has a via that is t
   assert.equal(ok("martin", "bd update x --force --claim --actor martin"), 2);
   assert.equal(ok("martin", "bd update x --force --assignee gahan --actor martin"), 2);
   assert.equal(ok("hannett", "bd update x --force --assignee martin --actor hannett"), 2);
+  // the via's flag in its short spelling, and not inside quoted text
+  assert.equal(ok("martin", "bd update x -a martin --force --actor martin"), 0);
+  assert.equal(ok("martin", "bd update x -a=martin -f --actor martin"), 0);
+  assert.equal(ok("martin", 'bd update x --force --assignee "martin" --actor martin'), 0);
+  assert.equal(ok("martin", "bd update x -a gahan --force --actor martin"), 2);
+  assert.equal(ok("martin", 'bd update x --force --actor martin --notes "--assignee martin"'), 2);
+  assert.equal(ok("martin", 'bd update x --force --actor martin --notes "-a martin"'), 2);
 });
 
 test("quoted text is one word: a reason or description that mentions --force or --actor is not read as a flag", () => {
@@ -634,6 +641,15 @@ test("work-graph: the writing subcommands match bd's, global flags with values a
     "bd epic create x",
     "bd gate create",
     'bd sql "update issues set x=1"',
+    'bd sql "select 1; delete from issues"',
+    "bd provenance record x",
+    "bd vc commit",
+    "bd dolt commit",
+    "bd recompute-blocked",
+    "bd dep add a b",
+    "bd dep remove a b",
+    "bd label add x y",
+    "bd label remove x y",
     'bd sql "delete from issues"',
     "bd todo add x",
     "bd config set a b",
@@ -643,6 +659,15 @@ test("work-graph: the writing subcommands match bd's, global flags with values a
   }
   for (const c of [
     'bd sql "select 1"',
+    'bd sql "select 1;"',
+    "bd dep tree x",
+    "bd dep list x",
+    "bd dep cycles",
+    "bd label list x",
+    "bd label list-all",
+    "bd provenance log x",
+    "bd vc status",
+    "bd dolt status",
     "bd sql 'SELECT * from issues'",
     'bd sql --json "show tables"',
     "bd kv get a",
