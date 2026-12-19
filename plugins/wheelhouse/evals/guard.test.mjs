@@ -658,7 +658,11 @@ test("pr: a body written by a heredoc in the same command is the body, whatever 
     assert.equal(r.code, 2, `${shell}: ${r.err}`);
     assert.match(r.err, /byline/);
     // no file yet, signed body: runs, with the sed step between
-    assert.equal(hook(w, bash(post(`${BYLINE}\n\ntext`, `sed -i.bak "s/A/B/" ${fixed}\n`)), { shell }).code, 0, shell);
+    assert.equal(
+      hook(w, bash(post(`${BYLINE}\n\ntext`, `sed -i.bak "s/A/B/" ${fixed}\n`)), { shell }).code,
+      0,
+      shell,
+    );
     // stale unsigned file, signed new body: runs
     writeFileSync(fixed, "stale, no byline\n");
     assert.equal(hook(w, bash(post(`${BYLINE}\n\ntext`)), { shell }).code, 0, shell);
