@@ -278,7 +278,8 @@ note_machine() {
 # Print the take's result with the machine note, and stop.
 done_with() { # done_with <jq filter over {state,hold,...}> (args as $x)
   note_machine
-  unmark; rm -f "$owed" 2>/dev/null
+  unmark
+  rm -f "$owed" 2>/dev/null
   jq -nc --arg h "$holdfile" --argjson m "${machinejson:-null}" --argjson o "$holder" "$1" | jq -c 'if .machineChanged == null then del(.machineChanged) else . end'
   exit 0
 }
@@ -338,7 +339,8 @@ fi
 if [ "$(cat "$aside" 2>/dev/null)" != "$holdraw" ]; then
   # Another start replaced the hold between the read and the move: put it back and refuse, naming it.
   ln "$aside" "$holdfile" 2>/dev/null
-  holdraw=$(cat "$aside" 2>/dev/null); rm -f "$aside" 2>/dev/null
+  holdraw=$(cat "$aside" 2>/dev/null)
+  rm -f "$aside" 2>/dev/null
   refuse_current
 fi
 rm -f "$aside" 2>/dev/null
