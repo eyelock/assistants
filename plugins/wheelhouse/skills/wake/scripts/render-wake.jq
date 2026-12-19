@@ -11,6 +11,7 @@
   (if .session.state == "forced" then "**Forced start:** you took this seat over from \(.session.replaced.label)" + (if .session.replaced.started then " (started \(.session.replaced.started))" else "" end) + ". The session bead says so. Say so in your reply.\n"
    elif .session.state == "unknown" then "**Live-session check not made:** \(.session.why). Nothing stopped this start, so another session of you may be live: say so in your reply, and check before you change anything.\n"
    elif .session.recovered then "**Dead hold taken back:** the earlier session of this seat (\(.session.recovered.label)" + (if .session.recovered.started then ", started \(.session.recovered.started)" else "" end) + ") is no longer live and never released its hold, so you took it back. Nothing was forced. Say so in your reply.\n"
+   elif .session.tookEnded == true then "**Hold taken from an ended session:** \(.session.replaced.label // "an earlier session") ended without releasing its hold (bd was busy at its end), so you took it. Nothing was forced.\n"
    elif .session.resumed == true then "**Hold taken back:** an earlier run of this seat in your session could not release its hold (bd was busy), so you took it back. Nothing was forced.\n"
    else empty end),
   (if .inbox == null then empty

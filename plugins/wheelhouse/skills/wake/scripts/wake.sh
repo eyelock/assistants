@@ -83,7 +83,7 @@
 # Output: JSON on stdout by default, {seat, group, backend, firstWake, identity, mandate,
 # handoff, handoffId, facts (the Wheelhouse's shared facts, at most 10), kudos, closeNotes [{bead, note}], record, inProgress, assigned,
 # retro (the seat's own beads labelled retro, in progress and ready, kept apart from the two before it),
-# unassignedReady (titles, most urgent first, retro beads skipped), workRead (false when bd was too slow to read), memoryRead (false when the seat's own memory could not be read; firstWake is then false too), sync {memory, work: synced|skipped|failed}, session {state: held|forced|unknown|unchecked, bead, ...; see session.sh}, scratchHome (the seat's scratch folder, <worktrees.json scratch_root>/<seat>; null without a scratch_root), inbox (the desk's
+# unassignedReady (titles, most urgent first, retro beads skipped), workRead (false when bd was too slow to read), memoryRead (false when the seat's own memory could not be read; firstWake is then false too), sync {memory, work: synced|skipped|failed}, session {state: held|forced|unknown|unchecked, bead, ...; held may carry resumed, recovered or tookEnded; see session.sh}, scratchHome (the seat's scratch folder, <worktrees.json scratch_root>/<seat>; null without a scratch_root), inbox (the desk's
 # only: inbox.sh show's JSON, with errors when bd or ynm failed, or {error};
 # null for other seats), asks (the desk's only: ask.sh show --all's JSON, with errors when a bd
 # read failed, or {error}; null for other seats), retroDue (the desk's only: [{id, title, dueSince, waitingDays}], each open "Go-ahead for retro cycle" bead from the first Tuesday after it was filed, WAKE_TODAY=YYYY-MM-DD overriding today; null for other seats), wakeFirst (the desk's only: the roster's ci-watcher and releaser seats as [{name, command, role, for}],
@@ -115,7 +115,8 @@ session-end hook, only syncs memory and work, and prints the result as JSON;
 --end --no-sync syncs neither and reports both as skipped.
 
 A seat holds one live session: the wake takes the seat's session bead and stops (exit 4) when another
-session holds it, naming the holder. --end lets go of it. --force takes a hold over: only for a human
+session holds it, naming the holder. --end lets go of it, and marks the session ended first, so the next start takes the hold
+without --force if the release failed (a vendor with no session token writes no mark). --force takes a hold over: only for a human
 answering the refused seat's question, or the desk after checking the seat's session is not live; a seat
 never forces on its own. A headless delegate run (ynh sets YNH_DELEGATION_RECORD, or set
 WAKE_HEADLESS=1) neither takes the hold nor is refused by it, and its --end releases nothing.
@@ -198,6 +199,9 @@ if [ "$end" = 1 ]; then
   if [ "$headless" = 1 ]; then
     sessionstate=headless
   elif [ -f "$here/session.sh" ]; then
+    # Mark this session ended before any bd call, so a release that waits out bd's gate still leaves the
+    # next start able to take the hold without --force (session.sh ended; no bd call, a local file).
+    bash "$here/session.sh" ended --seat "$seat" --dir . >/dev/null 2>&1 || true
     relsecs=$(( budget / 3 )); [ "$relsecs" -ge 1 ] || relsecs=1
     relbegan=$SECONDS
     sessionstate=$(WAKE_BD_SECS="$relsecs" bash "$here/session.sh" release --seat "$seat" --dir . 2>/dev/null | jq -r '.state // "unknown"' 2>/dev/null)
