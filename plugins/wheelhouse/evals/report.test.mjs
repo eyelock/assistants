@@ -308,8 +308,14 @@ test("a ✅ note at an older sha than the pull request's head is not ready to me
     repos: {
       "example/widget": {
         prs: Object.fromEntries([
-          withHead(pr(16, "Sixteen", "OPEN", false, "success"), "abc1234ffffffffffffffffffffffffffffffff"),
-          withHead(pr(17, "Seventeen", "OPEN", false, "success"), "def5678ffffffffffffffffffffffffffffffff"),
+          withHead(
+            pr(16, "Sixteen", "OPEN", false, "success"),
+            "abc1234ffffffffffffffffffffffffffffffff",
+          ),
+          withHead(
+            pr(17, "Seventeen", "OPEN", false, "success"),
+            "def5678ffffffffffffffffffffffffffffffff",
+          ),
         ]),
       },
     },
