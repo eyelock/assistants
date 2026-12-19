@@ -489,3 +489,119 @@ test("outward: with no wheelhouse.json it blocks a merge", () => {
   assert.equal(hook(w, bash("gh pr merge 1")).code, 2);
   assert.equal(hook(w, bash("git push origin main")).code, 0);
 });
+
+// The pr guard: a pull request is opened only with open-pr.sh, and a posted body starts with the seat's byline.
+const BYLINE = "**Gahan** · ynw worker seat";
+const mcp = (name, body) => ({ tool_name: `mcp__plugin_ynw_github__${name}`, tool_input: { body } });
+
+test("pr: gh pr create is refused and open-pr.sh runs", () => {
+  const w = world();
+  for (const c of [
+    "gh pr create --title x --body y",
+    "gh -R eyelock/ynw pr create --draft",
+    "cd /tmp && gh pr create --fill",
+  ]) {
+    const r = hook(w, bash(c));
+    assert.equal(r.code, 2, `${c}: ${r.err}`);
+    assert.match(r.err, /guard pr /);
+    assert.match(r.err, /open-pr\.sh/);
+  }
+  assert.equal(hook(w, bash("bash scripts/open-pr.sh --bead x --actor gahan")).code, 0);
+  assert.equal(hook(w, bash('bd comment x "never run gh pr create"')).code, 0);
+});
+
+test("pr: a body without the seat's byline is refused; one with it runs", () => {
+  const w = world();
+  const refused = [
+    `gh pr comment 1 --body "looks fine"`,
+    `gh pr comment 1 -b "looks fine"`,
+    `gh pr comment 1 --body="looks fine"`,
+    `gh pr review 1 --comment --body "looks fine"`,
+    `gh issue comment 5 --body "hi"`,
+    `gh issue comment 5 --body "**Hannett** · ynw review seat"`,
+    `gh pr comment 1 --body "text then ${BYLINE}"`,
+    `gh pr comment 1 --body "$(cat <<'EOF'\nno byline\n${BYLINE}\nEOF\n)"`,
+  ];
+  for (const c of refused) {
+    const r = hook(w, bash(c));
+    assert.equal(r.code, 2, `${c}: ${r.err}`);
+    assert.match(r.err, /guard pr /);
+    assert.match(r.err, /byline/);
+  }
+  const allowed = [
+    `gh pr comment 1 --body "${BYLINE}\n\nlooks fine"`,
+    `gh pr comment 1 -b '${BYLINE}'`,
+    `gh issue comment 5 --body="${BYLINE}"`,
+    `gh pr review 1 --approve`,
+    `gh pr comment 1 --body "$(cat <<'EOF'\n${BYLINE}\n\ntext\nEOF\n)"`,
+    `gh pr comment 1 --body "$SOME_VAR"`,
+    `gh pr view 1 --comments`,
+    `gh api repos/x/y/pulls/1/comments -f body=inline`,
+  ];
+  for (const c of allowed) {
+    const r = hook(w, bash(c));
+    assert.equal(r.code, 0, `${c}: ${r.err}`);
+  }
+});
+
+test("pr: a body read from --body-file is checked, and a missing file or stdin is not", () => {
+  const w = world();
+  const bad = join(w.scratch, "bad.md");
+  const good = join(w.scratch, "good.md");
+  writeFileSync(bad, "no byline\n");
+  writeFileSync(good, `${BYLINE}\n\ntext\n`);
+  for (const c of [`gh pr comment 1 --body-file ${bad}`, `gh pr review 1 -F ${bad}`, `gh issue comment 1 --body-file=${bad}`]) {
+    const r = hook(w, bash(c));
+    assert.equal(r.code, 2, `${c}: ${r.err}`);
+    assert.match(r.err, /byline/);
+  }
+  for (const c of [
+    `gh pr comment 1 --body-file ${good}`,
+    `gh pr comment 1 -F good.md`,
+    `gh pr comment 1 --body-file ${join(w.scratch, "missing.md")}`,
+  ]) {
+    assert.equal(hook(w, bash(c)).code, 0, c);
+  }
+  assert.equal(hook(w, bash(`gh pr comment 1 -F - <<'EOF'\n${BYLINE}\ntext\nEOF`)).code, 0);
+  assert.equal(hook(w, bash(`gh pr comment 1 -F - <<'EOF'\ntext\nEOF`)).code, 2);
+});
+
+test("pr: the GitHub MCP tools are checked the same way, and inline review comments are not", () => {
+  const w = world();
+  for (const t of ["create_pull_request", "add_issue_comment", "create_pull_request_review"]) {
+    const r = hook(w, mcp(t, "no byline"));
+    assert.equal(r.code, 2, `${t}: ${r.err}`);
+    assert.match(r.err, /byline/);
+    assert.equal(hook(w, mcp(t, `${BYLINE}\n\ntext`)).code, 0, t);
+  }
+  assert.equal(hook(w, mcp("create_pull_request", "")).code, 2);
+  assert.equal(hook(w, mcp("create_pull_request_review", undefined)).code, 0);
+  assert.equal(hook(w, mcp("add_comment_to_pending_review", "inline")).code, 0);
+  assert.equal(hook(w, mcp("get_pull_request", undefined)).code, 0);
+});
+
+test("pr: the byline must name the seat; with no seat known any byline passes", () => {
+  const w = world();
+  const other = `gh pr comment 1 --body "**Hannett** · ynw review seat\\n\\nx"`;
+  assert.equal(hook(w, bash(other)).code, 2);
+  assert.equal(hook(w, bash(other), { env: { YNH_LABELS: "" } }).code, 0);
+  assert.equal(hook(w, bash(`gh pr comment 1 --body "no byline"`), { env: { YNH_LABELS: "" } }).code, 2);
+});
+
+test("pr: log mode lets the call run and writes one line; an override relaxes only this guard", () => {
+  const w = world({ conf: { shared_checkouts: ["../shared"], guards: { mode: "block", overrides: { pr: "log" } } } });
+  const log = join(w.base, "guard.log");
+  const r = hook(w, bash("gh pr create --fill"), { env: { WHEELHOUSE_GUARD_LOG: log } });
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.err, /log mode/);
+  const lines = readFileSync(log, "utf8").trim().split("\n");
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], / gahan pr gh pr create --fill$/);
+  assert.equal(hook(w, bash(`git -C ${w.shared} commit -m x`)).code, 2);
+});
+
+test("pr: the message names no person", () => {
+  const w = world();
+  const r = hook(w, bash("gh pr create"));
+  assert.doesNotMatch(r.err, /David|Stakker/);
+});
