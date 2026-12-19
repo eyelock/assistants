@@ -250,7 +250,7 @@ the files it finds, and would commit the human's.
      },
      "excluded": [],
      "models": {
-       "groups": { "desk": "deep", "crew": "deep", "standing": "fast", "workers": "fast" }
+       "groups": { "desk": "deep", "crew": "deep", "standing": "balanced", "workers": "balanced" }
      },
      "seats": [
        { "name": "<Name>", "group": "desk", "command": "<name>", "harness": ".", "mandate": "<the desk's mandate>" }
