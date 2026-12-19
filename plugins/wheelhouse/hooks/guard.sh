@@ -654,7 +654,8 @@ seat_ids() {
 via_short() { case "$1" in --assignee) echo -a ;; --priority) echo -p ;; --status) echo -s ;; --reason) echo -r ;; --description) echo -d ;; --type) echo -t ;; esac; }
 via_allows() {
   local via=$1 sub=$2 vsub="" i j n m v flag short found
-  local lw=($3) vs
+  local lw=() vs
+  read -ra lw <<<"$3"
   tokenize "$via"; vs=(${W[@]+"${W[@]}"}); n=${#vs[@]}; m=${#lw[@]}
   [ "$n" -gt 0 ] && [ "${vs[0]}" = bd ] || return 1
   for ((i = 1; i < n; i++)); do
