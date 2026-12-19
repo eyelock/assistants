@@ -179,7 +179,7 @@ test("no guard has an opinion on a command: never blocked, with or without wheel
     }
     for (const call of [
       { tool_name: "Read", tool_input: { file_path: join(w.shared, "a.txt") } },
-      { tool_name: "mcp__github__merge_pull_request", tool_input: {} },
+      { tool_name: "mcp__github__get_pull_request", tool_input: {} },
     ]) {
       assert.equal(hook(w, call).code, 0);
     }
@@ -322,4 +322,131 @@ test("a payload that is not JSON never blocks", () => {
 
 test("--help prints usage and exits 0", () => {
   assert.equal(spawnSync("bash", [guard, "--help"], { encoding: "utf8" }).status, 0);
+});
+
+// The outward guard (assistants #309): a seat never merges, releases, tags or publishes.
+const outwardWorld = () =>
+  world({ conf: { shared_checkouts: ["../shared"], protected_branches: ["main", "develop"] } });
+
+test("outward: refuses a merge, a release, a tag push, a protected-branch push and a publish", () => {
+  const w = outwardWorld();
+  const refused = [
+    "gh pr merge 12",
+    "gh pr merge 12 --squash --delete-branch",
+    "gh -R eyelock/ynw pr merge 12",
+    "gh release create v1.0.0",
+    "git push --tags",
+    "git push origin --follow-tags",
+    "git push origin v1.2.3 --tag",
+    "git push origin tag v1.2.3",
+    "git push origin refs/tags/v1.2.3",
+    "git push origin HEAD:refs/tags/v1",
+    "git push origin main",
+    "git push origin +develop",
+    "git push origin HEAD:main",
+    "git push origin gahan/x:refs/heads/develop",
+    "git push origin --delete main",
+    "git push origin :main",
+    "git push --all",
+    "git push --mirror origin",
+    "git -C /tmp/x push origin main",
+    "FOO=1 git push origin main",
+    "npm publish",
+    "pnpm publish --access public",
+    "yarn npm publish",
+    "cargo publish",
+    "uv publish",
+    "poetry publish",
+    "twine upload dist/*",
+    "gem push x.gem",
+    "ls && gh pr merge 3",
+  ];
+  for (const c of refused) {
+    const r = hook(w, bash(c));
+    assert.equal(r.code, 2, c);
+    assert.match(r.err, /guard outward refused/, c);
+  }
+  assert.match(hook(w, bash("gh pr merge 1")).err, /draft pull request.*inbox/);
+});
+
+test("outward: allows a seat's own branch, reads and mentions in a quoted sentence", () => {
+  const w = outwardWorld();
+  for (const c of [
+    "git push origin gahan/x",
+    "git push -u origin gahan/x",
+    "git push --force-with-lease origin gahan/x:gahan/x",
+    "git push origin HEAD:gahan/x",
+    "git push",
+    "gh pr create --draft",
+    "gh pr view 12",
+    "gh release list",
+    "git tag v1",
+    "git tag -l",
+    "npm install",
+    "npm run publish-docs",
+    "cargo build",
+    "gem install x",
+    'echo "gh pr merge 1"',
+    "echo git push origin main",
+  ]) {
+    assert.equal(hook(w, bash(c)).code, 0, c);
+  }
+});
+
+test("outward: a bare git push from a protected branch is refused, from the seat's own branch it runs", () => {
+  const w = outwardWorld();
+  run(w.shared, ["checkout", "-q", "-b", "develop-x"]);
+  assert.equal(hook(w, bash("git push"), { cwd: w.shared }).code, 0);
+  run(w.shared, ["checkout", "-q", "develop"]);
+  assert.equal(hook(w, bash("git push"), { cwd: w.shared }).code, 2);
+  assert.equal(hook(w, bash(`git -C ${w.shared} push`)).code, 2);
+  const none = world({ conf: {} });
+  assert.equal(hook(none, bash("git push"), { cwd: none.shared }).code, 0);
+});
+
+test("outward: the GitHub MCP tools, with or without a plugin prefix", () => {
+  const w = outwardWorld();
+  for (const t of [
+    "mcp__github__merge_pull_request",
+    "mcp__plugin_gahan_github__merge_pull_request",
+  ]) {
+    const r = hook(w, { tool_name: t, tool_input: { pullNumber: 1 } });
+    assert.equal(r.code, 2, t);
+    assert.match(r.err, /guard outward refused/);
+  }
+  for (const [t, input, code] of [
+    ["mcp__github__push_files", { branch: "main" }, 2],
+    ["mcp__plugin_gahan_github__push_files", { branch: "develop" }, 2],
+    ["mcp__github__push_files", {}, 2],
+    ["mcp__github__push_files", { branch: "gahan/x" }, 0],
+    ["mcp__plugin_gahan_github__push_files", { branch: "gahan/x" }, 0],
+    ["mcp__github__create_pull_request", { head: "gahan/x" }, 0],
+  ]) {
+    assert.equal(
+      hook(w, { tool_name: t, tool_input: input }).code,
+      code,
+      `${t} ${JSON.stringify(input)}`,
+    );
+  }
+});
+
+test("outward: log mode runs the call and writes one line, an override beats the mode", () => {
+  const w = world({
+    conf: {
+      protected_branches: ["main"],
+      guards: { mode: "block", overrides: { outward: "log" } },
+    },
+  });
+  const log = join(w.base, "guard.log");
+  const r = hook(w, bash("gh pr merge 5"), { env: { WHEELHOUSE_GUARD_LOG: log } });
+  assert.equal(r.code, 0);
+  assert.match(r.err, /guard outward \(log mode/);
+  assert.match(readFileSync(log, "utf8"), /^\S+ gahan outward gh pr merge 5 \n$/);
+  assert.equal(hook(w, bash("git stash"), { env: { WHEELHOUSE_GUARD_LOG: log } }).code, 2);
+});
+
+test("outward: with no wheelhouse.json it blocks a merge", () => {
+  const w = world({ conf: null });
+  assert.equal(hook(w, bash("gh pr merge 1")).code, 2);
+  assert.equal(hook(w, bash("git push origin main")).code, 0);
 });

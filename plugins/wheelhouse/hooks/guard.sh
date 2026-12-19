@@ -26,6 +26,12 @@
 #   shared-checkout  a shared checkout is never switched, committed in, reset, stashed in, pulled into,
 #                    merged into, rebased, cherry-picked into, reverted in or cleaned, and no local branch
 #                    without the seat's prefix is created in its repository (branch, worktree add -b, fetch).
+#   outward          a seat never merges, releases or publishes: gh pr merge, gh release create, a git push of
+#                    a tag, of a branch in wheelhouse.json "protected_branches" (also --all and --mirror, and a
+#                    bare push from such a branch), npm/pnpm/yarn/cargo/uv/poetry publish, twine upload and
+#                    gem push; and the GitHub MCP tools merge_pull_request, and push_files to a protected
+#                    branch (the tool name may carry any plugin_<harness>_ prefix). A push to the seat's own
+#                    branch runs (assistants #309).
 set -uo pipefail
 
 [ "${1:-}" != "--help" ] || { sed -n 2,3p "$0"; exit 0; }
@@ -68,13 +74,14 @@ fi
 [ -n "$root" ] || { [ -f "$cwd/wheelhouse.json" ] && root=$cwd; }
 
 # wheelhouse.json: the mode, the overrides and the shared checkouts, as wl_conf reads them.
-conf_ok=0 mode=block overrides='{}' shared=()
+conf_ok=0 mode=block overrides='{}' shared=() protected=()
 if [ -n "$root" ] && [ -f "$root/wheelhouse.json" ]; then
-  if conf=$(jq -c 'if type == "object" then {mode: (.guards.mode // "block"), overrides: (.guards.overrides // {}), shared: (.shared_checkouts // [])} else error("x") end' "$root/wheelhouse.json" 2>/dev/null) &&
-    jq -e '(.mode | IN("block","log")) and (.overrides | type == "object") and (.shared | type == "array")' <<<"$conf" >/dev/null 2>&1; then
+  if conf=$(jq -c 'if type == "object" then {mode: (.guards.mode // "block"), overrides: (.guards.overrides // {}), shared: (.shared_checkouts // []), protected: (.protected_branches // [])} else error("x") end' "$root/wheelhouse.json" 2>/dev/null) &&
+    jq -e '(.mode | IN("block","log")) and (.overrides | type == "object") and (.shared | type == "array") and (.protected | type == "array")' <<<"$conf" >/dev/null 2>&1; then
     conf_ok=1
     mode=$(jq -r .mode <<<"$conf"); overrides=$(jq -c .overrides <<<"$conf")
     while IFS= read -r s; do [ -z "$s" ] || shared+=("$s"); done < <(jq -r '.shared[] | strings' <<<"$conf")
+    while IFS= read -r s; do [ -z "$s" ] || protected+=("$s"); done < <(jq -r '.protected[] | strings' <<<"$conf")
   fi
 elif [ -n "$root" ]; then
   conf_ok=1  # no file: every default
@@ -239,11 +246,116 @@ guard_shared_checkout() {
   return 0
 }
 
-# Which guards look at which tool: Bash commands and file edits; the GitHub MCP tools wait for the guards that read them.
-case "$tool" in Bash | Edit | Write | MultiEdit | NotebookEdit) ;; *) exit 0 ;; esac
+# is_protected BRANCH: BRANCH is named in wheelhouse.json "protected_branches".
+is_protected() {
+  local b=$1 p
+  b=${b#+}; b=${b#refs/heads/}
+  for p in ${protected[@]+"${protected[@]}"}; do [ "$b" != "$p" ] || return 0; done
+  return 1
+}
+
+guard_outward() {
+  local msg_pr="open a draft pull request and ask for the merge through the inbox (inbox.sh assign --kind merge); a human merges, releases and publishes"
+  local seg words n i t sub dir a w seen_remote refspec dst cur
+  case "$tool" in
+    *merge_pull_request)
+      refuse outward "$tool merges a pull request, and a seat never merges: $msg_pr"; return 0 ;;
+    *push_files)
+      local br
+      br=$(jq -r '.tool_input.branch // ""' <<<"$payload" 2>/dev/null)
+      if [ -z "$br" ] || is_protected "$br"; then
+        refuse outward "$tool pushes to ${br:-the default branch}, a protected branch. Push to a branch of your own and $msg_pr"; return 0
+      fi
+      return 0 ;;
+  esac
+  [ "$tool" = Bash ] || return 0
+  while IFS= read -r seg; do
+    read -r -a words <<<"${seg//[\'\"]/}"
+    n=${#words[@]}; [ "$n" -gt 0 ] || continue
+    i=0
+    while [ "$i" -lt "$n" ]; do
+      case "${words[$i]}" in *=* | env | command | exec | sudo | time) i=$((i + 1)) ;; *) break ;; esac
+    done
+    [ "$i" -lt "$n" ] || continue
+    case "$(basename "${words[$i]}")" in
+      gh)
+        local pos=()
+        for ((t = i + 1; t < n; t++)); do
+          case "${words[$t]}" in
+            -R | --repo | --hostname) t=$((t + 1)) ;;
+            -*) ;;
+            *) pos+=("${words[$t]}") ;;
+          esac
+        done
+        case "${pos[0]:-} ${pos[1]:-}" in
+          "pr merge") refuse outward "gh pr merge merges a pull request, and a seat never merges: $msg_pr"; return 0 ;;
+          "release create") refuse outward "gh release create publishes a release, and a seat never releases: $msg_pr"; return 0 ;;
+        esac ;;
+      npm | pnpm | yarn | cargo | uv | poetry | twine | gem)
+        local tool_name
+        tool_name=$(basename "${words[$i]}")
+        for ((t = i + 1; t < n; t++)); do
+          case "${words[$t]}" in
+            -*) continue ;;
+            publish) refuse outward "$tool_name publish publishes a package, and a seat never publishes: $msg_pr"; return 0 ;;
+            upload) [ "$tool_name" != twine ] || { refuse outward "twine upload publishes a package, and a seat never publishes: $msg_pr"; return 0; } ;;
+            push) [ "$tool_name" != gem ] || { refuse outward "gem push publishes a package, and a seat never publishes: $msg_pr"; return 0; } ;;
+          esac
+          { [ "$tool_name" = yarn ] && [ "${words[$t]}" = npm ]; } || break
+        done ;;
+      git)
+        i=$((i + 1)); dir=$cwd
+        while [ "$i" -lt "$n" ]; do
+          case "${words[$i]}" in
+            -C) i=$((i + 1)); [ "$i" -lt "$n" ] && dir=$(norm "${words[$i]}" "$dir") ;;
+            -c | --exec-path | --namespace) i=$((i + 1)) ;;
+            -*) ;;
+            *) break ;;
+          esac
+          i=$((i + 1))
+        done
+        [ "$i" -lt "$n" ] && [ "${words[$i]}" = push ] || continue
+        seen_remote=0 refspec=0
+        for ((t = i + 1; t < n; t++)); do
+          w=${words[$t]}
+          case "$w" in
+            --tags | --follow-tags | --tag)
+              refuse outward "git push $w pushes a tag, and a seat never tags a release: $msg_pr"; return 0 ;;
+            --all | --mirror)
+              refuse outward "git push $w pushes every branch, protected ones included. Push your own branch by name and $msg_pr"; return 0 ;;
+            --delete | -d) refspec=1 ;;
+            --repo | --receive-pack | --exec | -o | --push-option) t=$((t + 1)); continue ;;
+            --repo=* | --receive-pack=* | --exec=* | --push-option=*) continue ;;
+            -*) continue ;;
+          esac
+          [ "$seen_remote" = 1 ] || { seen_remote=1; [ "$w" != tag ] || { refuse outward "git push tag pushes a tag, and a seat never tags a release: $msg_pr"; return 0; }; continue; }
+          [ "$w" != tag ] || { refuse outward "git push tag pushes a tag, and a seat never tags a release: $msg_pr"; return 0; }
+          refspec=1
+          dst=${w#+}; dst=${dst##*:}
+          case "$dst" in
+            refs/tags/*) refuse outward "git push of $w pushes a tag, and a seat never tags a release: $msg_pr"; return 0 ;;
+          esac
+          if is_protected "$dst"; then
+            refuse outward "git push of $w updates the protected branch ${dst#refs/heads/}. Push a branch of your own and $msg_pr"; return 0
+          fi
+        done
+        if [ "$refspec" = 0 ] && [ "${#protected[@]}" -gt 0 ]; then
+          cur=$(limited git -C "$dir" symbolic-ref --short -q HEAD 2>/dev/null)
+          if [ -n "$cur" ] && is_protected "$cur"; then
+            refuse outward "git push from the protected branch $cur updates it. Push a branch of your own and $msg_pr"; return 0
+          fi
+        fi ;;
+    esac
+  done < <(split_cmd "$cmd")
+  return 0
+}
+
+# Which guards look at which tool: Bash commands and file edits, and the GitHub MCP tools that merge or push.
+case "$tool" in Bash | Edit | Write | MultiEdit | NotebookEdit | *merge_pull_request | *push_files) ;; *) exit 0 ;; esac
 
 GUARD="" REASON=""
 guard_shared_checkout
+[ -n "$GUARD" ] || guard_outward
 [ -n "$GUARD" ] || exit 0
 
 # The effective mode: the guard's override, else the file's mode; an unreadable file blocks.
