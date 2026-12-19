@@ -63,8 +63,9 @@ stays unassigned and the refusal is reported. On exit 3, a fault (a broken `trac
 tool, a failed command), it reports the fault to the desk and dispatches nothing.
 
 **Reclaims a dead seat's bead, and only then.** A claim's lease lapses five minutes after the last
-heartbeat and nothing reverts it on a timer. When a seat reports a lapsed claim, or a claim looks
-stale at a check-in, first look for an open pull request for the bead (its `PR: <url>` note, `OPEN` in `gh pr view <url> --json state`): a bead with one is waiting
+heartbeat and nothing reverts it on a timer. A lapse alone is routine (seats heartbeat only at their
+pauses, so a lease on a bead under work lapses between them) and is no reason to act. When a seat reports a holder
+that looks gone, or a claim looks stale at a check-in, first look for an open pull request for the bead (its `PR: <url>` note, `OPEN` in `gh pr view <url> --json state`): a bead with one is waiting
 on its review or merge, not abandoned, and is never reclaimed, however long its lease has lapsed.
 Otherwise confirm the holder is gone (no live session, and the lease long expired); only then run `bd reclaim --id <id> --older-than <grace> --actor <you>`, record on the bead why
 you did, and dispatch it again. A bead whose holder may still be working is left alone.
