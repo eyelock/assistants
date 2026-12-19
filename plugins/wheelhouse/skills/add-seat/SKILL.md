@@ -199,28 +199,32 @@ stronger model; watching, releasing and building get the cheaper one. The roster
 vendor-agnostic way, so the Wheelhouse is not tied to one vendor's model names:
 
 - A seat's `model` is a **tier**: `fast`, `balanced` or `deep`. A starter-team template carries
-  its tier (workers, specialist workers, CI watchers and releasers `fast`; designers, reviewers,
+  its tier (workers, specialist workers, CI watchers and releasers `balanced`; designers, reviewers,
   programme managers, verifiers and dispatchers `deep`); copy it to the roster seat, and ask only when you can't tell.
 - A seat's optional `models` overrides the tier per vendor: `"models": {"claude": "haiku"}`.
-- The roster's `models.tiers` says which model each tier is on each vendor, and `models.groups`
-  gives each group a default tier for a seat with none, `desk` included. Without `tiers`, the
-  plugin's own table applies (`fast` and `balanced` are `sonnet` and `deep` is `opus` on
-  `claude`); add `models.tiers` to change it for a vendor.
+- The roster holds tier words only: ynh resolves a tier to the vendor's model (the vendor adapter's
+  row, the harness's `model_tiers`, the user's config). `models.groups` gives each group a default
+  tier for a seat with none, `desk` included. There is no `models.tiers`: the doctor flags a roster
+  that still names it. ynh's `fast` is Haiku, where the plugin's was Sonnet: a seat that relied on
+  `fast` moves to `balanced`.
 
 ```json
 "models": {
-  "groups": { "desk": "deep", "crew": "deep", "standing": "fast", "workers": "fast" },
-  "tiers": { "deep": { "claude": "opus", "codex": "<model>" } }
+  "groups": { "desk": "deep", "crew": "deep", "standing": "balanced", "workers": "balanced" }
 }
 ```
 
 `<skills>/add-seat/scripts/model.sh --seat <command> [--vendor <vendor>] [--format value|flag|json]` (in this
-skill's folder, run from the Wheelhouse root or with `--dir`) resolves a seat's model, and
-exits 4 when there is none. **Launch with it:** pass `$(model.sh --seat <command> --format flag)`
-(`--model=sonnet`) when starting a seat from a launcher, and its `value` as the Agent tool's
-`model` parameter when waking it as a subagent. ynh's `plugin.json` has no field for a launch
+skill's folder, run from the Wheelhouse root or with `--dir`) prints a seat's tier word (or its
+per-vendor override), and exits 4 when there is none; its `json` adds the model ynh resolves for the
+seat's harness. **Launch with it:** pass `$(model.sh --seat <command> --format flag)`
+(`--model=balanced`) when starting a seat from a launcher, and its `value` as the model of the
+`delegate_to_<seat>` call (ynh resolves the tier word). Claude Code's Agent tool takes its own model names
+(`sonnet`, `opus`, `haiku`), never a tier word: when waking a seat as a subagent pass the `resolved.model`
+of `model.sh --seat <command> --format json`, and when that is `null` (ynh, or the harness, cannot say)
+leave the Agent tool's `model` out so the subagent inherits the parent's. ynh's `plugin.json` has no field for a launch
 model, so the roster is where it is declared, and the launcher or the Agent call is where it is
-applied. The `doctor` warns about a seat with no model.
+applied. The `doctor` warns about a seat with no model, about a harness (or the desk's `delegates_to` entry) that resolves to another tier than the roster names, about a tier unmapped for the seat's vendor, and about a roster still naming `models.tiers`.
 
 **Which skills a seat may pick.** The roster says, by role, which skills a seat's manifest may `pick`, so a
 worker is not seated with `add-seat` or a reviewer with `create-wheelhouse` by accident. The lists are

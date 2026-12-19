@@ -73,9 +73,9 @@
 #                            print yes or no: seat C has a pinned identity in its own memory
 #                            (ynm: namespace seat/C, project mount; beads: through MEMORY_SH);
 #                            return 1 when memory can't say
-#   WL_JQ_MODELS             jq definitions: wl_tiers (the roster's tiers over the defaults)
-#                            and wl_model($vendor) (for each seat: {seat, vendor, tier, model},
-#                            model null when it has none on that vendor);
+#   WL_JQ_MODELS             jq definition: wl_model($vendor) (for each seat:
+#                            {seat, harness, vendor, tier, model}: model is the seat's per-vendor override,
+#                            else its tier word, which ynh resolves; null when it has neither);
 #                            use as: jq "$WL_JQ_MODELS"' ... ' roster.json
 #   WL_JQ_WAKERS             jq definitions: wl_desk (the roster's desk seat, the one whose group is
 #                            "desk", else whose harness is "."), wl_dispatcher (the first seat whose
@@ -517,11 +517,10 @@ wl_identity_pinned() {
 
 # shellcheck disable=SC2016,SC2034  # jq source, not shell; read by the scripts that source it
 WL_JQ_MODELS='
-def wl_tiers: ({fast: {claude: "sonnet"}, balanced: {claude: "sonnet"}, deep: {claude: "opus"}} * (.models.tiers // {}));
-def wl_model($vendor): . as $root | (wl_tiers) as $tiers | .seats[]? | . as $s
+def wl_model($vendor): . as $root | .seats[]? | . as $s
   | ($s.model // ($root.models.groups // {})[$s.group]) as $tier
-  | {seat: $s.command, vendor: $vendor, tier: $tier,
-     model: ($s.models[$vendor] // (if $tier then $tiers[$tier][$vendor] else null end))};
+  | {seat: $s.command, harness: $s.harness, vendor: $vendor, tier: $tier,
+     model: ($s.models[$vendor] // $tier)};
 '
 
 # shellcheck disable=SC2016,SC2034  # jq source, not shell; read by the scripts that source it

@@ -1,7 +1,7 @@
 ---
 order: 50
 group: standing
-model: fast
+model: balanced
 focus: plan-release
 seated-by: desk
 ---

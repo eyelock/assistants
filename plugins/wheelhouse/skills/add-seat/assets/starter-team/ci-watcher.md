@@ -1,7 +1,7 @@
 ---
 order: 40
 group: standing
-model: fast
+model: balanced
 focus: patrol
 seated-by: desk
 ---
