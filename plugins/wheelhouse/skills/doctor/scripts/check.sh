@@ -270,7 +270,7 @@ else
     add "beads version" true info "$bdnumber is at least $WL_BD_MIN"
   else
     add "beads installed" true info "$bdversion"
-    add "beads version" false error "bd $bdnumber is older than $WL_BD_MIN, the oldest the plugin's scripts work with: claims and session holds rely on bd update --if-assignee and --if-status (exit 13 on a stale guard), which older bd lacks" \
+    add "beads version" false error "bd $bdnumber is older than $WL_BD_MIN, the oldest the plugin's scripts work with: the claim, ask and close-merged scripts rely on bd update --if-assignee and --if-status (exit 13 on a stale guard), which older bd lacks" \
       "brew upgrade beads (needs $WL_BD_MIN or later)"
   fi
   if [ ! -d "$dir/.beads" ]; then
@@ -290,6 +290,19 @@ fi
 # default human, no Beads agent setup) are static-checks.sh's, which the rule sensors run too: ynh check runs
 # them in CI with no ynm, no bd and no network.
 checks=$(jq -c --argjson m "$(bash "$here/static-checks.sh" --dir "$dir")" '. + $m' <<<"$checks")
+
+# A seat's session hold is a file in .wheelhouse/sessions (assistants #458). It is local to the machine, so git
+# must never see it: the folder writes its own .gitignore (*) when the first start makes it.
+if [ ! -d "$dir/.wheelhouse/sessions" ]; then
+  add "session holds ignored" true info "no session hold yet: the first start makes .wheelhouse/sessions with its own .gitignore"
+elif ! git -C "$dir" rev-parse --git-dir >/dev/null 2>&1; then
+  add "session holds ignored" true info "not a git repository, so nothing to ignore"
+elif git -C "$dir" check-ignore -q ".wheelhouse/sessions/doctor-probe.json" 2>/dev/null; then
+  add "session holds ignored" true info ".wheelhouse/sessions is ignored by git"
+else
+  add "session holds ignored" false error ".wheelhouse/sessions holds the seats' session holds and git does not ignore it, so a hold could be committed and carried to another machine" \
+    "write a single line * to .wheelhouse/sessions/.gitignore (the next start does it by itself), or add .wheelhouse/sessions/ to the Wheelhouse's .gitignore"
+fi
 
 roster="$dir/$WL_ROSTER_REL"
 if [ -f "$roster" ]; then

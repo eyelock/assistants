@@ -66,7 +66,7 @@ skill's base directory (the wake skill says more). Run them from the Wheelhouse'
    Closing step has you write that, two lines, when a bead closes or when you give one to another
    seat unfinished. If you closed a bead this session, make sure its close note is written too.
 
-5. **Your session hold goes with the session.** You hold your seat's session bead from your wake (the wake
+5. **Your session hold goes with the session.** You hold your seat's session hold (a local file) from your wake (the wake
    skill's "One live session per seat"), and the session-end hook releases it (`wake.sh --end`) once
    you stop, so the next session of you is not refused. If you handed off and no hook will run (a seat run by hand
    with no hook), release it yourself: `bash <skills>/wake/scripts/wake.sh --seat <command> --end`. A crash leaves it held,

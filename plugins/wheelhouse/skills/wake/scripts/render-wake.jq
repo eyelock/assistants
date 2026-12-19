@@ -8,12 +8,13 @@
    | if ($failed | length) > 0
      then "**Not synced:** \($failed | join(" and ")) failed\(if (.sync.why // "") != "" then " (\(.sync.why))" else "" end). Sync failed, showing local state, so what follows may be out of date. Say so when you reply, and run the sync by hand before relying on it.\n"
      else empty end),
-  (if .session.state == "forced" then "**Forced start:** you took this seat over from \(.session.replaced.label)" + (if .session.replaced.started then " (started \(.session.replaced.started))" else "" end) + ". The session bead says so. Say so in your reply.\n"
+  (if .session.state == "forced" then "**Forced start:** you took this seat over from \(.session.replaced.label)" + (if .session.replaced.started then " (started \(.session.replaced.started))" else "" end) + ". .wheelhouse/sessions/forced.log says so. Say so in your reply.\n"
    elif .session.state == "unknown" then "**Live-session check not made:** \(.session.why). Nothing stopped this start, so another session of you may be live: say so in your reply, and check before you change anything.\n"
    elif .session.recovered then "**Dead hold taken back:** the earlier session of this seat (\(.session.recovered.label)" + (if .session.recovered.started then ", started \(.session.recovered.started)" else "" end) + ") is no longer live and never released its hold, so you took it back. Nothing was forced. Say so in your reply.\n"
-   elif .session.tookEnded == true then "**Hold taken from an ended session:** \(.session.replaced.label // "an earlier session") ended without releasing its hold (bd was busy at its end), so you took it. Nothing was forced.\n"
-   elif .session.resumed == true then "**Hold taken back:** an earlier run of this seat in your session could not release its hold (bd was busy), so you took it back. Nothing was forced.\n"
+   elif .session.tookEnded == true then "**Hold taken from an ended session:** \(.session.replaced.label // "an earlier session") ended without releasing its hold (its release did not finish), so you took it. Nothing was forced.\n"
+   elif .session.resumed == true then "**Hold taken back:** an earlier run of this seat in your session could not release its hold, so you took it back. Nothing was forced.\n"
    else empty end),
+  (if (.session.machineChanged // null) != null then "**Started on a different machine:** this seat's last start here was " + (if .session.machineChanged.from then "on \(.session.machineChanged.from)" else "not recorded" end) + ", and this start is on \(.session.machineChanged.to). The hold is a file on one machine only, so it cannot tell whether the seat is live elsewhere" + (if .session.machineChanged.bd == "written" then "; the seat's session bead records this start" else "; the bd note of this start failed" end) + ". Say so in your reply.\n" else empty end),
   (if .inbox == null then empty
    elif .inbox.error then "## For the humans\n\nThe inbox could not be read: \(.inbox.error). Say so when you reply; the doctor skill can help.\n"
    else
