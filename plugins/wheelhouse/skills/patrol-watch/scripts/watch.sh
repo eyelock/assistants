@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Runs patrol.sh every INTERVAL seconds and prints only news, one line per change. Each tick it also runs
-# the work-graph skill's bd-push.sh (bounded, 120s) and prints a line only when the push timed out or
+# the work-graph skill's bd-push.sh (`bd dolt push` bounded to 120s; in proxied-server mode `dolt_push`, then at most hourly a GC bounded to 300s) and prints a line only when the push timed out or
 # failed; a push that succeeds prints nothing, and a run of failed pushes prints one line per watch, when it starts
 # (not each tick). The memory lives in the watch process, so a re-armed watch (every 30 minutes) or a --once run
 # prints a continuing failure again. So the work graph's Dolt remote lags the local graph by no fixed bound while a watch
-# runs: a write can wait out the push already in flight (up to 120s), the sleep (300s), the next patrol
+# runs: a write can wait out the push and GC already in flight (up to 120s and 300s), the sleep (300s), the next patrol
 # (its own run time) and the next push (up to 120s), and longer while a watch has expired (every 30
 # minutes) and is not yet re-armed.
 # Usage: watch.sh [--dir <wheelhouse>] [--interval <seconds>] [--once]

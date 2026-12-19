@@ -73,6 +73,18 @@ function wheelhouse() {
     shared(autoPush, env) {
       return this.checks(autoPush, env).find((c) => c.name === "work graph shared");
     },
+    // Install the plugin's own patrol-watch and bd-push.sh beside the doctor, as a plugin install does.
+    withPatrolWatch() {
+      mkdirSync(join(skills, "patrol-watch", "scripts"), { recursive: true });
+      copyFileSync(
+        join(plugin, "skills/patrol-watch/scripts/watch.sh"),
+        join(skills, "patrol-watch/scripts/watch.sh"),
+      );
+      copyFileSync(
+        join(plugin, "skills/work-graph/scripts/bd-push.sh"),
+        join(skills, "work-graph/scripts/bd-push.sh"),
+      );
+    },
     done: () => rmSync(dir, { recursive: true, force: true }),
   };
 }
@@ -137,6 +149,20 @@ test("proxied-server mode, a server remote and a scheduled dolt_push: accepted",
     // A Wheelhouse that keeps its memory in Beads reads the same remote, not a false "no remote".
     const m = checks.find((x) => x.name === "beads memory shared");
     assert.equal(m.ok, true, m.detail);
+  } finally {
+    w.done();
+  }
+});
+
+test("proxied-server mode, a server remote and the plugin's own patrol-watch push: accepted with no script of the Wheelhouse's own", () => {
+  const w = wheelhouse();
+  try {
+    w.proxied();
+    w.withPatrolWatch();
+    const c = w.shared("false", { ...SERVER, SERVER_REMOTES: "1" });
+    assert.equal(c.ok, true, c.detail);
+    assert.match(c.detail, /patrol-watch/);
+    assert.match(c.detail, /dolt_push/);
   } finally {
     w.done();
   }
