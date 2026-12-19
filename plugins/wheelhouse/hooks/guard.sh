@@ -43,7 +43,7 @@
 #                    role) and its via is that bd call (same subcommand and the flags with values it gives); a via
 #                    naming a script (inbox.sh close, wake.sh --force) allows no raw bd call (assistants #310).
 #   work-graph       bd remember and bd prime are refused; a bd command that writes (bd sql only for a query that
-#                    does not start with select, show, describe or explain, or holds a second statement; dep, label, provenance, vc and dolt
+#                    does not start with select, show, describe or explain, or holds a second statement; dep unless tree, list or cycles; label, provenance, vc and dolt
 #                    only for their writing second word) needs --actor, or an inline
 #                    BEADS_ACTOR=<seat> (an exported one is not read), and it must be the seat.
 # Quoted text is one word to force and work-graph, never read as a flag.
@@ -710,11 +710,12 @@ bd_writes() {
   case "$sub" in
     create | update | close | reopen | claim | unclaim | heartbeat | assign | delete | defer | undefer | link | move | reparent | edit | note | set-state | comment | rename | rename-prefix | supersede | merge | split | promote | rm | q | new | block | unblock | start | done | finish | reclaim | tag | untag | priority | forget | duplicate | batch | compact | purge | prune | flatten | gc | import | restore | ship | create-form | migrate-personal) return 0 ;;
     comments) [ "$sec" != add ] || return 0 ;;
-    dep) case "$sec" in add | remove | relate | unrelate) return 0 ;; *) return 1 ;; esac ;;
+    dep) case "$sec" in tree | list | cycles) return 1 ;; *) return 0 ;; esac ;; # bd dep <blocker> --blocks <blocked> has no writing word to read
     label) case "$sec" in add | remove | propagate) return 0 ;; *) return 1 ;; esac ;;
     provenance) [ "$sec" != record ] || return 0 ;;
     vc) case "$sec" in commit | merge) return 0 ;; *) return 1 ;; esac ;;
-    dolt) case "$sec" in commit | push | pull | set | remote | clean-databases | killall | start | stop) return 0 ;; *) return 1 ;; esac ;;
+    dolt) case "$sec" in remote) case "$line" in *" remote list "* | *" remote ls "*) return 1 ;; esac; return 0 ;; esac
+      case "$sec" in commit | push | pull | set | clean-databases | killall | start | stop) return 0 ;; *) return 1 ;; esac ;;
     recompute-blocked) return 0 ;;
     kv) case "$sec" in set | clear | delete | rm | unset) return 0 ;; *) return 1 ;; esac ;;
     config) case "$sec" in set | unset) return 0 ;; *) return 1 ;; esac ;;
