@@ -431,7 +431,7 @@ config and no ynm push sync.
 
    With auto-push on, the graph pushes itself after each write. A scheduled push is an accepted
    alternative: keep `dolt.auto-push` off (`bd config set dolt.auto-push false`) and have a standing
-   seat or a timer run `bd dolt push` on a schedule, at the cost that the remote lags the local graph
+   seat or a timer run `bd dolt push` on a schedule (the `patrol-watch` skill is such a timer: it runs the work-graph skill's `bd-push.sh` every tick), at the cost that the remote lags the local graph
    between pushes. The doctor accepts either. The wake of a crew seat or the desk runs `bd sync`
    (and `ynm sync` with ynm memory), so it starts current; a worker's wake leaves `bd sync` out (the
    patrol's push keeps the remote current; `--sync` puts it back) and still runs `ynm sync`. Every
