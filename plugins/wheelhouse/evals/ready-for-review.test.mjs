@@ -9,9 +9,13 @@ import { fileURLToPath } from "node:url";
 const plugin = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 test("patrol-watch/scripts/ready-for-review.test.sh passes", () => {
-  const r = spawnSync("bash", [join(plugin, "skills/patrol-watch/scripts/ready-for-review.test.sh")], {
-    encoding: "utf8",
-  });
+  const r = spawnSync(
+    "bash",
+    [join(plugin, "skills/patrol-watch/scripts/ready-for-review.test.sh")],
+    {
+      encoding: "utf8",
+    },
+  );
   assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
   assert.match(r.stdout, /all passed/);
 });
