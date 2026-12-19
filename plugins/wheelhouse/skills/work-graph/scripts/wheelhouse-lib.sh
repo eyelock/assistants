@@ -296,6 +296,14 @@ wl_retry() {
 bd_data() { jq -c '.data? // .'; }
 bd_first() { jq -c '(.data? // .) | if type == "array" then .[0] else . end'; }
 
+# The verdict note a reviewer writes on a work bead: "review <sha7> ✅ merge:<method>", or
+# "review <sha7> ❌ fixes:<round bead>", or "review <sha7> ❓ decision:<inbox bead>".
+# wl_latest_review_note: reads a bead's JSON on stdin and prints its latest such line (the last in its
+# notes), or nothing. Other tools' readers (inbox.sh, report.sh) use the same regex in jq.
+wl_latest_review_note() {
+  jq -r '[(.notes // "") | split("\n")[] | select(test("^review [0-9a-f]{7} (✅|❌|❓)"))] | last // empty' 2>/dev/null
+}
+
 # wl_read_bead <id> [secs]: prints the bead as one JSON object. A bead that does not exist is
 # "no bead <id>" (exit 1); a bd that timed out, was busy or failed is said to be that, with bd's own
 # message (exit 3, the scripts' "a tool it needs failed"; never 2, which means "not a Wheelhouse"), so a busy database is never reported as a missing bead. A busy bd is tried again.

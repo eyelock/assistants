@@ -25,13 +25,15 @@ request's URL (not a tracker item), which is how `open-pr.sh` and the dispatcher
 
 **Ready to merge.** After a ready verdict, unless the pull request is a trial seat's (next paragraph), run the `work-graph` skill's `ready-for-merge.sh --url <pull request>
 --bead <the bead it closes> --method <merge method>`: it is the one step that sets the merge label, takes the
-pull request out of draft and files the merge bead. Don't do those by hand.
+pull request out of draft and writes the verdict as one note on the work bead (`review <sha7> ✅ merge:<method>`),
+with no merge bead. For a ❌ or ❓ verdict, write the same kind of note by hand (`review <sha7> ❌ fixes:<round bead>`,
+`review <sha7> ❓ decision:<inbox bead>`). Don't set the label or take it out of draft by hand.
 
 **A trial seat's pull request stays in draft.** A pull request that seats a new seat (a branch
 that adds a `harnesses/<command>/`, opened as a trial) is kept in draft, whatever the verdict,
 until the human ends the trial: post the verdict, say it is ready if it is, and don't take the
 pull request out of draft. For a trial pull request, don't run `ready-for-merge.sh`: it can't tell a
-trial from any other pull request, so it would ready it and file the merge bead. The human merges it
+trial from any other pull request, so it would ready it and write the ✅ note. The human merges it
 when the trial ends.
 
 **Close note:** when you close a bead, or give one to another seat unfinished, write one two-line

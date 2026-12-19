@@ -9,7 +9,7 @@ def sect($name; $read; $lines; $none):
 "",
 (if (.unread | length) > 0 then "## Could not read", (.unread[] | "- \(.what): \(.why)"), "" else empty end),
 sect("1. Needs you"; .needsYou.read;
-  (fold(6; .needsYou.shown | map("- \(.id) \(.title | trunc)\(if .url then " " + (.url | short) else "" end) (waiting \(ago(.ageSeconds)); \(.assignee // "unassigned"))"))
+  (fold(6; .needsYou.shown | map("- \(if .ready then "ready to merge: " else "" end)\(.id) \(.title | trunc)\(if .url then " " + (.url | short) else "" end) (waiting \(ago(.ageSeconds)); \(.assignee // "unassigned"))"))
     + (if (.needsYou.mergeRead | not) then ["- merge beads: COULD NOT READ the patrol snapshot, so which pull requests are ready to merge is unknown"]
        elif .needsYou.mergesHeld > 0 then ["- \(.needsYou.mergesHeld) merge beads wait on a pull request still in draft or not green: not yours yet"] else [] end));
   "Nothing waits on a human."),
@@ -23,7 +23,7 @@ sect("3. Stalled (no movement where there should be)"; .stalled.read;
 sect("4. In play"; .inPlay.read;
   (if (.inPlay.prs | length) == 0 then [] else
     ["- \(.inPlay.prs | length) open: " + (.inPlay.prs | group_by(.stage) | map("\(length) \(.[0].stage)") | join(", "))]
-    + fold(6; .inPlay.prs | map(select(.stage == "awaiting review" or .stage == "fix needed" or .stage == "ready to merge" or .stage == "reviewed, no merge bead")) | sort_by(.last // 0)
+    + fold(6; .inPlay.prs | map(select(.stage == "awaiting review" or .stage == "fix needed" or .stage == "ready to merge" or .stage == "reviewed, no merge bead" or .stage == "reviewed, awaiting a decision")) | sort_by(.last // 0)
         | map("- \(.url | short) \(.title | trunc): \(.stage), owner \(.owner), \(if .last then ago($now - .last) + " idle" else "idle unknown" end), CI \(.ci)")) end);
   "No open pull requests."),
 sect("5. Done since the last report"; .done.read;

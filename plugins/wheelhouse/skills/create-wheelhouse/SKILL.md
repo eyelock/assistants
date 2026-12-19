@@ -213,8 +213,9 @@ the files it finds, and would commit the human's.
    request ready or merged) it signals the CI watcher to reap, then passes the merged pull
    requests, reported as bead then pull request, to the dispatcher. The patrol closes most merged
    work beads itself (a `bead-closed` change), so the dispatcher closes only those it leaves: a
-   reviewed work bead is blocked by its merge bead until the desk closes that with `inbox.sh close`,
-   and the patrol closes it after that. The desk closes each reported inbox item with `inbox.sh close`, with a reason saying what happened.
+   reviewed work bead is no longer blocked by a merge bead: the reviewer writes its verdict as a
+   `review <sha7> ✅ merge:<method>` note on the work bead, the inbox lists it under Ready to merge, and the patrol closes the
+   work bead when the pull request merges (an old merge bead still blocks its work bead until the desk closes it with `inbox.sh close`). The desk closes each reported inbox item with `inbox.sh close`, with a reason saying what happened.
    It starts every seat on the model the roster gives it: the Agent tool's
    `model` parameter when it wakes a seat as a subagent, `--model` when it starts a launcher,
    the model being what the `add-seat` skill says that seat starts on.

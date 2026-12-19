@@ -37,8 +37,9 @@ and never loops over `gh`; it signals the CI watcher to reap whenever something 
    a `bead-closed` change (bead, pull request, merge commit, and the holder when it released a
    claim): relay it as "closed by the patrol", one line each, and do nothing to the bead. It is
    information, not work: never close, reopen or reclaim a bead the patrol has closed. A work
-   bead that waits on its merge bead (`inbox:merge`) is closed on the first patrol after the desk
-   closes that merge bead, so a `pr-merged` with no `bead-closed` is expected until then. A
+   bead the reviewer marked with a `✅` review note is closed on the first patrol after its pull request merges; one still
+   blocked by an old merge bead (`inbox:merge`) waits for the desk to close that bead, so a `pr-merged` with no
+   `bead-closed` is expected until then. A
    `pr-merged` the patrol leaves open (a review fix, a blocked bead, one with no `PR:` note) still
    goes to the dispatcher to close, and an `error` change from the close is filed as a bead. Match a pull request to its bead by the bead's `PR:` note first
    (the worker's pull request tool notes it on the bead the moment it opens, and the patrol reads

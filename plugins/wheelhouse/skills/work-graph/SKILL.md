@@ -301,15 +301,21 @@ bash <skills>/work-graph/scripts/ready-for-merge.sh --url <pull request URL> --b
   --method <merge method> [--from <seat>] [--dir <the Wheelhouse>]
 ```
 
-It sets the pull request's merge label, takes it out of draft and files the merge bead for the human
-(`inbox.sh assign --kind merge`, blocking `--bead`). `--method` is a key of `wheelhouse.json`'s `merge_labels`
+It sets the pull request's merge label, takes it out of draft and writes the verdict as one note on the work
+bead: `review <sha7> ✅ merge:<method>` (`<sha7>` the pull request's head). No review bead and no merge bead is
+filed. For the other verdicts, write the note yourself with `bd note <work bead> "review <sha7> ❌ fixes:<round bead>"`
+or `"review <sha7> ❓ decision:<inbox bead>"`. `inbox.sh show` lists every open work bead whose latest review note
+is ✅ at its pull request's current head under "Ready to merge", each as a link with its merge method; a moved
+head, a draft or a conflict holds it, and it leaves by itself when the work bead closes on the merge. A human
+still merges. Readers still accept an old-style review or merge bead. `inbox.sh assign --kind merge` stays for
+the rare pull request no review covers. `--method` is a key of `wheelhouse.json`'s `merge_labels`
 (`merge commit` or `squash` by default). `--from` defaults to `$BEADS_ACTOR`, and the script refuses with neither.
-It refuses, changing nothing, when a merge bead for that URL is still open, the pull request is merged or
-closed, or the repository lacks the label (declared in its `labels.tf`, never created by the script). It never merges.
+It refuses, changing nothing, when the work bead's latest note is already a ✅ at the same head, an old-style merge
+bead for that URL is still open, the pull request is merged or closed, or the repository lacks the label (declared in its `labels.tf`, never created by the script). It never merges.
 
 Never run it for a trial seat's pull request (a branch that adds a `harnesses/<command>/`, opened as a trial): that
 pull request stays in draft whatever the verdict, and the script can't tell it from any other, so it would take it
-out of draft and file the merge bead. Post the verdict, say it is ready if it is, and leave the pull request in draft.
+out of draft and write the ✅ note that lists it under "Ready to merge". Post the verdict, say it is ready if it is, and leave the pull request in draft.
 
 ## Who's working on what
 
@@ -445,9 +451,9 @@ When a bead closes depends on what kind it is:
 
 - **A build bead closes when its pull request merges**, never at review and never when the pull
   request opens. The patrol's `close-merged.sh` closes it, releasing the author's claim, on the
-  first patrol after the merge; it skips a bead blocked by an open bead, so a reviewed bead waits
+  first patrol after the merge; it skips a bead blocked by an open bead, so an old-style reviewed bead waits
   for the desk to close its `inbox:merge` bead (`inbox.sh close`) and closes on the patrol after
-  that. A review fix bead, and anything the patrol reports as an `error`, are closed by hand. Until then it stays in progress with the worker, and a ready review does not
+  that; a bead reviewed with a ✅ note has no merge bead and closes on the first patrol after the merge. A review fix bead, and anything the patrol reports as an `error`, are closed by hand. Until then it stays in progress with the worker, and a ready review does not
   release it. `<skills>/work-graph/scripts/open-pr.sh` notes the pull request on the bead (`PR: <url>`) when it opens it:
   that note is the one signal everything else reads to see a pull request is open (the dispatcher's
   idle check, the wake, the dead-claim check). Open pull requests only with the script; if its
