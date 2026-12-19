@@ -308,7 +308,9 @@ test("a pin exception names its tag family, and covers only its own repository",
     h.tags("other", [tag(A, "v0.6.0")]);
     writeFileSync(
       join(h.wh, "wheelhouse.json"),
-      JSON.stringify({ pin_exceptions: { "example/tool": { prefix: "@scope/tool@", from: "0.6.0" } } }),
+      JSON.stringify({
+        pin_exceptions: { "example/tool": { prefix: "@scope/tool@", from: "0.6.0" } },
+      }),
     );
     const due = h.pins(h.patrol());
     assert.deepEqual(
@@ -330,7 +332,10 @@ test("a malformed pin_exceptions is a wheelhouse.json problem", () => {
     );
     const r = spawnSync(
       "bash",
-      ["-c", `. "${plugin}/skills/work-graph/scripts/wheelhouse-lib.sh"; wl_conf_problems "${h.wh}"`],
+      [
+        "-c",
+        `. "${plugin}/skills/work-graph/scripts/wheelhouse-lib.sh"; wl_conf_problems "${h.wh}"`,
+      ],
       { encoding: "utf8" },
     );
     assert.notEqual(r.status, 0);
