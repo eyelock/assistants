@@ -10,6 +10,7 @@ import {
   mkdtempSync,
   readFileSync,
   realpathSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -643,6 +644,30 @@ test("pr: a body file named by a variable or a substitution is refused, a litera
   const good = join(w.scratch, "good2.md");
   writeFileSync(good, `${BYLINE}\n\ntext\n`);
   assert.equal(hook(w, bash(`gh pr comment 1 --body-file ${good}`)).code, 0);
+});
+
+test("pr: a body written by a heredoc in the same command is the body, whatever the file held before", () => {
+  const w = world();
+  const fixed = join(w.scratch, "fixed-body.md");
+  const post = (text, extra = "") =>
+    `cat > ${fixed} <<'EOF'\n${text}\nEOF\n${extra}gh pr comment 12 --body-file ${fixed}`;
+  for (const shell of ["bash", ...(existsSync("/bin/bash") ? ["/bin/bash"] : [])]) {
+    // no file yet, unsigned body: refused
+    rmSync(fixed, { force: true });
+    let r = hook(w, bash(post("no byline")), { shell });
+    assert.equal(r.code, 2, `${shell}: ${r.err}`);
+    assert.match(r.err, /byline/);
+    // no file yet, signed body: runs, with the sed step between
+    assert.equal(hook(w, bash(post(`${BYLINE}\n\ntext`, `sed -i.bak "s/A/B/" ${fixed}\n`)), { shell }).code, 0, shell);
+    // stale unsigned file, signed new body: runs
+    writeFileSync(fixed, "stale, no byline\n");
+    assert.equal(hook(w, bash(post(`${BYLINE}\n\ntext`)), { shell }).code, 0, shell);
+    // stale signed file, unsigned new body: refused
+    writeFileSync(fixed, `${BYLINE}\n\nstale\n`);
+    r = hook(w, bash(post("no byline")), { shell });
+    assert.equal(r.code, 2, `${shell}: ${r.err}`);
+    assert.match(r.err, /byline/);
+  }
 });
 
 test("pr: the GitHub MCP tools are checked the same way, and inline review comments are not", () => {

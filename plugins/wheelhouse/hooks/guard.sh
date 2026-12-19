@@ -486,11 +486,18 @@ guard_pr() {
   [ "$tool" = Bash ] || return 0
   case "$cmd" in *gh*) ;; *) return 0 ;; esac
   tokenize_cmd "$cmd"
-  local cur=$cwd hd=""
+  local cur=$cwd hd="" k
+  local WP=() WT=()   # files this command writes from a heredoc (`cat > PATH <<'EOF'`), and their text
   for t in "${TOKS[@]+"${TOKS[@]}"}" $'\037'; do
     case "$t" in $'\036'*) [ -n "$hd" ] || hd=${t#$'\036'}; continue ;; esac
     if [ "$t" != $'\037' ]; then w+=("$t"); continue; fi
     n=${#w[@]}
+    if [ -n "$hd" ] && [ "${HDOCS[$hd]+x}" = x ]; then
+      # `cmd > PATH <<EOF`: the heredoc is what PATH holds from here on, whatever it held before the call
+      for ((k = 0; k < n - 1; k++)); do
+        if [ "${w[$k]}" = ">" ]; then WP+=("$(norm "${w[$((k + 1))]}" "$cur")"); WT+=("${HDOCS[$hd]}"); fi
+      done
+    fi
     if [ "$n" -gt 1 ] && [ "${w[0]}" = cd ]; then cur=$(norm "${w[1]}" "$cur"); w=(); hd=""; continue; fi
     i=0
     while [ "$i" -lt "$n" ]; do
@@ -527,7 +534,12 @@ guard_pr() {
                 refuse pr "the body file $f is named by a variable or a substitution, so its byline cannot be checked here. Write the body to a literal path (--body-file /path/to/body.md), starting with your byline, and run it again" ;;
               *)
                 f=$(norm "$f" "$cur")
-                [ -f "$f" ] && pr_body_check "$label" "$(cat "$f" 2>/dev/null)" ;;
+                # the last heredoc this command wrote to the file is the body, not the file as it stands now
+                for ((k = ${#WP[@]} - 1; k >= 0; k--)); do
+                  [ "${WP[$k]}" != "$f" ] || break
+                done
+                if [ "$k" -ge 0 ]; then pr_body_check "$label" "${WT[$k]}"
+                elif [ -f "$f" ]; then pr_body_check "$label" "$(cat "$f" 2>/dev/null)"; fi ;;
             esac
           elif [ "$have" = 1 ]; then
             v=$(body_text "$body") && pr_body_check "$label" "$v"
