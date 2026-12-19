@@ -1,6 +1,6 @@
 ---
 name: patrol-watch
-description: Arm the 5-minute patrol watch from inside a live session - a background watch that runs the patrol skill's patrol.sh and pushes the work graph every 300 seconds, printing only news and a failed push, re-armed on every expiry - so patrolling travels with the seat to any machine or session and dies with nobody's terminal. Use when a live CI-watcher session wakes, when the desk wakes and no CI-watcher session is live, or when asked to start, re-arm or check the patrol watch.
+description: Arm the 5-minute patrol watch from inside a live session - a background watch that runs the patrol skill's patrol.sh, the finished-work sensor (ready-for-review.sh) and the work-graph push every 300 seconds, printing only news, a ready-for-review line and a failed push, re-armed on every expiry - so patrolling travels with the seat to any machine or session and dies with nobody's terminal. Use when a live CI-watcher session wakes, when the desk wakes and no CI-watcher session is live, or when asked to start, re-arm or check the patrol watch.
 allowed-tools: Read Bash Monitor
 ---
 
@@ -45,4 +45,4 @@ Stop the Monitor (TaskStop). The desk does this when a CI-watcher session goes l
 
 ## Check it by hand
 
-`bash <skills>/patrol-watch/scripts/watch.sh --once` runs one patrol and one real push of the work graph (`bd dolt push`, or `dolt_push` in proxied-server mode, which may also run the daily GC), printing news and a `push timeout`/`push failed` line only. Its tests are `plugins/wheelhouse/evals/patrol-watch.test.mjs`.
+`bash <skills>/patrol-watch/scripts/watch.sh --once` runs one patrol and one real push of the work graph (`bd dolt push`, or `dolt_push` in proxied-server mode, which may also run the daily GC), printing news, `ready-for-review` lines and a `push timeout`/`push failed` line only. It also runs the sensor, `ready-for-review.sh`, which saves its memory (`.wheelhouse/ready-for-review.json`) as the patrol saves its snapshot: a `ready-for-review` line printed in a hand run is not printed again by the armed watch, so pass that line on yourself. Its tests are `plugins/wheelhouse/evals/patrol-watch.test.mjs`, `plugins/wheelhouse/evals/ready-for-review.test.mjs` and `plugins/wheelhouse/skills/patrol-watch/scripts/ready-for-review.test.sh`.
