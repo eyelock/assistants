@@ -41,13 +41,23 @@ case "\${PUSH_MODE:-pushed}" in
 esac
 `;
 
+const readyStub = `#!/usr/bin/env bash
+echo "ready args: $*" >>"$READY_LOG"
+case "\${READY_MODE:-quiet}" in
+  quiet) ;;
+  news) echo '{"kind":"ready-for-review","bead":"w-1","url":"https://github.com/eyelock/ynh/pull/1"}' ;;
+  fail) echo "no graph" >&2; exit 3 ;;
+esac
+`;
+
 function harness() {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-watch-"));
   mkdirSync(join(dir, "wh", ".beads"), { recursive: true });
   mkdirSync(join(dir, "wh", "sub"));
   writeFileSync(join(dir, "patrol.sh"), patrolStub);
   writeFileSync(join(dir, "push.sh"), pushStub);
-  const logs = { patrol: join(dir, "log"), push: join(dir, "pushlog") };
+  writeFileSync(join(dir, "ready.sh"), readyStub);
+  const logs = { patrol: join(dir, "log"), push: join(dir, "pushlog"), ready: join(dir, "readylog") };
   return {
     dir,
     wh: join(dir, "wh"),
@@ -66,6 +76,8 @@ function harness() {
           ...process.env,
           PATROL_SH: join(dir, "patrol.sh"),
           BD_PUSH_SH: join(dir, "push.sh"),
+          READY_SH: join(dir, "ready.sh"),
+          READY_LOG: join(dir, "readylog"),
           PATROL_LOG: logs.patrol,
           PUSH_LOG: logs.push,
           FLIP_N: join(dir, "flipn"),
@@ -193,3 +205,20 @@ withHarness(
     assert.ok(!/not found/.test(r.stdout), "bd-push.sh is found in the plugin");
   },
 );
+
+withHarness("the record sensor runs each tick, prints its lines and one failure line per run", (h) => {
+  assert.deepEqual(h.run({ READY_MODE: "quiet" }).lines, []);
+  assert.match(h.log("ready"), /ready args: --dir .*wh/);
+  const news = h.run({ READY_MODE: "news" }).lines;
+  assert.equal(news.length, 1);
+  assert.equal(JSON.parse(news[0]).kind, "ready-for-review");
+  const fail = h.run({ READY_MODE: "fail", WATCH_MAX_TICKS: "3" }, ["--dir", h.wh, "--interval", "0"]);
+  assert.deepEqual(fail.lines, ["ready-for-review failed (exit 3): no graph"]);
+});
+
+withHarness("the default sensor is ready-for-review.sh beside watch.sh, and a missing one is skipped", (h) => {
+  const r = h.run({ READY_SH: "" });
+  assert.ok(!/not found/.test(r.stdout), "ready-for-review.sh is found in the plugin");
+  assert.ok(!/ready-for-review failed: .*not found/.test(r.stdout));
+  assert.deepEqual(h.run({ READY_SH: join(h.dir, "none") }).lines, []);
+});
