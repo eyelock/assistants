@@ -12,8 +12,8 @@
 # "gc": "ran"|"skipped"|"timeout"|"failed"|"off": an hourly `bd gc --skip-decay --force` after a push that
 # succeeded (--gc-every minutes, 0 is off; --gc-secs bounds it). A failed GC never fails the push.
 # A push that times out or fails is reported, not retried: the next run pushes again. The remote lags
-# the local graph by no fixed bound: while a watch runs, a write can wait out the push already in
-# flight (up to --secs), the watch's sleep, the next patrol (its own run time) and the next push, and
+# the local graph by no fixed bound: while a watch runs, a write can wait out the push and any GC
+# already in flight (up to --secs and --gc-secs), the watch's sleep, the next patrol (its own run time) and the next push, and
 # longer while a watch has expired and is not yet re-armed. With no watch running there is no bound.
 #
 # Usage: bd-push.sh [--dir <wheelhouse repo>] [--secs <seconds, default 120>]

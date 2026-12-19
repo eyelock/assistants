@@ -2,7 +2,16 @@
 // real script in a scratch Wheelhouse against a bd stub.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, readFileSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -149,7 +158,8 @@ test("a folder with no .beads is exit 2, and bad arguments are exit 1", () => {
 
 const proxied = (h) =>
   writeFileSync(join(h.dir, "wh", ".beads", "metadata.json"), '{"dolt_mode":"proxied-server"}');
-const calls = (h) => (existsSync(join(h.dir, "bd.log")) ? readFileSync(join(h.dir, "bd.log"), "utf8") : "");
+const calls = (h) =>
+  existsSync(join(h.dir, "bd.log")) ? readFileSync(join(h.dir, "bd.log"), "utf8") : "";
 
 test("proxied-server mode pushes through dolt_push, never bd dolt push, and runs the GC", () => {
   const h = harness();

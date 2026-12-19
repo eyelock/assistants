@@ -22,7 +22,7 @@ off. Run from the Wheelhouse, `<skills>` being the folder holding this skill's f
 bash <skills>/patrol-watch/scripts/watch.sh --interval 300
 ```
 
-Each tick it also pushes the work graph (the work-graph skill's `bd-push.sh`, bounded to 120s) and prints
+Each tick it also pushes the work graph (the work-graph skill's `bd-push.sh`: `bd dolt push` bounded to 120s, or in bd's proxied-server mode `bd sql "call dolt_push('origin','main')"`, followed at most once an hour by `bd gc --skip-decay --force` bounded to 300s, so a tick's push step can take up to 120s + 300s) and prints
 `push timeout: ...` or `push failed: ...` once for each watch, when a run of failed pushes starts (silent until a push
 succeeds again). The memory is the watch's own, so a watch re-armed every 30 minutes (or a `--once` run) prints a continuing failure again. The CI watcher's charter says to report it to the desk as an `ask:report`; when the desk holds
 the watch (the fallback), its charter says what to do with the line. Each line it prints is one change (a JSON object with `kind`, `repo`, `number`, `url`), or
@@ -45,4 +45,4 @@ Stop the Monitor (TaskStop). The desk does this when a CI-watcher session goes l
 
 ## Check it by hand
 
-`bash <skills>/patrol-watch/scripts/watch.sh --once` runs one patrol and one real push of the work graph (`bd dolt push`), printing news and a `push timeout`/`push failed` line only. Its tests are `plugins/wheelhouse/evals/patrol-watch.test.mjs`.
+`bash <skills>/patrol-watch/scripts/watch.sh --once` runs one patrol and one real push of the work graph (`bd dolt push`, or `dolt_push` in proxied-server mode, which may also run the hourly GC), printing news and a `push timeout`/`push failed` line only. Its tests are `plugins/wheelhouse/evals/patrol-watch.test.mjs`.
