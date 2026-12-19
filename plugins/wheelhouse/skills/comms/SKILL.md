@@ -108,13 +108,12 @@ with the Write tool or a quoted heredoc (`<<'EOF'`), and post the file:
 
 ```bash
 cat > /path/to/scratch/body.md <<'EOF'
-**Hannett** · ynw review seat
+**Name** · ynw worker seat
 
 Ready to merge: `make check` passes at COMMIT_SHA.
 EOF
 sed -i.bak "s/COMMIT_SHA/$(git rev-parse --short HEAD)/" /path/to/scratch/body.md
 gh pr comment 12 --body-file /path/to/scratch/body.md
-rm -f /path/to/scratch/body.md /path/to/scratch/body.md.bak
 ```
 
 - Start the body with your byline (`**<Name>** · <role>`), on its own first line: the guard refuses a
