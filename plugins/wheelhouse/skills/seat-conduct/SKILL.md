@@ -1,6 +1,6 @@
 ---
 name: seat-conduct
-description: The conduct every seat of a Wheelhouse shares, held once - how to word anything a person reads, why a seat works only in its own worktree, how to act in the work graph, how to hand a bead back or ask another seat or a human, what to do on a review fix of your own pull request, and what a retro bead is. Use whenever you draft a pull request, review, comment, bead or note, work in a repository, claim, close or reassign a bead, open or fix a pull request, hand a bead back, ask for a decision, or meet a bead labelled retro.
+description: The conduct every seat of a Wheelhouse shares, held once - how to word anything a person reads, why a seat works only in its own worktree, how to act in the work graph, how to hand a bead back or ask another seat or a human, what to do on a review fix of your own pull request, what outward actions (a push, a pull request, a post, a release, a send) a freeze in the constitution forbids, and what a retro bead is. Use whenever you draft a pull request, review, comment, bead or note, work in a repository, push, post, tag, release or send anything outward, claim, close or reassign a bead, open or fix a pull request, hand a bead back, ask for a decision, or meet a bead labelled retro.
 allowed-tools: Bash Read
 ---
 
@@ -146,6 +146,16 @@ The reviewer gives each checklist item a `miss:<kind>`. If you think a kind is w
 `missed because` line, and the reviewer may relabel. The kinds, and how a round bead is filed and
 labelled (with a worked example), are in
 `references/review-fixes.md` beside this file.
+
+## Outward actions
+
+Before any outward action (a push, a pull request, a post, a release, a send), read the constitution's
+`## Freezes` section (`AGENTS.md`), whatever your seat is: a worker, a reviewer, a standing role or the
+desk. Where a freeze names the action, keep your work local, in your own worktree, unless the freeze is
+lifted for the branch or work you are on; a lift covers only what it names. Never copy a freeze into a
+charter, a bead or a note, and never rely on one seat's memory of it: the section is the one place.
+Only a human adds or lifts a freeze, in their own message. A freeze is not a session hold (the wake's
+claim on a seat's session).
 
 ## Retro beads
 
