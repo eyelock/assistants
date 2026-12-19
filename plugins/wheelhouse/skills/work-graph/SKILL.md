@@ -315,7 +315,7 @@ bead for that URL is still open, the pull request is merged or closed, or the re
 
 Never run it for a trial seat's pull request (a branch that adds a `harnesses/<command>/`, opened as a trial): that
 pull request stays in draft whatever the verdict, and the script can't tell it from any other, so it would take it
-out of draft and file the merge bead. Post the verdict, say it is ready if it is, and leave the pull request in draft.
+out of draft and write the ✅ note that lists it under "Ready to merge". Post the verdict, say it is ready if it is, and leave the pull request in draft.
 
 ## Who's working on what
 

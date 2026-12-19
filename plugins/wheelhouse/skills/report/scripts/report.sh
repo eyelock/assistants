@@ -8,7 +8,10 @@
 # Sections, in this order, each line naming the bead with a synopsis and the pull request as a
 # short-form link:
 #   1. Needs you   open beads in the humans' inbox, oldest first, with age. A merge bead shows only
-#                  when its pull request is out of draft and CI is green; the rest are counted.
+#                  when its pull request is out of draft and CI is green; the rest are counted. A pull
+#                  request with no merge bead also shows here, as a ready-to-merge row, when it is out
+#                  of draft and green and its work bead's latest review note is a "review <sha7> ✅"
+#                  (what ready-for-merge.sh now writes in place of a merge bead).
 #   2. Blocked     open beads waiting on an open bead, what blocks them and since when.
 #   3. Stalled     (the overnight case) ready beads while a worker slot is free; a pull request with
 #                  no movement for N hours (default 4); a review fix pushed with no re-review open;
