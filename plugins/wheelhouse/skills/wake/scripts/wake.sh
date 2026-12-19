@@ -117,8 +117,8 @@ patrol_pushes_work, as the patrol pushes the work graph), and prints the result 
 --end --no-sync syncs neither and reports both as skipped.
 
 A seat holds one live session: the wake takes the seat's hold (a file in .wheelhouse/sessions) and stops (exit 4) when another
-session holds it, naming the holder. --end lets go of it, and marks the session ended first, so the next start takes the hold
-without --force if the release failed (a vendor with no session token writes no mark). --force takes a hold over: only for a human
+session holds it, naming the holder. --end lets go of it, and marks the session ended first, so a start by a different session takes the
+hold without --force if the release failed (the same session's start is still refused; a vendor with no session token writes no mark). --force takes a hold over: only for a human
 answering the refused seat's question, or the desk after checking the seat's session is not live; a seat
 never forces on its own. A headless delegate run (ynh sets YNH_DELEGATION_RECORD, or set
 WAKE_HEADLESS=1) neither takes the hold nor is refused by it, and its --end releases nothing.
