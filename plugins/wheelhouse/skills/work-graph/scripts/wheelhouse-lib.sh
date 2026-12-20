@@ -87,7 +87,7 @@
 #                            use as: jq "$WL_JQ_WAKERS"' ... ' roster.json
 #
 # Time limits, in seconds, each overridable by the environment: WL_BD_SECS (20), WL_YNM_SECS
-# (30), WL_GH_SECS (30), WL_YNH_SECS (30), WL_TRUST_SECS (120), WL_YNR_SECS (30), WL_SYNC_SECS (45), WL_ASK_SECS (90). Every outside
+# (30), WL_YNM_WRITE_SECS (120, a ynm write), WL_GH_SECS (30), WL_YNH_SECS (30), WL_TRUST_SECS (120), WL_YNR_SECS (30), WL_SYNC_SECS (45), WL_ASK_SECS (90). Every outside
 # call (bd, gh, ynh, ynr, ynm) in a wheelhouse script goes through limited with one of them. WL_ASK_SECS
 # bounds a whole `ask.sh show`, whose reads each wait their turn in the queue (WL_QUEUE_SECS, 60)
 # before their WL_BD_SECS (20): the wake (WAKE_ASK_SECS) and the patrol both default to it.
@@ -105,6 +105,9 @@ WL_BD_MIN=1.3.0
 # shellcheck disable=SC2034  # read by check.sh, which sources this library
 WL_YNR_MIN=0.6.0
 WL_YNM_SECS="${WL_YNM_SECS:-30}"
+# A ynm write (remember, supersede, pin, forget) commits to git notes and took 30.4s measured (ynw-3hxcg), so it
+# has its own, longer limit than a read.
+WL_YNM_WRITE_SECS="${WL_YNM_WRITE_SECS:-120}"
 WL_GH_SECS="${WL_GH_SECS:-30}"
 # The one gh call that reads every merge item's pull request for inbox.sh show: well inside WAKE_INBOX_SECS.
 WL_INBOX_GH_SECS="${WL_INBOX_GH_SECS:-10}"
@@ -474,6 +477,8 @@ wl_capture() {
   WL_OUT=${res%$'\n@@WL-ERR@@'*}
   WL_OUT=${WL_OUT%$'\n'}
   WL_ERR=${WL_ERR:0:300}
+  # limited exits 142 when it kills a call at its limit; the call prints nothing then, so name the timeout.
+  if [ "$rc" = 142 ]; then WL_ERR="timed out: the call hit its time limit${WL_ERR:+ ($WL_ERR)}"; fi
   return "$rc"
 }
 

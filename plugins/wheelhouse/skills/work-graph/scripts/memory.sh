@@ -173,7 +173,7 @@ if [ "$cmd" = forget ]; then
   [ -n "$reason" ] || die 1 "forget needs --reason"
   if [ "$backend" = ynm ]; then
     need ynm
-    wl_capture limited "$WL_YNM_SECS" ynm forget --memory-id "$id" --reason "$reason" || die 3 "ynm forget failed: $WL_ERR"
+    wl_capture limited "$WL_YNM_WRITE_SECS" ynm forget --memory-id "$id" --reason "$reason" || die 3 "ynm forget failed: $WL_ERR"
   else
     need bd
     wl_capture limited "$WL_BD_SECS" bd forget -- "$id" || die 3 "bd forget failed: $WL_ERR"
@@ -218,18 +218,18 @@ if [ "$cmd" = remember ]; then
       # Rewritten by superseding the identity already there, then pinned so it is always in front of the seat.
       old=$(limited "$WL_YNM_SECS" ynm recall --namespace "$ns" --subject "$subj" --tags identity --limit 1 --json 2>/dev/null | jq -r '.[0].memoryId // empty' 2>/dev/null)
       if [ -n "$old" ]; then
-        wl_capture limited "$WL_YNM_SECS" ynm supersede --memory-id "$old" --content "$text" --subject "$subj" --tags identity --data "$data" --json ||
+        wl_capture limited "$WL_YNM_WRITE_SECS" ynm supersede --memory-id "$old" --content "$text" --subject "$subj" --tags identity --data "$data" --json ||
           die 3 "ynm supersede failed: $WL_ERR"
       fi
     fi
     if [ -z "$WL_OUT" ]; then
-      wl_capture limited "$WL_YNM_SECS" ynm remember "${args[@]}" --content "$text" || die 3 "ynm remember failed: $WL_ERR"
+      wl_capture limited "$WL_YNM_WRITE_SECS" ynm remember "${args[@]}" --content "$text" || die 3 "ynm remember failed: $WL_ERR"
     fi
     memid=$(jq -r '.memoryId // .id // empty' <<<"$WL_OUT" 2>/dev/null)
     [ -n "$memid" ] || memid=$(grep -oE '[0-9A-Z]{26}' <<<"$WL_OUT" | head -1)
     [ -n "$memid" ] || die 3 "ynm remember printed no memory id: $(head -c 300 <<<"$WL_OUT")"
     if [ "$kind" = identity ]; then
-      wl_capture limited "$WL_YNM_SECS" ynm pin "$memid" || die 3 "ynm pin failed: $WL_ERR"
+      wl_capture limited "$WL_YNM_WRITE_SECS" ynm pin "$memid" || die 3 "ynm pin failed: $WL_ERR"
     fi
   else
     need bd
