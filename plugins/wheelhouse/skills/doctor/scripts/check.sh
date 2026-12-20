@@ -287,8 +287,8 @@ fi
 
 # --- seats -------------------------------------------------------------------
 # The checks of the Wheelhouse's own files (no forked plugin scripts, every seat started by its own name, one
-# default human, no Beads agent setup) are static-checks.sh's, which the rule sensors run too: ynh check runs
-# them in CI with no ynm, no bd and no network.
+# default human, no Beads agent setup, each plugin included once) are static-checks.sh's. The rule sensors run
+# all but the include-once check: ynh check runs them in CI with no ynm, no bd and no network.
 checks=$(jq -c --argjson m "$(bash "$here/static-checks.sh" --dir "$dir")" '. + $m' <<<"$checks")
 
 # A seat's session hold is a file in .wheelhouse/sessions (assistants #458). It is local to the machine, so git

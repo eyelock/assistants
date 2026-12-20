@@ -342,9 +342,15 @@ rules. In short:
 - `"git": "../.."` is the Wheelhouse repository itself, resolved from the seat's folder, and
   `pick` takes the roster skill from it. Use `pick`, not `"path": "skills/roster"`: a `path`
   names a folder that holds `skills/`, so pointing it at the skill itself includes nothing.
-  Keep `"hooks": false` on it, and on every other include of `../..` (such as a retro profile's).
+  Keep `"hooks": false` on it. Include `../..` once for the whole harness: a retro profile does not include it again (see the next rule).
   The desk's own hooks start the desk's wake, which a seat must not run; without the field, ynh
   prints "included harness ../.. declares hooks ... that are not active" at every launch of the seat.
+- **Include each plugin once for the whole harness, profiles included.** A profile's `includes` add to the
+  harness's, and an include brings the whole plugin's sensors whatever it `pick`s, so a second include of one
+  plugin (even at the same `ref`, even inside a profile such as `retro`) declares every sensor twice and ynh
+  refuses the harness: the seat is unavailable. A profile that needs a skill the harness already includes
+  relies on that include; one that needs another skill of the same plugin adds it to the harness's `pick`.
+  The doctor's "plugin included once" check flags a duplicate (assistants #492).
 - A seat other than the desk picks the wheelhouse skills one by one: every skill in
   `plugins/wheelhouse/skills/` except `refresh`, as above (list the folder for the current set).
   `refresh` is the desk's alone: it reinstalls seats, so it belongs to the seat the human talks to,
