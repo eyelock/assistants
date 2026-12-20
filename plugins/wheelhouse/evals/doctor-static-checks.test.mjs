@@ -1,6 +1,6 @@
 // static-checks.sh holds the doctor's checks of a Wheelhouse's own files (no forked plugin scripts, every seat
-// started by its own name, one default human, no Beads agent setup). check.sh adds them to its report and the
-// rule sensors run them, so the two must report the same checks.
+// started by its own name, one default human, no Beads agent setup, each plugin included once). check.sh adds them to its report and the
+// rule sensors run all but the include-once check, so the two must report the same checks.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -23,7 +23,7 @@ const NAMES = [
 
 const json = (cmd, args) => JSON.parse(spawnSync(cmd, args, { encoding: "utf8" }).stdout);
 
-test("static-checks.sh reports the five file checks, all ok on the clean fixture", () => {
+test("static-checks.sh reports the six file checks, all ok on the clean fixture", () => {
   const checks = json("bash", [join(doctor, "static-checks.sh"), "--dir", clean]);
   assert.deepEqual(checks.map((c) => c.name).sort(), NAMES);
   assert.ok(
@@ -32,7 +32,7 @@ test("static-checks.sh reports the five file checks, all ok on the clean fixture
   );
 });
 
-test("static-checks.sh and the doctor's check.sh report the same five checks", () => {
+test("static-checks.sh and the doctor's check.sh report the same six checks", () => {
   const own = json("bash", [join(doctor, "static-checks.sh"), "--dir", clean]);
   const report = json("bash", [join(doctor, "check.sh"), "--dir", clean]);
   for (const c of own) {
