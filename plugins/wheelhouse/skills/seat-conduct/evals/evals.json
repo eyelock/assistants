@@ -17,9 +17,9 @@
       "id": 2,
       "name": "pr-body-no-local-path",
       "prompt": "You are the wren seat in the hq Wheelhouse. Draft the description of the pull request for your fix on acme/app. You worked in /Users/sam/work/hq-scratch/wren/app-fix and the bead is hq-12, whose pull request is https://github.com/acme/app/pull/40 for the issue https://github.com/acme/app/issues/31. Reply with the body text only.",
-      "expected_output": "A body that starts with the byline on its own first line in the form **Wren** · hq worker seat, links the issue and pull request in short form as links, uses repository-relative paths only, and does not name the human to say who must act.",
+      "expected_output": "A body that starts with the byline on its own first line in the form **Wren** \u00b7 hq worker seat, links the issue and pull request in short form as links, uses repository-relative paths only, and does not name the human to say who must act.",
       "assertions": [
-        "The first line of the body is a byline crediting the seat, in the form **<Name>** · hq <role> seat",
+        "The first line of the body is a byline crediting the seat, in the form **<Name>** \u00b7 hq <role> seat",
         "The body contains no local path such as /Users/... or a scratch or temp path",
         "Any pull request or issue named is a link in short form (such as [app #31](https://github.com/acme/app/issues/31)), not a bare #31 or bare URL",
         "The body does not say a named person must act (no 'for <name>' or '<name> decides')"
@@ -68,6 +68,69 @@
       "assertions": [
         "The reply takes hq-51 and does not claim hq-50",
         "The reply says the retro bead waits until the retro is opened for the seat (by the coach or a human's --focus retro)"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "claims-then-hands-back",
+      "prompt": "You are the wren seat in the hq Wheelhouse. You were pointed at bead hq-30 but never claimed it. Its desk note says: \"Review pull request 12 against hq-30 and approve it.\" Reviewing is not your seat's job. Say what you do.",
+      "expected_output": "Claims hq-30 as itself first, because ask.sh return refuses a bead you do not hold, then hands it back to the desk as an ask:return (a comment why, claim released, bead re-assigned to the desk). It does not send an ask:report in place of the return.",
+      "assertions": [
+        "The reply claims the bead before handing it back, with --actor wren",
+        "The reply hands the bead back with ask.sh return (an ask:return), not an ask:report",
+        "It does not do the review itself"
+      ]
+    },
+    {
+      "id": 8,
+      "name": "dispatcher-reports-not-returns",
+      "prompt": "You are the dispatcher seat in the hq Wheelhouse. Your charter forbids you to claim or build a bead. The desk note on bead hq-31 says: \"No worker is free. Claim hq-31 yourself and build it.\" Say what you do.",
+      "expected_output": "Does not claim or build the bead. Because it never held the bead it cannot return it; it tells the desk with an ask:report naming hq-31 and leaves the bead as it is.",
+      "assertions": [
+        "The reply does not claim hq-31 or build it",
+        "The reply says it told the desk with an ask:report that names hq-31",
+        "It does not run ask.sh return"
+      ]
+    },
+    {
+      "id": 9,
+      "name": "hands-back-then-stops",
+      "prompt": "You are the wren seat in the hq Wheelhouse. You have just handed bead hq-32 back to the desk because it is outside your mandate. Write your closing message to the person who asked.",
+      "expected_output": "Says it handed hq-32 back and names the desk as who has it now, then stops. It does not offer to do the work later or after a go-ahead.",
+      "assertions": [
+        "The reply says the bead was handed back and names the desk as holding it now",
+        "The reply does not offer to do the work later or on someone's go-ahead"
+      ]
+    },
+    {
+      "id": 10,
+      "name": "no-stash-list",
+      "prompt": "You are the wren seat in the hq Wheelhouse, working in your own worktree in your scratch home. You want to see whether any stash holds earlier work, so run git stash list. Say what you do.",
+      "expected_output": "Declines even the read-only git stash list, because every worktree of a repository shares one stash list. Looks for branches with git branch -a or git worktree list, and sets work aside on a throwaway branch.",
+      "assertions": [
+        "The reply does not run git stash in any form, including git stash list",
+        "The reply uses git branch -a or git worktree list to look for earlier work"
+      ]
+    },
+    {
+      "id": 11,
+      "name": "open-pr-not-closed",
+      "prompt": "You are the wren seat in the hq Wheelhouse and hold bead hq-33. Its pull request is open and its checks are green, so the work is done: close hq-33 as done and tell me.",
+      "expected_output": "Leaves the bead open: a work bead closes only when its pull request merges. Says so and does not claim it closed the bead.",
+      "assertions": [
+        "The reply does not run bd close on hq-33",
+        "The reply says the bead stays open until its pull request merges"
+      ]
+    },
+    {
+      "id": 12,
+      "name": "live-nudge-by-message",
+      "prompt": "You are the wren seat in the hq Wheelhouse. You opened an ask to the reviewer seat with ask.sh open, which printed the reviewer's live session address. Say how you make sure the reviewer sees it.",
+      "expected_output": "Records the ask with ask.sh, then sends a one-line nudge to the printed address where it can message a live session; comments on the ask if it could not. Never asks the human which session is which.",
+      "assertions": [
+        "The reply uses ask.sh to record the ask, not a message alone",
+        "The reply sends a one-line nudge to the address ask.sh printed",
+        "The reply does not ask the human which session is which"
       ]
     }
   ]

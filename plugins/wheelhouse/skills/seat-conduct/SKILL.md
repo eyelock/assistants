@@ -65,9 +65,10 @@ seats. Never switch branches, check out, detach, commit, reset or stash in one.
   checked out elsewhere, branch anew, tracking the remote branch
   (`git worktree add -b <new branch> <path> --track origin/<remote branch>`), and push with
   `git -c push.default=upstream push`.
-- Never use `git stash`, even in your own worktree: every worktree of a repository shares one stash
-  list, so a stash lands in the shared checkout too. To set work aside, commit it to a throwaway branch
-  in your worktree.
+- Never use any `git stash` subcommand, not even the read-only `git stash list`, even in your own
+  worktree (to look for branches, use `git branch -a` or `git worktree list`): every worktree of a
+  repository shares one stash list, so a stash lands in the shared checkout too. To set work aside,
+  commit it to a throwaway branch in your worktree.
 - A shared checkout's worktree metadata is part of it. Create and remove only your own worktrees
   (`git -C <shared> worktree add` and `worktree remove`, for paths in your own scratch home). Never run
   `git worktree prune`, `worktree remove --force`, `worktree move`, `worktree lock` or
