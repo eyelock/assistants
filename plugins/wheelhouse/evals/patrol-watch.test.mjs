@@ -58,7 +58,11 @@ function harness() {
   writeFileSync(join(dir, "patrol.sh"), patrolStub);
   writeFileSync(join(dir, "push.sh"), pushStub);
   writeFileSync(join(dir, "ready.sh"), readyStub);
-  const logs = { patrol: join(dir, "log"), push: join(dir, "pushlog"), ready: join(dir, "readylog") };
+  const logs = {
+    patrol: join(dir, "log"),
+    push: join(dir, "pushlog"),
+    ready: join(dir, "readylog"),
+  };
   return {
     dir,
     wh: join(dir, "wh"),
@@ -215,19 +219,30 @@ withHarness(
   },
 );
 
-withHarness("the record sensor runs each tick, prints its lines and one failure line per run", (h) => {
-  assert.deepEqual(h.run({ READY_MODE: "quiet" }).lines, []);
-  assert.match(h.log("ready"), /ready args: --dir .*wh/);
-  const news = h.run({ READY_MODE: "news" }).lines;
-  assert.equal(news.length, 1);
-  assert.equal(JSON.parse(news[0]).kind, "ready-for-review");
-  const fail = h.run({ READY_MODE: "fail", WATCH_MAX_TICKS: "3" }, ["--dir", h.wh, "--interval", "0"]);
-  assert.deepEqual(fail.lines, ["ready-for-review failed (exit 3): no graph"]);
-});
+withHarness(
+  "the record sensor runs each tick, prints its lines and one failure line per run",
+  (h) => {
+    assert.deepEqual(h.run({ READY_MODE: "quiet" }).lines, []);
+    assert.match(h.log("ready"), /ready args: --dir .*wh/);
+    const news = h.run({ READY_MODE: "news" }).lines;
+    assert.equal(news.length, 1);
+    assert.equal(JSON.parse(news[0]).kind, "ready-for-review");
+    const fail = h.run({ READY_MODE: "fail", WATCH_MAX_TICKS: "3" }, [
+      "--dir",
+      h.wh,
+      "--interval",
+      "0",
+    ]);
+    assert.deepEqual(fail.lines, ["ready-for-review failed (exit 3): no graph"]);
+  },
+);
 
-withHarness("the default sensor is ready-for-review.sh beside watch.sh, and a missing one is skipped", (h) => {
-  const r = h.run({ READY_SH: "" });
-  assert.ok(!/not found/.test(r.stdout), "ready-for-review.sh is found in the plugin");
-  assert.ok(!/ready-for-review failed: .*not found/.test(r.stdout));
-  assert.deepEqual(h.run({ READY_SH: join(h.dir, "none") }).lines, []);
-});
+withHarness(
+  "the default sensor is ready-for-review.sh beside watch.sh, and a missing one is skipped",
+  (h) => {
+    const r = h.run({ READY_SH: "" });
+    assert.ok(!/not found/.test(r.stdout), "ready-for-review.sh is found in the plugin");
+    assert.ok(!/ready-for-review failed: .*not found/.test(r.stdout));
+    assert.deepEqual(h.run({ READY_SH: join(h.dir, "none") }).lines, []);
+  },
+);
