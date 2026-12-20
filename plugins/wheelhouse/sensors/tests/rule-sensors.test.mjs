@@ -468,10 +468,7 @@ test("guards-not-relaxed.sh reports guards.mode log and each override in log mod
 // The starter wheelhouse.json that create-wheelhouse writes (step 3.6 of its SKILL.md): a new Wheelhouse
 // passes every blocking rule sensor with it, and the guards it leaves in log mode are only reported.
 test("the starter wheelhouse.json from create-wheelhouse passes every blocking sensor", () => {
-  const skill = readFileSync(
-    join(plugin, "skills", "create-wheelhouse", "SKILL.md"),
-    "utf8",
-  );
+  const skill = readFileSync(join(plugin, "skills", "create-wheelhouse", "SKILL.md"), "utf8");
   const starter = skill.match(/`(\{ "tasks": "beads", "memory": "ynm", [^`]*\})`/);
   assert.ok(starter, "SKILL.md shows the starter wheelhouse.json for ynm memory");
   const conf = JSON.parse(starter[1]);
