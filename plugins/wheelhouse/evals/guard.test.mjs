@@ -489,3 +489,72 @@ test("outward: with no wheelhouse.json it blocks a merge", () => {
   assert.equal(hook(w, bash("gh pr merge 1")).code, 2);
   assert.equal(hook(w, bash("git push origin main")).code, 0);
 });
+
+test("heredoc bodies are not commands; here-strings and shifts are not heredocs", () => {
+  const w = outwardWorld();
+  const NL = "\n";
+  // A body line is never judged; a real command after the closing delimiter still is.
+  for (const open of ["<<EOF", "<<-EOF", "<<'EOF'", '<<"EOF"']) {
+    const body = `bd comments add x ${open}${NL}gh pr merge 12${NL}EOF`;
+    assert.equal(hook(w, bash(body)).code, 0, open);
+    assert.equal(
+      hook(w, bash(`${body}${NL}gh pr merge 12`)).code,
+      2,
+      `${open} then merge`,
+    );
+  }
+  const tabbed = `bd comments add x <<-EOF${NL}\tgh pr merge 12${NL}\tEOF${NL}gh pr merge 12`;
+  assert.equal(
+    hook(w, bash(tabbed)).code,
+    2,
+    "<<- with a tab-indented delimiter",
+  );
+  // Not heredocs: every later line is still judged.
+  for (const first of [
+    'jq . <<<"$x"',
+    "cat <<<foo",
+    "echo $((1<<2))",
+    "(( x = 1<<2 ))",
+    "x=$(( (1<<2) + 1 ))",
+  ]) {
+    const r = hook(w, bash(`${first}${NL}gh pr merge 12`));
+    assert.equal(r.code, 2, first);
+    assert.match(r.err, /guard outward refused/, first);
+  }
+});
+
+test("guard.log moves to guard.log.1 past WHEELHOUSE_GUARD_LOG_MAX", () => {
+  const w = world({ conf: { guards: { mode: "log" } } });
+  const log = join(w.base, "guard.log");
+  const env = { WHEELHOUSE_GUARD_LOG: log, WHEELHOUSE_GUARD_LOG_MAX: "100" };
+  writeFileSync(log, "x".repeat(200));
+  assert.equal(hook(w, bash("gh pr merge 5"), { env }).code, 0);
+  assert.equal(readFileSync(`${log}.1`, "utf8"), "x".repeat(200));
+  assert.match(
+    readFileSync(log, "utf8"),
+    /^\S+ gahan outward gh pr merge 5 \n$/,
+  );
+});
+
+test("no seat label and no root: an objection prints and runs; a seat label with no root blocks", () => {
+  const w = world({ conf: null });
+  const noRoot = (env) => {
+    const r = spawnSync("bash", [guard], {
+      input: JSON.stringify({
+        hook_event_name: "PreToolUse",
+        cwd: w.scratch,
+        ...bash("gh pr merge 5"),
+      }),
+      encoding: "utf8",
+      env: { ...process.env, WHEELHOUSE_ROOT: "", YNH_LABELS: "", ...env },
+    });
+    return { code: r.status, err: r.stderr };
+  };
+  const r = noRoot({});
+  assert.equal(r.code, 0);
+  assert.match(r.err, /guard outward \(log mode/);
+  const log = join(w.base, "g.log");
+  assert.equal(noRoot({ WHEELHOUSE_GUARD_LOG: log }).code, 0);
+  assert.match(readFileSync(log, "utf8"), / unknown outward gh pr merge 5 /);
+  assert.equal(noRoot({ YNH_LABELS: "seat:gahan" }).code, 2);
+});

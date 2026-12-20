@@ -14,8 +14,10 @@
 #          "<UTC time> <seat> <guard> <command>" in <Wheelhouse root>/.wheelhouse/guard.log
 #          ($WHEELHOUSE_GUARD_LOG overrides the path).
 # A missing or unreadable wheelhouse.json means block, unless there is no seat label and no root at all
-# (nothing says it is a Wheelhouse session): that logs and runs. The log is bounded: past
-# $WHEELHOUSE_GUARD_LOG_MAX bytes (default 1 MiB) it moves to guard.log.1. Blocks only for a call a guard objects to: a
+# (nothing says it is a Wheelhouse session): that prints the message and runs, and writes a log line only
+# when $WHEELHOUSE_GUARD_LOG names a file (there is no root to hold a guard.log). The log is bounded: past
+# $WHEELHOUSE_GUARD_LOG_MAX bytes (default 1 MiB) it moves to guard.log.1. Here-document body lines are
+# never read as commands. Blocks only for a call a guard objects to: a
 # guard never blocks a call it has no opinion on. Guards read a command line, so a command wrapped
 # in a script or in `bash -c` passes: they catch mistakes, they are not a security boundary.
 #
@@ -126,7 +128,7 @@ repo_shared() {
 # command only outside quotes, so a quoted sentence that mentions a git command is not read as one. A
 # backslash escapes the next character outside quotes and inside double quotes, never inside single quotes.
 split_cmd() {
-  local line=$1 out="" c q="" i n=${#1} hd=() j k rest tag dash body bl
+  local line=$1 out="" c q="" i n=${#1} hd=() j k rest tag dash body bl ad
   for ((i = 0; i < n; i++)); do
     c=${line:i:1}
     if [ -n "$q" ]; then
@@ -142,11 +144,27 @@ split_cmd() {
     case "$c" in
       \\) out+=$c; i=$((i + 1)); out+=${line:i:1} ;;
       "'" | '"') q=$c; out+=$c ;;
+      '$' | '(')
+        # Arithmetic ($((a<<b)), or (( a<<b )) opening a command): copy it whole, so a shift is never read
+        # as a here-document opener and its parentheses never split the command.
+        if [ "${line:i:3}" = "\$((" ] || { [ "$c" = "(" ] && [ "${line:i:2}" = "((" ] && [[ "$out" =~ (^|$'\n')[[:space:]]*$ ]]; }; then
+          [ "$c" != '$' ] || { out+=$c; i=$((i + 1)); }
+          out+="(("; i=$((i + 2)); ad=2
+          while [ "$i" -lt "$n" ] && [ "$ad" -gt 0 ]; do
+            c=${line:i:1}
+            case "$c" in "(") ad=$((ad + 1)) ;; ")") ad=$((ad - 1)) ;; esac
+            out+=$c; i=$((i + 1))
+          done
+          i=$((i - 1))
+        elif [ "$c" = "(" ]; then out+=$'\n'
+        else out+=$c; fi ;;
       '<')
         # A here-document opener (<<WORD, <<-WORD, <<'WORD'; not <<<): note the delimiter, so its body
         # lines are skipped at the next newline and never read as commands.
         out+=$c
-        if [ "${line:i:2}" = "<<" ] && [ "${line:i:3}" != "<<<" ]; then
+        if [ "${line:i:3}" = "<<<" ]; then  # a here-string: all three '<' are consumed, none opens a here-document
+          out+="<<"; i=$((i + 2))
+        elif [ "${line:i:2}" = "<<" ]; then
           j=$((i + 2)); dash=0
           [ "${line:j:1}" != "-" ] || { dash=1; j=$((j + 1)); }
           while [ "${line:j:1}" = " " ]; do j=$((j + 1)); done
@@ -166,7 +184,7 @@ split_cmd() {
           done
         done
         hd=() ;;
-      ';' | '|' | '&' | '(' | ')' | '`') out+=$'\n' ;;
+      ';' | '|' | '&' | ')' | '`') out+=$'\n' ;;
       *) out+=$c ;;
     esac
   done
