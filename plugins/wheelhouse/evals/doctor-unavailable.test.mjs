@@ -57,7 +57,10 @@ function run({ trust, ynhExit = 0 }) {
     ]) {
       mkdirSync(join(skills, skill, "scripts"), { recursive: true });
       for (const n of names)
-        copyFileSync(join(plugin, "skills", skill, "scripts", n), join(skills, skill, "scripts", n));
+        copyFileSync(
+          join(plugin, "skills", skill, "scripts", n),
+          join(skills, skill, "scripts", n),
+        );
     }
     writeFileSync(
       join(wh, ".agents", "harness", "plugin.json"),
@@ -98,7 +101,10 @@ test("a roster seat ynh lists as unavailable is an error naming ynh's problems",
   });
   assert.equal(c.ok, false);
   assert.equal(c.level, "error");
-  assert.match(c.detail, /local\/alpha: include https:\/\/x\/y twice; profile retro re-includes it/);
+  assert.match(
+    c.detail,
+    /local\/alpha: include https:\/\/x\/y twice; profile retro re-includes it/,
+  );
   assert.doesNotMatch(c.detail, /beta/);
   assert.equal(report.ok, false);
 });
