@@ -21,8 +21,7 @@
 # in a script or in `bash -c` passes: they catch mistakes, they are not a security boundary.
 #
 # Where it learns what it needs (S0): the seat (the actor of a logged call) from the seat's own harness: the
-# folder this script was installed in (.snapshots/local--<seat>/ or harnesses/<seat>/), else $YNH_HARNESS
-# (local/<seat>), and only then the "seat" entry of $YNH_LABELS, which a delegate inherits from the seat
+# folder this script was installed in (.snapshots/local--<seat>/ or harnesses/<seat>/), and only then the "seat" entry of $YNH_LABELS, which a delegate inherits from the seat
 # that delegated to it (ynw-wycpz); the Wheelhouse
 # root from $WHEELHOUSE_ROOT, else `ynh info local/<seat>`: the nearest folder at or above the harness's
 # path that holds wheelhouse.json or .beads (the desk's harness is the root itself, a seat's is
@@ -87,9 +86,6 @@ case "$here/" in
   */.snapshots/local--*) seat=${here#*/.snapshots/local--}; seat=${seat%%/*} ;;
   */harnesses/*) seat=${here#*/harnesses/}; seat=${seat%%/*} ;;
 esac
-if [ -z "$seat" ] && [ -n "${YNH_HARNESS:-}" ]; then
-  seat=${YNH_HARNESS##*/}; seat=${seat##*--}
-fi
 if [ -z "$seat" ]; then
   case ",${YNH_LABELS:-}," in *,seat:*) seat=${YNH_LABELS#*seat:}; seat=${seat%%,*} ;; esac
 fi
@@ -183,9 +179,9 @@ split_cmd() {
 # A guard objects: its name, then what to do instead. Also notes the sub-command it objects to (seg, the guard's
 # own variable, as bash scopes it dynamically; the file or tool name for a call that is not a command line) and,
 # for the shared-checkout guard, the directory a `cd` had reached, so the sub-commands after it are judged there.
-SUB="" SUBRAW="" SUBCUR=""
+SUB="" SUBRAW="" SUBCUR="" SUBPOS=0
 refuse() {
-  REASON=$2; GUARD=$1
+  REASON=$2; GUARD=$1; SUBPOS=${segn:-0}
   if [ "$tool" = Bash ]; then SUBRAW=$seg; else SUBRAW="$tool ${file:-}"; fi
   SUB=$(tr -s ' \t\n' ' ' <<<"$SUBRAW"); SUB=${SUB# }; SUB=${SUB% }
   SUBCUR=""; [ "$1" != shared-checkout ] || SUBCUR=${cur:-}
@@ -193,7 +189,7 @@ refuse() {
 
 guard_shared_checkout() {
   local msg_wt="use a git worktree of your own in your scratchpad (git -C <checkout> worktree add <scratchpad path> -b <your-command>/<name> origin/<base>)"
-  local seg words cur=$cwd t i n dir sub rest=() a path nm
+  local seg segn words cur=$cwd t i n dir sub rest=() a path nm
   if [ "$tool" != Bash ]; then
     [ -n "$file" ] || return 0
     case "$tool" in Edit | Write | MultiEdit | NotebookEdit) ;; *) return 0 ;; esac
@@ -201,7 +197,9 @@ guard_shared_checkout() {
       refuse shared-checkout "$tool into $file is inside a shared checkout. Edit it in a git worktree of your own in your scratchpad instead"
     return 0
   fi
+  segn=0
   while IFS= read -r seg; do
+    segn=$((segn + 1))
     read -r -a words <<<"${seg//[\'\"]/}"
     n=${#words[@]}; [ "$n" -gt 0 ] || continue
     if [ "${words[0]}" = cd ] && [ "$n" -gt 1 ]; then cur=$(norm "${words[1]}" "$cur"); continue; fi
@@ -299,7 +297,7 @@ is_protected() {
 
 guard_outward() {
   local msg_pr="open a draft pull request and ask for the merge through the inbox (inbox.sh assign --kind merge); a human merges, releases and publishes"
-  local seg words n i t sub dir a w seen_remote refspec dst cur
+  local seg segn words n i t sub dir a w seen_remote refspec dst cur
   case "$tool" in
     *merge_pull_request)
       refuse outward "$tool merges a pull request, and a seat never merges: $msg_pr"; return 0 ;;
@@ -312,7 +310,9 @@ guard_outward() {
       return 0 ;;
   esac
   [ "$tool" = Bash ] || return 0
+  segn=0
   while IFS= read -r seg; do
+    segn=$((segn + 1))
     read -r -a words <<<"${seg//[\'\"]/}"
     n=${#words[@]}; [ "$n" -gt 0 ] || continue
     i=0
@@ -793,7 +793,7 @@ SEGTEXT=$(split_cmd "$cmd")
 HITS=()
 PRSKIP=0 SUBNEXT=""
 judge() {  # judge GUARD_FUNCTION
-  local fn=$1 text=$SEGTEXT start=$cwd l found rest
+  local fn=$1 text=$SEGTEXT start=$cwd rest
   PRSKIP=0
   while :; do
     GUARD="" REASON="" SUBNEXT=""; SEGTEXT=$text
@@ -804,11 +804,8 @@ judge() {  # judge GUARD_FUNCTION
     # guard_pr reads the whole command line (heredoc bodies, quoted bodies), not SEGTEXT's lines: it numbers its
     # simple commands and names the one it objected to (SUBNEXT), and is run again past it.
     if [ -n "$SUBNEXT" ]; then PRSKIP=$SUBNEXT; continue; fi
-    found=0 rest=""
-    while IFS= read -r l; do
-      if [ "$found" = 1 ]; then rest+=$l$'\n'
-      elif [ "$l" = "$SUBRAW" ]; then found=1; fi
-    done <<<"$text"
+    # Resume after the sub-command that hit, by its line number (SUBPOS), never by its text: an identical earlier one would restart too soon.
+    rest=$(printf '%s\n' "$text" | tail -n +$((SUBPOS + 1)))
     [ -n "${rest//[[:space:]]/}" ] || break
     text=${rest%$'\n'}
     [ -z "$SUBCUR" ] || cwd=$SUBCUR

@@ -965,6 +965,18 @@ test("log mode judges each sub-command of a compound call and names the one that
   for (const l of lines) assert.doesNotMatch(l, /echo hi|ls \|/);
 });
 
+test("log mode resumes after the sub-command that hit, not after an identical earlier one", () => {
+  const w = world({ conf: { shared_checkouts: ["../shared"], guards: { mode: "log" } } });
+  const log = join(w.base, "guard.log");
+  const r = hook(w, bash(`git commit -m x\ncd ${w.shared}\ngit commit -m x`), {
+    env: { WHEELHOUSE_GUARD_LOG: log },
+  });
+  assert.equal(r.code, 0);
+  const lines = logLines(log);
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], / gahan shared-checkout git commit -m x \| rule: git commit in a shared checkout/);
+});
+
 test("log mode judges the pr guard per sub-command: gh pr create and an unsigned comment in one call, each with its rule", () => {
   const w = world({ conf: { shared_checkouts: ["../shared"], guards: { mode: "log" } } });
   const log = join(w.base, "guard.log");
@@ -1005,9 +1017,7 @@ test("the actor is the seat whose harness ran the call, not the one that delegat
   const w = world({ conf: { guards: { mode: "log" } } });
   const log = join(w.base, "guard.log");
   const base = { WHEELHOUSE_GUARD_LOG: log, YNH_LABELS: "seat:gaffer" };
-  // The harness name from ynh, over the labels the delegate inherited.
-  hook(w, bash("gh pr merge 5"), { env: { ...base, YNH_HARNESS: "local/gallacher" } });
-  // The folder the hook was installed in, over both.
+  // The folder the hook was installed in, over the labels the delegate inherited.
   const home = join(w.base, "run", ".snapshots", "local--hynde", "abc", "hooks");
   mkdirSync(home, { recursive: true });
   const copy = join(home, "guard.sh");
@@ -1015,13 +1025,12 @@ test("the actor is the seat whose harness ran the call, not the one that delegat
   const r = spawnSync("bash", [copy], {
     input: JSON.stringify({ cwd: w.scratch, ...bash("gh pr merge 6") }),
     encoding: "utf8",
-    env: { ...process.env, WHEELHOUSE_ROOT: w.wh, ...base, YNH_HARNESS: "local/gallacher" },
+    env: { ...process.env, WHEELHOUSE_ROOT: w.wh, ...base },
   });
   assert.equal(r.status, 0);
   // Only the labels: the old behaviour stays as the last resort.
-  hook(w, bash("gh pr merge 7"), { env: { ...base, YNH_HARNESS: "" } });
+  hook(w, bash("gh pr merge 7"), { env: base });
   const lines = logLines(log);
-  assert.match(lines[0], /^\S+ gallacher outward gh pr merge 5 /);
-  assert.match(lines[1], /^\S+ hynde outward gh pr merge 6 /);
-  assert.match(lines[2], /^\S+ gaffer outward gh pr merge 7 /);
+  assert.match(lines[0], /^\S+ hynde outward gh pr merge 6 /);
+  assert.match(lines[1], /^\S+ gaffer outward gh pr merge 7 /);
 });
