@@ -13,7 +13,9 @@
 #   log    the call runs; the message is printed and one line is appended to the guard log:
 #          "<UTC time> <seat> <guard> <command>" in <Wheelhouse root>/.wheelhouse/guard.log
 #          ($WHEELHOUSE_GUARD_LOG overrides the path).
-# A missing or unreadable wheelhouse.json means block, but only for a call a guard objects to: a
+# A missing or unreadable wheelhouse.json means block, unless there is no seat label and no root at all
+# (nothing says it is a Wheelhouse session): that logs and runs. The log is bounded: past
+# $WHEELHOUSE_GUARD_LOG_MAX bytes (default 1 MiB) it moves to guard.log.1. Blocks only for a call a guard objects to: a
 # guard never blocks a call it has no opinion on. Guards read a command line, so a command wrapped
 # in a script or in `bash -c` passes: they catch mistakes, they are not a security boundary.
 #
@@ -124,7 +126,7 @@ repo_shared() {
 # command only outside quotes, so a quoted sentence that mentions a git command is not read as one. A
 # backslash escapes the next character outside quotes and inside double quotes, never inside single quotes.
 split_cmd() {
-  local line=$1 out="" c q="" i n=${#1}
+  local line=$1 out="" c q="" i n=${#1} hd=() j k rest tag dash body bl
   for ((i = 0; i < n; i++)); do
     c=${line:i:1}
     if [ -n "$q" ]; then
@@ -140,7 +142,31 @@ split_cmd() {
     case "$c" in
       \\) out+=$c; i=$((i + 1)); out+=${line:i:1} ;;
       "'" | '"') q=$c; out+=$c ;;
-      ';' | '|' | '&' | '(' | ')' | '`' | $'\n') out+=$'\n' ;;
+      '<')
+        # A here-document opener (<<WORD, <<-WORD, <<'WORD'; not <<<): note the delimiter, so its body
+        # lines are skipped at the next newline and never read as commands.
+        out+=$c
+        if [ "${line:i:2}" = "<<" ] && [ "${line:i:3}" != "<<<" ]; then
+          j=$((i + 2)); dash=0
+          [ "${line:j:1}" != "-" ] || { dash=1; j=$((j + 1)); }
+          while [ "${line:j:1}" = " " ]; do j=$((j + 1)); done
+          rest=${line:j}; tag=${rest%%[[:space:];|&()<>]*}
+          tag=${tag//[\'\"\\]/}
+          if [ -n "$tag" ]; then hd+=("$dash:$tag"); fi
+        fi ;;
+      $'\n')
+        out+=$'\n'
+        for k in ${hd[@]+"${hd[@]}"}; do
+          dash=${k%%:*}; tag=${k#*:}
+          while [ "$i" -lt "$n" ]; do
+            body=${line:i+1}; bl=${body%%$'\n'*}
+            if [ "$bl" = "$body" ]; then i=$n; else i=$((i + ${#bl} + 1)); fi
+            [ "$dash" = 0 ] || bl=${bl#"${bl%%[!$'\t']*}"}
+            [ "$bl" != "$tag" ] || break
+          done
+        done
+        hd=() ;;
+      ';' | '|' | '&' | '(' | ')' | '`') out+=$'\n' ;;
       *) out+=$c ;;
     esac
   done
@@ -369,6 +395,9 @@ guard_shared_checkout
 eff=block
 if [ "$conf_ok" = 1 ]; then
   eff=$(jq -r --arg g "$GUARD" --arg m "$mode" '.[$g] // $m' <<<"$overrides")
+elif [ -z "$root" ] && [ -z "$seat" ]; then
+  # No seat label and no wheelhouse.json: nothing says this is a Wheelhouse session, so log, never block.
+  eff=log
 fi
 
 if [ "$eff" = log ]; then
@@ -377,7 +406,12 @@ if [ "$eff" = log ]; then
   [ -n "$logfile" ] || { [ -n "$root" ] && logfile=$root/.wheelhouse/guard.log; }
   if [ -n "$logfile" ]; then
     what=$cmd; [ "$tool" = Bash ] || what="$tool $file"
-    mkdir -p "$(dirname "$logfile")" 2>/dev/null &&
+    mkdir -p "$(dirname "$logfile")" 2>/dev/null
+    # Bound the log: past WHEELHOUSE_GUARD_LOG_MAX bytes (default 1048576) it moves to <log>.1, replacing the last.
+    if [ -f "$logfile" ] && [ "$(wc -c <"$logfile" 2>/dev/null | tr -d ' ')" -gt "${WHEELHOUSE_GUARD_LOG_MAX:-1048576}" ] 2>/dev/null; then
+      mv -f "$logfile" "$logfile.1" 2>/dev/null
+    fi
+    [ -d "$(dirname "$logfile")" ] &&
       printf '%s %s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${seat:-unknown}" "$GUARD" "$(tr '\n' ' ' <<<"$what")" >>"$logfile"
   fi
   exit 0
