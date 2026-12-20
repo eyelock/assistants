@@ -40,6 +40,7 @@ case "$BD_MODE" in
   fail) echo "remote rejected"; echo "second line"; exit 1 ;;
   quiet-fail) echo "stderr only reason" >&2; exit 1 ;;
   slow) exec sleep 30 ;;
+  mid) sleep 3; echo "pushed big"; exit 0 ;;
 esac
 `;
 
@@ -219,6 +220,57 @@ test("an embedded Wheelhouse keeps bd dolt push and prints no gc field", () => {
     assert.equal(r.status, 0, r.stderr);
     assert.deepEqual(r.json, { push: "pushed", detail: "pushed 3 commits" });
     assert.equal(calls(h).trim(), "dolt push");
+  } finally {
+    h.done();
+  }
+});
+
+test("a push after a GC is bounded by --big-secs, the flag clears on success, and a GC marks the next push pending", () => {
+  const h = harness();
+  try {
+    proxied(h);
+    const wh = join(h.dir, "wh");
+    const stampPath = join(wh, ".wheelhouse", "bd-gc.json");
+    const args = ["--dir", wh, "--secs", "1", "--big-secs", "10"];
+    // No flag: the plain bound applies and a slow push times out.
+    assert.equal(h.run("mid", args).json.push, "timeout");
+    // The GC marks the next push pending.
+    assert.equal(h.run("ok").json.gc, "ran");
+    assert.equal(JSON.parse(readFileSync(stampPath, "utf8")).pending, true);
+    // Pending: the same slow push fits --big-secs, and the flag clears.
+    assert.equal(h.run("mid", args).json.push, "pushed");
+    assert.equal(JSON.parse(readFileSync(stampPath, "utf8")).pending, false);
+    // A pending push that times out keeps the flag.
+    writeFileSync(
+      stampPath,
+      JSON.stringify({ last: Math.floor(Date.now() / 1000), pending: true }),
+    );
+    assert.equal(
+      h.run("slow", ["--dir", wh, "--secs", "1", "--big-secs", "2"]).json.push,
+      "timeout",
+    );
+    assert.equal(JSON.parse(readFileSync(stampPath, "utf8")).pending, true);
+  } finally {
+    h.done();
+  }
+});
+
+test("BD_PUSH_GC_EVERY sets the GC interval, and --gc-every beats it", () => {
+  const h = harness();
+  try {
+    proxied(h);
+    assert.equal(h.run("ok").json.gc, "ran");
+    assert.equal(h.run("ok").json.gc, "skipped");
+    assert.equal(
+      h.run("ok", ["--dir", join(h.dir, "wh")], undefined, { BD_PUSH_GC_EVERY: "0" }).json.gc,
+      "off",
+    );
+    assert.equal(
+      h.run("ok", ["--dir", join(h.dir, "wh"), "--gc-every", "0"], undefined, {
+        BD_PUSH_GC_EVERY: "5",
+      }).json.gc,
+      "off",
+    );
   } finally {
     h.done();
   }
