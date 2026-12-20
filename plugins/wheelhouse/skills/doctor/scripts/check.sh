@@ -425,6 +425,29 @@ if [ -f "$roster" ]; then
   else
     add "workspace folders" true info "every folder a seat asks for exists; granting them is the human's (ynh trust accept, or workspace_roots)"
   fi
+  # ynh lists a seat it cannot read completely (an include that fails, a profile that re-includes the
+  # plugin) as unavailable, with its problems, and will not run it. `ynh trust ls` is the one place that says
+  # so, and it is slow (it digests every installed harness), so it gets WL_TRUST_SECS. With no ynh there is
+  # nothing to ask, and the ynm check already says ynh is missing.
+  if command -v ynh >/dev/null 2>&1; then
+    if trust=$(limited "$WL_TRUST_SECS" ynh trust ls --format json 2>/dev/null) && jq -e 'type == "array"' >/dev/null 2>&1 <<<"$trust"; then
+      unavail=$(jq -r --slurpfile r "$roster" --arg desk "$(jq -r '.name // empty' "$dir/.agents/harness/plugin.json" 2>/dev/null)" '
+        ([$r[0].seats[]?.command, $desk] | map(select(. != null and . != ""))) as $cmds
+        | [.[] | select(.state == "unavailable") | . as $h
+            | select(any($cmds[]; . as $c | ($h.harness | split("/") | last) == $c))
+            | "\($h.harness): \((($h.problems // []) | if length == 0 then ["ynh gave no reason"] else . end) | join("; "))"]
+        | join(" | ")' <<<"$trust" 2>/dev/null)
+      if [ -n "$unavail" ]; then
+        add "seats available to ynh" false error "ynh lists these seats as unavailable and will not run them: $unavail" \
+          "fix what ynh names (ynh trust show <harness> prints it in full), then ynh update or reinstall the seat"
+      else
+        add "seats available to ynh" true info "ynh lists no seat as unavailable"
+      fi
+    else
+      add "seats available to ynh" false warn "ynh trust ls --format json gave no readable answer within ${WL_TRUST_SECS}s, so which seats are unavailable is unknown" \
+        "run ynh trust ls --format json by hand and read its error"
+    fi
+  fi
   # Every seat starts on a model: its own tier, or its group's default, that maps to a model
   # (the same resolution the add-seat skill gives a seat's model, for the claude vendor).
   nomodel=$(jq -r "$WL_JQ_MODELS"'[wl_model("claude") | select(.model == null) | .seat] | join(" ")' "$roster" 2>/dev/null)
