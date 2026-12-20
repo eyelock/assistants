@@ -33,6 +33,11 @@
 #                    and delete_file to a protected branch (the tool name may carry any plugin_<harness>_ prefix).
 #                    A refspec naming HEAD or @ is read as the current branch, and a bare name that is a local tag is a tag. A push to the seat's own
 #                    branch runs (assistants #309).
+#   pr               a pull request is opened only with open-pr.sh (`gh pr create` is refused), and a body posted by
+#                    `gh pr comment`, `gh pr review`, `gh issue comment` or the GitHub MCP tools create_pull_request,
+#                    add_issue_comment and create_pull_request_review starts with the seat's byline, `**<Name>** · ...`,
+#                    on its own first line (an inline body or one read from --body-file). A body that is not known
+#                    (a pipe, a variable, a command substitution other than a heredoc) is not checked; a body file named by a variable is refused.
 set -uo pipefail
 
 [ "${1:-}" != "--help" ] || { sed -n 2,3p "$0"; exit 0; }
@@ -357,12 +362,205 @@ guard_outward() {
   return 0
 }
 
-# Which guards look at which tool: Bash commands and file edits, and the GitHub MCP tools that merge or push.
-case "$tool" in Bash | Edit | Write | MultiEdit | NotebookEdit | *merge_pull_request | *push_files | *create_or_update_file | *delete_file) ;; *) exit 0 ;; esac
+# tokenize_cmd: the command line as words in TOKS, quotes removed and a newline kept inside a quote, with
+# $'\037' ending each simple command (same separators as split_cmd; \037 survives an array on bash 3.2, which
+# stores \001 twice). A heredoc (`<<EOF`, `<<-EOF`, quoted or not) is not read as commands: its marker becomes
+# one word, $'\036' and an index, and its body is kept in HDOCS[index].
+tokenize_cmd() {
+  local line=$1 c q="" cur="" have=0 i n=${#1} j k d q2 strip pos rest l adv body cmp
+  local hd_delim=() hd_strip=() hd_idx=()
+  TOKS=(); HDOCS=()
+  for ((i = 0; i < n; i++)); do
+    c=${line:i:1}
+    if [ -n "$q" ]; then
+      if [ "$c" = "\\" ] && [ "$q" = '"' ]; then
+        # shellcheck disable=SC1003  # a literal backslash in a case pattern
+        case "${line:i+1:1}" in '"' | '\\' | '$' | '`') i=$((i + 1)); cur+=${line:i:1} ;; *) cur+=$c ;; esac
+      elif [ "$c" = "$q" ]; then q=""
+      else cur+=$c; fi
+      continue
+    fi
+    case "$c" in
+      \\) i=$((i + 1)); [ "${line:i:1}" = $'\n' ] || { cur+=${line:i:1}; have=1; } ;;
+      "'" | '"') q=$c; have=1 ;;
+      ' ' | $'\t') [ "$have" = 0 ] || { TOKS+=("$cur"); cur=""; have=0; } ;;
+      ';' | '|' | '&' | '(' | ')' | '`')
+        [ "$have" = 0 ] || { TOKS+=("$cur"); cur=""; have=0; }
+        TOKS+=($'\037') ;;
+      $'\n')
+        [ "$have" = 0 ] || { TOKS+=("$cur"); cur=""; have=0; }
+        TOKS+=($'\037')
+        if [ "${#hd_delim[@]}" -gt 0 ]; then
+          pos=$((i + 1))
+          for ((k = 0; k < ${#hd_delim[@]}; k++)); do
+            body="" ; d=${hd_delim[$k]}
+            while [ "$pos" -lt "$n" ]; do
+              rest=${line:pos}
+              if [[ $rest == *$'\n'* ]]; then l=${rest%%$'\n'*}; adv=$((${#l} + 1)); else l=$rest; adv=${#rest}; fi
+              pos=$((pos + adv)); cmp=$l
+              [ "${hd_strip[$k]}" != 1 ] || cmp=${cmp#"${cmp%%[!$'\t']*}"}
+              [ "$cmp" != "$d" ] || { HDOCS[${hd_idx[$k]}]=$body; break; }
+              body+=$l$'\n'
+            done
+          done
+          hd_delim=(); hd_strip=(); hd_idx=()
+          i=$((pos - 1))
+        fi ;;
+      '<')
+        if [ "${line:i:2}" = '<<' ] && [ "${line:i:3}" != '<<<' ]; then
+          [ "$have" = 0 ] || { TOKS+=("$cur"); cur=""; have=0; }
+          j=$((i + 2)); strip=0
+          [ "${line:j:1}" != - ] || { strip=1; j=$((j + 1)); }
+          while [ "${line:j:1}" = " " ] || [ "${line:j:1}" = $'\t' ]; do j=$((j + 1)); done
+          d=""; q2=""
+          while [ "$j" -lt "$n" ]; do
+            c=${line:j:1}
+            if [ -n "$q2" ]; then
+              [ "$c" != "$q2" ] || { q2=""; j=$((j + 1)); continue; }
+              d+=$c
+            else
+              case "$c" in
+                "'" | '"') q2=$c ;;
+                \\) ;;
+                ' ' | $'\t' | $'\n' | ';' | '|' | '&' | '(' | ')' | '<' | '>') break ;;
+                *) d+=$c ;;
+              esac
+            fi
+            j=$((j + 1))
+          done
+          hd_delim+=("$d"); hd_strip+=("$strip"); hd_idx+=("${#TOKS[@]}")
+          TOKS+=($'\036'"${#TOKS[@]}")
+          i=$((j - 1))
+        else cur+=$c; have=1; fi ;;
+      *) cur+=$c; have=1 ;;
+    esac
+  done
+  [ "$have" = 0 ] || TOKS+=("$cur")
+}
+
+# byline_ok TEXT: TEXT's first line is the seat's byline, `**<Name>** · ...` (the seat's name capitalised; any
+# name when the seat is not known).
+byline_ok() {
+  local text=$1 first name re
+  text=${text#"${text%%[![:space:]]*}"}
+  first=${text%%$'\n'*}; first=${first%$'\r'}
+  if [ -n "$seat" ]; then name="$(printf %s "${seat:0:1}" | tr '[:lower:]' '[:upper:]')${seat:1}"; else name='[^*]+'; fi
+  re="^\\*\\*${name}\\*\\* · "
+  [[ $first =~ $re ]]
+}
+
+# body_text VALUE: VALUE as the text of a body; a heredoc inside $(cat <<'EOF' ... ) is unwrapped. Returns 1 for a
+# value that is not known (a variable or another substitution).
+body_text() {
+  local v=$1
+  v=${v#"${v%%[![:space:]]*}"}
+  # shellcheck disable=SC2016  # a literal $( : the text of a heredoc substitution
+  if [[ $v == '$(cat <<'* ]]; then
+    v=${v#*$'\n'}
+  elif [[ $v == '$'* || $v == '`'* ]]; then
+    return 1
+  fi
+  printf '%s' "$v"
+}
+
+# pr_body_check LABEL TEXT: refuses a body whose first line is not the seat's byline.
+pr_body_check() {
+  local ex='**<Name>** · <role>'
+  [ -z "$seat" ] || ex="**$(printf %s "${seat:0:1}" | tr '[:lower:]' '[:upper:]')${seat:1}** · <role>"
+  byline_ok "$2" ||
+    refuse pr "the body of $1 must start with your byline on its own first line, such as $ex, then the text. Put the byline first and run it again"
+}
+
+guard_pr() {
+  local msg_open="open pull requests only with open-pr.sh (run from the repository's worktree), which signs the body, links the issue and notes the pull request on the bead"
+  local w=() t i n sub1 sub2 label body have f v bf
+  case "$tool" in
+    *create_pull_request)
+      body=$(jq -r '.tool_input.body // ""' <<<"$payload" 2>/dev/null)
+      pr_body_check "$tool" "$body"; return 0 ;;
+    *add_issue_comment)
+      body=$(jq -r '.tool_input.body // ""' <<<"$payload" 2>/dev/null)
+      pr_body_check "$tool" "$body"; return 0 ;;
+    *create_pull_request_review)
+      body=$(jq -r '.tool_input.body // ""' <<<"$payload" 2>/dev/null)
+      [ -z "$body" ] || pr_body_check "$tool" "$body"; return 0 ;;
+  esac
+  [ "$tool" = Bash ] || return 0
+  case "$cmd" in *gh*) ;; *) return 0 ;; esac
+  tokenize_cmd "$cmd"
+  local cur=$cwd hd="" k
+  local WP=() WT=()   # files this command writes from a heredoc (`cat > PATH <<'EOF'`), and their text
+  for t in "${TOKS[@]+"${TOKS[@]}"}" $'\037'; do
+    case "$t" in $'\036'*) [ -n "$hd" ] || hd=${t#$'\036'}; continue ;; esac
+    if [ "$t" != $'\037' ]; then w+=("$t"); continue; fi
+    n=${#w[@]}
+    if [ -n "$hd" ] && [ "${HDOCS[$hd]+x}" = x ]; then
+      # `cmd > PATH <<EOF`: the heredoc is what PATH holds from here on, whatever it held before the call
+      for ((k = 0; k < n - 1; k++)); do
+        if [ "${w[$k]}" = ">" ]; then WP+=("$(norm "${w[$((k + 1))]}" "$cur")"); WT+=("${HDOCS[$hd]}"); fi
+      done
+    fi
+    if [ "$n" -gt 1 ] && [ "${w[0]}" = cd ]; then cur=$(norm "${w[1]}" "$cur"); w=(); hd=""; continue; fi
+    i=0
+    while [ "$i" -lt "$n" ]; do
+      case "${w[$i]}" in *=* | env | command | exec | sudo | time) i=$((i + 1)) ;; *) break ;; esac
+    done
+    if [ "$i" -lt "$n" ] && [ "$(basename "${w[$i]}")" = gh ]; then
+      i=$((i + 1))
+      while [ "$i" -lt "$n" ]; do
+        case "${w[$i]}" in -R | --repo | --hostname) i=$((i + 2)) ;; -*) i=$((i + 1)) ;; *) break ;; esac
+      done
+      sub1=${w[$i]:-}; sub2=${w[$((i + 1))]:-}
+      label="gh $sub1 $sub2"
+      case "$sub1 $sub2" in
+        "pr create") refuse pr "gh pr create is not used: $msg_open"; return 0 ;;
+        "pr comment" | "pr review" | "issue comment")
+          have=0; body=""; f=""; bf=0
+          local j=$((i + 2))
+          while [ "$j" -lt "$n" ]; do
+            case "${w[$j]}" in
+              --body | -b) have=1; body=${w[$((j + 1))]:-}; j=$((j + 1)) ;;
+              --body=*) have=1; body=${w[$j]#--body=} ;;
+              --body-file | -F) bf=1; f=${w[$((j + 1))]:-}; j=$((j + 1)) ;;
+              --body-file=*) bf=1; f=${w[$j]#--body-file=} ;;
+            esac
+            j=$((j + 1))
+          done
+          if [ "$bf" = 1 ]; then
+            case "$f" in
+              "") refuse pr "the body file is named by a substitution, so its byline cannot be checked here. Write the body to a literal path (--body-file /path/to/body.md), starting with your byline, and run it again" ;;
+              - | /dev/stdin)
+                # the heredoc attached to this gh call; stdin from anything else is not known
+                if [ -n "$hd" ] && [ "${HDOCS[$hd]+x}" = x ]; then pr_body_check "$label" "${HDOCS[$hd]}"; fi ;;
+              *[\$\`]*)
+                refuse pr "the body file $f is named by a variable or a substitution, so its byline cannot be checked here. Write the body to a literal path (--body-file /path/to/body.md), starting with your byline, and run it again" ;;
+              *)
+                f=$(norm "$f" "$cur")
+                # the last heredoc this command wrote to the file is the body, not the file as it stands now
+                for ((k = ${#WP[@]} - 1; k >= 0; k--)); do
+                  [ "${WP[$k]}" != "$f" ] || break
+                done
+                if [ "$k" -ge 0 ]; then pr_body_check "$label" "${WT[$k]}"
+                elif [ -f "$f" ]; then pr_body_check "$label" "$(cat "$f" 2>/dev/null)"; fi ;;
+            esac
+          elif [ "$have" = 1 ]; then
+            v=$(body_text "$body") && pr_body_check "$label" "$v"
+          fi
+          [ -z "$GUARD" ] || return 0 ;;
+      esac
+    fi
+    w=(); hd=""
+  done
+  return 0
+}
+
+# Which guards look at which tool: Bash commands and file edits, the GitHub MCP tools that merge or push, and the ones that post a body.
+case "$tool" in Bash | Edit | Write | MultiEdit | NotebookEdit | *merge_pull_request | *push_files | *create_or_update_file | *delete_file | *create_pull_request | *add_issue_comment | *create_pull_request_review) ;; *) exit 0 ;; esac
 
 GUARD="" REASON=""
 guard_shared_checkout
 [ -n "$GUARD" ] || guard_outward
+[ -n "$GUARD" ] || guard_pr
 [ -n "$GUARD" ] || exit 0
 
 # The effective mode: the guard's override, else the file's mode; an unreadable file blocks.
