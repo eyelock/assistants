@@ -68,6 +68,8 @@ esac
 `,
       ynm: `#!/bin/sh\necho "ynm $*" >> "${log}"\necho '[]'\n`,
       gh: "#!/bin/sh\nexit 1\n",
+      // The take asks `ynh ps` once; a real one can take seconds on a loaded machine.
+      ynh: "#!/bin/sh\necho '{\"sessions\":[]}'\n",
     };
     for (const [name, body] of Object.entries(stubs)) {
       writeFileSync(join(dir, "bin", name), body);

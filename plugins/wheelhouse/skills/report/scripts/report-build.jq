@@ -1,4 +1,4 @@
-# report-build.jq: builds the report from the record. Arguments: --slurpfile beads ps patrol unread; --argjson now, since, hours, cap, map; --arg sincefrom. Run by report.sh.
+# report-build.jq: builds the report from the record. Arguments: --slurpfile beads ps patrol holds unread; --argjson now, since, hours, cap, map; --arg sincefrom. Run by report.sh.
 def ts: if . == null or . == "" then null else (try (sub("\\.[0-9]+";"") | sub("\\+00:00$";"Z") | fromdateiso8601) catch null) end;
 def ago($t): if $t == null then "unknown age" else
     (($now - $t) | if . < 0 then 0 else . end) as $s
@@ -83,15 +83,14 @@ def prurl: ([(.notes // "") | scan("PR: (https://github.com/[^ \\n]+/pull/[0-9]+
       and (((.dependencies // []) | map(select(.type == "blocks" and $open[.depends_on_id])) | length) == 0)))
     | sort_by(.priority)) as $ready
 | ($play | map(select(.last != null and ($now - .last) > $hours * 3600))) as $stalepr
-| ($live | map(select(((lbl | map(select(startswith("session:"))) | length) > 0) and .status == "in_progress"))) as $held
 | ($ps[0].sessions // [] | map(select(.status == "live" and .ended != true) | .harness)) as $harnesses
-| ($held | map(. as $h | (lbl | map(select(startswith("session:")) | .[8:]) | first) as $seat
-    | ($h.updated_at | ts) as $t
+| ($holds[0] // [] | map(. as $h | $h.seat as $seat
+    | ($h.started | ts) as $t
     | ($busy | map(select(.assignee == $seat) | .updated_at | ts) | max) as $act
     | select(($harnesses | index("local--\($seat)")) == null
              and ($t != null and ($now - $t) > $hours * 3600)
              and ($act == null or ($now - $act) > $hours * 3600))
-    | {id: $h.id, seat: $seat, since: $t})) as $deadseat
+    | {seat: $seat, since: $t})) as $deadseat
 | ($patrol[0].at // null) as $pat | ($patrol[0].interval_minutes // 5) as $pint
 | ($pat != null and ($now - $pat) > 2 * $pint * 60) as $patstale
 | ([
@@ -100,7 +99,7 @@ def prurl: ([(.notes // "") | scan("PR: (https://github.com/[^ \\n]+/pull/[0-9]+
     ($stalepr[] | {kind: "stale-pr", key: .url, text: "\(.url | short) (\(.title | trunc)) has had no movement for \(ago(.last)); owner \(.owner); beads \(.beads | join(", ") | if . == "" then "none" else . end)"}),
     ($play[] | select(.fixPushed and (.openReview | not)) | {kind: "no-rereview", key: .url, text: "\(.url | short): a review fix looks pushed (a bead note says so) and no re-review is open; fix beads \(.beads | join(", "))"}),
     ($play[] | select(.stage == "awaiting review" and (.hasReview | not) and (.hasMerge | not)) | {kind: "no-review", key: .url, text: "\(.url | short) (\(.title | trunc)) is \(if .draft then "a draft whose worker has opened it (a PR: note)" else "out of draft" end) with no review bead"}),
-    ($deadseat[] | {kind: "dead-session", key: .id, text: "\(.id) holds seat \(.seat) for \(ago(.since)) and ynh ps shows no session local--\(.seat); a delegate runs under its parent harness, so check before forcing"}),
+    ($deadseat[] | {kind: "dead-session", key: .seat, text: "seat \(.seat) has held its session for \(ago(.since)) (.wheelhouse/sessions/\(.seat).json) and ynh ps shows no session local--\(.seat); a delegate runs under its parent harness, so check before forcing"}),
     (if $patstale then {kind: "patrol-old", key: "", text: "the patrol snapshot is \(ago($pat)) old (interval \($pint)m): the pull request and CI facts here may be out of date"} else empty end)
   ]) as $stalled
 # done

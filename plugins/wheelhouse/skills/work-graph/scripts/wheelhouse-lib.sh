@@ -61,8 +61,8 @@
 #                            remote, read from its dolt_remotes table
 #   wl_proxied [DIR]         DIR's work graph runs in bd's proxied-server mode (.beads/metadata.json)
 #   WL_BD_MIN                the oldest bd the plugin's scripts work with (1.3.0: `bd update --if-assignee`
-#                            and `--if-status`, which exit 13 on a stale guard, session.sh and the claim
-#                            semantics rest on them); raise it with the first script that needs a newer bd
+#                            and `--if-status`, which exit 13 on a stale guard, the claim, ask and close-merged scripts
+#                            rest on them); raise it with the first script that needs a newer bd
 #   WL_YNR_MIN               the oldest ynr whose relay a Wheelhouse's telemetry rests on (0.6.0: the standing
 #                            relay's holder record in `ynr info`, and the attribute-name report in `ynr doctor`)
 #   wl_version_ge A B        dotted version A is at least B (numeric parts compared in order; a missing

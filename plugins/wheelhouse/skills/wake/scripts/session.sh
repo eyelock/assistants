@@ -1,105 +1,103 @@
 #!/usr/bin/env bash
-# One live session per seat: a session bead per seat, labelled session:<command>, held by that seat from
-# its wake until its handoff releases it (assistants #179; design ynw-zr1y, decisions 9 to 13).
+# One live session per seat: a hold held by that seat from its wake until its handoff releases it. The hold is
+# a local file, .wheelhouse/sessions/<command>.json, holding {token, label, started, n, machine} and, when the
+# holder's own ynh session is known, ynh (assistants #458; design ynw-jfndd.10, change C1, option B; the bead
+# held it before, assistants #179). Taking and releasing it write nothing to bd, so a seat's start and end no
+# longer wait behind bd's single gate.
 #
 #   session.sh take    --seat <command> [--dir <wheelhouse>] [--force]
 #   session.sh release --seat <command> [--dir <wheelhouse>]
 #   session.sh ended   --seat <command> [--dir <wheelhouse>]
 #
-# The hold is the bead's claim (status in_progress, assignee the seat), not bd's lease expiry: nothing here
-# uses bd's --claim, so no lease lapses and nothing reclaims it. A crashed session therefore stays held
-# until a start is forced, unless its ynh session is known to be gone (see "Dead holds" below). The bead's
-# notes say who holds it: {token, label, started, n} and, when the holder's own ynh session is known, ynh.
-#
 # take prints one JSON object on stdout and exits 0 whatever the state:
-#   {state: held, bead}                          the seat took the hold (a new bead is made on first use)
-#   {state: held, bead, resumed: true}          only when a hold with this session's own token and an owed-release
+#   {state: held, hold}                          the seat took the hold
+#   {state: held, hold, resumed: true}           only when a hold with this session's own token and an owed-release
 #                                                note was taken back (see below); the wake shows **Hold taken back**.
 #                                                Absent on an ordinary take, never false.
-#   {state: marked|no-token}                     ended: this session's end was marked (no bd call)
-#   {state: refused, bead, holder: {label, started}}   another session holds it: the wake must stop
-#   {state: held, bead, recovered: {label, started}}  a dead hold (its ynh session is gone) was taken back, no --force
-#   {state: held, bead, tookEnded: true, replaced: {label, started}}  an ended session's hold (its end marked it) was taken, no --force
-#   {state: forced, bead, replaced: {label, started}}  --force took it over and commented which it replaced
-#   {state: unknown, why}                        bd could not be read or written; the wake carries on
-# release prints {state: released|not-held|not-yours|unknown, bead}. A session releases only the hold
-# it took: the token is a short hash of the vendor's session id (CLAUDE_CODE_SESSION_ID, which Claude
-# Code sets), so a refused second session, whose session-end hook also runs release, leaves the live
-# session's hold alone. A vendor that gives no session id (Codex, Copilot, OpenCode, Cursor today) has no
-# token, so each refused take adds one line to a count for the seat (in TMPDIR) and each tokenless release
-# spends one line and releases nothing; a release that finds the count empty releases the hold. So with the
-# live session and N refused ones, the first N ends release nothing and only the last frees the hold, and
-# no number of refused sessions can free a live one's hold. Chosen over releasing whatever the seat holds,
-# and over one flag, which the second refused session's end would find spent. If the live session ends
-# among the first N, the hold stays until forced (the safe side).
+#   {state: marked|no-token}                     ended: this session's end was marked
+#   {state: refused, hold, holder: {label, started}}   another session holds it: the wake must stop
+#   {state: held, hold, recovered: {label, started}}  a dead hold (its ynh session is gone) was taken back, no --force
+#   {state: held, hold, tookEnded: true, replaced: {label, started}}  an ended session's hold (its end marked it) was taken, no --force
+#   {state: forced, hold, replaced: {label, started}}  --force took it over and recorded which it replaced
+#   {state: unknown, why}                        the hold could not be read or written; the wake carries on
+# A held, recovered, tookEnded or forced take may also carry machineChanged: {from, to, bd: written|failed}
+# (see "One machine").
+# release prints {state: released|not-held|not-yours|unknown, hold}. A session releases only the hold it took:
+# the token is a short hash of the vendor's session id (CLAUDE_CODE_SESSION_ID, which Claude Code sets), so a
+# refused second session, whose session-end hook also runs release, leaves the live session's hold alone. A
+# vendor that gives no session id (Codex, Copilot, OpenCode, Cursor today) has no token, so each refused take
+# adds one line to a count for the seat (in TMPDIR) and each tokenless release spends one line and releases
+# nothing; a release that finds the count empty releases the hold. So with the live session and N refused
+# ones, the first N ends release nothing and only the last frees the hold, and no number of refused sessions
+# can free a live one's hold. Chosen over releasing whatever the seat holds, and over one flag, which the
+# second refused session's end would find spent. If the live session ends among the first N, the hold stays
+# until forced (the safe side).
 #
-# A release that cannot reach bd (busy, locked, failing) is tried again until its budget is spent, and
-# when it still fails it leaves a note in TMPDIR that this token owes the seat a release. Seats the
-# desk runs as subagents all share the desk's session id, so they share its token, and a later start
-# of the same seat by the same session that finds a hold with its own token AND that note takes the
-# hold back (state held, resumed true) instead of being refused by its own earlier run. Without the
-# note a hold with the same token is still refused: another subagent of that seat may be live.
+# The file and who takes it. The folder .wheelhouse/sessions writes its own .gitignore (*), so git never sees a
+# hold. A hold is taken atomically: the new hold is written to a temp file in the same folder and linked to
+# <command>.json with ln, which fails when the file exists, so of two starts at once one holds and the other is
+# refused, naming it. A dead, ended or forced hold is taken by first moving the old file aside (a rename, which
+# only one start can win), checking it is still the hold that was judged, and then linking the new one.
 #
-# Dead holds (assistants #440): the hold's notes also carry the holder's own ynh session id, in `ynh`. A run
-# that ends with no handoff (the session closed, a crash, a usage limit) never runs its session-end hook, or
-# runs it with no token, so nothing releases the hold. A later take that finds a hold whose ynh session is
-# absent from `ynh ps` (which lists live sessions only) takes it back by itself: state held, recovered
-# {label, started}, and a comment on the session bead. If the holder cannot be told (no ynh, ynh ps failing,
-# no ynh id in the hold, as for a hold taken before this) the hold is refused as before and --force remains.
-# A session whose process is alive is always listed, so a live holder is never taken.
+# A release that cannot delete the file is owed: it leaves a note in TMPDIR that this token owes the seat a
+# release. Seats the desk runs as subagents all share the desk's session id, so they share its token, and a
+# later start of the same seat by the same session that finds a hold with its own token AND that note takes the
+# hold back (state held, resumed true) instead of being refused by its own earlier run. Without the note a
+# hold with the same token is still refused: another subagent of that seat may be live.
+#
+# Dead holds (assistants #440): the hold also carries the holder's own ynh session id, in `ynh`. A run that
+# ends with no handoff (the session closed, a crash, a usage limit) never runs its session-end hook, or runs it
+# with no token, so nothing releases the hold. A later take that finds a hold whose ynh session is absent from
+# `ynh ps` (which lists live sessions only) takes it back by itself: state held, recovered {label, started}. If
+# the holder cannot be told (no ynh, ynh ps failing, no ynh id in the hold) the hold is refused and --force
+# remains. A session whose process is alive is always listed, so a live holder is never taken.
 #
 # Which id is recorded. The run's own session in `ynh ps`: the one whose vendor_pid or wrapper_pid is the nearest
-# ancestor of this script. YNH_SESSION_ID is not read, because every run that ynh did not wire an id for (a delegate,
-# a nested run, an OpenCode or Cursor seat, a manual-approval harness) inherits the id of an outer session that can
-# end while the holder lives (ynh #1222: every run should get its own id; this does not wait for it). Every run ynh
-# started has its own entry in `ynh ps`, a delegate included, so each records its own id and a delegate's hold dies
-# with the delegate, not with its parent. A run with no listed ancestor (not started by ynh, ynh missing or failing)
-# records no id, and its hold is "cannot tell". That needs one `ynh ps` (bounded by ps_secs, below) on every take,
-# shared with the recovery's own liveness check.
+# ancestor of this script. YNH_SESSION_ID is not read, because every run that ynh did not wire an id for (a
+# delegate, a nested run, an OpenCode or Cursor seat, a manual-approval harness) inherits the id of an outer
+# session that can end while the holder lives (ynh #1222). A run with no listed ancestor records no id, and its
+# hold is "cannot tell". That needs one `ynh ps` (bounded by ps_secs, below) on every take.
 #
-# Two starts that find the same dead hold race, and only one may take it. The recovery is two writes, each
-# guarded by the assignee (bd's --if-assignee, which writes nothing and exits 13 when the guard fails):
-# first <seat> becomes <seat>.recovering (only one start can make that change at a time), then the winner
-# writes its own notes and <seat>. A start that read the dead hold but writes after the other has finished
-# passes that guard too, so after its first write it reads the notes again: if they are no longer the dead
-# holder's, another start took the hold, and it puts <seat> back and is refused, naming that holder. A
-# winner that dies between its two writes leaves the hold at <seat>.recovering, which is refused and needs
-# --force.
+# ended makes no bd call: it appends this session's token to .wheelhouse/sessions/<seat>.ended and prints
+# {state: marked|no-token}. wake.sh --end runs it first, so it is on disk even when the release then fails. A
+# later take that finds the hold's token in that file takes the hold without --force and prints {state: held,
+# hold, tookEnded: true, replaced}. A session that holds again removes its own token from the file, so a
+# session resumed after its end (same token) is never mistaken for an ended one. A vendor with no session token
+# writes no marker and is refused as before, and a live holder, whose token is not in the file, is refused. The
+# take is for a start of a different session: a start with the hold's own token and an ended mark but no owed
+# release is refused, since a sibling run sharing that token may be live. With the hold in a file the mark
+# matters only when a release failed: a release that succeeds leaves no file to take.
 #
-# ended makes no bd call: it appends this session's token to .wheelhouse/sessions/<seat>.ended in the Wheelhouse
-# (ignored by git: the folder holds its own .gitignore), and prints {state: marked|no-token}. wake.sh --end runs
-# it first, before any bd call, so it is on disk even when the release then waits out bd's gate and gives up. A
-# later take that finds the hold's token in that file takes the hold without --force, comments on the bead which
-# session it replaced, and prints {state: held, bead, tookEnded: true, replaced: {label, started}}. The session
-# that holds a hold again removes its own token from the file, so a session resumed after its end (same token)
-# is never mistaken for an ended one. A vendor with no session token writes no marker and is refused as before,
-# and a live holder, whose token is not in the file, is refused. The take is for a start of a different
-# session: a start with the hold's own token and an ended mark but no owed release is refused, since a
-# sibling run sharing that token may be live (the mark is then removed only by that token holding again). --force stays for when liveness cannot be told.
+# One machine (option B, decided 2026-12-15). The file guards one machine. So a start on a machine other than
+# the one of this seat's last start here (the name is `hostname -s`, or WAKE_MACHINE; the last is kept in
+# <seat>.machine in the same folder) makes exactly one bd write, so a second machine can see it: a comment on
+# the seat's long-lived session:<seat> bead, or that bead's creation when the seat has none. A start on the same
+# machine makes no bd call at all. The machine is noted whether or not the write succeeded, so a bd that is failing is not
+# asked again at every start; the result says bd: written|failed.
 #
-# Only a human, answering the refused seat's question, or the desk, after checking that the seat's
-# named session (<wheelhouse>-<command>) is absent from ListAgents, may pass --force. A seat never forces
-# on its own. A take's bd calls (7 on its longest path, plus the loser's wait-loop reads, whose number depends on the time left: see call_secs below) each get half of WAKE_BD_SECS (default 20, so
-# 10), 60 seconds at most in all (the first-use path that finds another hold: read, create, re-find, take,
-# re-find, then the stand-down's update and close), plus at most one `ynh ps` of ps_secs (5) when this run
-# has ynh to ask, so 65 in all; the recovery path is the read, `ynh ps`, a guarded update, a re-read,
-# a second guarded update and a comment (the forced path is the read, one update and a comment), kill grace not counted (WL_KILL_GRACE, 2, comes on top of a call that
-# reaches its limit); a release shares WAKE_BD_SECS between its read and its update. The read of the session
-# bead and the take are tried again when bd is busy (wl_retry), never on a stale guard (exit 13).
+# --force appends one line to .wheelhouse/sessions/forced.log and, with ynm, writes a report note to the desk
+# (namespace seat/<desk>, tag report), so a takeover stays on the record. Only a human, answering the refused
+# seat's question, or the desk, after checking that the seat's named session (<wheelhouse>-<command>) is absent
+# from ListAgents, may pass --force. A seat never forces on its own.
+#
+# The only bd calls are the machine-change write's, each bounded by half of WAKE_BD_SECS (default 20, so 10),
+# so at most 20 seconds for the read and the write, plus at most one `ynh ps` of ps_secs (5) when this run has
+# ynh to ask; kill grace is not counted (WL_KILL_GRACE, 2, comes on top of a call that reaches its limit).
 # Exit codes: 0 done (see state), 1 bad args, 2 not a Wheelhouse, 3 a tool it needs is missing.
+# shellcheck disable=SC2016 # the filters passed to done_with are jq programs
 set -uo pipefail
 
 usage() {
-  cat <<'EOF'
+  cat <<'USAGE'
 Usage: session.sh take --seat <command> [--dir <wheelhouse repo>] [--force]
        session.sh release --seat <command> [--dir <wheelhouse repo>]
        session.sh ended   --seat <command> [--dir <wheelhouse repo>]
 
-take claims the seat's session bead, or reports who holds it; release lets go of it.
-ended marks this session's end (no bd call), so a start by a different session takes the hold without --force;
+take takes the seat's hold (a file in .wheelhouse/sessions), or reports who holds it; release lets go of it.
+ended marks this session's end, so a start by a different session takes the hold without --force;
 a start with the hold's own token is never an ended take (a sibling run sharing the token may be live).
 --force (take only) takes over a hold: for a human, or the desk after checking, never the seat itself.
-EOF
+USAGE
 }
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -126,30 +124,22 @@ done
 [ -n "$seat" ] || { echo "no seat: pass --seat <command>" >&2; usage >&2; exit 1; }
 [ "$force" = 0 ] || [ "$cmd" = take ] || { echo "--force is for take" >&2; exit 1; }
 wl_valid_command "$seat" || { echo "not a seat command: $seat" >&2; exit 1; }
-for tool in jq bd; do need "$tool"; done
+need jq
 [ -f "$dir/$WL_ROSTER_REL" ] || { echo "not a Wheelhouse (no $dir/$WL_ROSTER_REL)" >&2; exit 2; }
 cd "$dir" || exit 2
 
 bd_secs="${WAKE_BD_SECS:-20}"
-# A take's path makes up to 7 bd calls (the loser's wait for a winner's notes adds find_bead reads on top, each started only while the time since the take began leaves room, so the time bound below is what holds, not a count): the read and the take, then the re-read after a lost race (3); or the
-# read, the create, the take and the re-read on first use (4), then, when it has the hold, one more re-find
-# (assistants #408, only while 2 x WAKE_BD_SECS is not yet spent) and, if that finds another hold, the
-# stand-down's update back to open and close (7 in all; a surplus-bead close before the take, then a re-find
-# after a lost take, is also within 7); or the read, the forced update and its comment (3).
-# Each gets half of WAKE_BD_SECS, but the gate on the second re-find (elapsed + call_secs <= 2 x WAKE_BD_SECS)
-# lets it start with at most 30 seconds spent, so the worst case is 3 x WAKE_BD_SECS, the 60 seconds the
-# wake's worst case counts for the session bead. A release makes the read and an update loop that share
-# WAKE_BD_SECS.
-call_secs=$bd_secs
-if [ "$cmd" = take ]; then call_secs=$(( bd_secs / 2 )); [ "$call_secs" -ge 1 ] || call_secs=1; fi
-began=$SECONDS
+call_secs=$(( bd_secs / 2 )); [ "$call_secs" -ge 1 ] || call_secs=1
 label="session:$seat"
 
-endeddir=".wheelhouse/sessions"
-endedfile="$endeddir/$seat.ended"
+sessdir=".wheelhouse/sessions"
+holdfile="$sessdir/$seat.json"
+endedfile="$sessdir/$seat.ended"
+machinefile="$sessdir/$seat.machine"
+forcedlog="$sessdir/forced.log"
 
 # This session: a token (a hash of the vendor's session id, never the id itself, or WAKE_SESSION_TOKEN),
-# a label to show a human (no host name or user: the bead is shared), and the time it started.
+# a label to show a human (no host name or user), and the time it started.
 token="${WAKE_SESSION_TOKEN:-}"
 if [ -z "$token" ] && [ -n "${CLAUDE_CODE_SESSION_ID:-}" ]; then
   token=$(printf '%s' "$CLAUDE_CODE_SESSION_ID" | shasum -a 256 2>/dev/null | cut -c1-8)
@@ -158,11 +148,7 @@ fi
 marker="${TMPDIR:-/tmp}/wheelhouse-session-refused.$(printf '%s' "$PWD" | shasum -a 256 2>/dev/null | cut -c1-8).$seat"
 mylabel="${WAKE_SESSION_LABEL:-${seat} session ${token:-(pid $PPID)}}"
 now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-# The ynh session this run lives in (its nearest ancestor listed by `ynh ps`: see own_ynh_session),
-# kept in the hold so a later start can ask `ynh ps` whether the holder is still alive (assistants #440).
 ynhsid=""
-# bd's guard needs a value no start of this seat holds the hold under: see the recovery below.
-recovering="$seat.recovering"
 nonce="$$.$RANDOM.$SECONDS"
 ps_secs=$call_secs; [ "$ps_secs" -le 5 ] || ps_secs=5
 ps_json=""; ps_read=0
@@ -175,10 +161,7 @@ ynh_ps() {
   jq -e '.sessions | type == "array"' >/dev/null 2>&1 <<<"$ps_json" || { ps_json=""; return 1; }
 }
 # The id of the live ynh session this process runs in: the session `ynh ps` lists whose vendor_pid or wrapper_pid
-# is the NEAREST ancestor of this script. The environment's YNH_SESSION_ID is not used: a delegate inherits its
-# parent's, so it would name an outer session that can end while this run lives. The nearest listed ancestor is
-# the run's own session, for every run ynh started (a delegate has its own entry in `ynh ps`). A run no listed
-# process is an ancestor of (not started by ynh, ynh missing or failing) records nothing: cannot tell.
+# is the NEAREST ancestor of this script (see the header). A run no listed process is an ancestor of records nothing.
 own_ynh_session() {
   local pid=$$ pids=""
   ynh_ps || return 0
@@ -191,11 +174,17 @@ own_ynh_session() {
   return 0
 }
 
+# The sessions folder, with the .gitignore that keeps every file in it out of git.
+ensure_dir() {
+  mkdir -p "$sessdir" 2>/dev/null || return 1
+  [ -f "$sessdir/.gitignore" ] || printf '*\n' >"$sessdir/.gitignore" 2>/dev/null
+  return 0
+}
+
 # ended: no bd call, only a line in a local file (see the header).
 if [ "$cmd" = ended ]; then
   [ -n "$token" ] || { jq -nc '{state: "no-token"}'; exit 0; }
-  mkdir -p "$endeddir" 2>/dev/null || { jq -nc '{state: "unknown", why: "could not make the sessions folder"}'; exit 0; }
-  [ -f "$endeddir/.gitignore" ] || printf '*\n' >"$endeddir/.gitignore" 2>/dev/null
+  ensure_dir || { jq -nc '{state: "unknown", why: "could not make the sessions folder"}'; exit 0; }
   { [ -f "$endedfile" ] && tail -n 19 "$endedfile"; printf '%s\n' "$token"; } >"$endedfile.new" 2>/dev/null && mv "$endedfile.new" "$endedfile"
   jq -nc '{state: "marked"}'; exit 0
 fi
@@ -203,92 +192,97 @@ fi
 # A release that fails records that this token owes the seat a release (see the header).
 owed="${TMPDIR:-/tmp}/wheelhouse-session-release-owed.$(printf '%s' "$PWD" | shasum -a 256 2>/dev/null | cut -c1-8).$seat"
 owe() { [ "$cmd" = release ] && [ -n "$token" ] && printf '%s\n' "$token" >"$owed" 2>/dev/null; return 0; }
-
 unknown() { owe; jq -nc --arg why "$1" '{state: "unknown", why: $why}'; exit 0; }
 
-# The seat's session bead: its id, status, assignee and notes, or nothing when it has none yet.
-bead=""
-beads="[]"
-find_bead() {
-  local out
-  out=$(wl_retry "$call_secs" bd list --label "$label" --all --json 2>/dev/null) || return 1
-  out=$(bd_data <<<"$out" 2>/dev/null) || return 1
-  # A closed session bead is a surplus a lost race left behind (see "created" below): it is not the seat's bead.
-  beads=$(jq -c '[.[]? | select(.status != "closed")] | sort_by([.created_at, .id])' <<<"$out" 2>/dev/null) || return 1
-  bead=$(jq -c '.[0] // {}' <<<"$beads") || return 1
+# The hold as the file has it: its raw text, and the holder's fields (an unreadable file is "an earlier session").
+read_hold() {
+  holdraw=""; present=0
+  [ -f "$holdfile" ] || { holder='{"label":"an earlier session","started":null,"token":"","ynh":""}'; return 0; }
+  present=1
+  holdraw=$(cat "$holdfile" 2>/dev/null)
+  holder=$(jq -c '{label: (.label // "an earlier session"), started: (.started // null), token: (.token // ""), ynh: (.ynh // "")}' <<<"$holdraw" 2>/dev/null || true)
+  [ -n "$holder" ] || holder='{"label":"an earlier session","started":null,"token":"","ynh":""}'
 }
-find_bead || unknown "bd could not be read (busy or failing)"
-read_bead() {
-  id=$(jq -r '.id // empty' <<<"$bead")
-  status=$(jq -r '.status // empty' <<<"$bead")
-  holder=$(jq -c '(.notes // "") | (try fromjson catch {label: "an earlier session", started: null}) | {label: (.label // "an earlier session"), started: (.started // null), token: (.token // ""), ynh: (.ynh // "")}' <<<"$bead" 2>/dev/null || echo '{"label":"an earlier session","started":null,"token":"","ynh":""}')
-}
-read_bead
-
-mynotes=""
-if [ "$cmd" = take ]; then
-  own_ynh_session
-  mynotes=$(jq -nc --arg t "$token" --arg l "$mylabel" --arg s "$now" --arg y "$ynhsid" --arg n "$nonce" '{token: $t, label: $l, started: $s, n: $n} + (if $y != "" then {ynh: $y} else {} end)')
-fi
+read_hold
 
 if [ "$cmd" = release ]; then
-  rel() { jq -nc --arg s "$1" --arg b "$id" '{state: $s, bead: $b}'; exit 0; }
+  rel() { jq -nc --arg s "$1" --arg h "$holdfile" '{state: $s, hold: $h}'; exit 0; }
   if [ -z "$token" ] && [ -s "$marker" ]; then
     rest=$(tail -n +2 "$marker"); if [ -n "$rest" ]; then printf '%s\n' "$rest" >"$marker"; else rm -f "$marker"; fi
     rel not-yours
   fi
-  [ -n "$id" ] || rel not-held
-  [ "$status" = in_progress ] || rel not-held
+  [ "$present" = 1 ] || rel not-held
   holdtoken=$(jq -r .token <<<"$holder")
   # A session that has a token lets go only of the hold it took; a hold with no token is anyone's.
   if [ -n "$token" ] && [ -n "$holdtoken" ] && [ "$token" != "$holdtoken" ]; then rel not-yours; fi
-  # Retry within the budget: a bd busy with another seat's write often frees within a second or two.
-  deadline=$(( began + bd_secs ))
-  while :; do
-    left=$(( deadline - SECONDS )); [ "$left" -ge 1 ] || left=1
-    if limited "$left" bd update "$id" --status open --assignee "" --notes "" --if-assignee "$seat" --actor "$seat" >/dev/null 2>&1; then
-      rm -f "$owed" 2>/dev/null; rel released
-    fi
-    [ "$SECONDS" -lt $(( deadline - 1 )) ] || break
-    sleep 1
-  done
+  if rm -f "$holdfile" 2>/dev/null && [ ! -e "$holdfile" ]; then
+    rm -f "$owed" 2>/dev/null; rel released
+  fi
   owe; rel unknown
 fi
 
 # take
-created=0
-if [ -z "$id" ]; then
-  created=1
-  new=$(limited "$call_secs" bd create "Session: $seat" --labels "$label" --type task --priority 4 \
-    --description "The live session of $seat. Held (in progress, assigned to $seat) from its wake to its handoff, so a second start finds it and stops. Not work: nothing here is ever picked up, closed or reclaimed. wake.sh --force takes it over (see the wake skill)." \
-    --silent --actor "$seat" 2>/dev/null) || unknown "bd could not create the session bead"
-  id=$(printf '%s' "$new" | tail -n1)
-  [[ "$id" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || unknown "bd did not return a bead id for the session bead"
-  status=open
-  # Wakes that all found no session bead each created one: every wake goes on with the oldest (ties by id),
-  # so the take below is a single gate on a single bead, not one gate for each created bead.
-  find_bead || unknown "bd could not be read (busy or failing)"
-  # Not the oldest: another wake's bead is the seat's, and this one is a surplus. Close it (best effort; a
-  # surplus left open is held by nobody) and go on with the oldest.
-  if [ "$(jq -r '.id // empty' <<<"$bead")" != "$id" ]; then
-    limited "$call_secs" bd close "$id" --reason "A surplus session bead: two wakes of $seat made one at once, and the other's is older. Closed by the wake that made this one." --actor "$seat" >/dev/null 2>&1 || true
-    created=0
-  fi
-  read_bead
-fi
+ensure_dir || unknown "the sessions folder (.wheelhouse/sessions) could not be made"
+own_ynh_session
+machine="${WAKE_MACHINE:-$(hostname -s 2>/dev/null || hostname 2>/dev/null || echo unknown)}"
+mynotes=$(jq -nc --arg t "$token" --arg l "$mylabel" --arg s "$now" --arg y "$ynhsid" --arg n "$nonce" --arg m "$machine" '{token: $t, label: $l, started: $s, n: $n, machine: $m} + (if $y != "" then {ynh: $y} else {} end)')
+
 # This session holds again: its token is no longer an ended one (a resumed session keeps its token).
 unmark() {
   [ -n "$token" ] && [ -f "$endedfile" ] || return 0
   grep -vxF -- "$token" "$endedfile" >"$endedfile.new" 2>/dev/null
   mv "$endedfile.new" "$endedfile" 2>/dev/null || true
 }
-held() {
-  rm -f "$owed" 2>/dev/null
+# Link a new hold into place: fails when a hold exists, so of two starts at once only one gets it.
+link_new() {
+  local tmp rc
+  tmp=$(mktemp "$sessdir/.new.XXXXXX" 2>/dev/null) || return 2
+  printf '%s\n' "$mynotes" >"$tmp" 2>/dev/null && ln "$tmp" "$holdfile" 2>/dev/null
+  rc=$?
+  rm -f "$tmp" 2>/dev/null
+  return "$rc"
+}
+refused() { [ -n "$token" ] || echo refused >>"$marker" 2>/dev/null; jq -nc --arg h "$holdfile" --argjson o "$holder" '{state: "refused", hold: $h, holder: {label: $o.label, started: $o.started}}'; exit 0; }
+refuse_current() { read_hold; refused; }
+
+# The one bd write of a start on a different machine (see the header). Sets machinejson to {from, to, bd}, or "".
+machinejson=""
+note_machine() {
+  local last="" out id="" listed=0 wrote=0 text
+  [ -f "$machinefile" ] && last=$(cat "$machinefile" 2>/dev/null)
+  [ "$last" != "$machine" ] || return 0
+  if command -v bd >/dev/null 2>&1; then
+    if out=$(limited "$call_secs" bd list --label "$label" --all --json 2>/dev/null) && out=$(bd_data <<<"$out" 2>/dev/null); then
+      listed=1
+      id=$(jq -r '[.[]? | select(.status != "closed")] | sort_by([.created_at, .id]) | .[0].id // empty' <<<"$out" 2>/dev/null)
+    fi
+    if [ "$listed" = 1 ] && [ -n "$id" ]; then
+      text="Start at $now on $machine: $mylabel holds the seat there."
+      [ -z "$last" ] || text="$text The last start recorded on that machine was on $last."
+      limited "$call_secs" bd comments add "$id" "$text" --actor "$seat" >/dev/null 2>&1 && wrote=1
+    elif [ "$listed" = 1 ]; then
+      limited "$call_secs" bd create "Session: $seat" --labels "$label" --type task --priority 4 \
+        --description "The long-lived session marker of seat $seat. Its hold is a local file (.wheelhouse/sessions/$seat.json), so this bead is written only when a start comes from a machine other than that of the last start: at $now on $machine by $mylabel. Not work: nothing here is ever picked up, claimed or closed as work." \
+        --silent --actor "$seat" >/dev/null 2>&1 && wrote=1
+    fi
+  fi
+  # Noted either way: a bd that is failing is not asked again at every start of this machine.
+  printf '%s\n' "$machine" >"$machinefile" 2>/dev/null
+  if [ "$wrote" = 1 ]; then
+    machinejson=$(jq -nc --arg f "$last" --arg t "$machine" '{from: (if $f == "" then null else $f end), to: $t, bd: "written"}')
+  else
+    machinejson=$(jq -nc --arg f "$last" --arg t "$machine" '{from: (if $f == "" then null else $f end), to: $t, bd: "failed"}')
+  fi
+}
+
+# Print the take's result with the machine note, and stop.
+done_with() { # done_with <jq filter over {state,hold,...}> (args as $x)
+  note_machine
   unmark
-  jq -nc --arg b "$id" '{state: "held", bead: $b}'
+  rm -f "$owed" 2>/dev/null
+  jq -nc --arg h "$holdfile" --argjson m "${machinejson:-null}" --argjson o "$holder" "$1" | jq -c 'if .machineChanged == null then del(.machineChanged) else . end'
   exit 0
 }
-refused() { [ -n "$token" ] || echo refused >>"$marker" 2>/dev/null; jq -nc --arg b "$id" --argjson h "$holder" '{state: "refused", bead: $b, holder: {label: $h.label, started: $h.started}}'; exit 0; }
 
 # True only when the holder's ynh session is known and `ynh ps` (live sessions only) read fine and does not
 # list it. Anything uncertain (no ynh, no id in the hold, ps failing, the holder being this very session)
@@ -301,108 +295,72 @@ holder_dead() {
   ! jq -e --arg y "$hy" '.sessions | any(.session_id == $y)' >/dev/null 2>&1 <<<"$ps_json"
 }
 
-if [ "$status" = in_progress ]; then
-  # This token's own earlier run said it could not release (see the header): the hold is its own.
-  if [ "$force" = 0 ] && [ -n "$token" ] && [ "$(jq -r .token <<<"$holder")" = "$token" ] && [ "$(cat "$owed" 2>/dev/null)" = "$token" ]; then
-    if limited "$call_secs" bd update "$id" --assignee "$seat" --notes "$mynotes" --if-assignee "$seat" --actor "$seat" >/dev/null 2>&1; then
-      rm -f "$owed" 2>/dev/null; unmark
-      jq -nc --arg b "$id" '{state: "held", bead: $b, resumed: true}'; exit 0
-    fi
-    unknown "bd would not let the hold be taken back"
-  fi
-  # A hold whose ynh session is gone (a run that ended or died with no handoff, a usage limit) is dead, and a
-  # hold whose session marked itself ended (its end wrote its token before any bd call) is ended: take either
-  # back, as a forced start would, with no one forcing it (assistants #440, #454). Both go through the same
-  # two-write take below, so two starts at once cannot both hold the seat.
-  recovered=0; tookended=0
-  holdtoken=$(jq -r '.token // ""' <<<"$holder")
-  if [ "$force" = 0 ] && [ -n "$holdtoken" ] && [ "$holdtoken" != "$token" ] && [ -f "$endedfile" ] && grep -qxF -- "$holdtoken" "$endedfile" 2>/dev/null; then
-    tookended=1
-  elif [ "$force" = 0 ] && holder_dead; then
-    recovered=1
-  else
-    [ "$force" = 1 ] || refused
-  fi
-  if [ "$recovered" = 1 ] || [ "$tookended" = 1 ]; then
-    # Two starts can read the same hold: the first write below succeeds for one of them only (exit 13
-    # for the other, which writes nothing), so one start holds the seat and the other is refused.
-    deadnotes=$(jq -r '.notes // ""' <<<"$bead")
-    limited "$call_secs" bd update "$id" --assignee "$recovering" --if-assignee "$seat" --actor "$seat" >/dev/null 2>&1
-    rc=$?
-    if [ "$rc" -ne 0 ]; then
-      [ "$rc" -eq 13 ] || unknown "bd would not let the hold be taken back"
-      find_bead || unknown "bd could not be read (busy or failing)"
-      [ "$(jq -r '.status // empty' <<<"$bead")" = in_progress ] || unknown "the hold changed while it was being taken back"
-      # The winner is between its two writes: give it a moment to write its notes, so the refusal names it.
-      # Each look is gated on elapsed time, as the stand-down's re-find is, so a slow bd cannot push the take
-      # past its bound: a look is made only when it can finish inside twice WAKE_BD_SECS.
-      for _ in $(seq 1 "$call_secs"); do
-        [ "$(jq -r '.assignee // empty' <<<"$bead")" = "$recovering" ] || break
-        [ $(( SECONDS - began + 1 + call_secs )) -le $(( bd_secs * 2 )) ] || break
-        sleep 1
-        find_bead || break
-      done
-      read_bead
-      refused
-    fi
-    # Another start may have taken the hold between our read and our first write: then the notes are its.
-    find_bead || unknown "bd could not be read (busy or failing)"
-    if [ "$(jq -r '.notes // ""' <<<"$bead")" != "$deadnotes" ]; then
-      limited "$call_secs" bd update "$id" --assignee "$seat" --if-assignee "$recovering" --actor "$seat" >/dev/null 2>&1
-      read_bead
-      refused
-    fi
-    limited "$call_secs" bd update "$id" --assignee "$seat" --notes "$mynotes" --if-assignee "$recovering" --actor "$seat" >/dev/null 2>&1 || unknown "bd would not let the hold be taken back"
-    unmark
-  else
-    # A forced start: reassign the bead over the old hold and say which session it replaced.
-    limited "$call_secs" bd update "$id" --assignee "$seat" --notes "$mynotes" --force --actor "$seat" >/dev/null 2>&1 || unknown "bd would not let the hold be taken over"
-    unmark
-  fi
-  old=$(jq -r '"\(.label)" + (if .started then ", started \(.started)" else "" end)' <<<"$holder")
-  if [ "$recovered" = 1 ]; then
-    limited "$call_secs" bd comments add "$id" "Dead hold taken back at $now: $mylabel took over from $old, whose ynh session $(jq -r .ynh <<<"$holder") is no longer live." --actor "$seat" >/dev/null 2>&1 || true
-    jq -nc --arg b "$id" --argjson h "$holder" '{state: "held", bead: $b, recovered: {label: $h.label, started: $h.started}}'
-    exit 0
-  fi
-  if [ "$tookended" = 1 ]; then
-    limited "$call_secs" bd comments add "$id" "Start at $now: $mylabel took this hold from $old, which had ended without releasing it (its end marked it ended)." --actor "$seat" >/dev/null 2>&1 || true
-    jq -nc --arg b "$id" --argjson h "$holder" '{state: "held", bead: $b, tookEnded: true, replaced: {label: $h.label, started: $h.started}}'
-    exit 0
-  fi
-  limited "$call_secs" bd comments add "$id" "Forced start at $now: $mylabel took over this hold from $old." --actor "$seat" >/dev/null 2>&1 || true
-  jq -nc --arg b "$id" --argjson h "$holder" '{state: "forced", bead: $b, replaced: {label: $h.label, started: $h.started}}'
-  exit 0
+if [ "$present" = 0 ]; then
+  if link_new; then done_with '{state: "held", hold: $h, machineChanged: $m}'; fi
+  # Another start linked its hold first.
+  [ -f "$holdfile" ] || unknown "the hold could not be written"
+  refuse_current
 fi
 
-# Free (open): take it in one step that fails if another session took it first.
-if wl_retry "$call_secs" bd update "$id" --status in_progress --assignee "$seat" --notes "$mynotes" --if-status "$status" --actor "$seat" >/dev/null 2>&1; then
-  if [ "$created" = 1 ] && [ $(( SECONDS - began + call_secs )) -le $(( bd_secs * 2 )) ] && find_bead; then
-    # bd's created_at has one-second resolution, so two wakes that each created a bead in the same second
-    # can each go on with a different one as the oldest and each take it. A wake that made its bead looks
-    # again once it holds it: if another session bead of the seat is held too, it stands down (puts its own
-    # bead back and closes it, a surplus) and is refused, naming that holder. When two wakes see each other
-    # both stand down, which is the safe side: the next start makes a fresh bead.
-    other=$(jq -c --arg me "$id" '[.[] | select(.id != $me and .status == "in_progress")] | .[0] // empty' <<<"$beads")
-    if [ -n "$other" ]; then
-      # The release and the close are best effort. If the update succeeds and the close fails, the bead is
-      # left open, held by nobody, and found as open. If the update fails, the bead stays in progress with
-      # this wake's notes and may sort first, so a later wake is refused naming a session that has gone: a
-      # human or the desk forces it (--force).
-      limited "$call_secs" bd update "$id" --status open --assignee "" --notes "" --if-assignee "$seat" --actor "$seat" >/dev/null 2>&1 &&
-        limited "$call_secs" bd close "$id" --reason "A surplus session bead: two wakes of $seat made one at once, and another held its own. Closed by the wake that made this one." --actor "$seat" >/dev/null 2>&1
-      id=$(jq -r '.id // empty' <<<"$other")
-      bead=$other
-      read_bead
-      refused
-    fi
+# A hold exists.
+# This token's own earlier run said it could not release (see the header): the hold is its own.
+if [ "$force" = 0 ] && [ -n "$token" ] && [ "$(jq -r .token <<<"$holder")" = "$token" ] && [ "$(cat "$owed" 2>/dev/null)" = "$token" ]; then
+  tmp=$(mktemp "$sessdir/.new.XXXXXX" 2>/dev/null) || unknown "the hold could not be taken back"
+  if printf '%s\n' "$mynotes" >"$tmp" 2>/dev/null && mv "$tmp" "$holdfile" 2>/dev/null; then
+    done_with '{state: "held", hold: $h, resumed: true, machineChanged: $m}'
   fi
-  held
+  rm -f "$tmp" 2>/dev/null
+  unknown "the hold could not be taken back"
 fi
-# It changed under us: read it again, and refuse if a session holds it now.
-find_bead || unknown "bd could not be read (busy or failing)"
-if [ "$(jq -r '.status // empty' <<<"$bead")" = in_progress ]; then
-  read_bead
-  refused
+# A hold whose ynh session is gone (a run that ended or died with no handoff, a usage limit) is dead, and a
+# hold whose session marked itself ended is ended: take either back, as a forced start would, with no one
+# forcing it (assistants #440, #454).
+recovered=0; tookended=0
+holdtoken=$(jq -r '.token // ""' <<<"$holder")
+if [ "$force" = 0 ] && [ -n "$holdtoken" ] && [ "$holdtoken" != "$token" ] && [ -f "$endedfile" ] && grep -qxF -- "$holdtoken" "$endedfile" 2>/dev/null; then
+  tookended=1
+elif [ "$force" = 0 ] && holder_dead; then
+  recovered=1
+else
+  [ "$force" = 1 ] || refused
 fi
-unknown "bd would not let the session bead be claimed"
+# Move the old hold aside: a rename, which only one of several starts can win. Then check it is still the hold
+# that was judged, and link the new one. A start that loses either step is refused, naming the hold in place.
+aside="$sessdir/$seat.taken.$nonce"
+if ! mv "$holdfile" "$aside" 2>/dev/null; then
+  # The start that won the rename has not yet linked its hold: give it a moment before calling the hold changed.
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+    [ -f "$holdfile" ] && break
+    sleep 0.1
+  done
+  [ -f "$holdfile" ] || unknown "the hold changed while it was being taken"
+  refuse_current
+fi
+if [ "$(cat "$aside" 2>/dev/null)" != "$holdraw" ]; then
+  # Another start replaced the hold between the read and the move: put it back and refuse, naming it.
+  ln "$aside" "$holdfile" 2>/dev/null
+  holdraw=$(cat "$aside" 2>/dev/null)
+  rm -f "$aside" 2>/dev/null
+  refuse_current
+fi
+rm -f "$aside" 2>/dev/null
+if ! link_new; then
+  [ -f "$holdfile" ] || unknown "the hold could not be written"
+  refuse_current
+fi
+old=$(jq -r '"\(.label)" + (if .started then ", started \(.started)" else "" end)' <<<"$holder")
+if [ "$recovered" = 1 ]; then
+  done_with '{state: "held", hold: $h, recovered: {label: $o.label, started: $o.started}, machineChanged: $m}'
+fi
+if [ "$tookended" = 1 ]; then
+  done_with '{state: "held", hold: $h, tookEnded: true, replaced: {label: $o.label, started: $o.started}, machineChanged: $m}'
+fi
+# Forced: one line in forced.log, and a report note to the desk when ynm can take it. Best effort: the take stands.
+printf '%s\t%s\tforced by %s\ttook over from %s\n' "$now" "$seat" "$mylabel" "$old" >>"$forcedlog" 2>/dev/null
+desk=$(jq -r '(([.seats[]? | select(.group == "desk")][0]) // ([.seats[]? | select(.harness == ".")][0])).command // empty' "$WL_ROSTER_REL" 2>/dev/null)
+if [ -n "$desk" ] && command -v ynm >/dev/null 2>&1; then
+  limited "${WL_YNM_SECS:-10}" ynm remember --type episodic --level distributed --namespace "seat/$desk" --subject "session:$seat" --tags report \
+    --data "$(jq -nc --arg by "$seat" '{kind: "report", by: $by}')" --json \
+    --content "Forced start at $now: $mylabel took the hold of seat $seat from $old. The line is in .wheelhouse/sessions/forced.log." >/dev/null 2>&1 || true
+fi
+done_with '{state: "forced", hold: $h, replaced: {label: $o.label, started: $o.started}, machineChanged: $m}'

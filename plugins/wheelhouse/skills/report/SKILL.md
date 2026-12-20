@@ -22,7 +22,7 @@ a stall wakes.
 3. **Stalled**: the overnight case. A ready bead while a worker slot is free (cap 3, `REPORT_WORKER_CAP`);
    a pull request with no movement for N hours (default 4, `--stall-hours`); a review fix pushed with no
    re-review open; a pull request with no review bead that is out of draft, or a draft whose work bead
-   carries its `PR:` note (the worker is done: review happens on drafts); a held session bead whose seat has no
+   carries its `PR:` note (the worker is done: review happens on drafts); a seat whose session hold (a file in `.wheelhouse/sessions`) has no
    live session (a delegate runs under its parent's harness name, so check before forcing); a patrol
    snapshot older than twice its interval.
 4. **In play**: a count by stage (building, in review, fix needed, awaiting review, reviewed, ready to
