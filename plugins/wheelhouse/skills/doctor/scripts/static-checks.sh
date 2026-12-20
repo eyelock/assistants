@@ -128,4 +128,20 @@ if [ -f "$roster" ]; then
   fi
 fi
 
+# A harness includes a plugin once. A profile's includes add to the harness's, and an include brings the whole plugin's
+# sensors whatever it picks, so a second include of one plugin (same git and path, even at the same ref, even in a
+# profile) declares every sensor twice and ynh refuses the harness (assistants #492).
+dupes=""
+for manifest in "$dir/.agents/harness/plugin.json" "$dir"/harnesses/*/.agents/harness/plugin.json; do
+  [ -f "$manifest" ] || continue
+  d=$(jq -r '. as $m | [([$m.includes[]?] | map("\(.git)|\(.path // "")")), ((($m.profiles // {}) | to_entries[]) | .key as $p | [.value.includes[]? | "\(.git)|\(.path // "")"] | map({p: $p, k: .}))] | . as $all | ($all[0] | map({p: "the harness", k: .})) + ($all[1:] | add // []) | group_by(.k)[] | select(length > 1) | "\(.[0].k | sub("\\|$"; "")) in " + (map(.p) | join(" and "))' "$manifest" 2>/dev/null)
+  [ -n "$d" ] && dupes="$dupes ${manifest#"$dir"/}: $(printf '%s' "$d" | tr '\n' ';')"
+done
+if [ -n "$dupes" ]; then
+  add "plugin included once" false warn "a harness includes one plugin more than once (profiles add to the harness's includes, and ynh refuses the duplicate sensors):$dupes" \
+    "keep one include of each plugin for each harness and its profiles: delete the second, and let a profile rely on the harness's include"
+else
+  add "plugin included once" true info "no harness includes a plugin twice, profiles included"
+fi
+
 printf '%s\n' "$checks"
