@@ -61,7 +61,8 @@
 # pinned to a full commit that is a release tag, when the repository has a newer release of the same
 # tag family: one entry for the include URL and pin, whatever seats and manifests hold it. It is
 # reported once for each repository, pin and tag: the snapshot keeps what was reported (pins_reported).
-# An include pinned to a branch or a tag name, or to a commit that is no release, is skipped.
+# An include pinned to a branch or a tag name, or to a commit that is no release, is skipped (unless wheelhouse.json's
+# pin_exceptions names its repository: see patrol-pins.sh).
 #
 # Exit codes: 0 done, 1 bad args, 2 not a Wheelhouse, 3 a tool (jq, gh, git)
 # is missing or gh failed for a repository (the change list says which).

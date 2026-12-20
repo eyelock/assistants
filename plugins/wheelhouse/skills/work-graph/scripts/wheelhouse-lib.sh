@@ -340,7 +340,7 @@ wl_backend() {
 
 # wheelhouse.json: every key a Wheelhouse may set, with the default a script gets without it.
 # shellcheck disable=SC2016  # jq source, not shell
-WL_CONF_DEFAULTS='{"memory":"ynm","tasks":"beads","shared_checkouts":[],"protected_branches":[],"sanctioned_force":[],"conduct_skills":["seat-conduct","worker-conduct"],"budgets":{},"merge_labels":{"merge commit":"merge: merge commit","squash":"merge: squash"},"guards":{"mode":"block","overrides":{}},"patrol_pushes_work":false}'
+WL_CONF_DEFAULTS='{"memory":"ynm","tasks":"beads","shared_checkouts":[],"protected_branches":[],"sanctioned_force":[],"conduct_skills":["seat-conduct","worker-conduct"],"budgets":{},"merge_labels":{"merge commit":"merge: merge commit","squash":"merge: squash"},"guards":{"mode":"block","overrides":{}},"patrol_pushes_work":false,"pin_exceptions":{}}'
 
 wl_conf() {
   local key="${1:?key}" file="${2:-.}/wheelhouse.json" cfg="{}"
@@ -356,7 +356,7 @@ wl_conf() {
 WL_JQ_CONF_PROBLEMS='
 def strs: type == "array" and all(.[]; type == "string" and length > 0);
 def obj($allowed): type == "object" and (keys - $allowed | length == 0);
-(["memory","tasks","shared_checkouts","protected_branches","sanctioned_force","conduct_skills","budgets","merge_labels","guards","telemetry","patrol_pushes_work"]) as $known
+(["memory","tasks","shared_checkouts","protected_branches","sanctioned_force","conduct_skills","budgets","merge_labels","guards","telemetry","patrol_pushes_work","pin_exceptions"]) as $known
 | ($known | join(", ")) as $list
 | (keys[] | select(. as $k | $known | index($k) | not)
     | "\(.): unknown key. Fix: remove it, or spell it as one of: \($list)"),
@@ -399,6 +399,15 @@ def obj($allowed): type == "object" and (keys - $allowed | length == 0);
    else empty end),
   (if has("patrol_pushes_work") and ((.patrol_pushes_work | type) != "boolean")
     then "patrol_pushes_work: must be true or false. Fix: set it to true when another process (the patrol) keeps the work graph'"'"'s remote current, else remove it" else empty end),
+  (if has("pin_exceptions") and (
+      (.pin_exceptions | type) != "object"
+      or (.pin_exceptions | to_entries | any(.[];
+           (.key | test("^[^/]+/[^/]+$") | not)
+           or (.value | obj(["prefix","from"]) | not)
+           or ((.value.from | type) != "string")
+           or (.value.from | test("^[0-9]+\\.[0-9]+\\.[0-9]+$") | not)
+           or (.value | has("prefix") and ((.prefix | type) != "string")))))
+    then "pin_exceptions: must map each repository (owner/name) to {\"from\": \"X.Y.Z\"} and optionally \"prefix\" (the release tag family, such as \"v\" or \"@scope/name@\"; default \"v\"), and no other keys. Fix: write it as {\"owner/name\": {\"from\": \"0.6.0\"}}" else empty end),
   (if has("telemetry") and (
       (.telemetry | obj(["relay_port","spool","key_file"]) | not)
       or ((.telemetry.relay_port | type) != "number")
