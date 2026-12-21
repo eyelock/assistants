@@ -38,6 +38,15 @@
 #                    add_issue_comment and create_pull_request_review starts with the seat's byline, `**<Name>** · ...`,
 #                    on its own first line (an inline body or one read from --body-file). A body that is not known
 #                    (a pipe, a variable, a command substitution other than a heredoc) is not checked; a body file named by a variable is refused.
+#   force            bd close or bd update with --force (-f, --force=<value>) is refused unless an entry of
+#                    wheelhouse.json "sanctioned_force" names the seat (its who: the command, roster group or
+#                    role) and its via is that bd call (same subcommand and the flags with values it gives); a via
+#                    naming a script (inbox.sh close, wake.sh --force) allows no raw bd call (assistants #310).
+#   work-graph       bd remember and bd prime are refused; a bd command that writes (bd sql only for a query that
+#                    does not start with select, show, describe or explain, or holds a second statement; dep unless tree, list or cycles; label, provenance, vc and dolt
+#                    only for their writing second word) needs --actor, or an inline
+#                    BEADS_ACTOR=<seat> (an exported one is not read), and it must be the seat.
+# Quoted text is one word to force and work-graph, never read as a flag.
 set -uo pipefail
 
 [ "${1:-}" != "--help" ] || { sed -n 2,3p "$0"; exit 0; }
@@ -80,14 +89,15 @@ fi
 [ -n "$root" ] || { [ -f "$cwd/wheelhouse.json" ] && root=$cwd; }
 
 # wheelhouse.json: the mode, the overrides and the shared checkouts, as wl_conf reads them.
-conf_ok=0 mode=block overrides='{}' shared=() protected=()
+conf_ok=0 mode=block overrides='{}' shared=() protected=() sanctioned='[]'
 if [ -n "$root" ] && [ -f "$root/wheelhouse.json" ]; then
-  if conf=$(jq -c 'if type == "object" then {mode: (.guards.mode // "block"), overrides: (.guards.overrides // {}), shared: (.shared_checkouts // []), protected: (.protected_branches // [])} else error("x") end' "$root/wheelhouse.json" 2>/dev/null) &&
-    jq -e '(.mode | IN("block","log")) and (.overrides | type == "object") and (.shared | type == "array") and (.protected | type == "array")' <<<"$conf" >/dev/null 2>&1; then
+  if conf=$(jq -c 'if type == "object" then {mode: (.guards.mode // "block"), overrides: (.guards.overrides // {}), shared: (.shared_checkouts // []), protected: (.protected_branches // []), sanctioned: (.sanctioned_force // [])} else error("x") end' "$root/wheelhouse.json" 2>/dev/null) &&
+    jq -e '(.mode | IN("block","log")) and (.overrides | type == "object") and (.shared | type == "array") and (.protected | type == "array") and (.sanctioned | type == "array")' <<<"$conf" >/dev/null 2>&1; then
     conf_ok=1
     mode=$(jq -r .mode <<<"$conf"); overrides=$(jq -c .overrides <<<"$conf")
     while IFS= read -r s; do [ -z "$s" ] || shared+=("$s"); done < <(jq -r '.shared[] | strings' <<<"$conf")
     while IFS= read -r s; do [ -z "$s" ] || protected+=("$s"); done < <(jq -r '.protected[] | strings' <<<"$conf")
+    sanctioned=$(jq -c .sanctioned <<<"$conf")
   fi
 elif [ -n "$root" ]; then
   conf_ok=1  # no file: every default
@@ -554,6 +564,192 @@ guard_pr() {
   return 0
 }
 
+# tokenize LINE: one simple command as shell words, in W, with QD[i]=1 for a word that had any quoted part.
+# A quoted argument is one word, kept whole, so a reason or description that mentions --force or --actor
+# is not read as a flag. A backslash escapes the next character outside single quotes.
+tokenize() {
+  local s=$1 c q="" i n=${#1} cur="" has=0 qd=0
+  W=() QD=()
+  for ((i = 0; i < n; i++)); do
+    c=${s:i:1}
+    if [ -n "$q" ]; then
+      if [ "$c" = "$q" ]; then q=""
+      elif [ "$c" = "\\" ] && [ "$q" = '"' ]; then i=$((i + 1)); cur+=${s:i:1}
+      else cur+=$c; fi
+      continue
+    fi
+    case "$c" in
+      "'" | '"') q=$c; has=1; qd=1 ;;
+      "\\") i=$((i + 1)); cur+=${s:i:1}; has=1 ;;
+      " " | $'\t') if [ "$has" = 1 ]; then W+=("$cur"); QD+=("$qd"); cur="" has=0 qd=0; fi ;;
+      *) cur+=$c; has=1 ;;
+    esac
+  done
+  if [ "$has" = 1 ]; then W+=("$cur"); QD+=("$qd"); fi
+}
+
+# bd_calls: the bd commands in the command line, one per line, fields split by \037: actor, sub, second,
+# force 0|1, the words after bd joined by spaces (a quoted word starts with \036 and has its spaces turned to \035,
+# so it is never read as a flag). <actor> is --actor's value, else BEADS_ACTOR's, set inline
+# only; <sub> is the first word that is not a flag or a flag's value (bd's global flags that take a value
+# are skipped); force is -f, --force or --force=<anything but false>, alone or in a short-flag cluster.
+bd_calls() {
+  local seg n i w q act sub sec force pending v
+  while IFS= read -r seg; do
+    tokenize "$seg"
+    n=${#W[@]}; [ "$n" -gt 0 ] || continue
+    i=0 act=""
+    while [ "$i" -lt "$n" ]; do
+      if [ "${QD[$i]}" = 1 ]; then break; fi
+      case "${W[$i]}" in
+        BEADS_ACTOR=*) act=${W[$i]#BEADS_ACTOR=}; i=$((i + 1)) ;;
+        *=* | env | command | exec | sudo | time) i=$((i + 1)) ;;
+        *) break ;;
+      esac
+    done
+    [ "$i" -lt "$n" ] && [ "$(basename "${W[$i]}")" = bd ] || continue
+    sub="" sec="" force=0 pending=""
+    for ((i = i + 1; i < n; i++)); do
+      w=${W[$i]}; q=${QD[$i]}
+      if [ -n "$pending" ]; then
+        [ "$pending" != actor ] || act=$w
+        pending=""; continue
+      fi
+      if [ "$q" = 1 ]; then
+        if [ -z "$sub" ]; then sub=$w; elif [ -z "$sec" ]; then sec=$w; fi
+        continue
+      fi
+      case "$w" in
+        --actor) pending=actor ;;
+        --actor=*) act=${w#--actor=} ;;
+        --db | --database | --dolt-auto-commit | --mem-profile | -C | --directory) pending=other ;;
+        --force) force=1 ;;
+        --force=*) v=$(tr '[:upper:]' '[:lower:]' <<<"${w#--force=}"); case "$v" in "" | false | 0 | no | off) ;; *) force=1 ;; esac ;;
+        --*) ;;
+        -*[fF]*) case "$w" in -*[!A-Za-z]*) ;; *f*) force=1 ;; esac ;;
+        -*) ;;
+        *) if [ -z "$sub" ]; then sub=$w; elif [ -z "$sec" ]; then sec=$w; fi ;;
+      esac
+    done
+    local words=() k
+    for ((k = 0; k < n; k++)); do
+      if [ "${QD[$k]}" = 1 ]; then words+=($'\036'"${W[$k]// /$'\035'}"); else words+=("${W[$k]}"); fi
+    done
+    printf '%s\037%s\037%s\037%s\037%s\n' "$act" "$sub" "$sec" "$force" "${words[*]}"
+  done < <(split_cmd "$cmd")
+}
+
+# seat_ids: the seat's command, then its roster group and role when the roster names it.
+seat_ids() {
+  printf '%s\n' "$seat"
+  local r=$root/skills/roster/assets/roster.json
+  [ -f "$r" ] && jq -r --arg s "$seat" '.seats[]? | select(.command == $s) | .group // empty, .role // empty' "$r" 2>/dev/null
+}
+
+# via_allows VIA SUB LINE: the sanctioned_force entry's "via" is a raw bd call that allows this one: it starts
+# with bd, names the same subcommand, and every flag with a value it gives (other than --force) is in the call,
+# as the long flag (--assignee martin, --assignee=martin) or its short one (-a martin, -a=martin). Quoted text in
+# the call (marked \036 by bd_calls) is a value, never a flag. A via naming a script (inbox.sh close,
+# wake.sh --force) allows no raw bd call.
+via_short() { case "$1" in --assignee) echo -a ;; --priority) echo -p ;; --status) echo -s ;; --reason) echo -r ;; --description) echo -d ;; --type) echo -t ;; esac; }
+via_allows() {
+  local via=$1 sub=$2 vsub="" i j n m v flag short found
+  local lw=() vs
+  read -ra lw <<<"$3"
+  tokenize "$via"; vs=(${W[@]+"${W[@]}"}); n=${#vs[@]}; m=${#lw[@]}
+  [ "$n" -gt 0 ] && [ "${vs[0]}" = bd ] || return 1
+  for ((i = 1; i < n; i++)); do
+    case "${vs[$i]}" in
+      --force | -f) ;;
+      --*=*) flag=${vs[$i]%%=*}; v=${vs[$i]#*=}; short=$(via_short "$flag") ;;
+      --*) flag=${vs[$i]}; v=${vs[$((i + 1))]:-}; i=$((i + 1)); short=$(via_short "$flag") ;;
+      -*) continue ;;
+      *) [ -n "$vsub" ] || vsub=${vs[$i]}; continue ;;
+    esac
+    case "${vs[$i]}" in --force | -f) continue ;; esac
+    found=0
+    for ((j = 0; j < m; j++)); do
+      case "${lw[$j]}" in
+        "$flag=$v") found=1 ;;
+        "$flag" | "$short") [ "${lw[$((j + 1))]#$'\036'}" = "${v}" ] && found=1 ;;
+        "$short=$v") [ -z "$short" ] || found=1 ;;
+      esac
+      [ "$found" = 0 ] || break
+    done
+    [ "$found" = 1 ] || return 1
+  done
+  [ "$vsub" = "$sub" ]
+}
+
+guard_force() {
+  local act sub sec force line id who via ok
+  [ "$tool" = Bash ] || return 0
+  while IFS=$'\037' read -r act sub sec force line; do
+    [ "$force" = 1 ] || continue
+    case "$sub" in close | update) ;; *) continue ;; esac
+    ok=0
+    if [ -n "$seat" ]; then
+      while IFS=$'\037' read -r who via; do
+        [ -n "$who" ] || continue
+        while IFS= read -r id; do
+          [ -n "$id" ] && [ "$(tr '[:upper:]' '[:lower:]' <<<"$who")" = "$(tr '[:upper:]' '[:lower:]' <<<"$id")" ] || continue
+          via_allows "$via" "$sub" "$line" && ok=1
+        done < <(seat_ids)
+      done < <(jq -r '.[] | [.who // "", .via // ""] | join("\u001f")' <<<"$sanctioned")
+    fi
+    [ "$ok" = 1 ] ||
+      refuse force "bd $sub --force on a bead is refused: only a case in sanctioned_force whose via is this bd call may use it, and none is yours. Leave the bead open and hand it back to its owner or the desk (ask.sh return), or use the named script (inbox.sh close for a human's inbox bead)"
+    return 0
+  done < <(bd_calls)
+  return 0
+}
+
+# bd_writes SUB SECOND LINE: this bd call changes the work graph. A subcommand not listed here is read-only.
+bd_writes() {
+  local sub=$1 sec=$2 line=" $3 " q
+  case "$sub" in
+    create | update | close | reopen | claim | unclaim | heartbeat | assign | delete | defer | undefer | link | move | reparent | edit | note | set-state | comment | rename | rename-prefix | supersede | merge | split | promote | rm | q | new | block | unblock | start | done | finish | reclaim | tag | untag | priority | forget | duplicate | batch | compact | purge | prune | flatten | gc | import | restore | ship | create-form | migrate-personal) return 0 ;;
+    comments) [ "$sec" != add ] || return 0 ;;
+    dep) case "$sec" in tree | list | cycles) return 1 ;; *) return 0 ;; esac ;; # bd dep <blocker> --blocks <blocked> has no writing word to read
+    label) case "$sec" in add | remove | propagate) return 0 ;; *) return 1 ;; esac ;;
+    provenance) [ "$sec" != record ] || return 0 ;;
+    vc) case "$sec" in commit | merge) return 0 ;; *) return 1 ;; esac ;;
+    dolt) case "$sec" in remote) case "$line" in *" remote list "* | *" remote ls "*) return 1 ;; esac; return 0 ;; esac
+      case "$sec" in commit | push | pull | set | clean-databases | killall | start | stop) return 0 ;; *) return 1 ;; esac ;;
+    recompute-blocked) return 0 ;;
+    kv) case "$sec" in set | clear | delete | rm | unset) return 0 ;; *) return 1 ;; esac ;;
+    config) case "$sec" in set | unset) return 0 ;; *) return 1 ;; esac ;;
+    todo) case "$sec" in "" | list | ls | show) return 1 ;; *) return 0 ;; esac ;;
+    epic | gate | mol | swarm | merge-slot | formula | state-set) case "$sec" in "" | list | ls | show | status | validate) return 1 ;; *) return 0 ;; esac ;;
+    duplicates) case "$line" in *" --auto-merge "*) return 0 ;; *) return 1 ;; esac ;;
+    sql) # read-only only for a query that starts with select, show, describe, desc or explain
+      # and has no second statement: the text after the first ; must be blank
+      q=$(tr '[:upper:]' '[:lower:]' <<<"${sec//$'\035'/ }"); q=${q#"${q%%[![:space:]]*}"}
+      case "$q" in *\;*[![:space:]\;]*) return 0 ;; esac
+      q=${q%%[[:space:]]*}
+      case "$q" in select | show | describe | desc | explain) return 1 ;; *) return 0 ;; esac ;;
+  esac
+  return 1
+}
+
+guard_work_graph() {
+  local act sub sec force line
+  [ "$tool" = Bash ] || return 0
+  while IFS=$'\037' read -r act sub sec force line; do
+    case "$sub" in
+      remember | prime) refuse work-graph "bd $sub is not used: memory lives in ynm (memory_remember, memory_recall), work lives in beads. Use ynm for memory"; return 0 ;;
+    esac
+    bd_writes "$sub" "$sec" "$line" || continue
+    if [ -z "$act" ]; then
+      refuse work-graph "bd $sub changes the work graph with no --actor. Pass --actor ${seat:-<your command>}"; return 0
+    fi
+    if [ -n "$seat" ] && [ "$act" != "$seat" ]; then
+      refuse work-graph "bd $sub is run as --actor $act, but you are $seat: a seat acts as itself. Pass --actor $seat"; return 0
+    fi
+  done < <(bd_calls)
+  return 0
+}
+
 # Which guards look at which tool: Bash commands and file edits, the GitHub MCP tools that merge or push, and the ones that post a body.
 case "$tool" in Bash | Edit | Write | MultiEdit | NotebookEdit | *merge_pull_request | *push_files | *create_or_update_file | *delete_file | *create_pull_request | *add_issue_comment | *create_pull_request_review) ;; *) exit 0 ;; esac
 
@@ -561,6 +757,8 @@ GUARD="" REASON=""
 guard_shared_checkout
 [ -n "$GUARD" ] || guard_outward
 [ -n "$GUARD" ] || guard_pr
+[ -n "$GUARD" ] || guard_force
+[ -n "$GUARD" ] || guard_work_graph
 [ -n "$GUARD" ] || exit 0
 
 # The effective mode: the guard's override, else the file's mode; an unreadable file blocks.
