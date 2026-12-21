@@ -974,7 +974,10 @@ test("log mode resumes after the sub-command that hit, not after an identical ea
   assert.equal(r.code, 0);
   const lines = logLines(log);
   assert.equal(lines.length, 1);
-  assert.match(lines[0], / gahan shared-checkout git commit -m x \| rule: git commit in a shared checkout/);
+  assert.match(
+    lines[0],
+    / gahan shared-checkout git commit -m x \| rule: git commit in a shared checkout/,
+  );
 });
 
 test("log mode judges the pr guard per sub-command: gh pr create and an unsigned comment in one call, each with its rule", () => {
@@ -982,15 +985,23 @@ test("log mode judges the pr guard per sub-command: gh pr create and an unsigned
   const log = join(w.base, "guard.log");
   const r = hook(
     w,
-    bash(`ls && gh pr create --title t; gh pr comment 3 --body "no byline"\ngit -C ${w.shared} reset --hard`),
+    bash(
+      `ls && gh pr create --title t; gh pr comment 3 --body "no byline"\ngit -C ${w.shared} reset --hard`,
+    ),
     { env: { WHEELHOUSE_GUARD_LOG: log } },
   );
   assert.equal(r.code, 0);
   const lines = logLines(log);
   assert.equal(lines.length, 3);
-  assert.match(lines[0], / gahan shared-checkout git -C \S+ reset --hard \| rule: git reset in a shared checkout/);
+  assert.match(
+    lines[0],
+    / gahan shared-checkout git -C \S+ reset --hard \| rule: git reset in a shared checkout/,
+  );
   assert.match(lines[1], / gahan pr gh pr create --title t \| rule: gh pr create is not used/);
-  assert.match(lines[2], / gahan pr gh pr comment 3 --body no byline \| rule: the body of gh pr comment must start with your byline/);
+  assert.match(
+    lines[2],
+    / gahan pr gh pr comment 3 --body no byline \| rule: the body of gh pr comment must start with your byline/,
+  );
   for (const l of lines) assert.doesNotMatch(l, /ls &&/);
 });
 
