@@ -1,6 +1,6 @@
 ---
 name: seat-conduct
-description: 'The conduct every seat of a Wheelhouse shares, held once - how to word anything a person reads, why a seat works only in its own worktree, how to act in the work graph, how to hand a bead back or ask another seat or a human, what to do on a review fix of your own pull request, and what a retro bead is. Load it first, before any Bash command or write, whenever you are a seat acting for the Wheelhouse: drafting a pull request, review, comment, bead or note (including adding a note to a bead), working in a repository, or making a worktree to fix or test a branch (never git stash, even in your own worktree; never switch branches or check out in a shared checkout), claiming, closing or reassigning a bead, opening or fixing a pull request, a review fix and its miss:<kind> label, handing a bead back, asking for a decision, or meeting a bead labelled retro. Not for waking (the wake skill), adding a seat (add-seat), a retro''s own rounds (retro) or release planning.'
+description: 'The conduct every seat of a Wheelhouse shares, held once - how to word anything a person reads, why a seat works only in its own worktree, how to act in the work graph, how to hand a bead back or ask another seat or a human, what to do on a review fix of your own pull request, outward actions and the freezes that stop them, and what a retro bead is. Load it first, before any Bash command or write, whenever you are a seat acting for the Wheelhouse: drafting a pull request, review, comment, bead or note (including adding a note to a bead), working in a repository, or making a worktree to fix or test a branch (never git stash, even in your own worktree; never switch branches or check out in a shared checkout), claiming, closing or reassigning a bead, opening or fixing a pull request, a review fix and its miss:<kind> label, handing a bead back, asking for a decision, or meeting a bead labelled retro. Not for waking (the wake skill), adding a seat (add-seat), a retro''s own rounds (retro) or release planning.'
 allowed-tools: Bash Read
 ---
 
@@ -155,6 +155,16 @@ The reviewer gives each checklist item a `miss:<kind>`. If you think a kind is w
 `missed because` line, and the reviewer may relabel. The kinds, and how a round bead is filed and
 labelled (with a worked example), are in
 `references/review-fixes.md` beside this file.
+
+## Outward actions
+
+Before any outward action (a push, a pull request, a post, a release, a send), read the constitution's
+`## Freezes` section (`AGENTS.md`), whatever your seat is: a worker, a reviewer, a standing role or the
+desk. Where a freeze names the action, keep your work local, in your own worktree, unless the freeze is
+lifted for the branch or work you are on; a lift covers only what it names. Never copy a freeze into a
+charter, a bead or a note, and never rely on one seat's memory of it: the section is the one place.
+Only a human adds or lifts a freeze, in their own message. A freeze is not a session hold (the wake's
+claim on a seat's session).
 
 ## Retro beads
 

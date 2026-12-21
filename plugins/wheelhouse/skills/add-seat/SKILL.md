@@ -178,6 +178,9 @@ seat. Asked for several workers, seat one, and the next when it is official or d
   leave changes uncommitted in the working tree (never commit or push), or commit them on a
   branch and open a **draft** pull request. If the constitution says nothing, leave them
   uncommitted.
+- **Freezes** on outward actions are in the constitution's `## Freezes` section (if it has one),
+  and every seat reads them from `seat-conduct`, "Outward actions". The charter adds nothing and
+  copies no freeze, so a lift changes one place.
 - Its standing order is `next`: take the next bead, build it and hand it over; a bead with a pull
   request stays in progress and closes when the pull request merges, one without closes with what
   actually happened.
