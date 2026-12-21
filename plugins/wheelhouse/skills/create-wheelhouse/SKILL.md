@@ -306,7 +306,7 @@ the files it finds, and would commit the human's.
      "labels": { "wheelhouse": "<name>", "seat": "<desk command>" },
      "includes": [
        { "git": "https://github.com/eyelock/assistants", "path": "plugins/wheelhouse", "ref": "@eyelock-assistants/wheelhouse@<version>", "hooks": true },
-       { "git": "https://github.com/eyelock/ynh", "pick": ["skills/ynh-compose", "skills/ynh-troubleshoot"] }
+       { "git": "https://github.com/eyelock/ynh", "ref": "v<ynh version>", "pick": ["skills/ynh-compose", "skills/ynh-troubleshoot"] }
      ],
      "hooks": {
        "on_session_start": [{ "command": "for d in \"$CLAUDE_PLUGIN_ROOT\" \"$PLUGIN_ROOT\" \"$CURSOR_PLUGIN_ROOT\" .codex .cursor .opencode; do [ -f \"$d/skills/wake/scripts/wake.sh\" ] && { bash \"$d/skills/wake/scripts/wake.sh\" --seat <name> --format text || true; break; }; done; true" }],
@@ -327,6 +327,11 @@ the files it finds, and would commit the human's.
    is acting only from the `seat` label, and the doctor warns about a harness without it. When several Wheelhouses share the laptop spool,
    `ynr query runs --label wheelhouse:<name>` picks out this one's records. It needs ynh 0.17.0 or
    later: an older ynh refuses the field, so a desk written with it won't start there.
+
+   Every git include carries a `ref`, because the blocking `includes-pinned` sensor refuses one without it:
+   the wheelhouse include's is its release tag, and the ynh include's is the tag of the installed ynh
+   release (`v` and the version `ynh version` prints, such as `v0.18.2`). The human pins either to a full commit SHA
+   later (`docs/wheelhouse/adopt-guards-and-sensors.md`).
 
    ynh's own `ynh-compose` and `ynh-troubleshoot` skills let the desk add skills, includes,
    profiles and focuses to any seat, and diagnose a seat that won't start. Its hooks are every
