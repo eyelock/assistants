@@ -95,7 +95,7 @@ def prurl: ([(.notes // "") | scan("PR: (https://github.com/[^ \\n]+/pull/[0-9]+
 | ($pat != null and ($now - $pat) > 2 * $pint * 60) as $patstale
 | ([
     (if $free > 0 and ($ready | length) > 0 then
-       {kind: "idle", key: "", text: "\($ready | length) ready beads and \($free) free worker slots (of \($cap)): " + ($ready[:5] | map(syn) | join("; ")) + (if ($ready | length) > 5 then "; and \($ready | length - 5) more" else "" end)} else empty end),
+       {kind: "idle", key: "", text: ("\($ready | length) ready beads and \($free) free worker slots (of \($cap)): " + ($ready[:5] | map(syn) | join("; ")) + (if ($ready | length) > 5 then "; and \($ready | length - 5) more" else "" end))} else empty end),
     ($stalepr[] | {kind: "stale-pr", key: .url, text: "\(.url | short) (\(.title | trunc)) has had no movement for \(ago(.last)); owner \(.owner); beads \(.beads | join(", ") | if . == "" then "none" else . end)"}),
     ($play[] | select(.fixPushed and (.openReview | not)) | {kind: "no-rereview", key: .url, text: "\(.url | short): a review fix looks pushed (a bead note says so) and no re-review is open; fix beads \(.beads | join(", "))"}),
     ($play[] | select(.stage == "awaiting review" and (.hasReview | not) and (.hasMerge | not)) | {kind: "no-review", key: .url, text: "\(.url | short) (\(.title | trunc)) is \(if .draft then "a draft whose worker has opened it (a PR: note)" else "out of draft" end) with no review bead"}),
