@@ -626,10 +626,12 @@ tokenize() {
 # force 0|1, the words after bd joined by spaces (a quoted word starts with \036 and has its spaces turned to \035,
 # so it is never read as a flag). <actor> is --actor's value, else BEADS_ACTOR's, set inline
 # only; <sub> is the first word that is not a flag or a flag's value (bd's global flags that take a value
-# are skipped); force is -f, --force or --force=<anything but false>, alone or in a short-flag cluster.
+# are skipped); force is -f, --force or --force=<anything but false>, alone or in a short-flag cluster. It reads
+# SEGTEXT, and ends each line with the raw sub-command and its line number, which refuse and judge use.
 bd_calls() {
-  local seg n i w q act sub sec force pending v
+  local seg n i w q act sub sec force pending v segn=0
   while IFS= read -r seg; do
+    segn=$((segn + 1))
     tokenize "$seg"
     n=${#W[@]}; [ "$n" -gt 0 ] || continue
     i=0 act=""
@@ -669,8 +671,8 @@ bd_calls() {
     for ((k = 0; k < n; k++)); do
       if [ "${QD[$k]}" = 1 ]; then words+=($'\036'"${W[$k]// /$'\035'}"); else words+=("${W[$k]}"); fi
     done
-    printf '%s\037%s\037%s\037%s\037%s\037%s\n' "$act" "$sub" "$sec" "$force" "${words[*]}" "$seg"
-  done < <(split_cmd "$cmd")
+    printf '%s\037%s\037%s\037%s\037%s\037%s\037%s\n' "$act" "$sub" "$sec" "$force" "${words[*]}" "$seg" "$segn"
+  done < <(printf '%s\n' "$SEGTEXT")
 }
 
 # seat_ids: the seat's command, then its roster group and role when the roster names it.
@@ -716,9 +718,9 @@ via_allows() {
 }
 
 guard_force() {
-  local act sub sec force line seg id who via ok
+  local act sub sec force line seg segn id who via ok
   [ "$tool" = Bash ] || return 0
-  while IFS=$'\037' read -r act sub sec force line seg; do
+  while IFS=$'\037' read -r act sub sec force line seg segn; do
     [ "$force" = 1 ] || continue
     case "$sub" in close | update) ;; *) continue ;; esac
     ok=0
@@ -767,9 +769,9 @@ bd_writes() {
 }
 
 guard_work_graph() {
-  local act sub sec force line seg
+  local act sub sec force line seg segn
   [ "$tool" = Bash ] || return 0
-  while IFS=$'\037' read -r act sub sec force line seg; do
+  while IFS=$'\037' read -r act sub sec force line seg segn; do
     case "$sub" in
       remember | prime) refuse work-graph "bd $sub is not used: memory lives in ynm (memory_remember, memory_recall), work lives in beads. Use ynm for memory"; return 0 ;;
     esac

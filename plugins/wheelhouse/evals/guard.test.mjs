@@ -965,6 +965,23 @@ test("log mode judges each sub-command of a compound call and names the one that
   for (const l of lines) assert.doesNotMatch(l, /echo hi|ls \|/);
 });
 
+test("log mode judges force and work-graph per sub-command, naming each and its rule", () => {
+  const w = world({ conf: { guards: { mode: "log" } } });
+  const log = join(w.base, "guard.log");
+  const r = hook(
+    w,
+    bash("echo hi && bd close a --force --actor gahan; bd prime\nbd close b --force --actor gahan"),
+    { env: { WHEELHOUSE_GUARD_LOG: log } },
+  );
+  assert.equal(r.code, 0);
+  const lines = logLines(log);
+  assert.equal(lines.length, 3);
+  assert.match(lines[0], / gahan force bd close a --force --actor gahan \| rule: bd close --force/);
+  assert.match(lines[1], / gahan force bd close b --force --actor gahan \| rule: bd close --force/);
+  assert.match(lines[2], / gahan work-graph bd prime \| rule: bd prime is not used/);
+  for (const l of lines) assert.doesNotMatch(l, /echo hi/);
+});
+
 test("log mode resumes after the sub-command that hit, not after an identical earlier one", () => {
   const w = world({ conf: { shared_checkouts: ["../shared"], guards: { mode: "log" } } });
   const log = join(w.base, "guard.log");
