@@ -239,8 +239,9 @@ the files it finds, and would commit the human's.
    `review <sha7> ✅ merge:<method>` note on the work bead, the inbox lists it under Ready to merge, and the patrol closes the
    work bead when the pull request merges (an old merge bead still blocks its work bead until the desk closes it with `inbox.sh close`). The desk closes each reported inbox item with `inbox.sh close`, with a reason saying what happened.
    It starts every seat on the model the roster gives it: the Agent tool's
-   `model` parameter when it wakes a seat as a subagent, `--model` when it starts a launcher,
-   the model being what the `add-seat` skill says that seat starts on.
+   `model` parameter when it wakes a seat as a subagent (the `resolved.model` of the `add-seat` skill's
+   `model.sh --format json`, a model name, not a tier word; left out when `resolved` is `null`), `--model`
+   with the tier word when it starts a launcher, the model being what the `add-seat` skill says that seat starts on.
 
    And how the Wheelhouse cares for its seats, after Yegge's
    [model welfare](https://yegge.ai/essays/model-welfare/) principles:
@@ -273,7 +274,7 @@ the files it finds, and would commit the human's.
      },
      "excluded": [],
      "models": {
-       "groups": { "desk": "deep", "crew": "deep", "standing": "fast", "workers": "fast" }
+       "groups": { "desk": "deep", "crew": "deep", "standing": "balanced", "workers": "balanced" }
      },
      "seats": [
        { "name": "<Name>", "group": "desk", "command": "<name>", "harness": ".", "mandate": "<the desk's mandate>" }
@@ -299,8 +300,8 @@ the files it finds, and would commit the human's.
    warns on a seat with no waker entry, and on an entry for a seat off the roster.
 
    `models` says which model each seat starts on, by tier (`fast`, `balanced`, `deep`), and the
-   `add-seat` skill explains it: a seat's `model` overrides its group's default, `models.tiers`
-   maps tiers to models per vendor, and the desk wakes its subagents with the Agent tool's
+   `add-seat` skill explains it: a seat's `model` overrides its group's default, ynh resolves each tier
+   word to a model per vendor, and the desk wakes its subagents with the Agent tool's
    `model` parameter and starts launchers with `--model`, the model being what the `add-seat` skill says each seat starts on.
 
    `humans` holds only the default human, beside `seats` and never in it: `name`, `command` (the

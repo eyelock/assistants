@@ -148,9 +148,11 @@ reaching for the same bead. Other seats skip this section.
    bead in an exempt repository (`"exempt": true` in the output), the note has no tracker line. A bead the script refuses (no item, or no release) isn't handed out:
    leave it unassigned and say why. On exit 3 (a fault, not a refusal), report it to the desk and
    dispatch nothing.
-9. When you wake a worker for its bead, start it on its roster model: the Agent tool's `model`
-   parameter for a subagent, `--model` for a launcher, both from the `add-seat` skill's
-   `<skills>/add-seat/scripts/model.sh --seat <worker>`.
+9. When you wake a worker for its bead, start it on its roster model, from the `add-seat` skill's
+   `<skills>/add-seat/scripts/model.sh --seat <worker>`: `--model` (the tier word) for a launcher or
+   a `delegate_to_<worker>` call, and for a subagent the Agent tool's `model` set to the `resolved.model`
+   of its `--format json` (the Agent tool takes `sonnet`, `opus`, `haiku`, never a tier word; with a
+   `null` `resolved` leave `model` out).
 10. **A worker woken as a subagent ends with its report.** It lives only as long as the session
     that woke it, so its brief says to finish by returning its report (after syncing memory), not
     by asking to be restarted. Whichever seat woke it (the desk, or a dispatcher in a session of
