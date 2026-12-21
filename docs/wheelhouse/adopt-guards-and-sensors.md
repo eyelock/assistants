@@ -6,7 +6,8 @@ start every guard in `log` mode, so nothing is refused while you watch what it w
 each to `block`.
 
 You need a Wheelhouse that includes the `wheelhouse` plugin in its desk, and `ynh` and `jq` on your `PATH`.
-A Wheelhouse made by the `create-wheelhouse` skill already has steps 1 to 3: skip to
+A Wheelhouse made by the `create-wheelhouse` skill already has steps 1 to 3, except that its `wheelhouse.json`
+has no `sanctioned_force` key (the `force` guard then refuses every `--force`: see step 3). Add it, then skip to
 [step 4](#4-run-the-check-and-commit-a-baseline).
 
 ## 1. Pin the plugin and let its hooks run
@@ -46,7 +47,8 @@ Create `wheelhouse.json` at the Wheelhouse's root, beside `tracker.json`:
   "memory": "ynm",
   "guards": { "mode": "log" },
   "shared_checkouts": ["../ynh", "../ynm"],
-  "protected_branches": ["main"]
+  "protected_branches": ["main"],
+  "sanctioned_force": []
 }
 ```
 
@@ -55,6 +57,9 @@ Create `wheelhouse.json` at the Wheelhouse's root, beside `tracker.json`:
 - `shared_checkouts` lists the folders seats share and must never switch, commit in or edit, as paths absolute or
   relative to the Wheelhouse's root.
 - `protected_branches` lists the branches a seat may never push to.
+- `sanctioned_force` lists each case where a seat may run `bd close` or `bd update` with `--force`. It starts
+  empty, and the `force` guard refuses every `--force` until an entry names the seat. Fill it before you turn
+  `force` to `block` (step 6).
 
 Then accept the changed seats, once each, so ynh runs the new hooks:
 
@@ -93,17 +98,37 @@ Work as usual for a few days of sessions. Read what the guards would have refuse
 cat .wheelhouse/guard.log
 ```
 
-Each line is a command a guard would have blocked. For each, either the seat should stop doing it, or the
-guard's setting is wrong for your Wheelhouse (a missing `shared_checkouts` entry, say). Fix either, until a
+Each line is a command a guard would have blocked. Expect two kinds of line early on: a `bd` command that
+changes the work graph with no `--actor`, or with an `--actor` that is not the seat (the `work-graph` guard),
+and a `bd close` or `bd update` with `--force` (the `force` guard). For each, either the seat should stop doing it, or the
+guard's setting is wrong for your Wheelhouse (a missing `shared_checkouts` entry, say). For a `--force` the Wheelhouse allows, add a `sanctioned_force` entry:
+
+```json
+"sanctioned_force": [
+  { "who": "reviewer", "on": "review-fix bead held by its author", "via": "bd close --force" }
+]
+```
+
+`who` is a seat's command, or its roster group or role; `on` says the case; `via` is the `bd` call allowed (the
+same subcommand, with every flag the `via` gives), or the script that runs it, such as `inbox.sh close`.
+Fix either, until a
 day's work leaves no new line.
 
 ## 6. Turn a guard to `block`
 
-Move one guard at a time. Keep the others in `log` by listing them as overrides, with the mode set to `block`:
+Move one guard at a time. The guards are `shared-checkout`, `outward`, `pr`, `force` and `work-graph`. Keep
+the others in `log` by listing them as overrides, with the mode set to `block`:
 
 ```json
-"guards": { "mode": "block", "overrides": { "outward": "log" } }
+"guards": {
+  "mode": "block",
+  "overrides": { "outward": "log", "pr": "log", "force": "log", "work-graph": "log" }
+}
 ```
+
+Turn `force` to `block` only once `sanctioned_force` names every seat that may use `--force`: in `block` mode a
+`bd close` or `bd update` with `--force` that no entry names is refused, a reviewer's close of a review fix
+bead included.
 
 A guard in `block` mode exits 2: the command does not run, and the seat reads what to do instead. Once a guard
 has been quiet in the log, remove its override. When none is left:
@@ -121,6 +146,9 @@ Add `ynh check <desk>` to the Wheelhouse's CI, so a broken rule fails a pull req
 
 > **Watch out:** the guards read a command line, so a command wrapped in a script or `bash -c` passes. They catch
 > mistakes; the real boundary for a merge or a push is a GitHub ruleset.
+
+> **Note:** `wheelhouse.json` also takes `pin_exceptions`, which only the patrol reads, to skip a pin bump for
+> a repository. Adopting the guards and sensors does not need it.
 
 > **Note:** the record sensors (`stale-claims`, `guard-log` and the others) read the work graph and GitHub, so
 > the patrol runs them, not CI. See the [plugin README](../../plugins/wheelhouse/README.md#record-sensors).
