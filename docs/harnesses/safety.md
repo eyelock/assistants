@@ -47,7 +47,9 @@ calendars, events and reminders, and macOS offers Calendar "Full Access" only as
 So the harness blocks by name. Its `before_tool` hook matches every tool of that server except six
 read tools: the matcher covers the whole server, and the hook's command reads the tool's name as
 JSON on stdin and lets only those six through. So a tool not named is blocked, and a tool added by a later
-server version is blocked too. It exits with code 2 and tells the agent not to retry. The hook has a test,
+server version is blocked too. It exits with code 2 and tells the agent not to retry. It needs `jq`
+(macOS 15 and later include it): without it every call is blocked, reads included, and the message
+does not say why. The hook has a test,
 `scripts/apple-calendar-guard.test.mjs`, which runs the command against all 29 tool names. It has
 not been run against the real server.
 

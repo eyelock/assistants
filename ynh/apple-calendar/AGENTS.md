@@ -23,4 +23,6 @@ Apple Calendar is the `apple-calendar` skill; the triage questions are answered 
 - **The server must be installed and trusted by you.** Put a pinned release of `che-ical-mcp` on
   your `PATH` as `che-ical-mcp`, check its hash against the release, or build it from source. See
   `skills/platforms/skills/apple-calendar/references/tools.md`.
+- **The guard needs `jq`** on your `PATH` (macOS 15 and later include it). Without it every call to
+  the server is blocked, reads included, and the message does not say that `jq` is missing.
 - **Setup is outside the harness.** macOS asks for Calendar access on first use.
