@@ -26,6 +26,7 @@ lanes:
       ynh:
         focus: docs
         auto_approve: edits
+        vendor: claude
     when:
       converged: open_pr
       ci_failed: { retry: 1, then: escalate }
