@@ -46,7 +46,9 @@ ynh run github.com/eyelock/assistants/respond "reply to <link> as direct + warm"
 ## What keeps them from writing
 
 Each parent has a `before_tool` hook that blocks every tool except reading local files, loading
-skills and asking its delegates. The hook does not reach into a delegate's session. Read
+skills and asking its delegates. It holds on Claude Code only: do not run either with `-v` and
+another vendor, where the parent's barrier is instructions only (Codex drops the hook and runs
+anyway). The hook does not reach into a delegate's session either. Read
 [Safety](../harnesses/safety.md#composed-harnesses-sweep-and-respond) before running either
 unattended.
 

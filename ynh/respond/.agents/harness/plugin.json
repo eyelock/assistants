@@ -2,7 +2,7 @@
   "$schema": "https://eyelock.github.io/ynh/schema/plugin.schema.json",
   "name": "respond",
   "version": "0.1.0",
-  "description": "Drafts replies in the voices you define, composed as you need them, shaped for each platform. Drafts only: nothing is sent.",
+  "description": "Drafts replies in the voices you define, composed as you need them, shaped for each platform. Drafts only: nothing is sent. A hook enforces this on Claude Code only.",
   "default_vendor": "claude",
   "keywords": ["reply", "voice", "drafting", "delegation", "example"],
   "includes": [

@@ -63,6 +63,11 @@ only reading local files, loading skills and asking its delegates, so the parent
 file writes, no web requests and no MCP server's write tool, including those from your own
 settings. `scripts/read-only-parents-guard.test.mjs` tests the pattern.
 
+**The hook holds on Claude Code only.** Codex rejects the pattern (it has no look-ahead) and drops
+the hook, but still runs the harness: the parent there has a shell, and only its instructions keep it
+from writing. Cursor and Copilot have not been checked, so treat them the same way. Run both
+harnesses on Claude Code, their default.
+
 The barrier stops at the parent. A delegate is its own session, which the parent's hook does not
 reach, and an unattended one opens with every tool approved, the shell and your logins included.
 Its MCP server is kept read-only by that platform harness's own barrier (the server or the

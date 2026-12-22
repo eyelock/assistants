@@ -25,8 +25,8 @@ No persona declares `hooks` or `sensors`.
 
 These two are not personas. They have no MCP server of their own: they hand work to platform
 harnesses through `delegates_to` (`github`, `slack`, `gmail`, `google-calendar` and
-`google-drive`), and a `before_tool` hook keeps the parent from writing. Both set `agent`, and
-both run on Claude Code only. See [Run sweep and respond](../triage/run-sweep-and-respond.md).
+`google-drive`), and a `before_tool` hook keeps the parent from writing, on Claude Code only.
+Both set `agent`, and both are for Claude Code only. See [Run sweep and respond](../triage/run-sweep-and-respond.md).
 
 | Harness | Purpose | Includes | Focuses |
 |---|---|---|---|

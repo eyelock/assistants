@@ -289,7 +289,7 @@
         "repo": "github.com/eyelock/assistants",
         "path": "ynh/sweep"
       },
-      "description": "Sweeps every platform harness for what is waiting on you and what you are waiting on, and merges the answers into one list. An example of composing platform harnesses by delegation.",
+      "description": "Sweeps every platform harness for what is waiting on you and what you are waiting on, and merges the answers into one list. Read only, by a hook that holds on Claude Code only. An example of composing platform harnesses by delegation.",
       "version": "0.1.0",
       "keywords": ["triage", "delegation", "inbox", "example"]
     },
@@ -300,7 +300,7 @@
         "repo": "github.com/eyelock/assistants",
         "path": "ynh/respond"
       },
-      "description": "Drafts replies in the voices you define, composed as you need them, shaped for each platform. Drafts only: nothing is sent.",
+      "description": "Drafts replies in the voices you define, composed as you need them, shaped for each platform. Drafts only: nothing is sent. A hook enforces this on Claude Code only.",
       "version": "0.1.0",
       "keywords": ["reply", "voice", "drafting", "delegation", "example"]
     }
