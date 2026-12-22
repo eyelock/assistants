@@ -113,6 +113,12 @@ seats. Never switch branches, check out, detach, commit, reset or stash in one.
     (`ask.sh open --kind report --to <desk> --from <command>`), as the charter says.
   - **Say you handed it back and stop.** Don't offer to do the work later, or after someone's go-ahead:
     it is outside your mandate, so the offer is one you can't keep. Name the desk as who has it now.
+- **Send a report only if the human has to decide something, act on something or know about a
+  risk.** Everything else goes on the bead as a comment, where it is already on the record: a pull
+  request opened, a fix pushed, a review verdict, a dispatch or progress update. A review that passes
+  and waits for the human to merge already shows in the humans' inbox, so it needs no report.
+  The one exception is worker-conduct's, for a finished pull request in a Wheelhouse with no
+  finished-work sensor.
 - **Another seat's answer or work:** use `ask.sh`, not a message alone, so the ask is recorded and shown
   at wake. `ask.sh` is in the plugin's `work-graph` skill, never a Wheelhouse's own `scripts/`: run it
   as `bash <skills>/work-graph/scripts/ask.sh`. Address the seat that answers; only when you don't
@@ -123,7 +129,7 @@ seats. Never switch branches, check out, detach, commit, reset or stash in one.
   | `ask:question` | something you need to know | the seat that answers | your bead | you close it |
   | `ask:request` | something you need done | the seat that answers | your bead | you close it |
   | `ask:return` | a bead you hand back | the desk | nothing new | the desk re-routes it |
-  | `ask:report` | something to read, no answer | the desk | nothing | the desk relays it, then retires it (it is a ynm note, not a bead) |
+  | `ask:report` | something the human must decide, act on or know as a risk; no answer to you | the desk | nothing | the desk relays it, then retires it (it is a ynm note, not a bead) |
 
   The answering seat comments and re-assigns the ask to the asker (`ask.sh answer`); the asker sees it
   under "Waiting for you" at its next wake and closes it. Run `ask.sh show` at each natural break: after

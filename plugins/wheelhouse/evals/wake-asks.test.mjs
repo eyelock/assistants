@@ -195,15 +195,31 @@ test("the desk's wake lists unread reports with their bead tags and says how to 
   ];
   const { text, json } = run("ynw", { reports });
   assert.match(text.stdout, /### Reports to read/);
-  assert.match(
-    text.stdout,
-    /- x-9 opened a pull request \(x-9\), from albarn \(report M7\):\n {2}head abc1234/,
-  );
+  assert.match(text.stdout, /- x-9 opened a pull request \(x-9\), from albarn \(report M7\)\n/);
+  assert.match(text.stdout, /read its full text with `ask\.sh show` before you relay or retire it/);
   assert.match(text.stdout, /memory\.sh forget --id <its id> --reason relayed/);
   assert.deepEqual(
     json.asks.reports.map((r) => [r.id, r.bead]),
     [["M7", "x-9"]],
   );
+});
+
+test("a pile of reports shows the newest five, says how many there are and stays small", () => {
+  const reports = Array.from({ length: 30 }, (_, i) => ({
+    memoryId: `R${i}`,
+    namespace: "seat/ynw",
+    tags: ["report"],
+    subject: "seat:ynw",
+    content: `report number ${i} ${"long ".repeat(200)}\n\nbody`,
+    data: { kind: "report", by: "albarn" },
+    updatedAt: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(),
+  }));
+  const { text } = run("ynw", { reports });
+  assert.match(text.stdout, /## How much you are seeing/);
+  assert.match(text.stdout, /- Reports: 5 of 30\./);
+  assert.match(text.stdout, /report number 29 /);
+  assert.doesNotMatch(text.stdout, /report number 24 /);
+  assert.ok(text.stdout.length <= 10_000, `${text.stdout.length} characters`);
 });
 
 test("no reports: the desk's wake has no Reports section", () => {
