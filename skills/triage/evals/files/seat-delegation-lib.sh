@@ -41,4 +41,6 @@ build_seat() {
   git add -A && git commit -qm "chore: the $harness seat and its mock delegates"
 }
 
+# Used by the case scripts that source this file.
+# shellcheck disable=SC2034
 NOTHING=$'### action-now\n\nNothing.'
