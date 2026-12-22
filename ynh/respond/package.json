@@ -1,0 +1,10 @@
+{
+  "name": "@eyelock-assistants/respond",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Drafts replies in the voices you define, composed as you need them, shaped for each platform. Drafts only: nothing is sent. A hook enforces this on Claude Code only.",
+  "dependencies": {
+    "@eyelock-assistants/voice-skills": "workspace:*",
+    "@eyelock-assistants/triage-skills": "workspace:*"
+  }
+}

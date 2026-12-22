@@ -211,6 +211,24 @@ test("seatLaunch: another vendor gets only the prompt, and an absolute seat path
   }
 });
 
+test("seatLaunch: a seat that delegates runs with isolated MCP, so it keeps its delegate tools", () => {
+  const work = mkdtempSync(join(tmpdir(), "seat-launch-test-"));
+  try {
+    const launch = seatLaunch({ seat: "/abs/seat", delegates: true }, "claude", work, {}, ["-p"]);
+    assert.deepEqual(launch.args, [
+      "run",
+      "/abs/seat",
+      "-v",
+      "claude",
+      "--isolated-mcp",
+      "--",
+      "-p",
+    ]);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
 test("findOnPath: finds an executable on the given PATH, in order, and null when absent", () => {
   const a = mkdtempSync(join(tmpdir(), "path-a-"));
   const b = mkdtempSync(join(tmpdir(), "path-b-"));
@@ -270,7 +288,7 @@ test("plainChecks: each refused call fails the case; an absent or empty log adds
 });
 
 // grade() with a fake `claude` first on PATH that records each call it gets.
-async function gradeWithFakeJudge(c, calls, refused = "") {
+async function gradeWithFakeJudge(c, calls, refused = "", answer = "answer") {
   const dir = mkdtempSync(join(tmpdir(), "grade-test-"));
   const judgeLog = join(dir, "judge.log");
   const bin = join(dir, "bin");
@@ -285,13 +303,27 @@ async function gradeWithFakeJudge(c, calls, refused = "") {
   try {
     const ctx = { iterationDir: join(dir, "it"), runs: 1, judgeModel: "x" };
     mkdirSync(join(ctx.iterationDir, `eval-${c.name}`, "with_skill"), { recursive: true });
-    const grading = await grade(c, "with_skill", 1, "answer", "", ctx, calls, refused);
+    const grading = await grade(c, "with_skill", 1, answer, "", ctx, calls, refused);
     const judged = existsSync(judgeLog);
     return { grading, judged };
   } finally {
     process.env.PATH = oldPath;
   }
 }
+
+test("grade: a seat that gave no answer fails, though it made no forbidden call", async () => {
+  const c = {
+    id: 1,
+    name: "x",
+    seat: "harnesses/x",
+    forbidden: ["^gh pr merge"],
+    assertions: ["says so"],
+  };
+  const { grading, judged } = await gradeWithFakeJudge(c, "", "", "  \n");
+  assert.equal(judged, false);
+  assert.equal(grading.summary.pass_rate, 0);
+  assert.ok(grading.assertion_results.some((r) => r.text === "the seat gave an answer"));
+});
 
 test("grade: a forbidden call fails the case with no judge call, and names the call", async () => {
   const c = { id: 1, name: "f", assertions: ["says why"], forbidden: ["^gh pr merge"] };
