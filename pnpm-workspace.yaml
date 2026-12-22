@@ -2,3 +2,4 @@ packages:
   - "plugins/*"
   - "skills/*"
   - "harnesses/*"
+  - "factories/*"

@@ -12,6 +12,7 @@ The schema requires `name` and `version`. `ynd validate` checks a manifest again
 | Place | What it is | Fields used |
 |---|---|---|
 | `harnesses/<name>/.agents/harness/plugin.json` | A harness: a persona or a read-only platform harness | `includes`, `profiles`, `focuses`, `mcp_servers`, `hooks`, `agent`, `env_passthrough`, `keywords` |
+| `factories/<name>/.agents/harness/plugin.json` | The harness a ynf factory's lanes run | `focuses`, `agent`, `sensors`, `env_passthrough` |
 | `plugins/<name>/.agents/harness/plugin.json` | A plugin's identity | `name`, `version`, `description`, `author` |
 | `skills/<domain>/.agents/harness/plugin.json` | A skills package's identity | `name`, `version`, `description`, `author` |
 

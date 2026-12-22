@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=https://eyelock.github.io/ynf/schema/lanes.schema.json
+version: 1
+
+defaults:
+  executor: docker
+  attempts: 3
+  retention: 30d
+
+lanes:
+  # Small documentation fixes to TermQ's help pages. Switched off: see README.md for what has to
+  # be in place before `enabled` becomes true.
+  termq-docs:
+    enabled: false
+    kind: originate
+    intake:
+      - github.search: 'repo:eyelock/TermQ is:issue is:open label:"ynf:docs"'
+        every: 15m
+    run:
+      runner: ynh
+      # Built from the harness beside this factory. A local tag for the pilot; a published image
+      # pinned by digest replaces it before this runs anywhere but one machine.
+      image: termq-docs-harness:pilot
+      env: [ANTHROPIC_API_KEY]
+      egress:
+        allow: []   # ynf adds the model's API host; nothing else is reachable
+      ynh:
+        focus: docs
+        auto_approve: edits
+    when:
+      converged: open_pr
+      ci_failed: { retry: 1, then: escalate }
+      changes_requested: { resume_with: review_comments, max: 2 }
+      outcome.budget: escalate
+      outcome.stuck: escalate
+      outcome.tamper: escalate
+    pr:
+      draft: true
+      allowed_paths: ['Docs/Help/**/*.md', 'README.md']
+    stop:
+      max_open_proposals: 2
+    labels:
+      on_claim:    { add: ['ynf:working'], remove: ['ynf:docs'] }
+      on_propose:  { add: ['ynf:proposed'], remove: ['ynf:working'] }
+      on_escalate: { add: ['ynf:needs-human'], remove: ['ynf:working', 'ynf:proposed'] }
+      on_done:     { remove: ['ynf:proposed', 'ynf:working', 'ynf:needs-human'] }

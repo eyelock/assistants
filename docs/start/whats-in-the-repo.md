@@ -54,6 +54,13 @@ want those answers from the terminal. They need credentials, covered in
 [Connect a platform](../triage/connect-a-platform.md). Why they cannot write is explained in
 [Safety](../harnesses/safety.md).
 
+## The factories
+
+`factories/` holds [ynf](https://github.com/eyelock/ynf) factories: rules for which tickets an
+agent takes on unattended, and what happens to its pull request. Each folder carries the harness
+its lanes run. There is one, `termq-docs`, and it is switched off. Unlike the rest of this
+repository a factory is not only an example: a lane that is switched on works on real tickets.
+
 ## The rest of the repository
 
 - `.claude-plugin/`, `.cursor-plugin/`, `.github/plugin/` and `.agents/harness/` each hold a
