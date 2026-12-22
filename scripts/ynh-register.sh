@@ -20,7 +20,7 @@
 # nothing here is TermQ-specific. JSON work lives in the sibling
 # ynh-register.mjs (node is part of this repo's toolchain; jq is not).
 #
-# Note: harness entries under ynh/ deliberately carry no vendor manifests
+# Note: harness entries under harnesses/ deliberately carry no vendor manifests
 # (.claude-plugin/, .cursor-plugin/) and are not indexed by the root
 # marketplace files. scripts/sync-manifests.mjs does cover them: it takes
 # .agents/harness/plugin.json as their source, writes the same package.json
@@ -36,7 +36,7 @@ prefix="ynh-register:"
 usage() {
   {
     echo "usage: scripts/ynh-register.sh <harness-dir> <new|update>"
-    echo "  <harness-dir>  harness directory relative to the repo root (e.g. ynh/my-harness)"
+    echo "  <harness-dir>  harness directory relative to the repo root (e.g. harnesses/my-harness)"
     echo "  <new|update>   whether this publish created the entry or overwrote an existing one"
   } >&2
 }
@@ -64,7 +64,7 @@ case "$mode" in
 esac
 
 if [ -z "$harness_dir" ] || [ "$harness_dir" = "." ]; then
-  fail "root-embedded harnesses are not supported — this repo keeps harnesses in ynh/<name>; publish to ynh/<name> instead of \".\"" 1
+  fail "root-embedded harnesses are not supported — this repo keeps harnesses in harnesses/<name>; publish to harnesses/<name> instead of \".\"" 1
 fi
 
 case "$harness_dir" in

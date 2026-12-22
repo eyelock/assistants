@@ -15,10 +15,10 @@ cd "$(git rev-parse --show-toplevel)"
 
 ## 1. The harness receives the request
 
-A harness is the manifest that says what a session gets. The one for GitHub is `ynh/github`.
+A harness is the manifest that says what a session gets. The one for GitHub is `harnesses/github`.
 
 ```bash
-jq '{name, description, includes, env_passthrough}' ynh/github/.agents/harness/plugin.json
+jq '{name, description, includes, env_passthrough}' harnesses/github/.agents/harness/plugin.json
 ```
 
 You should see three things. The `includes` list pulls two things from this repo: all of
@@ -30,7 +30,7 @@ Now see how a request becomes a prompt. The harness names a ready-made prompt, a
 question:
 
 ```bash
-jq -r '.focuses["waiting-on-me"].prompt' ynh/github/.agents/harness/plugin.json
+jq -r '.focuses["waiting-on-me"].prompt' harnesses/github/.agents/harness/plugin.json
 ```
 
 The prompt tells the model to use the `waiting-on-me` skill. Running `ynh run github --focus
@@ -78,7 +78,7 @@ what to ask for, the server supplies the tools.
 ## 4. The harness declares the MCP server
 
 ```bash
-jq '.mcp_servers' ynh/github/.agents/harness/plugin.json
+jq '.mcp_servers' harnesses/github/.agents/harness/plugin.json
 ```
 
 The server is a remote URL, `https://api.githubcopilot.com/mcp/readonly`. The `readonly` in the
@@ -89,14 +89,14 @@ path is the barrier: this endpoint offers no tool that writes. The `Authorizatio
 Compare with a harness that starts a local process instead:
 
 ```bash
-jq '.mcp_servers' ynh/imessage/.agents/harness/plugin.json
+jq '.mcp_servers' harnesses/imessage/.agents/harness/plugin.json
 ```
 
 Here the server is a command, `npx`, pinned to a version. The profiles in that file change one
 flag on it:
 
 ```bash
-jq -r '.profiles | to_entries[] | "\(.key): \(.value.mcp_servers.imessage.args | join(" "))"' ynh/imessage/.agents/harness/plugin.json
+jq -r '.profiles | to_entries[] | "\(.key): \(.value.mcp_servers.imessage.args | join(" "))"' harnesses/imessage/.agents/harness/plugin.json
 ```
 
 ## 5. The plugin makes the skills installable
@@ -164,7 +164,7 @@ continues. The script needs `jq`; without it, it blocks everything on purpose.
 
 | Step | Piece | File |
 |---|---|---|
-| 1 | harness and focus | `ynh/github/.agents/harness/plugin.json` |
+| 1 | harness and focus | `harnesses/github/.agents/harness/plugin.json` |
 | 2 | generic skill | `skills/triage/skills/waiting-on-me/SKILL.md` |
 | 3 | platform skill | `skills/platforms/skills/github/references/triage.md` |
 | 4 | MCP server | the `mcp_servers` key of the harness |

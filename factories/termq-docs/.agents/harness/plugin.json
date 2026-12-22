@@ -1,0 +1,38 @@
+{
+  "$schema": "https://eyelock.github.io/ynh/schema/plugin.schema.json",
+  "name": "termq-docs",
+  "version": "0.1.0",
+  "description": "Small, accurate fixes to TermQ's help pages",
+  "default_vendor": "claude",
+  "env_passthrough": [
+    "ANTHROPIC_API_KEY",
+    "HTTPS_PROXY",
+    "HTTP_PROXY",
+    "NO_PROXY",
+    "https_proxy",
+    "http_proxy",
+    "no_proxy"
+  ],
+  "focuses": {
+    "docs": {
+      "prompt": "Make the documentation change the task describes, and nowhere else. Check every statement you write against the code in Sources/. Change documentation, not behaviour. If the task is unclear or the code disagrees with it, change nothing and say why. Do not edit CI workflows. Stop when the change is ready: do not commit, push or open pull requests, because whatever ran you does that."
+    }
+  },
+  "agent": {
+    "max_turns": 8,
+    "max_tokens": 1000000,
+    "max_wall": "20m"
+  },
+  "sensors": {
+    "links": {
+      "category": "maintainability",
+      "tolerance": "blocking",
+      "source": {
+        "command": "node -e 'const fs=require(\"fs\"),p=require(\"path\"),root=\"Docs/Help\";let bad=0;const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(p.join(d,e.name)):e.name.endsWith(\".md\")?[p.join(d,e.name)]:[]);for(const f of walk(root)){const t=fs.readFileSync(f,\"utf8\").replace(/```[\\s\\S]*?```/g,\"\");for(const m of t.matchAll(/\\]\\(([^)\\s#?]+)/g)){const l=m[1];if(/^[a-z][a-z0-9+.-]*:/i.test(l))continue;if(![p.join(p.dirname(f),l),p.join(root,l)].some(x=>fs.existsSync(x))){console.log(f+\": broken link \"+l);bad=1}}}process.exit(bad)'"
+      },
+      "output": {
+        "format": "text"
+      }
+    }
+  }
+}

@@ -8,12 +8,12 @@ why it exists, and where in this repo you can see it working. For how they combi
 | Feature | Answers the question | See it in this repo |
 |---|---|---|
 | [Agent skill](#agent-skills) | What should the model know and do? | `skills/dev/skills/dev-review/SKILL.md` |
-| [MCP server](#mcp-servers) | What can the model reach? | `ynh/github/.agents/harness/plugin.json`, `plugins/media-management/.mcp.json` |
+| [MCP server](#mcp-servers) | What can the model reach? | `harnesses/github/.agents/harness/plugin.json`, `plugins/media-management/.mcp.json` |
 | [Plugin](#plugins) | How do I install a bundle? | `plugins/gitflow/.claude-plugin/plugin.json` |
 | [Marketplace](#marketplaces) | Where do plugins come from? | `.claude-plugin/marketplace.json` |
-| [Harness](#harnesses) | Which skills, servers and checks make one agent? | `ynh/david/.agents/harness/plugin.json` |
-| [Profile](#profiles) | Same harness, different setting? | `ynh/imessage/.agents/harness/plugin.json` |
-| [Focus](#focuses) | A repeatable job with a ready prompt? | `ynh/termq-dev/.agents/harness/plugin.json` |
+| [Harness](#harnesses) | Which skills, servers and checks make one agent? | `harnesses/david/.agents/harness/plugin.json` |
+| [Profile](#profiles) | Same harness, different setting? | `harnesses/imessage/.agents/harness/plugin.json` |
+| [Focus](#focuses) | A repeatable job with a ready prompt? | `harnesses/termq-dev/.agents/harness/plugin.json` |
 | [Hook](#hooks) | What is checked around a tool call? | `plugins/media-management/hooks/hooks.json` |
 | [Sensor](#sensors) | How do we observe the result? | none declared yet |
 
@@ -58,8 +58,8 @@ reading the skill.
 
 **Here.**
 
-- `ynh/github` and `ynh/slack` declare remote servers by `url`. `ynh/gmail`, `google-calendar`,
-  `google-drive` and `ynh/imessage` start local ones with `npx` or `uvx`, pinned to a version.
+- `harnesses/github` and `harnesses/slack` declare remote servers by `url`. `harnesses/gmail`, `google-calendar`,
+  `google-drive` and `harnesses/imessage` start local ones with `npx` or `uvx`, pinned to a version.
 - `plugins/media-management/.mcp.json` declares a local `rekordbox-database` server for that
   plugin, in Claude's plugin format.
 - Credentials come from the environment (`env_passthrough` in a harness), never from the file.
@@ -90,7 +90,7 @@ vendor tool can add the whole list once and install by name.
 `.agents/harness/marketplace.json` (ynh, which lists harnesses). `pnpm sync-manifests:check` keeps
 them in step: it fails when an index's version differs from its package, and when a package is
 missing from an index. The three vendor indexes must list every `plugins/*` and `skills/*`
-package, the ynh index every package including `ynh/*`; a package left out on purpose is named
+package, the ynh index every package including `harnesses/*`; a package left out on purpose is named
 in the script's exclusion lists. The Copilot index is separate because Copilot rejects an index over one source type
 Claude allows. See [Vendors](../harnesses/vendors.md#marketplaces).
 
@@ -105,10 +105,10 @@ when you run it. The wider idea, from the engineering literature ynh cites, is
 **Why.** The same persona should work in more than one vendor tool, and the part that grants
 access should be small enough to review.
 
-**Here.** `ynh/` holds two kinds. Persona harnesses (`david`, `planner`, `tester`, `researcher`,
+**Here.** `harnesses/` holds two kinds. Persona harnesses (`david`, `planner`, `tester`, `researcher`,
 `ynh-dev`, `termq-dev`) compose skills. Platform harnesses (`github`, `gmail`, `google-calendar`,
-`google-drive`, `imessage`, `apple-calendar`, `slack`) add one MCP server and are read only. `ynh/david` picks
-specific skills from four plugins; `ynh/termq-dev` includes the whole `plugins/gitflow`.
+`google-drive`, `imessage`, `apple-calendar`, `slack`) add one MCP server and are read only. `harnesses/david` picks
+specific skills from four plugins; `harnesses/termq-dev` includes the whole `plugins/gitflow`.
 [Persona harnesses](../personas/harnesses.md) and [Platform harnesses](../triage/harnesses.md)
 list them all.
 
@@ -120,8 +120,8 @@ list them all.
 **Why.** One harness should serve a quick pass, a strict one, and a privacy-sensitive one without
 three copies.
 
-**Here.** `ynh/imessage` has `redacted` and `counts`, which change the server's `--privacy` flag
-from `full`. `ynh/termq-dev` declares `thorough`, `quick` and `security`, empty here: they exist
+**Here.** `harnesses/imessage` has `redacted` and `counts`, which change the server's `--privacy` flag
+from `full`. `harnesses/termq-dev` declares `thorough`, `quick` and `security`, empty here: they exist
 so a focus can name them.
 
 ## Focuses
@@ -132,7 +132,7 @@ with that prompt and profile.
 **Why.** A recurring job ("review this", "write the changelog") should be a name, so a person, a
 scheduler or CI can run it the same way each time.
 
-**Here.** `ynh/termq-dev` has focuses `code-review`, `security-audit`, `refactor`, `pr-summary`
+**Here.** `harnesses/termq-dev` has focuses `code-review`, `security-audit`, `refactor`, `pr-summary`
 and `changelog`, some tied to a profile. The platform harnesses give each triage question a focus
 (`waiting-on-me`, `catch-up`, `find`, and so on).
 
@@ -150,7 +150,7 @@ Use one where being wrong costs something.
 Claude's `SessionStart` and `PreToolUse` events. `validate-bash-command.sh` blocks unsafe shell
 commands (exit 2 with a message); `auto-approve-tools.sh` allows reads inside configured folders.
 `plugins/media-management/tests/hooks/` tests them. A `before_tool` hook in a ynh harness is in
-`ynh/apple-calendar`; see [Safety](../harnesses/safety.md).
+`harnesses/apple-calendar`; see [Safety](../harnesses/safety.md).
 
 ## Sensors
 

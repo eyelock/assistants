@@ -12,7 +12,7 @@ Nothing here is guaranteed to be complete, stable, or suitable for any particula
 - **Portable skills** — Skills follow the [agentskills.io specification](https://agentskills.io/specification), the open standard adopted by Claude Code, Cursor, Codex, GitHub Copilot, and others
 - **Multi-vendor marketplace** — The repo serves as a Claude Code, Cursor, YNH, and GitHub Copilot CLI marketplace from the same GitHub repository
 - **Vendor-neutral instructions** — `AGENTS.md` files provide project context for Codex and Cursor alongside `CLAUDE.md` for Claude Code
-- **Persona composition** — How ynh personas reference and compose skills from shared libraries (`ynh/`)
+- **Persona composition** — How ynh personas reference and compose skills from shared libraries (`harnesses/`)
 
 ## Repository Structure
 
@@ -64,9 +64,11 @@ assistants/
 │   ├── triage/                   # Generic triage questions (waiting-on-me, find, ...)
 │   ├── platforms/                # One skill per tool: GitHub, Slack, Gmail, Calendar, Drive, iMessage
 │   └── voice/                    # Writing-voice skills
-├── ynh/                          # ynh harnesses
+├── harnesses/                    # ynh harnesses
 │   ├── david/ planner/ tester/ researcher/ ynh-dev/ termq-dev/   # Personas
 │   └── github/ gmail/ google-calendar/ google-drive/ imessage/ slack/ apple-calendar/   # Read-only platform harnesses
+├── factories/                    # ynf factories, each with the harness it runs
+│   └── termq-docs/               # Small fixes to TermQ's help pages (switched off)
 └── docs/                         # The docs, by area: library, personas, harnesses, testing, triage, wheelhouse
 ```
 

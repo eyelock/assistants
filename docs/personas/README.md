@@ -1,9 +1,9 @@
 # Personas
 
-A persona is one agent composed for a kind of work: a ynh harness in `ynh/<name>` that includes
+A persona is one agent composed for a kind of work: a ynh harness in `harnesses/<name>` that includes
 skills from the [Library](../library/README.md), and may name profiles (variants of its
 configuration) and focuses (ready-made prompts). It adds no MCP server and reaches no platform,
-so it is the simplest harness. `ynh/david` is a personal development persona; `planner`,
+so it is the simplest harness. `harnesses/david` is a personal development persona; `planner`,
 `researcher`, `tester`, `termq-dev` and `ynh-dev` each suit one kind of work.
 
 You need `ynh` and `ynd` v0.12.0, and Claude Code for the pages that run a model.

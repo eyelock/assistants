@@ -6,7 +6,7 @@ description: Decide whether a new question belongs on the common triage list, an
 # Add A Triage Question
 
 **Requirements:** Node.js 20 or later and a checkout of eyelock/assistants. The scripts in
-`scripts/` read and write `ynh/*/.agents/harness/plugin.json` and read `skills/platforms`. They
+`scripts/` read and write `harnesses/*/.agents/harness/plugin.json` and read `skills/platforms`. They
 use no network.
 
 The common list is the set of questions every platform harness can answer the same way, so one
