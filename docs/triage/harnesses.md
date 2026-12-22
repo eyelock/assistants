@@ -34,6 +34,6 @@ and `counts` runs `--privacy aggregate`.
 
 ## The Apple Calendar hook
 
-`apple-calendar` is read only through a `before_tool` hook, because `che-ical-mcp` has no read-only mode and macOS Calendar access can write. The hook blocks every tool except `list_calendars`, `list_events`, `list_events_quick`, `search_events`, `check_conflicts` and `find_duplicate_events`. `scripts/apple-calendar-guard.test.mjs` tests the pattern against all 29 tool names. It has not been run against the real server.
+`apple-calendar` is read only through a `before_tool` hook, because `che-ical-mcp` has no read-only mode and macOS Calendar access can write. The hook blocks every tool except `list_calendars`, `list_events`, `list_events_quick`, `search_events`, `check_conflicts` and `find_duplicate_events`. `scripts/apple-calendar-guard.test.mjs` tests the guard against all 29 tool names. It has not been run against the real server. The guard is supported on Claude Code and Codex only.
 
 Only `apple-calendar` declares `hooks`, and no harness declares `sensors`.
