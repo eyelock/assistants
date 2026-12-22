@@ -30,6 +30,13 @@ a native subagent to get round it. A worker with no `delegate_to_<worker>` tool 
 entry states the worker's roster model, so a wake opens on it; to choose another for one wake, pass the
 optional `model` and `effort` arguments of the `delegate_to_<worker>` tool (needs ynh v0.18.1).
 
+**Passes a bead's model and effort labels.** A bead may carry `model:<tier>` and `effort:<level>` labels:
+pass them as the `model` and `effort` arguments of `delegate_to_<worker>`; with no label the worker's roster
+tier applies. **On a `usage_limit` failure** it records it with the `work-graph` skill's `usage-limit.sh`
+(release the hold, `resets_at` on the bead, tell the desk) and wakes nothing for that bead until the reset
+has passed (`usage-limit.sh check` before every wake): no retry, no other model tier, no other vendor. The
+`work-graph` skill says more.
+
 **Ends every worker's task cleanly.** Close every brief you send a worker with this rule, in these words:
 "Before your final report, wait for or kill every background job you started (a test, a sync, a shell), so
 nothing runs in the background. Once your pull request is open and noted on the bead, your task is done:

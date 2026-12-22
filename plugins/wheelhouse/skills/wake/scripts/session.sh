@@ -6,7 +6,7 @@
 # longer wait behind bd's single gate.
 #
 #   session.sh take    --seat <command> [--dir <wheelhouse>] [--force]
-#   session.sh release --seat <command> [--dir <wheelhouse>]
+#   session.sh release --seat <command> [--dir <wheelhouse>] [--stopped]
 #   session.sh ended   --seat <command> [--dir <wheelhouse>]
 #
 # take prints one JSON object on stdout and exits 0 whatever the state:
@@ -38,6 +38,11 @@
 # <command>.json with ln, which fails when the file exists, so of two starts at once one holds and the other is
 # refused, naming it. A dead, ended or forced hold is taken by first moving the old file aside (a rename, which
 # only one start can win), checking it is still the hold that was judged, and then linking the new one.
+#
+# --stopped (release only) is for a waker whose seat stopped on a vendor usage limit (usage-limit.sh), so it
+# releases another run's hold and is stricter: the hold must carry this session's own token (a native subagent
+# shares its waker's), or its ynh session must be gone from `ynh ps`. A hold with no token, or held by a live
+# session with another token, is left (not-yours).
 #
 # A release that cannot delete the file is owed: it leaves a note in TMPDIR that this token owes the seat a
 # release. Seats the desk runs as subagents all share the desk's session id, so they share its token, and a
@@ -90,12 +95,14 @@ set -uo pipefail
 usage() {
   cat <<'USAGE'
 Usage: session.sh take --seat <command> [--dir <wheelhouse repo>] [--force]
-       session.sh release --seat <command> [--dir <wheelhouse repo>]
+       session.sh release --seat <command> [--dir <wheelhouse repo>] [--stopped]
        session.sh ended   --seat <command> [--dir <wheelhouse repo>]
 
 take takes the seat's hold (a file in .wheelhouse/sessions), or reports who holds it; release lets go of it.
 ended marks this session's end, so a start by a different session takes the hold without --force;
 a start with the hold's own token is never an ended take (a sibling run sharing the token may be live).
+--stopped (release only) releases the hold of a seat that stopped on a usage limit: only one this session
+took, or one whose ynh session is gone.
 --force (take only) takes over a hold: for a human, or the desk after checking, never the seat itself.
 USAGE
 }
@@ -112,17 +119,20 @@ case "$cmd" in take | release | ended) shift ;; --help | -h) usage; exit 0 ;; *)
 seat=""
 dir="."
 force=0
+stopped=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --seat) [ $# -ge 2 ] || { usage >&2; exit 1; }; seat="$2"; shift 2 ;;
     --dir) [ $# -ge 2 ] || { usage >&2; exit 1; }; dir="$2"; shift 2 ;;
     --force) force=1; shift ;;
+    --stopped) stopped=1; shift ;;
     --help | -h) usage; exit 0 ;;
     *) echo "unknown argument: $1" >&2; usage >&2; exit 1 ;;
   esac
 done
 [ -n "$seat" ] || { echo "no seat: pass --seat <command>" >&2; usage >&2; exit 1; }
 [ "$force" = 0 ] || [ "$cmd" = take ] || { echo "--force is for take" >&2; exit 1; }
+[ "$stopped" = 0 ] || [ "$cmd" = release ] || { echo "--stopped is for release" >&2; exit 1; }
 wl_valid_command "$seat" || { echo "not a seat command: $seat" >&2; exit 1; }
 need jq
 [ -f "$dir/$WL_ROSTER_REL" ] || { echo "not a Wheelhouse (no $dir/$WL_ROSTER_REL)" >&2; exit 2; }
@@ -205,16 +215,29 @@ read_hold() {
 }
 read_hold
 
+# True only when the holder's ynh session is known and `ynh ps` (live sessions only) read fine and does not
+# list it. Anything uncertain (no ynh, no id in the hold, ps failing, the holder being this very session)
+# is "cannot tell", so the hold stays and --force remains the way past it.
+holder_dead() {
+  local hy
+  hy=$(jq -r '.ynh // ""' <<<"$holder")
+  [ -n "$hy" ] && [ "$hy" != "$ynhsid" ] || return 1
+  ynh_ps || return 1
+  ! jq -e --arg y "$hy" '.sessions | any(.session_id == $y)' >/dev/null 2>&1 <<<"$ps_json"
+}
+
 if [ "$cmd" = release ]; then
   rel() { jq -nc --arg s "$1" --arg h "$holdfile" '{state: $s, hold: $h}'; exit 0; }
-  if [ -z "$token" ] && [ -s "$marker" ]; then
+  if [ "$stopped" = 0 ] && [ -z "$token" ] && [ -s "$marker" ]; then
     rest=$(tail -n +2 "$marker"); if [ -n "$rest" ]; then printf '%s\n' "$rest" >"$marker"; else rm -f "$marker"; fi
     rel not-yours
   fi
   [ "$present" = 1 ] || rel not-held
   holdtoken=$(jq -r .token <<<"$holder")
   # A session that has a token lets go only of the hold it took; a hold with no token is anyone's.
-  if [ -n "$token" ] && [ -n "$holdtoken" ] && [ "$token" != "$holdtoken" ]; then rel not-yours; fi
+  if [ "$stopped" = 1 ]; then
+    if [ -z "$token" ] || [ "$token" != "$holdtoken" ]; then holder_dead || rel not-yours; fi
+  elif [ -n "$token" ] && [ -n "$holdtoken" ] && [ "$token" != "$holdtoken" ]; then rel not-yours; fi
   if rm -f "$holdfile" 2>/dev/null && [ ! -e "$holdfile" ]; then
     rm -f "$owed" 2>/dev/null; rel released
   fi
@@ -282,17 +305,6 @@ done_with() { # done_with <jq filter over {state,hold,...}> (args as $x)
   rm -f "$owed" 2>/dev/null
   jq -nc --arg h "$holdfile" --argjson m "${machinejson:-null}" --argjson o "$holder" "$1" | jq -c 'if .machineChanged == null then del(.machineChanged) else . end'
   exit 0
-}
-
-# True only when the holder's ynh session is known and `ynh ps` (live sessions only) read fine and does not
-# list it. Anything uncertain (no ynh, no id in the hold, ps failing, the holder being this very session)
-# is "cannot tell", so the hold stays and --force remains the way past it.
-holder_dead() {
-  local hy
-  hy=$(jq -r '.ynh // ""' <<<"$holder")
-  [ -n "$hy" ] && [ "$hy" != "$ynhsid" ] || return 1
-  ynh_ps || return 1
-  ! jq -e --arg y "$hy" '.sessions | any(.session_id == $y)' >/dev/null 2>&1 <<<"$ps_json"
 }
 
 if [ "$present" = 0 ]; then

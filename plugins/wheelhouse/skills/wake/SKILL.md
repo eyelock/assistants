@@ -206,6 +206,8 @@ other is refused, naming it. Nothing heartbeats the hold, no lease expires on it
   the same way as a dead one, so two starts at once cannot both take it: the second is refused,
   naming the first. A live holder's token is never in the file, so it is refused as before; a vendor with no session token writes no mark, so its hold
   still needs `--force`, and so does a crash, where no end ran to write one.
+- **A seat stopped on a usage limit is released by its waker** (the work-graph skill's `usage-limit.sh`, through
+  `session.sh release --stopped`): only a hold carrying the waker's own token, or one whose ynh session is gone.
 - **`wake.sh --force` takes the hold over**: it moves the old hold aside and writes its own. It appends one line to
   `.wheelhouse/sessions/forced.log` (when, the seat, who forced, whom it replaced) and, with ynm, writes a report note
   to the desk (namespace `seat/<desk>`, tag `report`), so a takeover stays on the record; the block says **Forced start**. Only two parties may force: a human,
