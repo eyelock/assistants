@@ -37,6 +37,25 @@ or `references/worker.md`.
 opening questions) or `Round 2` (the follow-ups). Do the round of the coach's latest comment. A
 `Round 2` comment that says `no follow-ups` still means round 2.
 
+## Your open beads
+
+Do this in round 1, before you hand your bead to the coach; a quiet cycle does it too. A bead that
+stays open after it stopped mattering fills every wake and misleads whoever picks work.
+
+List what you hold and what waits for you: `bd list --status open,in_progress,blocked --assignee
+<you> --limit 0`. For each one but your retro bead, check it against the record (its comments, its
+pull request, the code) and do one of these:
+
+- **Still relevant and you are working on it:** leave it, with a comment saying where it stands if
+  the last one no longer does.
+- **Done** (merged, or delivered another way): close it with what actually happened.
+- **No longer relevant** (superseded, or the problem is gone): close it, saying why and naming what
+  replaced it. If you aren't sure, hand it back instead.
+- **Still relevant but you won't get to it:** hand it back to the desk (`ask.sh return`, as
+  seat-conduct says), so it is not left claimed.
+
+Say in your round 1 answer how many you kept, closed and handed back.
+
 ## Read the honesty note
 
 Read this first, and believe it:

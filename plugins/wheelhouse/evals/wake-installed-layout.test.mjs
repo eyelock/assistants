@@ -42,7 +42,7 @@ function installed() {
     "**Mandate:** Build one bead at a time.\n",
   );
   for (const [skill, files] of [
-    ["wake", ["wake.sh", "sync.sh", "render-wake.jq"]],
+    ["wake", ["wake.sh", "sync.sh", "render-wake.jq", "limit-wake.jq"]],
     ["work-graph", ["memory.sh", "wheelhouse-lib.sh"]],
   ]) {
     mkdirSync(join(dir, "plugin", "skills", skill, "scripts"), { recursive: true });
@@ -93,7 +93,7 @@ test("wake.sh runs from the installed layout, with sync.sh and render-wake.jq be
   }
 });
 
-for (const missing of ["sync.sh", "render-wake.jq"]) {
+for (const missing of ["sync.sh", "render-wake.jq", "limit-wake.jq"]) {
   test(`wake.sh stops with exit 3 and names ${missing} when it is not beside it`, () => {
     const dir = installed();
     try {

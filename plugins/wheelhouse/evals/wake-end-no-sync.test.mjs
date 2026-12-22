@@ -26,7 +26,7 @@ function run(args, conf = null) {
   try {
     mkdirSync(join(dir, "scripts"));
     writeFileSync(join(dir, "scripts", "wake.sh"), readFileSync(wakeSrc));
-    for (const f of ["sync.sh", "render-wake.jq"])
+    for (const f of ["sync.sh", "render-wake.jq", "limit-wake.jq"])
       writeFileSync(join(dir, "scripts", f), readFileSync(wakeSrc.replace(/wake\.sh$/, f)));
     writeFileSync(join(dir, "scripts", "memory.sh"), readFileSync(memorySrc));
     writeFileSync(
@@ -133,7 +133,7 @@ test("--end with patrol_pushes_work still releases the session hold, with no bd 
     const realBd = spawnSync("sh", ["-c", "command -v bd"], { encoding: "utf8" }).stdout.trim();
     const wakeDir = join(dir, "scripts");
     mkdirSync(wakeDir);
-    for (const f of ["wake.sh", "session.sh", "sync.sh", "render-wake.jq"])
+    for (const f of ["wake.sh", "session.sh", "sync.sh", "render-wake.jq", "limit-wake.jq"])
       writeFileSync(join(wakeDir, f), readFileSync(wakeSrc.replace(/wake\.sh$/, f)));
     writeFileSync(join(wakeDir, "memory.sh"), readFileSync(memorySrc));
     writeFileSync(
@@ -216,7 +216,7 @@ function runStub(ynmBody, env = {}, bdBody = "exit 0", limitLog = "") {
   try {
     mkdirSync(join(dir, "scripts"));
     writeFileSync(join(dir, "scripts", "wake.sh"), readFileSync(wakeSrc));
-    for (const f of ["sync.sh", "render-wake.jq"])
+    for (const f of ["sync.sh", "render-wake.jq", "limit-wake.jq"])
       writeFileSync(join(dir, "scripts", f), readFileSync(wakeSrc.replace(/wake\.sh$/, f)));
     writeFileSync(join(dir, "scripts", "memory.sh"), readFileSync(memorySrc));
     writeFileSync(
