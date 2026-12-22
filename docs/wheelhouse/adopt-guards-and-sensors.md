@@ -6,9 +6,11 @@ start every guard in `log` mode, so nothing is refused while you watch what it w
 each to `block`.
 
 You need a Wheelhouse that includes the `wheelhouse` plugin in its desk, and `ynh` and `jq` on your `PATH`.
-A Wheelhouse made by the `create-wheelhouse` skill already has steps 1 to 3, except that its `wheelhouse.json`
-has no `sanctioned_force` key (the `force` guard then refuses every `--force`: see step 3). Add it, then skip to
-[step 4](#4-run-the-check-and-commit-a-baseline).
+A Wheelhouse made by the `create-wheelhouse` skill already has steps 2 and 3, and step 1's `"hooks": true`, with
+two things still to do. Its `wheelhouse` include has a release tag as its `ref`, not a commit SHA: pin it as
+[step 1](#1-pin-the-plugin-and-let-its-hooks-run) says. Its `wheelhouse.json` has no `sanctioned_force` key, so the
+`force` guard refuses every `--force`: add it as [step 3](#3-fill-wheelhousejson-and-start-in-log-mode) says. Then
+accept the changed seats (the end of step 3) and go on to [step 4](#4-run-the-check-and-commit-a-baseline).
 
 ## 1. Pin the plugin and let its hooks run
 
