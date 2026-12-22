@@ -52,8 +52,8 @@ function writeJson(path, data) {
 function makeFixture(t, options = {}) {
   const {
     manifest = DEFAULT_MANIFEST,
-    workspaceGlobs = ["plugins/*", "skills/*", "ynh/*"],
-    harnessDir = "ynh/sample",
+    workspaceGlobs = ["plugins/*", "skills/*", "harnesses/*"],
+    harnessDir = "harnesses/sample",
   } = options;
   const root = mkdtempSync(join(tmpdir(), "ynh-register-test-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -78,13 +78,13 @@ function runRegister(root, args) {
   return spawnSync("bash", [SCRIPT, ...args], { cwd: root, encoding: "utf8" });
 }
 
-function readWrapper(root, harnessDir = "ynh/sample") {
+function readWrapper(root, harnessDir = "harnesses/sample") {
   return JSON.parse(readFileSync(join(root, harnessDir, "package.json"), "utf8"));
 }
 
 test("fresh `new` registration writes the wrapper and lockfile", (t) => {
   const root = makeFixture(t);
-  const result = runRegister(root, ["ynh/sample", "new"]);
+  const result = runRegister(root, ["harnesses/sample", "new"]);
   assert.equal(result.status, 0, result.stderr);
 
   const wrapper = readWrapper(root);
@@ -111,7 +111,7 @@ test("fresh `new` registration writes the wrapper and lockfile", (t) => {
 
 test("`update` regenerates generated keys but preserves hand-added ones", (t) => {
   const root = makeFixture(t);
-  writeJson(join(root, "ynh/sample/package.json"), {
+  writeJson(join(root, "harnesses/sample/package.json"), {
     name: "@eyelock-assistants/stale-name",
     version: "0.0.1",
     private: true,
@@ -120,7 +120,7 @@ test("`update` regenerates generated keys but preserves hand-added ones", (t) =>
     license: "MIT",
     scripts: { hello: "echo hi" },
   });
-  const result = runRegister(root, ["ynh/sample", "update"]);
+  const result = runRegister(root, ["harnesses/sample", "update"]);
   assert.equal(result.status, 0, result.stderr);
 
   const wrapper = readWrapper(root);
@@ -143,15 +143,18 @@ test("`update` regenerates generated keys but preserves hand-added ones", (t) =>
 
 test("running twice is idempotent", (t) => {
   const root = makeFixture(t);
-  const first = runRegister(root, ["ynh/sample", "new"]);
+  const first = runRegister(root, ["harnesses/sample", "new"]);
   assert.equal(first.status, 0, first.stderr);
-  const wrapperAfterFirst = readFileSync(join(root, "ynh/sample/package.json"), "utf8");
+  const wrapperAfterFirst = readFileSync(join(root, "harnesses/sample/package.json"), "utf8");
   const lockAfterFirst = readFileSync(join(root, "pnpm-lock.yaml"), "utf8");
 
-  const second = runRegister(root, ["ynh/sample", "update"]);
+  const second = runRegister(root, ["harnesses/sample", "update"]);
   assert.equal(second.status, 0, second.stderr);
   assert.match(second.stdout, /already up to date/);
-  assert.equal(readFileSync(join(root, "ynh/sample/package.json"), "utf8"), wrapperAfterFirst);
+  assert.equal(
+    readFileSync(join(root, "harnesses/sample/package.json"), "utf8"),
+    wrapperAfterFirst,
+  );
   assert.equal(readFileSync(join(root, "pnpm-lock.yaml"), "utf8"), lockAfterFirst);
 });
 
@@ -162,19 +165,22 @@ test("fails when a same-repo include path has no package.json", (t) => {
     includes: [{ git: "https://github.com/eyelock/assistants", path: "skills/nope" }],
   };
   const root = makeFixture(t, { manifest });
-  const result = runRegister(root, ["ynh/sample", "new"]);
+  const result = runRegister(root, ["harnesses/sample", "new"]);
   assert.equal(result.status, 2, result.stderr);
   assert.match(result.stderr, /skills\/nope/);
   assert.match(result.stderr, /package\.json/);
-  assert.ok(!existsSync(join(root, "ynh/sample/package.json")), "wrapper should not be written");
+  assert.ok(
+    !existsSync(join(root, "harnesses/sample/package.json")),
+    "wrapper should not be written",
+  );
 });
 
 test("fails when the harness dir is not covered by a workspace glob", (t) => {
   const root = makeFixture(t, { workspaceGlobs: ["plugins/*", "skills/*"] });
-  const result = runRegister(root, ["ynh/sample", "new"]);
+  const result = runRegister(root, ["harnesses/sample", "new"]);
   assert.equal(result.status, 1, result.stderr);
   assert.match(result.stderr, /pnpm-workspace\.yaml/);
-  assert.match(result.stderr, /"ynh\/\*"/);
+  assert.match(result.stderr, /"harnesses\/\*"/);
 });
 
 test("validates its arguments", (t) => {
@@ -184,15 +190,15 @@ test("validates its arguments", (t) => {
   assert.equal(noArgs.status, 1);
   assert.match(noArgs.stderr, /usage:/);
 
-  const badMode = runRegister(root, ["ynh/sample", "republish"]);
+  const badMode = runRegister(root, ["harnesses/sample", "republish"]);
   assert.equal(badMode.status, 1);
   assert.match(badMode.stderr, /new.*update/);
 
   const rootEmbedded = runRegister(root, [".", "new"]);
   assert.equal(rootEmbedded.status, 1);
-  assert.match(rootEmbedded.stderr, /ynh\/<name>/);
+  assert.match(rootEmbedded.stderr, /harnesses\/<name>/);
 
-  const missingDir = runRegister(root, ["ynh/absent", "new"]);
+  const missingDir = runRegister(root, ["harnesses/absent", "new"]);
   assert.equal(missingDir.status, 2);
   assert.match(missingDir.stderr, /does not exist/);
 });

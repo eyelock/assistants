@@ -30,21 +30,21 @@ the skill; trigger evals (`evals/eval_queries.json`) check it fires on the right
 `plugins/gitflow/skills/push/evals/`.
 
 **focus.** A named prompt in a harness, optionally tied to a profile, started with `--focus`.
-Example: `focuses` in `ynh/termq-dev/.agents/harness/plugin.json`.
+Example: `focuses` in `harnesses/termq-dev/.agents/harness/plugin.json`.
 
 **guide and sensor.** The two kinds of control in harness engineering. A guide steers before the
 agent acts (skills, rules, instructions). A sensor observes after (tests, linters, scans).
 
 **harness.** In ynh, a manifest at `.agents/harness/plugin.json` that composes an agent from
 included skills, MCP servers, profiles, focuses, hooks and sensors. Example:
-`ynh/david/.agents/harness/plugin.json`. See *persona harness* and *platform harness*.
+`harnesses/david/.agents/harness/plugin.json`. See *persona harness* and *platform harness*.
 
 **hook.** A command the vendor runs at a point in a session, such as before a tool call. A hook
 that exits with code 2 blocks the action and its message goes to the model. Example:
 `plugins/media-management/hooks/hooks.json`.
 
 **include and pick.** How a harness takes skills from elsewhere. `includes` names a Git repo and
-path; `pick` limits it to named skills. Example: `ynh/github/.agents/harness/plugin.json`.
+path; `pick` limits it to named skills. Example: `harnesses/github/.agents/harness/plugin.json`.
 
 **library.** One of the four areas: the skills and plugins in `skills/` and `plugins/`, installable
 in any vendor tool and composed by the harnesses. See [Library](../library/README.md).
@@ -57,19 +57,19 @@ has four: `.claude-plugin/marketplace.json`, `.cursor-plugin/marketplace.json`,
 the session. A server is a local process (`command`, `args`) or a remote `url`.
 
 **MCP server.** A program that offers tools over MCP. Example: the `github` entry in
-`ynh/github/.agents/harness/plugin.json`.
+`harnesses/github/.agents/harness/plugin.json`.
 
-**persona harness.** A harness that only composes skills, with no MCP server: `ynh/david`,
+**persona harness.** A harness that only composes skills, with no MCP server: `harnesses/david`,
 `planner`, `tester`, `researcher`, `ynh-dev`, `termq-dev`.
 
 **platform harness.** A harness that adds one MCP server to a set of skills and is read only:
-`ynh/github`, `gmail`, `google-calendar`, `google-drive`, `imessage`, `apple-calendar`, `slack`.
+`harnesses/github`, `gmail`, `google-calendar`, `google-drive`, `imessage`, `apple-calendar`, `slack`.
 
 **plugin.** A directory a vendor can install: a manifest plus skills, agents, hooks, MCP servers
 or commands. Each vendor has its own manifest path. Example: `plugins/gitflow`.
 
 **profile.** A named variant of a harness's configuration that can change hooks, MCP servers and
-includes. Example: `redacted` and `counts` in `ynh/imessage/.agents/harness/plugin.json`.
+includes. Example: `redacted` and `counts` in `harnesses/imessage/.agents/harness/plugin.json`.
 
 **reference (skill file).** A file in a skill's `references/` folder that loads only when the
 skill's body points at it. Example: `skills/platforms/skills/github/references/triage.md`.

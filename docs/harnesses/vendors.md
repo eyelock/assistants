@@ -96,7 +96,7 @@ silently permits the call.
 | Other | the plugin's `mcpServers` merges with `.mcp.json`; `--plugin-dir` does not start its servers | `${env:NAME}` interpolation | the manifest must point at `.mcp.json` | duplicate names: last wins, with a warning |
 
 All four use the same outer shape, `{"mcpServers": {...}}`, with `command`, `args` and `env` for a
-local server. Codex's reference documents HTTP for `config.toml` but not confirmed for plugin `mcp.json`, and ynh's `ynh/github` and `ynh/slack` harnesses
+local server. Codex's reference documents HTTP for `config.toml` but not confirmed for plugin `mcp.json`, and ynh's `harnesses/github` and `harnesses/slack` harnesses
 declare remote servers, so those two may not work on Codex (not tested). The differences are file names and type spellings: `"type": "stdio"` is the portable
 spelling, because Copilot's `"local"` is not recognized by Claude Code or Codex.
 

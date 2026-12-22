@@ -11,11 +11,11 @@ The schema requires `name` and `version`. `ynd validate` checks a manifest again
 
 | Place | What it is | Fields used |
 |---|---|---|
-| `ynh/<name>/.agents/harness/plugin.json` | A harness: a persona or a read-only platform harness | `includes`, `profiles`, `focuses`, `mcp_servers`, `hooks`, `agent`, `env_passthrough`, `keywords` |
+| `harnesses/<name>/.agents/harness/plugin.json` | A harness: a persona or a read-only platform harness | `includes`, `profiles`, `focuses`, `mcp_servers`, `hooks`, `agent`, `env_passthrough`, `keywords` |
 | `plugins/<name>/.agents/harness/plugin.json` | A plugin's identity | `name`, `version`, `description`, `author` |
 | `skills/<domain>/.agents/harness/plugin.json` | A skills package's identity | `name`, `version`, `description`, `author` |
 
-Plugins and skills packages also carry `.claude-plugin/plugin.json` and `.cursor-plugin/plugin.json`. Keep the three in sync; `pnpm sync-manifests:check` gates CI. A `ynh/*` harness has only `.agents/harness/plugin.json`, which is its source: `pnpm sync-manifests` indexes it, and the check and writeback cover it.
+Plugins and skills packages also carry `.claude-plugin/plugin.json` and `.cursor-plugin/plugin.json`. Keep the three in sync; `pnpm sync-manifests:check` gates CI. A `harnesses/*` harness has only `.agents/harness/plugin.json`, which is its source: `pnpm sync-manifests` indexes it, and the check and writeback cover it.
 
 ## Fields
 
@@ -23,13 +23,13 @@ Plugins and skills packages also carry `.claude-plugin/plugin.json` and `.cursor
 |---|---|---|---|
 | `$schema` | string | all | Always `https://eyelock.github.io/ynh/schema/plugin.schema.json` |
 | `name` | string | all | Required. The harness or plugin id |
-| `version` | string | all | Required. For plugins, packages and `ynh/*` harnesses, `changeset version` bumps it, then `pnpm sync-manifests:writeback` copies it back |
+| `version` | string | all | Required. For plugins, packages and `harnesses/*` harnesses, `changeset version` bumps it, then `pnpm sync-manifests:writeback` copies it back |
 | `description` | string | all | One sentence. Platform harnesses also say they are read-only |
 | `author` | object | plugins and packages | `{ "name": "eyelock" }` |
 | `keywords` | string[] | platform harnesses | Search terms, for example `"read-only"` |
 | `default_vendor` | string | harnesses | `claude`, `cursor`, `codex` or `copilot`. Harnesses here use `claude` |
 | `includes` | object[] | harnesses | Skills to compose. See below |
-| `profiles` | object | `ynh/imessage` and others | Named variants. See below |
+| `profiles` | object | `harnesses/imessage` and others | Named variants. See below |
 | `focuses` | object | platform harnesses | Named `prompt` plus optional `profile`. See below |
 | `mcp_servers` | object | platform harnesses | The tool a harness is given. See below |
 | `hooks` | object | harnesses that must refuse something | `before_tool`, `after_tool`, `before_prompt`, `on_stop`, `on_session_start`, `on_session_end` (ynh 0.14). See [Add a hook](add-a-hook.md) |
@@ -60,7 +60,7 @@ A profile may hold `hooks`, `mcp_servers` and `includes`, and nothing else. It d
 - `hooks` replace per event.
 - `includes` are appended to the base ones, and cannot remove them.
 
-`ynh/imessage` uses profiles to change one server argument: `redacted` runs `--privacy redacted` and `counts` runs `--privacy aggregate`. Select one with `--profile`.
+`harnesses/imessage` uses profiles to change one server argument: `redacted` runs `--privacy redacted` and `counts` runs `--privacy aggregate`. Select one with `--profile`.
 
 ### focuses
 

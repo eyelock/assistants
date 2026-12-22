@@ -228,7 +228,7 @@ cat > /tmp/assistants-tutorial/messages-harness/.agents/harness/plugin.json << '
 EOF
 ```
 
-This is the same shape as `ynh/imessage/.agents/harness/plugin.json` in the repo. That one includes the skills from GitHub and reads your real Messages; yours includes them from your clone and reads the fake file.
+This is the same shape as `harnesses/imessage/.agents/harness/plugin.json` in the repo. That one includes the skills from GitHub and reads your real Messages; yours includes them from your clone and reads the fake file.
 
 Check it:
 
@@ -361,4 +361,4 @@ unset YNH_HOME
 
 - Make the hook a proper script you can test and reuse: [Add a hook](add-a-hook.md)
 - See every field you used: [Harness manifest](harness-manifest.md)
-- Point the real `ynh/imessage` harness at a copy of your own `chat.db` with `--database`, as `ynh/imessage/AGENTS.md` suggests for a first trial.
+- Point the real `harnesses/imessage` harness at a copy of your own `chat.db` with `--database`, as `harnesses/imessage/AGENTS.md` suggests for a first trial.

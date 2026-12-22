@@ -38,7 +38,7 @@ adds the included repository's root `AGENTS.md` (about 13.5 KB, never read or sc
 the agent to use about 20 `ecc:*` agents and to keep notes in auto memory) to the harness's
 `CLAUDE.md`. The same applies to every third-party include.
 
-Preview check, 2026-11-03: `ynd preview ynh/ynh-dev -v claude` in a scratch `YNH_HOME`. The
+Preview check, 2026-11-03: `ynd preview harnesses/ynh-dev -v claude` in a scratch `YNH_HOME`. The
 assembled `CLAUDE.md` is 294 bytes, ynh-dev's own `AGENTS.md` and nothing else (no `ecc:` text);
 `.claude/skills/golang-patterns/` and `.claude/skills/golang-testing/` each hold only `SKILL.md`;
 `.claude/agents/` holds one agent, from the `gitflow` plugin, and `.claude/rules/` and

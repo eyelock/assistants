@@ -7,7 +7,7 @@ This repo uses [changesets](https://github.com/changesets/changesets) to version
 Each package's canonical manifest is:
 
 - `.claude-plugin/plugin.json` for plugins and skills
-- `.harness.json` for harnesses under `ynh/*`
+- `.harness.json` for harnesses under `harnesses/*`
 
 `package.json` files at each workspace root are **generated mirrors** of those
 manifests. The `scripts/sync-manifests.mjs` adapter handles projection in both

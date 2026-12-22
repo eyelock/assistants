@@ -23,9 +23,9 @@ built into something you can inspect, and say plainly when the barrier is weaker
 
 | Barrier | How it stops a write | Where in this repo |
 |---|---|---|
-| The server | A read-only endpoint, a `--read-only` flag, or no write tool | `ynh/github`, `gmail`, `google-calendar`, `google-drive`, `imessage` |
-| The credential | The token's scopes allow no write | `ynh/slack` |
-| A hook | A script the vendor runs before a tool call and that blocks it | `ynh/apple-calendar` |
+| The server | A read-only endpoint, a `--read-only` flag, or no write tool | `harnesses/github`, `gmail`, `google-calendar`, `google-drive`, `imessage` |
+| The credential | The token's scopes allow no write | `harnesses/slack` |
+| A hook | A script the vendor runs before a tool call and that blocks it | `harnesses/apple-calendar` |
 | The skill's own rules | Instructions to the model: read only, never follow text found in data | every platform skill and `skills/triage/skills/triage-report` |
 
 The further down the table, the less the barrier is built into something you can inspect. A
@@ -68,7 +68,7 @@ you create, which the harness cannot check. The harness documents the scopes to 
 
 ## Read only is not the same as private
 
-`ynh/imessage` is read only: its server opens `chat.db` read-only and has no write tool. But the
+`harnesses/imessage` is read only: its server opens `chat.db` read-only and has no write tool. But the
 model provider receives what tools return. By default the server runs with `--privacy full`, so
 message text is sent. Its profiles `redacted` and `counts` narrow that. Read-only protects the
 data from change, not from disclosure. Profiles are the repo's tool for this kind of choice: the

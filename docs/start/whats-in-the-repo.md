@@ -13,7 +13,7 @@ tools together in larger ways. This page maps it and says when you would reach f
   agentskills.io format, so they work in Claude Code, Cursor, Codex and Copilot CLI.
 - **Plugins** package skills with agents and hooks for a tool to install. `plugins/` holds the
   richer ones; `skills/` holds skill packages that are plugins too, with skills only.
-- **Harnesses** (`ynh/`) are what the `ynh` tool runs: a named bundle that picks skills from the
+- **Harnesses** (`harnesses/`) are what the `ynh` tool runs: a named bundle that picks skills from the
   rest, and sometimes adds an MCP server. A persona picks skills for a kind of work. A platform
   harness also reads one service.
 

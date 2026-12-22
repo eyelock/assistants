@@ -19,7 +19,7 @@ agents              <plugin>/agents/<name>.md            subagents (gitflow, med
 hooks               <plugin>/hooks/hooks.json            scripts the vendor runs on events
 MCP servers         <plugin>/.mcp.json  or  mcp_servers  tools a model can call
 
-harnesses           ynh/<name>/.agents/harness/plugin.json
+harnesses           harnesses/<name>/.agents/harness/plugin.json
   |  include (and pick) skills; declare MCP servers, profiles, focuses, hooks, sensors
   v
 a session           what a vendor tool such as Claude Code runs
@@ -49,11 +49,11 @@ prompts. **Marketplaces** are index files that tell a vendor where the plugins a
 | Media | `plugins/media-management` | music processing, with hooks and an MCP server |
 | Wheelhouse | `plugins/wheelhouse` | building and running a team of named agent seats |
 
-**Persona harnesses** (`ynh/david`, `planner`, `tester`, `researcher`, `ynh-dev`, `termq-dev`)
-compose skills. `ynh/david` picks skills from `dev`, `tech`, `infra` and `pause`;
-`ynh/termq-dev` picks from `gitflow`, `dev` and `tech`, and adds profiles and focuses.
+**Persona harnesses** (`harnesses/david`, `planner`, `tester`, `researcher`, `ynh-dev`, `termq-dev`)
+compose skills. `harnesses/david` picks skills from `dev`, `tech`, `infra` and `pause`;
+`harnesses/termq-dev` picks from `gitflow`, `dev` and `tech`, and adds profiles and focuses.
 
-**Platform harnesses** (`ynh/github`, `gmail`, `google-calendar`, `google-drive`, `imessage`,
+**Platform harnesses** (`harnesses/github`, `gmail`, `google-calendar`, `google-drive`, `imessage`,
 `apple-calendar`, `slack`) add one MCP server to a set of skills and are read only.
 
 ## Why they are split
@@ -96,10 +96,10 @@ the real files.
 | a plugin with a subagent | `plugins/gitflow/agents/reviewer.md` |
 | a plugin with hooks and an MCP server | `plugins/media-management/hooks/hooks.json` and `plugins/media-management/.mcp.json` |
 | a plugin about the vendors' formats | `plugins/vendor-harness/skills/vendor-adapters/SKILL.md` |
-| a persona harness | `ynh/david/.agents/harness/plugin.json` |
-| profiles and focuses with no server | `ynh/termq-dev/.agents/harness/plugin.json` |
-| a harness that adds an MCP server | `ynh/github/.agents/harness/plugin.json` |
-| profiles that change a server | `ynh/imessage/.agents/harness/plugin.json` |
+| a persona harness | `harnesses/david/.agents/harness/plugin.json` |
+| profiles and focuses with no server | `harnesses/termq-dev/.agents/harness/plugin.json` |
+| a harness that adds an MCP server | `harnesses/github/.agents/harness/plugin.json` |
+| profiles that change a server | `harnesses/imessage/.agents/harness/plugin.json` |
 | the marketplace indexes | `.claude-plugin/marketplace.json`, `.cursor-plugin/marketplace.json`, `.github/plugin/marketplace.json`, `.agents/harness/marketplace.json` |
 
 ## The four areas

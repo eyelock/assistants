@@ -1,4 +1,4 @@
 packages:
   - "plugins/*"
   - "skills/*"
-  - "ynh/*"
+  - "harnesses/*"

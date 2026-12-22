@@ -21,7 +21,7 @@ const ROOT = process.env.SYNC_MANIFESTS_ROOT
 const SCOPE = "@eyelock-assistants";
 
 // Workspace roots — every direct subdirectory is a candidate package.
-const WORKSPACE_ROOTS = ["plugins", "skills", "ynh"];
+const WORKSPACE_ROOTS = ["plugins", "skills", "harnesses"];
 
 // Marketplace indexes whose plugin `version` fields mirror the source manifests.
 // `.github/plugin/marketplace.json` is the Copilot CLI-safe index: Copilot resolves it
@@ -41,7 +41,7 @@ const HARNESS_INDEX = ".agents/harness/marketplace.json";
 
 // Workspace directories deliberately left out of the vendor indexes in MARKETPLACES. Those
 // indexes list plugins and skills packages (`plugins/*`, `skills/*`), never ynh harnesses, so
-// `ynh/*` needs no entry here. Empty today: every plugin and skills package is listed. Add a
+// `harnesses/*` needs no entry here. Empty today: every plugin and skills package is listed. Add a
 // directory here, with the reason, rather than leave it unlisted, or `check` fails.
 const MARKETPLACES_EXCLUDED = [];
 
