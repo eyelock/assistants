@@ -1,0 +1,6 @@
+{
+  "name": "@eyelock-assistants/apple-ecosystem",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Apple platform development: releases and TestFlight, App Store Connect processing and review issues, SiriKit and CarPlay, iCloud, signing, device-only failures, app assets and Wallet passes."
+}
