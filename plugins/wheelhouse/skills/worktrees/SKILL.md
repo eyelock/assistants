@@ -14,6 +14,19 @@ a scratchpad is temporary and per session, so a worktree left there is lost. `sc
 Run it from the Wheelhouse root, or pass `--dir`. It finds the checkouts the constitution
 (`AGENTS.md`) names under "What it reaches" as `../<name>`, or take `--repo-path <name>=<dir>`.
 
+## Find your scratch home
+
+```bash
+bash <skills>/worktrees/scripts/worktree.sh root
+bash <skills>/worktrees/scripts/worktree.sh home --seat <you>
+```
+
+- `root` prints the scratch root: `scratch_root` in `worktrees.json` (a leading `~` is your home folder), else
+  `~/.ynw/scratch`. Set `WORKTREE_SCRATCHPAD` to it when the layout uses `{scratchpad}`:
+  `export WORKTREE_SCRATCHPAD=$(bash <skills>/worktrees/scripts/worktree.sh root)`.
+- `home --seat <you>` prints `<root>/<you>` and makes it. It is outside every checkout, so a headless seat
+  with no scratchpad of its own has a place to work. A `--seat` that is not a lower-case command name is refused.
+
 ## Make a worktree
 
 ```bash
@@ -63,8 +76,20 @@ bash <skills>/worktrees/scripts/worktree.sh remove <path> --seat <you>
 
 `{repo}` is the repository's name, `{seat}` the seat's command, `{branch}` the branch (a slash is
 kept: `feat/x` is `.../feat/x`), `{scratchpad}` the scratchpad (`$WORKTREE_SCRATCHPAD`, else
-`${TMPDIR:-/tmp}/worktrees`). A relative layout starts at the folder that holds the checkouts, so
+`${TMPDIR:-/tmp}/worktrees`). A layout that starts with `~/` or `$HOME/` is expanded from the home directory (so it can name a scratch root outside every checkout); any other relative layout starts at the folder that holds the checkouts, so
 the example puts a worktree in `<checkout>/.worktrees/<seat>/<branch>`. With no file the layout is
 `{scratchpad}/{repo}/{branch}`. A layout inside a checkout needs `.worktrees/` in that repository's
 `.gitignore`; `git check-ignore .worktrees` says. Without `{seat}` in the layout a worktree's owner
 cannot be told, so any seat may remove one.
+
+The file may also hold `scratch_root`, the folder under which each seat has its scratch home,
+`<scratch_root>/<seat>`:
+
+```json
+{"layout": "{repo}/.worktrees/{seat}/{branch}", "scratch_root": "~/.ynw/scratch"}
+```
+
+A leading `~` or `$HOME` expands. Put it outside every checkout. The `wake` skill reads it and prints
+"Your scratch home" in a seat's wake block, so a headless seat with no scratchpad knows where to work;
+it is only named, never made, and without the key the wake prints no line.
+The `root` and `home --seat <seat>` subcommands of `worktree.sh` read the same key.

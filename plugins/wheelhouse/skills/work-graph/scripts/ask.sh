@@ -10,8 +10,11 @@
 #   request   something the asker needs done. Same shape as a question.
 #   return    a bead a seat hands back (outside its charter, unclear, unsafe).
 #             It is the bead itself, re-assigned to the desk: no new bead.
-#   report    something the desk should read, which needs no answer. Assigned to
-#             the desk, blocks nothing; the desk closes it once it has read it.
+#   report    something the desk should read, which needs no answer. It is no bead:
+#             a ynm memory in the desk's namespace (kind report, tagged with the bead
+#             it concerns), written through memory.sh as inbox.sh note writes a
+#             human's. The desk's wake shows it and retires it once relayed. A
+#             report bead made before this stays an ask until the desk closes it.
 #
 # The desk is the roster's seat in the `desk` group; its command is the
 # Wheelhouse's name. `--to desk` (or its command) means it.
@@ -37,9 +40,10 @@ usage() {
   cat <<'USAGE'
 Usage: ask.sh open --to <seat|desk> --kind question|request|report --title <title> --from <seat>
                    [--blocks <bead>] [--repo <repo>] [--description <text>] [--priority 0-4]
+                   [--bead <bead>]  (report only)
        ask.sh answer <ask> --text <answer> --from <seat>
        ask.sh return <bead> --reason <text> --from <seat>
-       ask.sh show [--seat <command>] [--all] [--older-than <duration>]
+       ask.sh show [--seat <command>] [--all] [--older-than <duration>] [--no-reports]
 
 Common: --dir <wheelhouse repo> (default: the current directory).
 --from defaults to $BEADS_ACTOR; every command that changes the graph needs it, as a
@@ -48,9 +52,12 @@ seat in the roster or a seat on trial (harnesses/<command>/AGENTS.md on this bra
 open      Creates a bead labelled ask and ask:<kind>, assigned to --to (a seat's command,
           or desk), created as --from. --blocks makes the given bead wait on this one
           (a question or request only), and --repo labels it repo:<repo>; without --repo it
-          takes the repo: label of the --blocks bead. A report is assigned to the desk and
-          blocks nothing: --to defaults to the desk, and another seat or --blocks is
-          refused. A question or request needs --to, which may not be --from.
+          takes the repo: label of the --blocks bead. A report is no bead: it is a ynm memory
+          in the desk's namespace (kind report; the title, then the description), tagged with
+          --bead, the bead it concerns, and --repo. --to defaults to the desk, and another seat,
+          --blocks or --priority is refused. It prints {id (the memory's), to, askedBy, kind,
+          bead, repo, store: memory}; there is no session to nudge. The desk's wake lists it,
+          and the desk retires it with memory.sh forget once relayed. A question or request needs --to, which may not be --from.
           Prints {id, to, askedBy, kind, blocks, repo, session, nudge}. session is the
           address of the seat that answers it: its live session's ynh:<uuid> from `ynh ps`
           (empty when none is live), or <wheelhouse>-<command> (just <wheelhouse> for the
@@ -68,11 +75,13 @@ return    Comments --reason on the bead, releases --from's claim on it (status o
           refused. Prints {id, returnedBy, to}.
 show      Prints {seat, all, olderThanSeconds, count, asks: [{id, title, kind, askedBy,
           assignee, answered, createdAt, ageSeconds, age, priority, blocks}], errors}, oldest
-          first. By default the open asks assigned to --seat (default: $BEADS_ACTOR); --all
-          for every seat's. answered is true for a question or request the answering seat
+          first, and reports: [{id, title, text, askedBy, bead, at}], the desk's unread
+          report memories (shown for --all, and for the desk's own --seat). By default the
+          open asks assigned to --seat (default: $BEADS_ACTOR); --all for every seat's. answered is true for a question or request the answering seat
           has handed back to its asker. --older-than keeps asks at least that old (a number
           and one of s, m, h or d: 30m, 24h, 2d). A read that fails is never an empty list:
-          errors says what failed and show exits 3.
+          errors says what failed and show exits 3. --no-reports leaves the desk's reports out and
+          does not read ynm at all, for a caller that wants only the asks (the patrol's ages).
 USAGE
 }
 
@@ -92,18 +101,19 @@ esac
 
 dir="."
 to=""; kind=""; title=""; from="${BEADS_ACTOR:-}"; blocks=""; repo=""; description=""; priority=""
-text=""; reason=""; seat=""; all=0; older=""; id=""
+text=""; reason=""; seat=""; all=0; older=""; id=""; aboutbead=""; noreports=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --help | -h) usage; exit 0 ;;
     --all) all=1; shift ;;
-    --dir | --to | --kind | --title | --from | --blocks | --repo | --description | --priority | --text | --reason | --seat | --older-than)
+    --no-reports) noreports=1; shift ;;
+    --dir | --to | --kind | --title | --from | --blocks | --repo | --description | --priority | --text | --reason | --seat | --older-than | --bead)
       [ $# -ge 2 ] || { usage >&2; exit 1; }
       v="$2"
       case "$1" in
         --dir) dir="$v" ;; --to) to="$v" ;; --kind) kind="$v" ;; --title) title="$v" ;; --from) from="$v" ;;
         --blocks) blocks="$v" ;; --repo) repo="$v" ;; --description) description="$v" ;; --priority) priority="$v" ;;
-        --text) text="$v" ;; --reason) reason="$v" ;; --seat) seat="$v" ;; --older-than) older="$v" ;;
+        --bead) aboutbead="$v" ;; --text) text="$v" ;; --reason) reason="$v" ;; --seat) seat="$v" ;; --older-than) older="$v" ;;
       esac
       shift 2 ;;
     -*) echo "unknown argument: $1" >&2; usage >&2; exit 1 ;;
@@ -157,13 +167,9 @@ session_of() {
   echo "$addr"
 }
 
-# Reads a bead as one JSON object, or refuses.
+# Reads a bead as one JSON object, or refuses: a missing bead and a bd that failed or is busy are told apart.
 read_bead() {
-  local out bead
-  out=$(bdb show "$1" --json 2>/dev/null) || die 1 "no bead $1"
-  bead=$(bd_first <<<"$out" 2>/dev/null)
-  [ -n "$bead" ] && [ "$bead" != null ] || die 1 "no bead $1"
-  printf '%s\n' "$bead"
+  wl_read_bead "$1" "$bd_secs" || exit $?
 }
 
 case "$cmd" in
@@ -189,10 +195,35 @@ case "$cmd" in
     if [ "$kind" = report ]; then
       [ "$to" = "$desk" ] || die 1 "a report goes to the desk ($desk), not to $to"
       [ -z "$blocks" ] || die 1 "a report blocks nothing: leave out --blocks"
+      [ -z "$priority" ] || die 1 "a report is a note, not a bead: it has no priority"
+    elif [ -n "$aboutbead" ]; then
+      die 1 "--bead tags a report with the bead it concerns: a $kind uses --blocks"
     fi
     repo="${repo#repo:}"
     if [ -n "$repo" ] && ! [[ "$repo" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
       die 1 "$repo is not a repository name: one name, of letters, digits, '.', '_' and '-'"
+    fi
+    if [ "$kind" = report ]; then
+      # A report is a memory, never a bead: the cheapest record for a fact the desk reads once.
+      if [ -n "$aboutbead" ] && ! [[ "$aboutbead" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then die 1 "$aboutbead is not a bead id"; fi
+      body="$title"
+      [ -z "$description" ] || body="$title"$'\n\n'"$description"
+      [ -z "$aboutbead" ] || body="$body"$'\n\n'"Bead: $aboutbead"
+      [ -z "$repo" ] || body="$body"$'\n'"Repository: $repo"
+      memsh="$here/memory.sh"
+      [ -f "$memsh" ] || memsh="$here/../../work-graph/scripts/memory.sh"
+      [ -f "$memsh" ] || die 3 "memory.sh not found beside $0 or in the work-graph skill"
+      margs=(remember --dir . --actor "$from" --kind report --seat "$to" --text "$body")
+      [ -z "$aboutbead" ] || margs+=(--bead "$aboutbead")
+      out=$(bash "$memsh" "${margs[@]}" 2>&1) || die 3 "memory.sh remember failed: $out"
+      memid=$(jq -r '.id // empty' <<<"$out" 2>/dev/null)
+      [ -n "$memid" ] || die 3 "memory.sh printed no memory id: $out"
+      jq -n --arg id "$memid" --arg to "$to" --arg from "$from" --arg bead "$aboutbead" --arg repo "$repo" \
+        '{id: $id, to: $to, askedBy: $from, kind: "report", blocks: null,
+          bead: (if $bead == "" then null else $bead end),
+          repo: (if $repo == "" then null else $repo end), store: "memory",
+          nudge: "A report is a note the desk reads at its next wake; there is no session to nudge."}'
+      exit 0
     fi
     if [ -n "$blocks" ]; then
       bead=$(read_bead "$blocks") || exit $?
@@ -228,7 +259,7 @@ case "$cmd" in
     case "$akind" in
       question | request) ;;
       return) die 1 "$id is a returned bead: the desk re-routes it, nothing is answered" ;;
-      report) die 1 "$id is a report: it needs no answer, and the desk closes it once read" ;;
+      report) die 1 "$id is a report: it needs no answer, and the desk retires it once read" ;;
       *) die 1 "$id has no ask kind (ask:question or ask:request)" ;;
     esac
     [ "$(jq -r '.status // ""' <<<"$bead")" != closed ] || die 1 "$id is already closed"
@@ -313,18 +344,22 @@ case "$cmd" in
         | (if ($ks | index("return")) then "return" else ($ks[0] // null) end) as $k
         | {id, title, kind: $k, askedBy: (.created_by // null), assignee: (.assignee // null),
            answered: (($k == "question" or $k == "request") and (.assignee // "") == (.created_by // "-")),
-           createdAt: (.created_at // null), ageSeconds: $a, age: ($a | human), priority: (.priority // null)})
+           createdAt: (.created_at // null), ageSeconds: $a, age: ($a | human), priority: (.priority // null),
+           dependents: (.dependent_count // null)})
       | sort_by(-(.ageSeconds // -1))' <<<"$asks" 2>/dev/null) || { failed "could not read the asks bd listed"; rows='[]'; }
     if [ -n "$secs" ]; then
       rows=$(jq -c --argjson s "$secs" 'map(select(.ageSeconds != null and .ageSeconds >= $s))' <<<"$rows")
     fi
-    # What each ask blocks: the beads that depend on it.
+    # What each ask blocks: the beads that depend on it. bd list already says how many depend on each
+    # ask (dependent_count), so only an ask with dependents costs a dep list; a row with no count is read.
     withblocks='[]'
     while IFS= read -r row; do
       [ -n "$row" ] || continue
       aid=$(jq -r .id <<<"$row")
       bl=null
-      if [ "$bdfail" = 0 ]; then
+      if [ "$bdfail" = 0 ] && [ "$(jq -r '.dependents // "unknown"' <<<"$row")" = 0 ]; then
+        bl='[]'
+      elif [ "$bdfail" = 0 ]; then
         wl_capture bdr dep list "$aid" --direction up --json; rc=$?; out=$WL_OUT
         if [ "$rc" != 0 ]; then
           failed "$(why "bd dep list $aid" "$rc")"; bdfail=1
@@ -332,12 +367,27 @@ case "$cmd" in
           failed "bd dep list $aid printed nothing readable"; bdfail=1; bl=null
         fi
       fi
-      withblocks=$(jq -c --argjson r "$row" --argjson b "$bl" '. + [$r + {blocks: $b}]' <<<"$withblocks")
+      withblocks=$(jq -c --argjson r "$row" --argjson b "$bl" '. + [($r | del(.dependents)) + {blocks: $b}]' <<<"$withblocks")
     done < <(jq -c '.[]' <<<"$rows")
-    jq -n --arg seat "$seat" --argjson all "$all" --arg secs "$secs" --argjson asks "$withblocks" --argjson errors "$errors" \
+    # The desk's unread reports are memories, not beads (memory.sh, kind report). They are the desk's to
+    # read, so --all and the desk's own --seat list them; another seat has none. A failed read is named
+    # in errors, never shown as none. --older-than filters beads by their age, not these.
+    reports='[]'
+    if [ "$noreports" = 0 ] && { [ "$all" = 1 ] || [ "$seat" = "$desk" ]; }; then
+      memsh="$here/memory.sh"
+      [ -f "$memsh" ] || memsh="$here/../../work-graph/scripts/memory.sh"
+      if [ ! -f "$memsh" ]; then
+        failed "memory.sh not found beside ask.sh: the reports could not be read"
+      elif rout=$(limited "${ASK_MEMORY_SECS:-30}" bash "$memsh" recall --dir . --seat "$desk" --kind report --limit 100 2>/dev/null) &&
+        reports=$(jq -c 'map({id, title: (.text | split("\n")[0]), text, askedBy: .by, bead, at})' <<<"$rout" 2>/dev/null) && [ -n "$reports" ]; then :
+      else
+        reports='[]'; failed "the desk's reports (memory.sh recall) could not be read"
+      fi
+    fi
+    jq -n --arg seat "$seat" --argjson all "$all" --arg secs "$secs" --argjson asks "$withblocks" --argjson reports "$reports" --argjson errors "$errors" \
       '{seat: (if $all == 1 then null else $seat end), all: ($all == 1),
         olderThanSeconds: (if $secs == "" then null else ($secs | tonumber) end),
-        count: ($asks | length), asks: $asks, errors: $errors}'
+        count: ($asks | length), asks: $asks, reports: $reports, errors: $errors}'
     if [ "$errors" != '[]' ]; then
       jq -r '.[]' <<<"$errors" >&2
       exit 3

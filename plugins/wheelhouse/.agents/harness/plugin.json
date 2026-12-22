@@ -1,10 +1,24 @@
 {
   "$schema": "https://eyelock.github.io/ynh/schema/plugin.schema.json",
   "name": "wheelhouse",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Build a Wheelhouse: a bespoke setup of named agent seats for one space, each a ynh harness, sharing a Beads work graph and ynm memory, with handoffs instead of exits and Kudos for work well done.",
   "author": {
     "name": "eyelock"
+  },
+  "hooks": {
+    "before_tool": [
+      {
+        "matcher": "Bash",
+        "command": "./hooks/guard.sh",
+        "timeout": 30
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|mcp__.*github.*",
+        "command": "./hooks/guard.sh",
+        "timeout": 30
+      }
+    ]
   },
   "sensors": {
     "stale-claims": {
@@ -179,6 +193,20 @@
       },
       "reference": {
         "path": "sensors/fixtures/facts-single-source",
+        "expect": "fail"
+      },
+      "output": {
+        "format": "text"
+      }
+    },
+    "charter-dupes": {
+      "category": "maintainability",
+      "tolerance": "blocking",
+      "source": {
+        "command": "\"$YNH_HARNESS_DIR/sensors/rules/charter-dupes.sh\""
+      },
+      "reference": {
+        "path": "sensors/fixtures/charter-dupes",
         "expect": "fail"
       },
       "output": {

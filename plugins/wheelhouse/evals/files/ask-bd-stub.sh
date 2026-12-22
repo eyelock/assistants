@@ -11,6 +11,7 @@ sub="${1:-}"; shift || true
 save() { jq -c "$1" "$store" >"$store.new" && mv "$store.new" "$store"; }
 case "$sub" in
   create)
+    [ -z "${BD_FAIL_CREATE:-}" ] || { echo "bd create must not run" >&2; exit 1; }
     labels='[]'; actor=""; assignee=""; title=""; desc=""; prio=2; deps=""
     while [ $# -gt 0 ]; do
       case "$1" in
@@ -71,7 +72,7 @@ case "$sub" in
       esac
     done
     jq -c --arg l "$label" --arg s "$statuses" --arg a "$assignee" \
-      '[.beads[] | select(($l == "" or (.labels | index($l)))
+      '. as $st | [.beads[] | (.id) as $id | . + {dependent_count: ([$st.edges[]? | select(.from == $id)] | length)} | select(($l == "" or (.labels | index($l)))
           and ($s == "" or (.status as $st | ($s | split(",")) | index($st)))
           and ($a == "" or .assignee == $a))]' "$store"
     ;;

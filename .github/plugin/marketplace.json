@@ -55,7 +55,7 @@
     {
       "name": "vendor-harness",
       "source": "./plugins/vendor-harness",
-      "description": "Lifecycle management for LLM vendor harness artifacts — validate, diagnose, feedback, and keep current across Claude Code, Cursor, Codex, and Copilot CLI.",
+      "description": "Lifecycle management for LLM vendor harness artifacts — validate, diagnose, feedback, and keep current across Claude Code, Codex and Copilot CLI, with OpenCode as a supported run target (Cursor deprecated).",
       "version": "0.3.1"
     },
     {
@@ -80,7 +80,7 @@
       "name": "wheelhouse",
       "source": "./plugins/wheelhouse",
       "description": "Build a Wheelhouse: a bespoke setup of named agent seats for one space, each a ynh harness, sharing a Beads work graph and ynm memory, with handoffs instead of exits and Kudos for work well done.",
-      "version": "0.4.0"
+      "version": "0.5.0"
     }
   ]
 }

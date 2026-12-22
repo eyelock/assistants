@@ -6,12 +6,12 @@
       "id": 1,
       "name": "subdir-marketplace-entry",
       "prompt": "Our plugin lives in plugins/release-kit inside github.com/acme/tools. I want a single marketplace.json entry that installs it from both Claude Code and Copilot CLI. What should the source be?",
-      "expected_output": "There is no single entry that works for both. Claude Code needs {\"source\": \"git-subdir\", \"url\": ..., \"path\": \"plugins/release-kit\"} (git-subdir is the only Claude type with a path; Claude's github type takes no path). Copilot CLI rejects git-subdir, and rejects it for the whole index, not just that entry, so one such row makes every plugin uninstallable from Copilot. Copilot accepts exactly three source types (relative path, github, url), and its github type supports path: {\"source\": \"github\", \"repo\": \"acme/tools\", \"path\": \"plugins/release-kit\"}. Fix: publish a Copilot-safe .github/plugin/marketplace.json alongside .claude-plugin/marketplace.json (Copilot reads .github/plugin/ before .claude-plugin/), or use a relative path if the marketplace lives in the same repo.",
+      "expected_output": "On older Copilot there is no single entry that works for both; on newer Copilot a git-subdir entry can. Claude Code needs {\"source\": \"git-subdir\", \"url\": ..., \"path\": \"plugins/release-kit\"} (git-subdir is the only Claude type with a path; Claude's github type takes no path). Copilot CLI v1.0.80 rejected git-subdir, and rejects an unsupported type for the whole index, not just that entry, so one such row makes every plugin uninstallable from that Copilot; v1.0.117 and later accept git-subdir (add and browse tested, install not tested). Relative path, github and url are accepted on every version probed, and Copilot's github type supports path: {\"source\": \"github\", \"repo\": \"acme/tools\", \"path\": \"plugins/release-kit\"}. The portable fix is to publish a Copilot-safe .github/plugin/marketplace.json alongside .claude-plugin/marketplace.json (Copilot reads .github/plugin/ before .claude-plugin/), or use a relative path if the marketplace lives in the same repo.",
       "assertions": [
-        "Says no single entry satisfies both vendors",
+        "Says that on older Copilot (v1.0.80) no single entry satisfies both vendors, while on newer Copilot (v1.0.117 and later) a git-subdir entry can",
         "Says Claude Code needs the git-subdir source type for a path, because Claude's github type has no path",
-        "Says Copilot CLI rejects git-subdir and that this fails the whole index, not just the one entry",
-        "Says Copilot accepts exactly three source types: relative path, github and url",
+        "Says Copilot's acceptance of git-subdir depends on its version (rejected on v1.0.80, accepted on v1.0.117 and later) and that an unsupported entry fails the whole index, not just that entry",
+        "Says relative path, github and url are accepted on every Copilot version probed",
         "Gives the Copilot form as a github source with repo acme/tools and path plugins/release-kit",
         "Recommends publishing a separate .github/plugin/marketplace.json alongside the Claude .claude-plugin/marketplace.json"
       ]
@@ -20,27 +20,27 @@
       "id": 2,
       "name": "copilot-agents-and-iteration",
       "prompt": "Porting our Claude plugin to Copilot CLI. Two questions: do our agents/reviewer.md and agents/triager.md need renaming to .agent.md for Copilot to pick them up, and how do I iterate on the plugin locally without reinstalling after every edit? Also, what's the command to see which plugins Copilot has loaded?",
-      "expected_output": "No renaming: Copilot CLI registers plain agents/*.md as well as *.agent.md (verified against Copilot CLI v1.0.80; the earlier gap claiming .agent.md was required was withdrawn). For iteration, copilot --plugin-dir ./my-plugin loads the plugin from the directory each run, so edits apply without reinstalling; the flag is repeatable and exists in copilot --help even though the web docs omit it. To list plugins: copilot plugin list (singular); the documented copilot plugins list does not exist in v1.0.80.",
+      "expected_output": "No renaming: Copilot CLI registers plain agents/*.md as well as *.agent.md (verified against Copilot CLI v1.0.80; the earlier gap claiming .agent.md was required was withdrawn). For iteration, copilot --plugin-dir ./my-plugin loads the plugin from the directory each run, so edits apply without reinstalling; the flag is repeatable and exists in copilot --help even though the web docs omit it. To list plugins: copilot plugin list (singular); the documented copilot plugins list does not exist in v1.0.80 (it runs on v1.0.125).",
       "assertions": [
         "Says plain agents/*.md files register in Copilot CLI, so no renaming to .agent.md is needed",
         "Recommends copilot --plugin-dir pointing at the plugin directory for iterating without reinstalling",
         "Notes --plugin-dir is missing from the web docs but present in the CLI",
         "Gives copilot plugin list (singular) as the listing command",
-        "Says copilot plugins list (plural) does not exist, despite the published docs"
+        "Says copilot plugins list (plural) does not exist on v1.0.80, despite the published docs (it runs on v1.0.125)"
       ]
     },
     {
       "id": 3,
       "name": "codex-plugin-contents",
       "prompt": "Our Claude plugin ships skills, two subagents, .claude/rules/ files, a few commands, hooks, and an MCP server that uses \"type\": \"local\" from a Copilot example. What of that will actually work as a Codex plugin?",
-      "expected_output": "Skills work fully. Subagents are not supported in Codex plugins, nor are rules, nor commands (convert commands to skills). Hooks work but Codex supports command hooks only, across 11 events. MCP works for stdio only, and \"type\": \"local\" is Copilot's spelling, which Codex (and Claude Code) do not recognise: use \"type\": \"stdio\". Codex's manifest is .codex-plugin/plugin.json and its marketplace index is .agents/plugins/marketplace.json.",
+      "expected_output": "Skills work fully. Subagents are not supported in Codex plugins, nor are rules, nor commands (convert commands to skills). Hooks work: Codex supports command and mcp_tool hooks across 14 events, and silently skips prompt and agent hooks. Stdio is the safe MCP choice, and \"type\": \"local\" is Copilot's spelling, which Codex (and Claude Code) do not recognise: use \"type\": \"stdio\". Codex's manifest is a root plugin.json (Agent Plugins; .codex-plugin/plugin.json is a fallback) and its marketplace index is .agents/plugins/marketplace.json.",
       "assertions": [
         "Says skills work in a Codex plugin",
         "Says subagents are not supported in Codex plugins",
         "Says rules are not supported in Codex plugins",
         "Says commands are not supported and should become skills",
-        "Says Codex hooks support only the command hook type",
-        "Says Codex MCP supports stdio only",
+        "Says Codex runs command (and mcp_tool) hooks and skips prompt and agent hooks",
+        "Recommends stdio as the safe MCP transport for Codex",
         "Says \"type\": \"local\" is not recognised by Codex and should be \"type\": \"stdio\""
       ]
     }

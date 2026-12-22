@@ -482,6 +482,25 @@ function askHarness() {
   return { ...h, setAsks, patrol };
 }
 
+test("the ask check does not depend on ynm: a ynm that fails is never asked, and an overdue ask is still reported", () => {
+  const h = askHarness();
+  try {
+    const calls = join(h.dir, "ynm-calls");
+    writeFileSync(join(h.dir, "bin", "ynm"), `#!/bin/sh\necho "$*" >> "${calls}"\nexit 1\n`);
+    chmodSync(join(h.dir, "bin", "ynm"), 0o755);
+    h.setAsks([ask("x-1", 20 * H)]);
+    h.patrol();
+    h.setAsks([ask("x-1", 25 * H)]);
+    const crossed = h.patrol();
+    assert.equal(crossed.status, 0, crossed.stderr);
+    assert.equal(crossed.json.length, 1);
+    assert.equal(crossed.json[0].kind, "ask-overdue");
+    assert.equal(existsSync(calls), false, "the patrol's ask read never called ynm");
+  } finally {
+    h.done();
+  }
+});
+
 test("an ask crossing the threshold is reported once, not again on the next patrol", () => {
   const h = askHarness();
   try {

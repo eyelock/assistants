@@ -1,0 +1,21 @@
+[
+  {
+    "query": "the human has given the OK for retro cycle 2: open the window",
+    "should_trigger": true
+  },
+  { "query": "Ivo handed its retro bead back: post the follow-ups", "should_trigger": true },
+  {
+    "query": "every review bead of cycle 1 is closed: gather and write the report",
+    "should_trigger": true
+  },
+  { "query": "close Weller's review bead", "should_trigger": true },
+  {
+    "query": "you're holding the coach's retro: post round 2 on Bede's bead",
+    "should_trigger": true
+  },
+  { "query": "a seat asked for a 1:1 with you", "should_trigger": true },
+  { "query": "time for your retro: answer round 1 on your bead", "should_trigger": false },
+  { "query": "pick up the next ready bead and build it", "should_trigger": false },
+  { "query": "review the draft pull request for hq-12 against its bead", "should_trigger": false },
+  { "query": "write a handoff note, I'm going to bed", "should_trigger": false }
+]

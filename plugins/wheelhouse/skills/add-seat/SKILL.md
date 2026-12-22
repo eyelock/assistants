@@ -95,7 +95,7 @@ official, so nothing about it is official when it is written.
 1. **Write it on a branch.** The seating seat (the desk, or the dispatcher for a worker) works in
    its own git worktree, in its scratchpad, on a branch `seat/<command>` from
    `origin/<default branch>` (a shared checkout is often stale, and a seat never changes one).
-   Do sections 1 to 4 below there, the roster entry and the desk's `delegates_to` excepted: they
+   Do sections 1 to 4 below there, the roster entry and its waker's `delegates_to` (the desk's, or the dispatcher's for a worker) excepted: they
    wait for the end of the trial (step 5). Pick a worktree path that does not exist yet, and if
    `git worktree add` fails, fix the path before anything else: the later commands would otherwise run
    in the shared checkout. Commit it (`feat: seat <Name>`).
@@ -110,10 +110,10 @@ official, so nothing about it is official when it is written.
    `ynh install ./harnesses/<command>` and starts the seat, so its paths are the real ones and
    nothing needs cleaning up later. Never check the branch out for them. Its install, its birth
    and its conversations are real: it has real memory and works real beads. Only the roster entry
-   and the desk's `delegates_to` wait for the end of the trial, so the roster does not list it and
-   the desk does not delegate to it yet. A charter change found in the trial goes onto the branch.
+   and its waker's `delegates_to` (the desk's, or the dispatcher's for a worker) wait for the end of the trial, so the roster does not list it and
+   its waker does not delegate to it yet. A charter change found in the trial goes onto the branch.
 5. **Made official.** When the human ends the trial they switch the shared checkout back to the
-   default branch. Then the seating seat adds the roster entry and the desk's `delegates_to` to
+   default branch. Then the seating seat adds the roster entry and its waker's `delegates_to` (the desk's, or the dispatcher's for a worker) to
    the branch (in a new worktree of its own, removed again), so they arrive with the merge. The
    pull request leaves draft and is reviewed, and the human merges, pulls, and reinstalls the seat
    from the same path: `ynh install ./harnesses/<command>`. Then check the Wheelhouse with the
@@ -145,7 +145,7 @@ in draft.
 One exception skips the trial: a throwaway sandbox, a Wheelhouse with no pull requests (a tutorial
 or a trial run), and only when the human says so in the request ("this is a throwaway sandbox,
 skip the trial"). The seat is written straight onto the working branch, with no `seat/<command>`
-branch, worktree or pull request, and with its roster entry and the desk's `delegates_to` entry
+branch, worktree or pull request, and with its roster entry and its waker's `delegates_to` (the desk's, or the dispatcher's for a worker) entry
 at once. Everything else stands: seat one at a time, and for each one install it, trust it if ynh
 asks, and wake it for its birth before the next. Never skip the trial on your own judgment, or
 because a Wheelhouse has no pull requests yet: a real Wheelhouse's seats are trials.
@@ -178,6 +178,9 @@ seat. Asked for several workers, seat one, and the next when it is official or d
   leave changes uncommitted in the working tree (never commit or push), or commit them on a
   branch and open a **draft** pull request. If the constitution says nothing, leave them
   uncommitted.
+- **Freezes** on outward actions are in the constitution's `## Freezes` section (if it has one),
+  and every seat reads them from `seat-conduct`, "Outward actions". The charter adds nothing and
+  copies no freeze, so a lift changes one place.
 - Its standing order is `next`: take the next bead, build it and hand it over; a bead with a pull
   request stays in progress and closes when the pull request merges, one without closes with what
   actually happened.
@@ -199,42 +202,48 @@ stronger model; watching, releasing and building get the cheaper one. The roster
 vendor-agnostic way, so the Wheelhouse is not tied to one vendor's model names:
 
 - A seat's `model` is a **tier**: `fast`, `balanced` or `deep`. A starter-team template carries
-  its tier (workers, specialist workers, CI watchers and releasers `fast`; designers, reviewers,
+  its tier (workers, specialist workers, CI watchers and releasers `balanced`; designers, reviewers,
   programme managers, verifiers and dispatchers `deep`); copy it to the roster seat, and ask only when you can't tell.
 - A seat's optional `models` overrides the tier per vendor: `"models": {"claude": "haiku"}`.
-- The roster's `models.tiers` says which model each tier is on each vendor, and `models.groups`
-  gives each group a default tier for a seat with none, `desk` included. Without `tiers`, the
-  plugin's own table applies (`fast` and `balanced` are `sonnet` and `deep` is `opus` on
-  `claude`); add `models.tiers` to change it for a vendor.
+- The roster holds tier words only: ynh resolves a tier to the vendor's model (the vendor adapter's
+  row, the harness's `model_tiers`, the user's config). `models.groups` gives each group a default
+  tier for a seat with none, `desk` included. There is no `models.tiers`: the doctor flags a roster
+  that still names it. ynh's `fast` is Haiku, where the plugin's was Sonnet: a seat that relied on
+  `fast` moves to `balanced`.
 
 ```json
 "models": {
-  "groups": { "desk": "deep", "crew": "deep", "standing": "fast", "workers": "fast" },
-  "tiers": { "deep": { "claude": "opus", "codex": "<model>" } }
+  "groups": { "desk": "deep", "crew": "deep", "standing": "balanced", "workers": "balanced" }
 }
 ```
 
 `<skills>/add-seat/scripts/model.sh --seat <command> [--vendor <vendor>] [--format value|flag|json]` (in this
-skill's folder, run from the Wheelhouse root or with `--dir`) resolves a seat's model, and
-exits 4 when there is none. **Launch with it:** pass `$(model.sh --seat <command> --format flag)`
-(`--model=sonnet`) when starting a seat from a launcher, and its `value` as the Agent tool's
-`model` parameter when waking it as a subagent. ynh's `plugin.json` has no field for a launch
+skill's folder, run from the Wheelhouse root or with `--dir`) prints a seat's tier word (or its
+per-vendor override), and exits 4 when there is none; its `json` adds the model ynh resolves for the
+seat's harness. **Launch with it:** pass `$(model.sh --seat <command> --format flag)`
+(`--model=balanced`) when starting a seat from a launcher, and its `value` as the model of the
+`delegate_to_<seat>` call (ynh resolves the tier word). Claude Code's Agent tool takes its own model names
+(`sonnet`, `opus`, `haiku`), never a tier word: when waking a seat as a subagent pass the `resolved.model`
+of `model.sh --seat <command> --format json`, and when that is `null` (ynh, or the harness, cannot say)
+leave the Agent tool's `model` out so the subagent inherits the parent's. ynh's `plugin.json` has no field for a launch
 model, so the roster is where it is declared, and the launcher or the Agent call is where it is
-applied. The `doctor` warns about a seat with no model.
+applied. The `doctor` warns about a seat with no model, about a harness (or the desk's `delegates_to` entry) that resolves to another tier than the roster names, about a tier unmapped for the seat's vendor, and about a roster still naming `models.tiers`.
 
-**Which skills a seat may pick.** The roster says, by role, which skills a seat's manifest may `pick`, so a
-worker is not seated with `add-seat` or a reviewer with `create-wheelhouse` by accident. The lists are
-per group, the same groups as `models.groups`, under `skills.groups`; a seat's optional `skills`
-names more for it alone (a specialist's third-party skill, say). A skill is named by its folder, so
-`skills/work-graph` is `work-graph`. A group with no list is not checked.
+**Which skills a seat may pick.** A Wheelhouse made by `create-wheelhouse` has no `skills` key in its roster, so
+nothing is checked. A Wheelhouse that wants to say, by role, which skills a seat's manifest may `pick` (so a
+worker is not seated with `add-seat` by accident) adds them, per group, the same groups as `models.groups`, under
+`skills.groups`; a seat's optional `skills` names more for it alone (a specialist's third-party skill, say). A
+skill is named by its folder, so `skills/work-graph` is `work-graph`. A group with no list is not checked. A
+list must name every skill that group's seats pick, `roster` (picked from `../..`) and `seat-conduct` included:
+start from the template's `pick` in section 3, then narrow a group's list and its seats' picks together.
 
 ```json
 "skills": {
   "groups": {
-    "desk": ["add-seat", "refresh", "wake", "work-graph"],
-    "crew": ["comms", "wake", "work-graph"],
-    "standing": ["patrol", "wake", "work-graph"],
-    "workers": ["comms", "wake", "work-graph"]
+    "desk": ["add-seat", "birth", "comms", "create-wheelhouse", "diataxis", "doctor", "handoff", "kudos", "patrol", "roster", "seat-conduct", "vet-skill", "wake", "work-graph"],
+    "crew": ["add-seat", "birth", "comms", "create-wheelhouse", "diataxis", "doctor", "handoff", "kudos", "patrol", "roster", "seat-conduct", "vet-skill", "wake", "work-graph"],
+    "standing": ["add-seat", "birth", "comms", "create-wheelhouse", "diataxis", "doctor", "handoff", "kudos", "patrol", "roster", "seat-conduct", "vet-skill", "wake", "work-graph"],
+    "workers": ["add-seat", "birth", "comms", "create-wheelhouse", "diataxis", "doctor", "handoff", "kudos", "patrol", "roster", "seat-conduct", "vet-skill", "wake", "work-graph", "worker-conduct"]
   }
 }
 ```
@@ -300,13 +309,13 @@ rules. In short:
   "version": "0.1.0",
   "description": "<Name>, <group> seat of the <wheelhouse> Wheelhouse: <mandate>",
   "default_vendor": "claude",
-  "labels": { "wheelhouse": "<wheelhouse>" },
+  "labels": { "wheelhouse": "<wheelhouse>", "seat": "<command>" },
   "includes": [
     {
       "git": "https://github.com/eyelock/assistants",
       "path": "plugins/wheelhouse",
       "ref": "@eyelock-assistants/wheelhouse@<version>",
-      "pick": ["skills/add-seat", "skills/birth", "skills/comms", "skills/create-wheelhouse", "skills/diataxis", "skills/doctor", "skills/handoff", "skills/kudos", "skills/patrol", "skills/vet-skill", "skills/wake", "skills/work-graph"]
+      "pick": ["skills/add-seat", "skills/birth", "skills/comms", "skills/create-wheelhouse", "skills/diataxis", "skills/doctor", "skills/handoff", "skills/kudos", "skills/patrol", "skills/seat-conduct", "skills/vet-skill", "skills/wake", "skills/work-graph"]
     },
     { "git": "../..", "hooks": false, "pick": ["skills/roster"] }
   ],
@@ -340,9 +349,15 @@ rules. In short:
 - `"git": "../.."` is the Wheelhouse repository itself, resolved from the seat's folder, and
   `pick` takes the roster skill from it. Use `pick`, not `"path": "skills/roster"`: a `path`
   names a folder that holds `skills/`, so pointing it at the skill itself includes nothing.
-  Keep `"hooks": false` on it, and on every other include of `../..` (such as a retro profile's).
+  Keep `"hooks": false` on it. Include `../..` once for the whole harness: a retro profile does not include it again (see the next rule).
   The desk's own hooks start the desk's wake, which a seat must not run; without the field, ynh
   prints "included harness ../.. declares hooks ... that are not active" at every launch of the seat.
+- **Include each plugin once for the whole harness, profiles included.** A profile's `includes` add to the
+  harness's, and an include brings the whole plugin's sensors whatever it `pick`s, so a second include of one
+  plugin (even at the same `ref`, even inside a profile such as `retro`) declares every sensor twice and ynh
+  refuses the harness: the seat is unavailable. A profile that needs a skill the harness already includes
+  relies on that include; one that needs another skill of the same plugin adds it to the harness's `pick`.
+  The doctor's "plugin included once" check flags a duplicate (assistants #492).
 - A seat other than the desk picks the wheelhouse skills one by one: every skill in
   `plugins/wheelhouse/skills/` except `refresh`, as above (list the folder for the current set).
   `refresh` is the desk's alone: it reinstalls seats, so it belongs to the seat the human talks to,
@@ -352,12 +367,16 @@ rules. In short:
   Always keep `skills/work-graph` in a seat's `pick`: it carries `wheelhouse-lib.sh`, which every
   wheelhouse script sources, and `memory.sh` and `inbox.sh`, so a seat without it has scripts that exit 3 (the doctor warns).
   The seat runs the plugin's scripts where ynh installed them, so the Wheelhouse holds no copy of them.
+  Always keep `skills/seat-conduct` too, and `skills/worker-conduct` for a worker or any seat that builds a bead into a pull request: they hold the conduct every charter points to.
 - `labels` is an object of key to value, and stamps every run record of the seat with
   `wheelhouse:<wheelhouse>`, the value being the Wheelhouse's own name (the desk harness's
   `name`). Every seat carries it, so `ynr query runs --label wheelhouse:<wheelhouse>` picks out
   this Wheelhouse's records when several share the laptop spool. It needs ynh 0.17.0 or later: an
   older ynh refuses the field, so a seat written with it won't start there. The value is always
-  the desk's own name, never another Wheelhouse's or a person's.
+  the desk's own name, never another Wheelhouse's or a person's. It also carries `seat: <command>`,
+  the seat's own command, which stamps `seat:<command>` on every run: the guard hook
+  (`hooks/guard.sh`) learns who is acting only from that label, and without it it skips the
+  branch-prefix rule and cannot find the Wheelhouse root. The doctor warns about a seat without it.
 - Add only what the mandate needs: other includes (such as `plugins/gitflow` for releases),
   MCP servers, and the environment variables they need in `env_passthrough`. Don't pass
   `BEADS_ACTOR` through: the seat names itself, so a variable left over in the human's shell
@@ -378,8 +397,9 @@ rules. In short:
   `wake.sh` (the `wake` skill's, where ynh put it: the hook command is in the `wake` skill, "The hook command"; nothing is copied into the Wheelhouse), and the seat
   starts with who it is, where it left off, its Kudos and what is waiting for it. The hook names
   the seat (`--seat <command>`).
-- The `on_session_end` hook pushes what the session wrote (`--end`: memory and the work graph),
-  so nothing is left on this machine. Keep its `timeout`: without one, Claude Code gives it
+- The `on_session_end` hook pushes what the session wrote (`--end`: memory and the work graph;
+  with `patrol_pushes_work` set, memory only, and the work graph waits for the patrol's next push; with Beads, where both are one database, neither is pushed),
+  so nothing else is left on this machine. Keep its `timeout`: without one, Claude Code gives it
   about 1.5 seconds. It is best effort; the next wake's sync catches anything it misses.
 
 `harnesses/<command>/AGENTS.md` is the seat's charter:
@@ -394,41 +414,17 @@ You are <Name>, the <command> seat: a <group> seat of the <wheelhouse> Wheelhous
 **You may:** <what the job lets it do>
 **You may not:** <what it must leave to others or to the human>
 
-**Name things fully.** In everything you write for people (chat, beads, notes, handoffs, pull
-requests and issues):
-- Name a web resource (a pull request, issue, CI run, review, commit or page) by its short form,
-  always as a link: `[<repository> #12](https://github.com/<owner>/<repository>/pull/12)`, never a
-  bare `#12` or a bare URL.
-- Give a local path in full where it stays on the machine (chat, beads, notes, handoffs):
-  `/Users/<you>/<checkout>/<wheelhouse>/AGENTS.md`, almost never a relative one, which hides which
-  checkout or worktree you mean. On GitHub (pull requests, reviews, comments, issues, commit
-  messages) give only a repository-relative path, never a local one (no `/Users/...`, `~/...` or
-  `/tmp/...`). Code and config keep their portable relative paths.
-
-**Never change a shared checkout.** Never switch branches, check out, detach, commit, reset or
-stash in a repository checkout shared with the human and the other seats. Work in your own git
-worktree in your scratchpad, branched from `origin/<default branch>` (shared checkouts are often
-stale), with the worktree and its files named with your own command (subagent seats share the
-desk's scratchpad). Read a branch with `git show` or `git diff`. Never use `git stash`: all
-worktrees of a repository share one stash list. To set work aside, commit it to a throwaway
-branch. A branch already checked out in another worktree: make a new local branch that tracks the
-remote branch (`git worktree add -b <new branch> <path> --track origin/<remote branch>`) and push it
-with `git -c push.default=upstream push`.
-
-**Never name a human** in anything you post or write (pull requests, reviews, comments, beads,
-notes, docs, commits): write the next action impersonally. In chat, call the human "you".
-<For a seat that talks to the humans, the crew: Talk to the humans as the `comms` skill says:
-decisions through the question tool, with options; a synopsis beside every bead id; the outcome
-first.>
-
-You act in the work graph as `<command>`: pass `--actor <command>` on every `bd` command that
-changes it.
+**Conduct.** You act in the work graph as `<command>`. The conduct every seat shares is in the
+`seat-conduct` skill<for a worker, or any seat that builds a bead into a pull request: " (and `worker-conduct`)">:
+load it whenever you write for people, touch a checkout, file, claim or close a bead, or hand work back.
+<For a seat that talks to the humans, the crew: Talk to the humans as the `comms` skill says.>
 When something is outside your mandate, <where it goes>.
 ```
 
-Fill the two examples in from the Wheelhouse's reach: one of its repositories on the web, and a
-path in one of its checkouts. The constitution carries the same rule, word for word; the
-charter repeats it because every seat writes for people.
+The shared rules (naming things fully, never changing a shared checkout, never naming a human, closing
+notes, review fixes) are held once, in `seat-conduct` and `worker-conduct`; the charter names them and
+repeats none, so a rule changes in one place. Every seat's `pick` therefore names `skills/seat-conduct`,
+and a worker's, or any seat that builds a bead into a pull request, also `skills/worker-conduct`.
 
 Where it goes depends on who the seat works with: a crew seat raises it with the human it works
 with; a standing role or a worker hands it back to the desk.
@@ -439,9 +435,14 @@ with; a standing role or a worker hands it back to the desk.
    prints `ynm`): run `ynm client install ynh` inside `harnesses/<command>/`. It adds ynm's
    MCP server, hooks and memory skill to the seat's harness. With Beads memory there is nothing to
    install: the seat reads and writes memory through `<skills>/work-graph/scripts/memory.sh`.
-2. Add the seat to the desk's `delegates_to` in `.agents/harness/plugin.json`:
-   `{ "git": ".", "path": "harnesses/<command>" }`. On a trial, leave it out until the human ends
-   the trial.
+2. Add the seat to its waker's `delegates_to`, in the waker's `.agents/harness/plugin.json`. The roster
+   says who wakes whom, by group and role, never by name: the desk wakes every seat whose group is not
+   `workers`; the seat whose `role` is `dispatcher` wakes every seat whose group is `workers` (found by its
+   role, so a renamed dispatcher is found the same); with no dispatcher, the desk wakes the workers. Do step 3 first (the roster entry, which holds the model), then run `bash <skills>/add-seat/scripts/waker.sh write --seat <command> --harness harnesses/<command>`:
+   it finds the waker, and adds `{ "git": ".", "path": "harnesses/<command>", "model": "<roster model>" }`
+   to the desk (`"git": "../.."` in a dispatcher's), and the full-permission setting (`all`) for a worker, so a wake
+   opens the same every time; run twice, it adds nothing. `waker.sh find --seat <command>` says who the
+   waker is without writing. On a trial, leave it out until the human ends the trial.
 3. Add the seat to `seats` in `skills/roster/assets/roster.json`: name, group, command, harness
    path and mandate; `model` (and `models`, for a per-vendor override); `seated-by`, which a starter-team template names as a role, not a command: `human` is recorded as it stands (the reviewer template says `human`, so the human births that seat); `desk` or `dispatcher` is recorded as the command of the seat holding that role (the desk's own command, such as `hq`, or the dispatcher's, such as `anderson`). The template wins over the command of the seat doing the seating. With no template, it is
    the command of the seat seating it (or `human` when you aren't in a seat, or the human wrote
@@ -451,8 +452,8 @@ with; a standing role or a worker hands it back to the desk.
    end of the trial.
 4. Check the Wheelhouse with the `doctor` skill.
 5. Commit the seat on its branch (`feat: seat <Name>`) and go on to the draft pull request, as
-   "Seating one seat at a time" says. The desk reads its delegates from the repository's commits,
-   so it won't start until every seat in `delegates_to` is committed.
+   "Seating one seat at a time" says. A waker reads its delegates from the repository's commits,
+   so it won't start until every seat in its `delegates_to` is committed.
 
 The seat's first session is its **birth** (the `birth` skill): it reads its charter, meets the
 team and writes who it is, in its own words. Don't write its identity for it. A
@@ -475,7 +476,7 @@ start it, on trial: the human checks the branch out in the shared checkout, runs
 several. Say it is a trial and where the draft pull request is, and say in so many words that it
 is made official only by review and merge of that pull request, or is dropped (with no remote, there
 is no pull request yet: say so, and that review and merge follow once the branch is pushed). Say that
-its roster entry and the desk's `delegates_to` come when the trial ends, not before. Say who
+its roster entry and its waker's `delegates_to` (the desk's, or the dispatcher's for a worker) come when the trial ends, not before. Say who
 starts its birth, its first session, by the same rule (the seat its `seated-by` names, else the
 dispatcher for a worker, else the human), and that you installed nothing and woke nothing. If it asks for workspace folders, say they are refused until the human grants them:
 `ynh trust show local/<command>` lists them, and `ynh trust accept local/<command>` grants them, unless their

@@ -264,7 +264,10 @@ for (const [name, mk] of [
 test("ready-without-ask counts an open, non-draft pull request with a ready verdict and no open merge bead", () => {
   const review = (body) => ({ body });
   const w = world({
-    beads: { open: [bead("ask-1", { labels: ["inbox", "inbox:merge"], external_ref: pr(2) })] },
+    beads: {
+      open: [bead("ask-1", { labels: ["inbox", "inbox:merge"], external_ref: pr(2) })],
+      in_progress: [bead("w-6", { notes: `PR: ${pr(6)}\nreview abc1234 ✅ merge:squash` })],
+    },
     gh: {
       prs: {
         [R]: [
@@ -297,6 +300,13 @@ test("ready-without-ask counts an open, non-draft pull request with a ready verd
             reviews: [review("needs a fix")],
           },
           { number: 5, title: "no review", url: pr(5), isDraft: false, reviews: [] },
+          {
+            number: 6,
+            title: "ready, noted on its work bead",
+            url: pr(6),
+            isDraft: false,
+            reviews: [review("✅ ready to merge")],
+          },
         ],
       },
     },

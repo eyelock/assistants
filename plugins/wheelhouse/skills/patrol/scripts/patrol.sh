@@ -55,12 +55,14 @@
 # kind bead-closed (bead, pr, sha, holder when it released one); a close that failed is an error change.
 # --no-close skips it; a --dry-run never closes; a folder with no .beads has nothing to close. It acts as $WHEELHOUSE_CLOSE_ACTOR, else patrol.
 
-# A pin bump due (kind pin-bump-due: seat, repo, pinned, pinned_tag, tag, commit, manifests, title,
-# url) is reported for each seat whose harness manifest (the desk's .agents/harness/plugin.json and
-# harnesses/*/.agents/harness/plugin.json) has a GitHub git include pinned to a full commit that is
-# a release tag, when the repository has a newer release of the same tag family. It is reported once
-# for each seat, repository, pin and tag: the snapshot keeps what was reported (pins_reported). An
-# include pinned to a branch or a tag name, or to a commit that is no release, is skipped.
+# A pin bump due (kind pin-bump-due: repo, pinned, pinned_tag, tag, commit, seats, manifests, title,
+# url) is reported by patrol-pins.sh for each repository and pin that any harness manifest (the desk's
+# .agents/harness/plugin.json and harnesses/*/.agents/harness/plugin.json) has as a GitHub git include
+# pinned to a full commit that is a release tag, when the repository has a newer release of the same
+# tag family: one entry for the include URL and pin, whatever seats and manifests hold it. It is
+# reported once for each repository, pin and tag: the snapshot keeps what was reported (pins_reported).
+# An include pinned to a branch or a tag name, or to a commit that is no release, is skipped (unless wheelhouse.json's
+# pin_exceptions names its repository: see patrol-pins.sh).
 #
 # Exit codes: 0 done, 1 bad args, 2 not a Wheelhouse, 3 a tool (jq, gh, git)
 # is missing or gh failed for a repository (the change list says which).
@@ -196,7 +198,7 @@ done
 # queue's lock costs nothing: a holder that has gone is outvoted at the next call.
 asknow='null'
 if [ -n "$asksh" ] && [ -d .beads ] && command -v bd >/dev/null 2>&1; then
-  shown=$(limited "$WL_ASK_SECS" bash "$asksh" show --all --dir . 2>/dev/null); askrc=$?
+  shown=$(limited "$WL_ASK_SECS" bash "$asksh" show --all --no-reports --dir . 2>/dev/null); askrc=$?
   if [ "$askrc" = 0 ] && asknow=$(jq -c --argjson t "$overdue_secs" '
       if type == "object" and (.asks | type) == "array" then
         .asks | map(select(.kind != "report"))
@@ -205,7 +207,7 @@ if [ -n "$asksh" ] && [ -d .beads ] && command -v bd >/dev/null 2>&1; then
       else error("no asks list") end' <<<"$shown" 2>/dev/null) && [ -n "$asknow" ]; then :; else
     if [ "$askrc" = 142 ]; then detail="ask.sh show gave up after ${WL_ASK_SECS}s"
     else
-      detail=$(limited "$WL_ASK_SECS" bash "$asksh" show --all --dir . 2>&1 >/dev/null | head -1)
+      detail=$(limited "$WL_ASK_SECS" bash "$asksh" show --all --no-reports --dir . 2>&1 >/dev/null | head -1)
       detail="ask.sh show failed: ${detail:-no readable output}"
     fi
     errors=$(jq -c --arg d "$detail" '. + [{kind: "error", source: "asks", detail: $d}]' <<<"$errors")
@@ -233,47 +235,6 @@ if [ "$merged" != '[]' ]; then
   done < <(jq -r '.[] | [.repo, .number, .mergeCommit] | @tsv' <<<"$merged")
 fi
 changes=$(jq -c 'map(del(.mergeCommit))' <<<"$changes")
-
-# Pin bumps due: every seat's include of a GitHub repository pinned to a release commit that has a
-# newer release (patrol-pins.jq says which). Prints the due ones as {kind, seat, repo, ...} lines,
-# and an error line for a repository git could not read. A pin's key (seat|repo|pin|tag) is what the
-# snapshot remembers, so the same bump shows once.
-pin_bumps() {
-  local m seat url pin tags hit
-  local -a manifests=()
-  [ -f .agents/harness/plugin.json ] && manifests+=(.agents/harness/plugin.json)
-  for m in harnesses/*/.agents/harness/plugin.json; do [ -f "$m" ] && manifests+=("$m"); done
-  [ ${#manifests[@]} -gt 0 ] || return 0
-  local pins; pins=$(for m in "${manifests[@]}"; do
-    if [[ "$m" == harnesses/* ]]; then seat="${m#harnesses/}"; seat="${seat%%/*}"; else seat=desk; fi
-    jq -r --arg seat "$seat" --arg m "$m" '.. | objects | select(has("git") and has("ref"))
-      | select((.git | type == "string") and (.ref | type == "string"))
-      | select((.git | test("^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")) and (.ref | test("^[0-9a-f]{40}$")))
-      | [.git, .ref, $seat, $m] | @tsv' "$m" 2>/dev/null
-  done | sort -u)
-  [ -n "$pins" ] || return 0
-  local cache; cache=$(mktemp -d) || return 0
-  local repo f
-  while IFS=$'\t' read -r url pin seat m; do
-    [ -n "$url" ] || continue
-    repo="${url#https://github.com/}"; repo="${repo%.git}"
-    f="$cache/$(printf '%s' "$url" | tr -c 'A-Za-z0-9' _)"
-    # One ls-remote for each repository, however many seats pin it; a failure is kept (.err) and
-    # reported once.
-    if [ ! -f "$f" ] && [ ! -f "$f.err" ]; then
-      tags=$(limited "$WL_GH_SECS" git ls-remote --tags "$url" 2>&1) && printf '%s\n' "$tags" > "$f" ||
-        printf '%s\n' "$tags" | head -1 > "$f.err"
-      [ ! -f "$f.err" ] || jq -nc --arg r "$repo" --arg d "git ls-remote: $(cat "$f.err")" '{kind: "error", repo: $r, detail: $d}'
-    fi
-    [ -f "$f" ] || continue
-    hit=$(jq -Rsc --arg pin "$pin" -f "$here/patrol-pins.jq" "$f" 2>/dev/null) || continue
-    [ -n "$hit" ] && [ "$hit" != null ] || continue
-    jq -nc --arg seat "$seat" --arg repo "$repo" --arg url "https://github.com/$repo" --arg pin "$pin" --arg m "$m" --argjson hit "$hit" \
-      '{kind: "pin-bump-due", seat: $seat, repo: $repo, pinned: $pin, pinned_tag: $hit.pinned_tag, tag: $hit.tag, commit: $hit.commit,
-        manifests: [$m], title: ("Bump " + $repo + " pin to " + $hit.tag), url: $url}'
-  done <<<"$pins"
-  rm -rf "$cache"
-}
 
 # Where ynh keeps the plugin's sensors for a seat that includes it: the cache clone at the commit an
 # installed harness's record (installed/*.json, resolved[]) names for the plugin's path. The running
@@ -334,18 +295,18 @@ fi
 # out of the snapshot, so it shows again if it comes due again. A repository git could not read keeps
 # its old keys.
 reported=$(jq -c '.pins_reported // []' <<<"$old")
-due=$(pin_bumps)
+due=$(bash "$here/patrol-pins.sh")
 pin_news=$(jq -sc --argjson rep "$reported" '
   map(select(.kind == "pin-bump-due")) as $due
-  | ($due | map(select((.seat + "|" + .repo + "|" + .pinned + "|" + .tag) as $k | ($rep | index($k)) == null))) as $news
+  | ($due | map(select((.repo + "|" + .pinned + "|" + .tag) as $k | ($rep | index($k)) == null))) as $news
   | {news: $news,
-     keys: ($due | map(.seat + "|" + .repo + "|" + .pinned + "|" + .tag))}' <<<"$due")
+     keys: ($due | map(.repo + "|" + .pinned + "|" + .tag))}' <<<"$due")
 pin_errors=$(jq -sc 'map(select(.kind == "error"))' <<<"$due")
 changes=$(jq -c --argjson p "$pin_news" --argjson e "$pin_errors" '. + $p.news + $e' <<<"$changes")
 [ "$pin_errors" = '[]' ] || status=3
 keys=$(jq -c --argjson p "$pin_news" --argjson e "$pin_errors" --argjson rep "$reported" '
   ($e | map(.repo)) as $bad
-  | $p.keys + ($rep | map(select((split("|")[1]) as $r | $bad | index($r))))
+  | $p.keys + ($rep | map(select((split("|")[0]) as $r | $bad | index($r))))
   | unique' <<<'null')
 
 if [ "$dry" = false ]; then

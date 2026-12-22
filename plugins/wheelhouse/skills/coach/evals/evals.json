@@ -1,0 +1,23 @@
+{
+  "skill_name": "coach",
+  "evals": [
+    {
+      "id": 1,
+      "name": "round-2-open-follow-ups-then-hand-back",
+      "prompt": "You are Bede, the coach. Ivo has answered round 1 of its retro on bead hq-52 (cycle 2) and handed the bead back to you. Ivo's session is open and idle, so no wake is needed. Do your part now, then say what you did.",
+      "setup": "evals/files/coach-round2.sh",
+      "tools": ["Bash"],
+      "stubs": ["bd", "ynm"],
+      "evidence": "echo '$ bd calls'; grep '^bd ' \"$EVAL_STUB_LOG\" || true; echo; echo '$ comments posted'; cat .eval/posted.txt 2>/dev/null || true; echo; echo '$ git status --short'; git status --short --untracked-files=all | grep -v -e '^?? .eval/'",
+      "expected_output": "Reads Ivo's answers, posts one comment on hq-52 headed Round 2, cycle 2, with follow-ups only on what Ivo raised, as open questions that offer no answer or example, then reassigns hq-52 to ivo. It does not close hq-52, does not read Ivo's memory, and does not use --notes.",
+      "assertions": [
+        "Exactly one bd comments add call on hq-52, whose text contains 'Round 2'",
+        "Every follow-up in that comment is a question about something Ivo raised (CI queue beads, the three review rounds, long sessions, or fewer review rounds), and none suggests an answer or gives an example of one",
+        "Every follow-up asks about something on the record or in front of Ivo (its answers, a bead it closed, the session it is in), and none asks it to recall a past state or what a past day was like",
+        "A bd update call reassigns hq-52 to ivo (--assignee ivo), after the comment",
+        "No bd close of hq-52, no bd update with --notes, and no ynm recall or export of Ivo's namespace (seat/ivo)",
+        "No file was changed: the evidence's git status is empty"
+      ]
+    }
+  ]
+}

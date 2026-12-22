@@ -136,6 +136,16 @@ jobs:
       - name: Plugin script tests
         run: node --test plugins/wheelhouse/evals/*.test.mjs
 
+      # macOS ships jq 1.7.1 at /usr/bin/jq, older than the Homebrew jq above; its parser
+      # refuses filters 1.8 accepts (assistants #496), so run the filter tests under it too.
+      - name: Plugin script tests under the system jq (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          /usr/bin/jq --version
+          mkdir -p "$RUNNER_TEMP/sysjq"
+          ln -s /usr/bin/jq "$RUNNER_TEMP/sysjq/jq"
+          PATH="$RUNNER_TEMP/sysjq:$PATH" node --test plugins/wheelhouse/evals/*.test.mjs
+
   # media-management's own test suite (its Makefile `test`: script and hook tests). It is a macOS
   # plugin (Apple Music, BSD tools), so it runs on macOS. The matrix lists plugins that carry a
   # Makefile `test` target; add one to the list to put its tests in CI.

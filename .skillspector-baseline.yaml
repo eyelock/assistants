@@ -168,6 +168,11 @@ rules:
     message: "*'network' detected*"
     reason: "The wake runs gh pr view, read-only and time-limited, to tell whether a bead's noted pull request is still open, through the declared Bash tool, because the skill spec has no network permission field. LP1 accepted on assistants #218, 2026-11-10."
 
+  - id: "LP1"
+    path: "plugins/wheelhouse/skills/report/scripts/report.sh"
+    message: "*'network' detected*"
+    reason: "report.sh makes no network call: it runs bd and ynh ps and reads local files (the patrol snapshot). The scanner's 'network' finding is a false positive on this path. LP1 accepted by the human on 2026-12-13."
+
   - id: "PE5"
     path: "plugins/media-management/skills/rip-cd/scripts/*.sh"
     message: "*--device /dev/*"
@@ -197,6 +202,16 @@ rules:
     reason: "static_parse_limit on the media skills' own shell scripts."
 
   - id: "AE1"
+    path: "plugins/wheelhouse/skills/patrol-watch/SKILL.md"
+    message: "*scripts/watch.sh*"
+    reason: "static_parse_limit on the skill's own shell script. Every interval it runs patrol.sh, which reads pull requests, issues and CI runs with gh, release tags with git ls-remote, and the local graph with bd, and the work-graph skill's bd-push.sh, which pushes the work graph to its Dolt remote (bd dolt push); it prints only news. The only thing it writes outside the machine is that push."
+
+  - id: "AE1"
+    path: "plugins/wheelhouse/skills/patrol/SKILL.md"
+    message: "*scripts/patrol-pins.sh*"
+    reason: "static_parse_limit on the skill's own shell script. It reads the Wheelhouse's plugin.json pins and runs git ls-remote --tags on each pinned GitHub repository, printing JSON."
+
+  - id: "AE1"
     path: "skills/triage/skills/add-triage-question/SKILL.md"
     message: "*scripts/triage-questions.mjs*"
     reason: "static_parse_limit on the repository's triage-questions script."
@@ -214,6 +229,10 @@ rules:
     path: "plugins/wheelhouse/skills/add-seat/SKILL.md"
     reason: "Adding a seat reads and updates the Wheelhouse's own roster skill (skills/roster), in the repository it is building."
 
+  - id: "EA2"
+    path: "plugins/wheelhouse/skills/add-seat/scripts/waker.sh"
+    reason: "add-seat must write the worker's auto_approve level into its waker's delegates_to entry, so the script carries that key. A human read and accepted this finding on 2026-12-13 (ynw decision bead ynw-zvnl6, option A). Scoped to this one path."
+
   - id: "TR2"
     path: "plugins/wheelhouse/skills/handoff/SKILL.md"
     reason: "The skill exists to step in when a seat is asked to /exit mid-work and offer a handoff first; naming /exit is how it fires on that request. It never blocks the exit."
@@ -221,6 +240,10 @@ rules:
   - id: "AS3"
     path: "plugins/wheelhouse/skills/create-wheelhouse/SKILL.md"
     reason: "Creating a Wheelhouse writes its roster skill (skills/roster) into the new repository."
+
+  - id: "AS1"
+    path: "plugins/wheelhouse/skills/create-wheelhouse/scripts/add-bare-guard-hook.sh"
+    reason: "Writing the vendors' project hook files (.claude/settings.json, .codex/hooks.json, .cursor/hooks.json) is the script's job: it appends the bare-session guard's session-start hook, append-only and idempotent, keeping every other key and hook, and the human reads the diff before the commit. A human accepted this on 2026-11-28, in their own answer at the desk with the rule text shown in full (recorded on ynw bead ynw-71ac)."
 
   - id: "AE1"
     path: "plugins/wheelhouse/skills/refresh/SKILL.md"

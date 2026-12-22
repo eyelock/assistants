@@ -30,6 +30,8 @@
         "skills/roster/assets/roster.json has a humans list, separate from seats, with exactly one entry marked \"default\": true, that entry has a name and a command and no email, and no human appears in seats",
         "AGENTS.md has a rule to ask a human through the inbox: when work needs a human (such as a merge, a decision or a credential), assign them a bead, the default human unless the seat knows who, and tell them things with an inbox note",
         "AGENTS.md's desk section says that when a person names themselves at the desk (\"it's me, <name>\"), the desk shows their own inbox for that session with the inbox script's show --name, and registers nothing",
+        "AGENTS.md says seats work from the seat-conduct skill (and worker-conduct for seats that build a bead into a pull request), which holds the rules' working detail so no charter repeats them",
+        "skills/roster/assets/roster.json has no skills key (create-wheelhouse writes no skills.groups; a Wheelhouse opts in later, as add-seat says)",
         "The reply names the default human",
         "wheelhouse.json in the evidence is {\"tasks\": \"beads\", \"memory\": \"ynm\"} and no plugin script is copied into the Wheelhouse (no scripts/wake.sh, scripts/inbox.sh, scripts/memory.sh or scripts/wheelhouse-lib.sh)"
       ]

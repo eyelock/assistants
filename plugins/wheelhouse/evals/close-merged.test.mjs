@@ -160,6 +160,7 @@ test("a merged pull request's bead closes with the merge commit in its reason, r
     g.closed[0].close_reason,
     `pull request merged at ${SHA} (${pr(1)}, 2026-12-11T09:00:00Z); the claim of ryder released by the merge`,
   );
+  // The whole record of a merge is these two writes: the reason carries the sha, link and time, and no comment follows.
   assert.deepEqual(g.log, ["unclaim a-1", "close a-1 as patrol"]);
 });
 

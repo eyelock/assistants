@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # The doctor's checks of a Wheelhouse repository's own files, which need no ynm, no bd, no git remote and no
 # network: no copy of a plugin script left in scripts/, every seat started by its own name, exactly one default
-# human, and no Beads agent setup. check.sh adds them to its report; the rule sensors (sensors/rules/) run
-# them under `ynh check` in CI, so one definition serves both.
+# human, no Beads agent setup, and each plugin included once per harness. check.sh adds them to its report; the
+# rule sensors (sensors/rules/) run the first five under `ynh check` in CI, so one definition serves both. No
+# rule sensor runs the include-once check yet: only the doctor reports it.
 #
 # Output: a JSON array of {name, ok, level, detail, fix}, the shape of check.sh's "checks". Read-only.
 # Exit codes: 0 the checks ran (read each "ok"), 1 bad args, 2 directory not found, 3 jq or the library is missing.
@@ -97,6 +98,24 @@ if [ -f "$roster" ]; then
     add "seats wired" true info "$(jq '.seats | length' "$roster") seat(s), each with its own harness"
   fi
 
+  # The one-live-session hold is taken by the installed wake.sh and by nothing else. A session-start hook that runs
+  # any other wake.sh (a copy in the Wheelhouse's scripts/, say) skips it, so two sessions of a seat start at once
+  # (assistants #406: ynw's hooks ran a copy of wake.sh that predates session.sh).
+  bypass=""
+  while IFS=$'\t' read -r cmd harness; do
+    if [ "$harness" = "." ]; then manifest="$dir/.agents/harness/plugin.json"; else manifest="$dir/$harness/.agents/harness/plugin.json"; fi
+    [ -f "$manifest" ] || continue
+    if jq -e '[.hooks.on_session_start[]?.command | select(contains("wake.sh")) | select(contains("skills/wake/scripts/wake.sh") | not)] | any' "$manifest" >/dev/null 2>&1; then
+      bypass="$bypass $cmd"
+    fi
+  done < <(jq -r '.seats[] | [.command, .harness] | @tsv' "$roster" 2>/dev/null)
+  if [ -n "$bypass" ]; then
+    add "wake hooks take the session hold" false error "the session-start hook of$bypass runs a wake.sh that is not the installed wake skill's, so it never takes the seat's session hold and two sessions of that seat can run at once" \
+      "point the hook at the installed wake.sh (the wake skill's \"The hook command\"), and delete the copy in scripts/"
+  else
+    add "wake hooks take the session hold" true info "every session-start hook runs the installed wake.sh"
+  fi
+
   # Exactly one human is the default: the name for work that needs a human but no particular one.
   defaults=$(wl_default_humans "$roster" 2>/dev/null || echo 0)
   if [ "${defaults:-0}" -eq 1 ]; then
@@ -109,5 +128,8 @@ if [ -f "$roster" ]; then
       "ask the human which is the default, and remove \"default\": true from the others"
   fi
 fi
+
+# One plugin included once for each harness and its profiles (include-checks.sh).
+checks=$(jq -c --argjson m "$(bash "$here/include-checks.sh" --dir "$dir" 2>/dev/null || echo '[]')" '. + $m' <<<"$checks")
 
 printf '%s\n' "$checks"

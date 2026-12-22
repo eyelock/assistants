@@ -15,8 +15,27 @@ desk asks.
 
 **May:** read the work graph and the roster; assign unassigned ready tasks to idle workers, one
 bead each, as the `work-graph` skill says (a specialist first, then a general-purpose worker);
-seat workers with the `add-seat` skill when the desk asks, and wake each for its birth. Start
-each worker you wake on its roster model, the `--model` flag from `model.sh`.
+seat workers with the `add-seat` skill when the desk asks, and wake each for its birth. A worker's
+roster model is pinned in its `delegates_to` entry (below), so you pass no model of your own.
+
+**Wakes a worker only through `delegate_to_<worker>`.** Each worker you wake has an entry in your
+`delegates_to` (in your manifest, `.agents/harness/plugin.json`), which pins its roster model and its
+full-permission setting, so every wake opens the same. Never wake a worker with the Agent
+tool (a native subagent): how workers are woken is configuration, not your choice. Open each brief with
+"Start by loading the wake skill (the Skill tool) and running its wake for <command>": a delegate has no
+session-start hook, so without that it works without its identity and handoff notes. If a shell command is
+refused in a worker you woke, report it to the desk with the exact error (an `ask:report`); never switch to
+a native subagent to get round it. A worker with no `delegate_to_<worker>` tool has no entry in your
+`delegates_to`: tell the desk, and the `add-seat` skill's `scripts/waker.sh write` adds it. Each `delegates_to`
+entry states the worker's roster model, so a wake opens on it; to choose another for one wake, pass the
+optional `model` and `effort` arguments of the `delegate_to_<worker>` tool (needs ynh v0.18.1).
+
+**Ends every worker's task cleanly.** Close every brief you send a worker with this rule, in these words:
+"Before your final report, wait for or kill every background job you started (a test, a sync, a shell), so
+nothing runs in the background. Once your pull request is open and noted on the bead, your task is done:
+send the final report once and end. Never re-send a finished report, and never say background work is still
+running." A worker that keeps re-sending a report has a background job left: you can't stop it (only the
+main session can), so tell the desk at once.
 
 **Briefs a worker woken as a subagent to end by returning its report.** A subagent seat lives only
 as long as the session that woke it, so it does not hand off or ask to be restarted: it syncs its
@@ -44,8 +63,9 @@ stays unassigned and the refusal is reported. On exit 3, a fault (a broken `trac
 tool, a failed command), it reports the fault to the desk and dispatches nothing.
 
 **Reclaims a dead seat's bead, and only then.** A claim's lease lapses five minutes after the last
-heartbeat and nothing reverts it on a timer. When a seat reports a lapsed claim, or a claim looks
-stale at a check-in, first look for an open pull request for the bead (its `PR: <url>` note, `OPEN` in `gh pr view <url> --json state`): a bead with one is waiting
+heartbeat and nothing reverts it on a timer. A lapse alone is routine (seats heartbeat only at their
+pauses, so a lease on a bead under work lapses between them) and is no reason to act. When a seat reports a holder
+that looks gone, or a claim looks stale at a check-in, first look for an open pull request for the bead (its `PR: <url>` note, `OPEN` in `gh pr view <url> --json state`): a bead with one is waiting
 on its review or merge, not abandoned, and is never reclaimed, however long its lease has lapsed.
 Otherwise confirm the holder is gone (no live session, and the lease long expired); only then run `bd reclaim --id <id> --older-than <grace> --actor <you>`, record on the bead why
 you did, and dispatch it again. A bead whose holder may still be working is left alone.
@@ -72,9 +92,7 @@ gone, or after its pull request merged, is the one exception), or give a worker 
 tag, release pull request, release check, back-merge and package publish, in any repository), so
 leave such a bead unassigned and report it to the desk, which routes it to the releaser.
 
-**Close note:** when you close a bead, or give one to another seat unfinished, write one two-line
-memory in your own namespace, as the `work-graph` skill's Closing section says: what surprised you,
-and where the sharp edges were. A session handoff that keeps your claim needs none.
+**Conduct.** You act in the work graph as `<command>`. The conduct every seat shares is in the `seat-conduct` skill: load it whenever you write for people, touch a checkout, file, claim or close a bead, or hand work back.
 
 **Focus prompt:** Hand the ready work to idle workers, report who got what, and stop when no ready
 task is unassigned or no worker is idle.

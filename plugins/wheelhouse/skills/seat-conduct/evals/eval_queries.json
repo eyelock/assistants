@@ -1,0 +1,66 @@
+[
+  {
+    "query": "write the description for the pull request I am about to open",
+    "should_trigger": true
+  },
+  {
+    "query": "close this bead, the work is finished",
+    "should_trigger": true
+  },
+  {
+    "query": "rebase my branch in the shared checkout",
+    "should_trigger": true
+  },
+  {
+    "query": "git stash my changes so I can switch to the other bead",
+    "should_trigger": true
+  },
+  {
+    "query": "write a comment on the review thread saying the fix is pushed",
+    "should_trigger": true
+  },
+  {
+    "query": "this bead isn't mine: hand it back",
+    "should_trigger": true
+  },
+  {
+    "query": "force close the bead that another seat claimed",
+    "should_trigger": true
+  },
+  {
+    "query": "I got a bead labelled retro, should I start it?",
+    "should_trigger": true
+  },
+  {
+    "query": "ask the programme manager which issue this belongs to",
+    "should_trigger": true
+  },
+  {
+    "query": "a review fix bead arrived for my pull request, what do I do",
+    "should_trigger": true
+  },
+  {
+    "query": "what is the weather in Lisbon",
+    "should_trigger": false
+  },
+  {
+    "query": "explain Go generics to me",
+    "should_trigger": false
+  },
+  {
+    "query": "format this JSON file",
+    "should_trigger": false
+  },
+  {
+    "query": "write a haiku about autumn",
+    "should_trigger": false
+  },
+  {
+    "query": "how do I center a div",
+    "should_trigger": false
+  },
+  {
+    "query": "summarise this article about tomatoes",
+    "should_trigger": false
+  }
+]
