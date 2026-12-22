@@ -45,13 +45,19 @@ The Apple Calendar harness uses the same mechanism for a different reason. Its s
 `che-ical-mcp`, has no read-only mode: it registers 29 tools, 19 of which create, change or delete
 calendars, events and reminders, and macOS offers Calendar "Full Access" only as read and write.
 So the harness blocks by name. Its `before_tool` hook matches every tool of that server except six
-read tools, with a negative lookahead, so a tool not named is blocked, and a tool added by a later
-server version is blocked too. It exits with code 2 and tells the agent not to retry. The hook has a test,
-`scripts/apple-calendar-guard.test.mjs`, which checks the pattern against all 29 tool names. It has
+read tools: the matcher covers the whole server, and the hook's command reads the tool's name as
+JSON on stdin and lets only those six through. So a tool not named is blocked, and a tool added by a later
+server version is blocked too. It exits with code 2 and tells the agent not to retry. It needs `jq`
+(macOS 15 and later include it): without it every call is blocked, reads included, and the message
+does not say why. The hook has a test,
+`scripts/apple-calendar-guard.test.mjs`, which runs the command against all 29 tool names. It has
 not been run against the real server.
 
-A deny-by-default pattern is still one pattern in one file. If the server renamed a read tool, the
-harness would lose it; if the pattern were wrong, a writing tool would pass. That is why a hook
+The matcher has no look-ahead on purpose: Codex cannot parse one, drops the hook and runs on.
+The guard is supported on Claude Code and Codex only.
+
+A deny-by-default guard is still one hook in one file. If the server renamed a read tool, the
+harness would lose it; if the guard were wrong, a writing tool would pass. That is why a hook
 barrier needs its own test.
 
 ## Scopes as a barrier
