@@ -40,6 +40,7 @@
   * [Overview](/triage/README.md)
   * [Connect a platform](/triage/connect-a-platform.md)
   * [Ask a triage question](/triage/ask-a-triage-question.md)
+  * [Run sweep and respond](/triage/run-sweep-and-respond.md)
   * [Add a platform](/triage/add-a-platform.md)
   * [Add a triage question](/triage/add-a-triage-question.md)
   * [Triage questions](/triage/triage-questions.md)
