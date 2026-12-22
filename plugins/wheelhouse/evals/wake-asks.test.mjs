@@ -58,7 +58,7 @@ function run(
     const wgDir = beside ? join(dir, "scripts") : join(dir, "skills", "work-graph", "scripts");
     mkdirSync(wakeDir, { recursive: true });
     mkdirSync(wgDir, { recursive: true });
-    for (const f of ["wake.sh", "sync.sh", "render-wake.jq"])
+    for (const f of ["wake.sh", "sync.sh", "render-wake.jq", "limit-wake.jq"])
       writeFileSync(join(wakeDir, f), readFileSync(wakeSrc.replace(/wake\.sh$/, f)));
     for (const name of ["memory.sh", "wheelhouse-lib.sh", "inbox.sh"])
       writeFileSync(join(wgDir, name), readFileSync(join(wg, name)));
@@ -220,6 +220,36 @@ test("a pile of reports shows the newest five, says how many there are and stays
   assert.match(text.stdout, /report number 29 /);
   assert.doesNotMatch(text.stdout, /report number 24 /);
   assert.ok(text.stdout.length <= 10_000, `${text.stdout.length} characters`);
+});
+
+test("a long title keeps its waiting mark, and a full ynm result shows as 200+", () => {
+  const url = "https://github.com/eyelock/assistants/pull/1234";
+  const out = spawnSync(
+    "jq",
+    ["--arg", "memsh", "memory.sh", "-f", join(plugin, "skills/wake/scripts/limit-wake.jq")],
+    {
+      encoding: "utf8",
+      input: JSON.stringify({
+        seat: "tess",
+        group: "workers",
+        sync: {},
+        session: {},
+        facts: ["f"],
+        totals: { facts: 200 },
+        kudos: [],
+        closeNotes: [],
+        record: [],
+        inProgress: [`${"long ".repeat(60)} (waiting on PR ${url})`],
+        assigned: [],
+        unassignedReady: [],
+        retro: [],
+        workRead: true,
+      }),
+    },
+  );
+  assert.equal(out.status, 0, out.stderr);
+  assert.ok(JSON.parse(out.stdout).inProgress[0].endsWith(`… (waiting on PR ${url})`), out.stdout);
+  assert.match(out.stdout, /What the Wheelhouse knows: 1 of 200\+\./);
 });
 
 test("no reports: the desk's wake has no Reports section", () => {

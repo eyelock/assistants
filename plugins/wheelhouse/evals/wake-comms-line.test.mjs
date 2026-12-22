@@ -38,6 +38,7 @@ function wake(seat) {
       [src("wake", "scripts", "wake.sh"), "wake.sh"],
       [src("wake", "scripts", "sync.sh"), "sync.sh"],
       [src("wake", "scripts", "render-wake.jq"), "render-wake.jq"],
+      [src("wake", "scripts", "limit-wake.jq"), "limit-wake.jq"],
       [src("work-graph", "scripts", "memory.sh"), "memory.sh"],
       [src("work-graph", "scripts", "wheelhouse-lib.sh"), "wheelhouse-lib.sh"],
       [src("work-graph", "scripts", "inbox.sh"), "inbox.sh"],

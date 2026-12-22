@@ -3,56 +3,8 @@
   def retire(id; why): "bash \($memsh) forget --id \(id) --reason \"\(why)\"";
   def list(xs; empty_text): if (xs | length) == 0 then empty_text else (xs | map("- " + .) | join("\n")) end;
 
-  # The block is read into every new session, so each section shows a few short entries, says how many
-  # there are in full, and the whole block is cut at $max characters.
-  def cut(n): if type == "string" and length > n then .[0:n - 1] + "…" else . end;
-  def few(n; f): if . == null then . else (.[:n] | map(f)) end;
-  def shrink:
-    (.group == "desk") as $desk
-    | ((((.inProgress // []) | length) + ((.assigned // []) | length)) > 0) as $busy
-    | .handoff |= cut(if $desk then 700 else 800 end)
-    | .identity |= cut(800)
-    | .facts |= few(if $desk then 6 else 5 end; gsub("\n"; " ") | cut(120))
-    | .kudos |= few(3; cut(100))
-    | .record |= few(3; cut(80))
-    | .closeNotes |= few(3; .note |= cut(120))
-    | .inProgress |= few(5; cut(120))
-    | .assigned |= few(5; cut(100))
-    | .unassignedReady |= few(if $busy and ($desk | not) then 3 else 5 end; cut(90))
-    | if .asks.asks? then .asks.asks |= few(5; .title |= cut(70)) else . end
-    | if .asks.reports? then .asks.reports |= (sort_by(.at) | reverse | few(5; (.title | cut(150)) as $t | .title = $t | .text = $t)) else . end
-    | if .inbox.humans? then .inbox.humans |= map(
-        (if .beads then .beads |= (map(.title |= cut(70)) | (map(select(.kind != "report")) | .[:3]) + (map(select(.kind == "report")) | .[:3])) else . end)
-        | (if .notes then .notes |= few(2; .content |= cut(100)) else . end)
-        | (if .held then .held |= few(3; .title |= cut(70)) else . end)
-        | (if .merged then .merged |= few(3; .title |= cut(70)) else . end)
-        | (if .closed then .closed |= few(3; .title |= cut(70)) else . end)
-        | (if .ready then .ready |= few(3; .title |= cut(70)) else . end))
-      else . end;
-  # What was left out: one line per section that holds more than it shows.
-  def left_out($full; $shown):
-    def row(name; total; seen; how): if (total // 0) > seen then "- \(name): \(seen) of \(total). \(how)" else empty end;
-    def size(f): f // [] | length;
-    def inbox(who; key; what): row("\(what) for \(who.name)"; who[key] | size(.); ([$shown.inbox.humans[] | select(.name == who.name) | .[key]] | first | size(.)); "`inbox.sh show` lists them all.");
-    [ ($full.inbox.humans? // [] | .[] | . as $h
-        | inbox($h; "beads"; "Waiting"), inbox($h; "notes"; "Notes"), inbox($h; "held"; "Held"),
-          inbox($h; "merged"; "Merged"), inbox($h; "closed"; "Closed without merging"), inbox($h; "ready"; "Ready to merge")),
-      row("Kudos"; $full.totals.kudos; $shown.kudos | size(.); "`memory.sh recall --seat \($full.seat) --kind kudos` shows more."),
-      row("Closed beads"; $full.totals.closed; $shown.record | size(.); "`bd list --status closed --assignee \($full.seat)` lists them."),
-      row("Reports"; $full.asks.reports | size(.); $shown.asks.reports | size(.); "`ask.sh show` lists them all."),
-      row("Asks between seats"; $full.asks.asks | size(.); $shown.asks.asks | size(.); "`ask.sh show --all` lists them all."),
-      row("Ready and unassigned"; $full.unassignedReady | size(.); $shown.unassignedReady | size(.); "`bd ready --unassigned` lists them all."),
-      row("What the Wheelhouse knows"; $full.totals.facts // ($full.facts | size(.)); $shown.facts | size(.); "`memory.sh recall --shared --limit 100` shows more."),
-      row("In progress, yours"; $full.inProgress | size(.); $shown.inProgress | size(.); "`bd list --status in_progress --assignee \($full.seat)` lists them all."),
-      row("Assigned to you"; $full.assigned | size(.); $shown.assigned | size(.); "`bd ready --assignee \($full.seat)` lists them all."),
-      row("Close notes"; $full.totals.closeNotes; $shown.closeNotes | size(.); "`memory.sh recall --seat \($full.seat) --kind close-note` shows more."),
-      row("Handoff notes"; $full.totals.handoffs; (if $shown.handoff then 1 else 0 end); "`memory.sh recall --seat \($full.seat) --kind handoff` shows the rest.") ]
-    | if length == 0 then empty
-      else "## How much you are seeing\n\nThese sections are cut short. If a total looks far too large for this Wheelhouse, say so when you reply.\n\n" + join("\n") + (if any(.[]; contains("`memory.sh")) then "\n\n`memory.sh` is `\($memsh)`." else "" end) + "\n" end;
-  def cap($max): if length > $max then .[0:$max] + "\n\n**Cut here: this wake block passed \($max) characters. Say so when you reply.**\n\nBefore you talk to the human, load the comms skill." else . end;
-  . as $full | shrink as $shown | $shown | [
   "# Waking: \(.seat)\n",
-  left_out($full; $shown),
+  (.leftOut // empty),
   ([if .sync.memory == "failed" then (if .backend == "beads" then "memory and the work graph (bd sync)" else "memory (ynm sync)" end) else empty end,
     if .sync.work == "failed" and .backend != "beads" then "the work graph (bd sync)" else empty end] as $failed
    | if ($failed | length) > 0
@@ -171,4 +123,3 @@
       "\nA retro bead never comes before the bead you were woken or asked for: finish that first. In a Wheelhouse that runs a retro cycle, your retro is opened for you (by the coach, or by the human with --focus retro): then do only the round your bead shows, and report back. Never release one with bd unclaim: if you must stop, reassign it to the coach. If you have a retro skill, it says what to do; if you have none, do not guess at the rounds: leave the bead as it is and tell the desk or the human that your seat has a retro bead but no retro skill.\n"
     end),
   "\nBefore you talk to the human, load the comms skill: every decision goes through your question tool, and every report ends with Status, Work in progress and Your action.\n"
-  ] | join("\n") | cap(10000)

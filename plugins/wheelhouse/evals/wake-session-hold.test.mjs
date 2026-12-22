@@ -49,7 +49,7 @@ function wheelhouse() {
   );
   // The layout ynh installs: the wake skill's scripts beside the work-graph skill's.
   for (const [skill, files] of [
-    ["wake", ["wake.sh", "session.sh", "sync.sh", "render-wake.jq"]],
+    ["wake", ["wake.sh", "session.sh", "sync.sh", "render-wake.jq", "limit-wake.jq"]],
     ["work-graph", ["memory.sh", "wheelhouse-lib.sh"]],
   ]) {
     mkdirSync(join(dir, "plugin", "skills", skill, "scripts"), { recursive: true });

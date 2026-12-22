@@ -419,7 +419,7 @@ An ask is a bead labelled `ask` plus one kind:
 | `ask:question` | something you need to know | the seat that answers it | your bead | you close it after reading the answer |
 | `ask:request` | something you need done | the seat that does it | your bead | you close it after checking it was done |
 | `ask:return` | a bead handed back as outside your charter, unclear or unsafe (no new bead) | the desk (`--to desk`) | nothing new | the desk reroutes it or asks the human |
-| `ask:report` | something to know, needing no answer (a ynm memory in the desk's namespace, not a bead) | the desk (`--to desk`) | nothing | the desk retires it with `memory.sh forget` once it has relayed or acted on it |
+| `ask:report` | something the human or the desk must decide, act on or know as a risk, needing no answer to you (a ynm memory in the desk's namespace, not a bead) | the desk (`--to desk`) | nothing | the desk retires it with `memory.sh forget` once it has relayed or acted on it |
 
 1. **Open it** (a question, a request or a report):
    `bash <skills>/work-graph/scripts/ask.sh open --to <seat> --kind question --title "<what you need>" --from <you> --blocks <your bead>`.

@@ -13,7 +13,8 @@
 # graph with a Dolt remote (not in a worker's wake: see --sync) (with Beads, one bd sync for both), each skipped without a remote, given
 # up after WAKE_SYNC_SECS (default 45), never stopping the wake; one that fails is named in the
 # block. --no-sync skips both. Then it gathers what the seat should know as JSON, and, with
-# --format text, render-wake.jq (beside this script) lays that JSON out as the Markdown block. It
+# --format text, limit-wake.jq shortens that JSON and render-wake.jq (both beside this script) lays it out
+# as the Markdown block. It
 # changes nothing else. All three files travel together, in the wake skill's scripts/ folder, with
 # wheelhouse-lib.sh from the work-graph skill.
 #
@@ -82,7 +83,7 @@
 # neither and reports both as skipped.
 #
 # Output: JSON on stdout by default, {seat, group, backend, firstWake, identity, mandate,
-# handoff, handoffId, facts (the Wheelhouse's shared facts, at most 10), totals {facts, closeNotes, handoffs, kudos, closed} (how many there are of each), kudos, closeNotes [{bead, note}], record, inProgress, assigned,
+# handoff, handoffId, facts (the Wheelhouse's shared facts, at most 10), totals {facts, closeNotes, handoffs, kudos, closed, ownCapped} (how many there are of each), kudos, closeNotes [{bead, note}], record, inProgress, assigned,
 # retro (the seat's own beads labelled retro, in progress and ready, kept apart from the two before it),
 # unassignedReady (titles, most urgent first, retro beads skipped), workRead (false when bd was too slow to read), memoryRead (false when the seat's own memory could not be read; firstWake is then false too), sync {memory, work: synced|skipped|failed}, session {state: held|forced|unknown|unchecked, hold, ...; held may carry resumed, recovered or tookEnded; see session.sh}, scratchHome (the seat's scratch folder, <worktrees.json scratch_root>/<seat>; null without a scratch_root), inbox (the desk's
 # only: inbox.sh show's JSON, with errors when bd or ynm failed, or {error};
@@ -298,10 +299,10 @@ kudos=$(of kudos | jq -c '.[:5] | [.[] | .text]')
 # Close notes are about a bead, not the seat: the latest three, newest first.
 closenotes=$(of close-note | jq -c '.[:3] | map({bead: .bead, note: .text})')
 # What the whole Wheelhouse knows (shared facts), capped.
-allfacts=$(recall --shared --limit 1000 | jq -c '[.[] | .text]')
+allfacts=$(recall --shared --limit 200 | jq -c '[.[] | .text]')
 facts=$(jq -c '.[:10]' <<<"$allfacts")
 # How many there are of what the block only shows some of, for its "How much you are seeing".
-totals=$(jq -nc --argjson f "$(jq length <<<"$allfacts")" --argjson c "$(of close-note | jq length)" --argjson h "$(of handoff | jq length)" --argjson k "$(of kudos | jq length)" '{facts: $f, closeNotes: $c, handoffs: $h, kudos: $k}')
+totals=$(jq -nc --argjson f "$(jq length <<<"$allfacts")" --argjson c "$(of close-note | jq length)" --argjson h "$(of handoff | jq length)" --argjson k "$(of kudos | jq length)" --argjson o "$(jq 'length >= 200' <<<"$mine")" '{facts: $f, closeNotes: $c, handoffs: $h, kudos: $k, ownCapped: $o}')
 
 # Its record and its work, from the graph.
 # fetch <var> <bd args>: reads into <var>, bounded. The first read that fails or gives up sets
@@ -486,4 +487,8 @@ if [ "$format" = json ]; then
 fi
 
 [ -f "$here/render-wake.jq" ] || { echo "no render-wake.jq beside wake.sh in the wake skill: reinstall the seat (ynh update)" >&2; exit 3; }
-jq -r --arg memsh "$memorysh" -f "$here/render-wake.jq" <<<"$json"
+[ -f "$here/limit-wake.jq" ] || { echo "no limit-wake.jq beside wake.sh in the wake skill: reinstall the seat (ynh update)" >&2; exit 3; }
+short=$(jq --arg memsh "$memorysh" -f "$here/limit-wake.jq" <<<"$json") || exit $?
+block=$(jq -r --arg memsh "$memorysh" -f "$here/render-wake.jq" <<<"$short") || exit $?
+# The last guard on size, should the sections' own limits not be enough.
+jq -Rrs --argjson max 10000 'if length > $max then .[0:$max] + "\n\n**Cut here: this wake block passed \($max) characters. Say so when you reply.**\n\nBefore you talk to the human, load the comms skill." else rtrimstr("\n") end' <<<"$block"

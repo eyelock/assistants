@@ -378,7 +378,7 @@ case "$cmd" in
       [ -f "$memsh" ] || memsh="$here/../../work-graph/scripts/memory.sh"
       if [ ! -f "$memsh" ]; then
         failed "memory.sh not found beside ask.sh: the reports could not be read"
-      elif rout=$(limited "${ASK_MEMORY_SECS:-30}" bash "$memsh" recall --dir . --seat "$desk" --kind report --limit 5000 2>/dev/null) &&
+      elif rout=$(limited "${ASK_MEMORY_SECS:-30}" bash "$memsh" recall --dir . --seat "$desk" --kind report --limit 200 2>/dev/null) &&
         reports=$(jq -c 'map({id, title: (.text | split("\n")[0]), text, askedBy: .by, bead, at})' <<<"$rout" 2>/dev/null) && [ -n "$reports" ]; then :
       else
         reports='[]'; failed "the desk's reports (memory.sh recall) could not be read"
