@@ -70,6 +70,16 @@ Plain cases always run on Claude.
 
 In a suite that mixes seat and plain cases, `run_summary.with_skill` and `without_skill` still average over every run of their arm, so they can cover different cases. `summary.delta` is computed only over the cases both arms ran, so a seat case never skews it.
 
+A seat that delegates sets `"delegates": true` and grants `mcp__ynh-delegates` in `tools`. Its
+`setup` installs each delegate and accepts it in `<run>/.eval/ynh-home`, because ynh refuses to
+start a parent whose delegate is not installed and trusted. The seat then runs with
+`--isolated-mcp`, which keeps ynh's delegate tools and leaves your own MCP servers out. The
+`sweep` and `respond` cases do this with
+`skills/triage/evals/files/seat-delegation-lib.sh`, which uses mock delegates.
+
+A seat run that gives no answer fails, so `forbidden` patterns cannot pass on a seat that never
+started.
+
 The judge's view of the seat's tool calls is Claude-only. Only Claude's stream-json output is
 parsed today. On another vendor the seat gets just the prompt, the judge sees the reply as plain
 text, and `tool_calls` shows nothing, so a pass there rests on the stub log and the reply alone.
