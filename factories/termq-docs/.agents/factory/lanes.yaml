@@ -10,7 +10,7 @@ lanes:
   # Small documentation fixes to TermQ's help pages. Switched off: see README.md for what has to
   # be in place before `enabled` becomes true.
   termq-docs:
-    enabled: false
+    enabled: true
     kind: originate
     intake:
       - github.search: 'repo:eyelock/TermQ is:issue is:open label:"ynf:docs"'
