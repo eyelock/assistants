@@ -15,7 +15,7 @@
 # block. --no-sync skips both. Then it gathers what the seat should know as JSON, and, with
 # --format text, limit-wake.jq shortens that JSON and render-wake.jq (both beside this script) lays it out
 # as the Markdown block. It
-# changes nothing else. All three files travel together, in the wake skill's scripts/ folder, with
+# changes nothing else. All four scripts travel together, in the wake skill's scripts/ folder, with
 # wheelhouse-lib.sh from the work-graph skill.
 #
 # Every bd, memory.sh, inbox.sh and gh call is bounded, so a wake never hangs when other seats
