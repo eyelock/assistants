@@ -6,6 +6,7 @@
   "default_vendor": "claude",
   "env_passthrough": [
     "ANTHROPIC_API_KEY",
+    "ANTHROPIC_CUSTOM_HEADERS",
     "HTTPS_PROXY",
     "HTTP_PROXY",
     "NO_PROXY",

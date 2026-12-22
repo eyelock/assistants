@@ -20,7 +20,7 @@ lanes:
       # Built from the harness beside this factory. A local tag for the pilot; a published image
       # pinned by digest replaces it before this runs anywhere but one machine.
       image: termq-docs-harness:pilot
-      env: [ANTHROPIC_API_KEY]
+      env: [ANTHROPIC_API_KEY, ANTHROPIC_CUSTOM_HEADERS]
       egress:
         allow: []   # ynf adds the model's API host; nothing else is reachable
       ynh:
