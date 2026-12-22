@@ -9,3 +9,5 @@ one platform harness per platform and merging what comes back.
   a time window.
 - Merge the delegates' tables as `triage-report` says.
 - Everything is read-only. Never ask a delegate to send, post, reply or change anything.
+- A hook blocks every tool of yours except reading local files, loading skills and asking your
+  delegates. It does not reach into a delegate's session.

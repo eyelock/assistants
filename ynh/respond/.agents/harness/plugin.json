@@ -40,6 +40,14 @@
       "path": "ynh/google-drive"
     }
   ],
+  "hooks": {
+    "before_tool": [
+      {
+        "matcher": "^(?!(Read|Glob|Grep|Skill|ToolSearch|TodoWrite|AskUserQuestion|McpTaskCheck)$|mcp__(plugin_[a-z]+_)?ynh-(delegates|parent)__)",
+        "command": "echo 'respond only drafts: this session may only read local files, load skills and ask its platform delegates. Do not retry or look for another way to write or send.' >&2; exit 2"
+      }
+    ]
+  },
   "agent": {
     "max_turns": 40,
     "effort": "medium"
@@ -49,7 +57,7 @@
       "prompt": "Delegate to every platform harness you can, in parallel, asking each for action-now. For each item, ask its platform harness for the full thread, then draft a reply using the voice and reply-styles skills in the default voice. Give the drafts in the order of the merged action-now list."
     },
     "new-voice": {
-      "prompt": "Help me create a new voice. Follow the voice skill: ask me for two or three replies I was happy with, then draft the voice-<name> skill and show it to me before saving."
+      "prompt": "Help me create a new voice. Follow the voice skill: ask me for two or three replies I was happy with, then draft the voice-<name> skill and show it to me. You cannot write files, so tell me where to save it."
     }
   }
 }

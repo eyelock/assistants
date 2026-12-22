@@ -35,6 +35,14 @@
       "path": "ynh/google-drive"
     }
   ],
+  "hooks": {
+    "before_tool": [
+      {
+        "matcher": "^(?!(Read|Glob|Grep|Skill|ToolSearch|TodoWrite|AskUserQuestion|McpTaskCheck)$|mcp__(plugin_[a-z]+_)?ynh-(delegates|parent)__)",
+        "command": "echo 'sweep is read only: this session may only read local files, load skills and ask its platform delegates. Do not retry or look for another way to write or send.' >&2; exit 2"
+      }
+    ]
+  },
   "agent": {
     "max_turns": 40,
     "effort": "medium"
