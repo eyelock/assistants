@@ -72,7 +72,7 @@ Validate all input where it enters the system — API handlers, form submissions
 ### Session management
 
 - Generate session tokens with a cryptographically secure random number generator
-- Set appropriate cookie flags: `HttpOnly`, `Secure`, `SameSite=Strict`
+- Set `HttpOnly`, `Secure` and `SameSite` on every cookie, and the same ones when clearing it. Use `SameSite=Lax` when sign-in returns from another site (OAuth, OpenID Connect), because `Strict` drops the cookie on that return; otherwise `Strict`
 - Expire sessions on the server side — don't trust client-side expiry alone
 - Invalidate all sessions on password change
 
