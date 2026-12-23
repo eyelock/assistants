@@ -37,7 +37,7 @@ function wake(results, seat, format = "text") {
     mkdirSync(join(dir, "harnesses", "hynde"), { recursive: true });
     writeFileSync(join(dir, "harnesses", "hynde", "AGENTS.md"), "**Mandate:** Build.\n");
     for (const [skill, files] of [
-      ["wake", ["wake.sh", "sync.sh", "render-wake.jq"]],
+      ["wake", ["wake.sh", "sync.sh", "render-wake.jq", "limit-wake.jq"]],
       ["work-graph", ["memory.sh", "wheelhouse-lib.sh", "inbox.sh"]],
     ]) {
       mkdirSync(join(dir, "plugin", "skills", skill, "scripts"), { recursive: true });

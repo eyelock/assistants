@@ -148,9 +148,11 @@ reaching for the same bead. Other seats skip this section.
    bead in an exempt repository (`"exempt": true` in the output), the note has no tracker line. A bead the script refuses (no item, or no release) isn't handed out:
    leave it unassigned and say why. On exit 3 (a fault, not a refusal), report it to the desk and
    dispatch nothing.
-9. When you wake a worker for its bead, start it on its roster model: the Agent tool's `model`
-   parameter for a subagent, `--model` for a launcher, both from the `add-seat` skill's
-   `<skills>/add-seat/scripts/model.sh --seat <worker>`.
+9. When you wake a worker for its bead, start it on its roster model, from the `add-seat` skill's
+   `<skills>/add-seat/scripts/model.sh --seat <worker>`: `--model` (the tier word) for a launcher or
+   a `delegate_to_<worker>` call, and for a subagent the Agent tool's `model` set to the `resolved.model`
+   of its `--format json` (the Agent tool takes `sonnet`, `opus`, `haiku`, never a tier word; with a
+   `null` `resolved` leave `model` out).
 10. **A worker woken as a subagent ends with its report.** It lives only as long as the session
     that woke it, so its brief says to finish by returning its report (after syncing memory), not
     by asking to be restarted. Whichever seat woke it (the desk, or a dispatcher in a session of
@@ -417,7 +419,7 @@ An ask is a bead labelled `ask` plus one kind:
 | `ask:question` | something you need to know | the seat that answers it | your bead | you close it after reading the answer |
 | `ask:request` | something you need done | the seat that does it | your bead | you close it after checking it was done |
 | `ask:return` | a bead handed back as outside your charter, unclear or unsafe (no new bead) | the desk (`--to desk`) | nothing new | the desk reroutes it or asks the human |
-| `ask:report` | something to know, needing no answer (a ynm memory in the desk's namespace, not a bead) | the desk (`--to desk`) | nothing | the desk retires it with `memory.sh forget` once it has relayed or acted on it |
+| `ask:report` | something the human or the desk must decide, act on or know as a risk, needing no answer to you (a ynm memory in the desk's namespace, not a bead) | the desk (`--to desk`) | nothing | the desk retires it with `memory.sh forget` once it has relayed or acted on it |
 
 1. **Open it** (a question, a request or a report):
    `bash <skills>/work-graph/scripts/ask.sh open --to <seat> --kind question --title "<what you need>" --from <you> --blocks <your bead>`.

@@ -53,6 +53,10 @@ prompts. **Marketplaces** are index files that tell a vendor where the plugins a
 compose skills. `ynh/david` picks skills from `dev`, `tech`, `infra` and `pause`;
 `ynh/termq-dev` picks from `gitflow`, `dev` and `tech`, and adds profiles and focuses.
 
+**Composed harnesses** (`ynh/sweep`, `ynh/respond`) have no MCP server: they delegate to the
+platform harnesses and merge or draft from what comes back.
+See [Run sweep and respond](../triage/run-sweep-and-respond.md).
+
 **Platform harnesses** (`ynh/github`, `gmail`, `google-calendar`, `google-drive`, `imessage`,
 `apple-calendar`, `slack`) add one MCP server to a set of skills and are read only.
 
