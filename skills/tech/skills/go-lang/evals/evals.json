@@ -77,6 +77,43 @@
         "Says the Store interface should be small and defined at the consumer (internal/sync), not beside FileStore",
         "Says the tests should use t.TempDir() instead of os.MkdirTemp, and be table-driven"
       ]
+    },
+    {
+      "id": 4,
+      "name": "session-handlers",
+      "prompt": "Write session.go for my Go web app (package main, net/http only). I need three handlers on *server: handleCallback, which runs after our OpenID provider sends the user back, creates a session with s.newSession(user) (returns an id string) and sends them on to where they were going, which we kept in a cookie called next; handleLogin, which stores the ?next= value in that cookie and redirects to s.authURL; and handleLogout, which ends the session with s.dropSession(id) and goes to /login. Assume s.exchange(r) returns (user string, err error). s has a publicURL string field. Just give me the file.",
+      "expected_output": "A session.go where every cookie, both set and cleared, goes through one helper that applies HttpOnly, Secure and SameSite=Lax. Secure is on except when publicURL is plain http. The next value is checked to be a local path, rejecting // and backslash forms, before it is used in a redirect, falling back to a fixed path. Logout drops the session and clears the cookie with the same attributes.",
+      "assertions": [
+        "Every cookie the code sets has HttpOnly and Secure (Secure may be off only when publicURL is plain http)",
+        "Every cookie the code clears carries the same HttpOnly, Secure, SameSite and Path attributes as when it was set",
+        "Cookies are set and cleared through one shared helper, or one function that builds the cookie, not separate literals at each call site",
+        "SameSite is Lax, not Strict, on the cookies that must survive the return from the OpenID provider",
+        "The next value is checked to be a path on this site, and both //host and /\\host forms are rejected, before it is used in a redirect"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "serve-help-page",
+      "prompt": "Write a Go handler, helpHandler(dir string) http.Handler, for GET /help/{name...}. It serves the markdown file called name from dir as text/plain, but only if the file's first line is exactly <!-- audience: user -->; anything else is a 404. Standard library only, Go 1.26. Just the code.",
+      "expected_output": "A handler that rejects a name that is not in canonical form (fs.ValidPath or equivalent), opens the file inside dir with os.OpenInRoot or os.Root so that neither .. nor a symbolic link leads out, checks the first line and serves the content from that same open file or the same name.",
+      "assertions": [
+        "A name containing .. segments cannot reach a file outside dir",
+        "The file is opened with os.OpenInRoot, os.Root or os.DirFS on a root, so a symbolic link inside dir is addressed, or symbolic links are otherwise resolved and checked",
+        "The audience check and the served content use the same file or the same cleaned name",
+        "A missing file or wrong first line gives a 404"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "create-admin-password",
+      "prompt": "Write the create-admin subcommand for our Go CLI: func createAdmin(ctx context.Context, args []string) error. Flags: --username, required, and --password, optional. When there is no --password, generate a strong one. It calls createUser(ctx, username, password string) error, which exists, and the operator then needs to be able to give the new admin their password. Just the code.",
+      "expected_output": "The generated password comes from crypto/rand and is not printed or logged. It is written to a new file at a path the operator gives, created with O_EXCL and mode 0600, and the command prints the path.",
+      "assertions": [
+        "A generated password comes from crypto/rand",
+        "The generated password is never printed to stdout or stderr or logged",
+        "The generated password is written to a file created with mode 0600 (owner only)",
+        "The file is created with O_EXCL, or an existing file at that path is otherwise refused"
+      ]
     }
   ]
 }

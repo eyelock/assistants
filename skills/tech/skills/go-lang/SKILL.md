@@ -1,6 +1,6 @@
 ---
 name: go-lang
-description: Go development workflow — Makefile-driven build, test, format, lint, and release with strict quality standards.
+description: Go development - Makefile-driven build, test, format, lint and release, code patterns, and safe web handlers. Use when writing, reviewing or setting up Go code, including handlers that set cookies, redirect or open files, and tools that generate passwords or tokens.
 ---
 
 # Go Development
@@ -172,6 +172,13 @@ project/
 - **Context**: Pass `context.Context` as the first parameter. Respect cancellation.
 - **Concurrency**: Prefer channels for communication, mutexes for state protection. Use `errgroup` for parallel work with error handling.
 - **CLI main**: Handle all error display in `main()` — internal packages return errors, they don't print.
+
+Before writing or changing code that does any of these, read [references/security.md](references/security.md) and follow it, whether or not the request mentions security:
+
+- sets or clears a cookie
+- redirects to a place taken from a request, form or cookie
+- opens or serves a file named by a request
+- generates a password, token or key
 
 ## Release (goreleaser)
 
