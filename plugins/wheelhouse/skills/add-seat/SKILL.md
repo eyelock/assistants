@@ -375,7 +375,8 @@ rules. In short:
   older ynh refuses the field, so a seat written with it won't start there. The value is always
   the desk's own name, never another Wheelhouse's or a person's. It also carries `seat: <command>`,
   the seat's own command, which stamps `seat:<command>` on every run: the guard hook
-  (`hooks/guard.sh`) learns who is acting only from that label, and without it it skips the
+  (`hooks/guard.sh`) learns who is acting first from the folder it was installed in (`.snapshots/local--<seat>/`),
+  and from that label only when the folder does not say (a seat run from outside an install); with neither it skips the
   branch-prefix rule and cannot find the Wheelhouse root. The doctor warns about a seat without it.
 - Add only what the mandate needs: other includes (such as `plugins/gitflow` for releases),
   MCP servers, and the environment variables they need in `env_passthrough`. Don't pass
