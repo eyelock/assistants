@@ -21,7 +21,11 @@ importers:
         specifier: ^8.16.0
         version: 8.19.4
 
-  factories/gh-code-scanning: {}
+  factories/gh-code-scanning:
+    dependencies:
+      '@eyelock-assistants/dev-skills':
+        specifier: workspace:*
+        version: link:../../skills/dev
 
   factories/termq-docs: {}
 
