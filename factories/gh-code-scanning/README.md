@@ -14,7 +14,7 @@ A repository gets a better skill when its harness moves to the new version.
 
 ## Before switching it on
 
-1. The `fix` lane's repository needs a harness at its root with a `ynf-code-scanning` focus and a `factory` profile.
+1. The `fix` lane's repository needs a harness at its root with a `code-scanning-fix` focus and a `security` profile.
 2. Create the labels `ynf:code-scanning` and `ynf:learn`.
 3. Give ynf `GH_READ_TOKEN`, a token that can only read, for `learn`.
 4. Set `enabled: true` in a pull request. ynf reads the default branch.

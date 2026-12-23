@@ -24,8 +24,8 @@ lanes:
       ynh:
         harness: .
         base: collective-factory-agent:dev
-        focus: ynf-code-scanning
-        profile: factory
+        focus: code-scanning-fix
+        profile: security
         auto_approve: edits
         vendors:
           claude: {env: [ANTHROPIC_API_KEY]}
