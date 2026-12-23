@@ -48,6 +48,23 @@ comments, docs and commits.
   options; a synopsis beside every bead id; the outcome first; every report ends with Status, Work in
   progress and Your action.
 
+## Hand off at 150k
+
+Every request re-reads your whole context, so hand off at about 150k tokens rather than running long. A
+seat that runs long (the desk, a dispatcher) has a hook for this (`scripts/context-size.sh`, in this
+skill) that reads the last reply's token usage from your own transcript and tells you once you are past
+it. Only Claude Code is covered: on Codex, Copilot, Cursor and OpenCode the hook says nothing, so judge
+your size yourself. When it tells you, or you know you are past it:
+
+1. Finish the step in hand. Start nothing new and wake no new seat.
+2. Wait for the seats you run as subagents to report (the `handoff` skill says why).
+3. Save your handoff notes with the `handoff` skill, naming any headless runs you started that are still
+   going, and say you need a restart. In a delegate or subagent run, report and finish instead.
+4. Then stop the background jobs and watches you started, and act on no later notification. A session a
+   human opened ends here.
+
+This is something you do yourself. Never stop another seat unasked.
+
 ## Never change a shared checkout
 
 The repository paths in the constitution's "What it reaches" are shared with the human and the other

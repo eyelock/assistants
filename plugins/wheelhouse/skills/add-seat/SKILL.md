@@ -332,6 +332,15 @@ rules. In short:
 }
 ```
 
+- A seat that runs long, such as a dispatcher (the desk's own harness has them from `create-wheelhouse`), also
+  gets these two entries in `hooks`, so it is told to hand off past 150k of context (`seat-conduct`, "Hand off at
+  150k"; Claude Code only). Other seats don't:
+
+  ```json
+  "before_prompt": [{ "command": "for d in \"$CLAUDE_PLUGIN_ROOT\" \"$PLUGIN_ROOT\" \"$CURSOR_PLUGIN_ROOT\" .codex .cursor .opencode; do [ -f \"$d/skills/seat-conduct/scripts/context-size.sh\" ] && { bash \"$d/skills/seat-conduct/scripts/context-size.sh\" || true; break; }; done; true" }],
+  "after_tool": [{ "command": "for d in \"$CLAUDE_PLUGIN_ROOT\" \"$PLUGIN_ROOT\" \"$CURSOR_PLUGIN_ROOT\" .codex .cursor .opencode; do [ -f \"$d/skills/seat-conduct/scripts/context-size.sh\" ] && { bash \"$d/skills/seat-conduct/scripts/context-size.sh\" || true; break; }; done; true" }]
+  ```
+
 - `ref` pins the plugin to a release tag, so a seat runs the released plugin and a merge to
   `develop` doesn't reach it on the next `ynh update`. The tag is `@eyelock-assistants/wheelhouse@<version>`.
   Take the seat's `ref` from the desk's own include of the plugin, so every seat of a Wheelhouse

@@ -58,6 +58,12 @@ from parts that work on any vendor:
 
 Adding the hook changes each including seat's trust digest, so every seat needs `ynh trust accept` once; later edits to `guard.sh`'s body do not.
 
+## Context-size hook
+
+`skills/seat-conduct/scripts/context-size.sh` is a `before_prompt` and `after_tool` hook for the seats that run long (the desk and a dispatcher). `create-wheelhouse` and `add-seat` write it into their manifests; an existing Wheelhouse copies the two entries from `add-seat`, takes the script from the `seat-conduct` skill it already includes (no copy of its own) and runs `ynh trust accept` for each changed seat. Past 150k tokens (`CONTEXT_HANDOFF_LIMIT`, a plain token count, changes it; anything else is ignored), read from the last reply's usage in the session's own transcript, it adds "hand off now" to the context: at each prompt, and after a tool call on first crossing and then each further 10k. It is silent inside subagents and never stops anything.
+
+Vendors: Claude Code only. Codex, Copilot, Cursor and OpenCode are not covered: their hooks give no token usage the script can read, so it stays silent there.
+
 ## Record sensors
 
 Eight advisory sensors under `sensors/record/` count what the Wheelhouse's own record gets wrong, each a plain-bash script that runs without ynh in the Wheelhouse's root, prints one line per item and exits 1 when there is any (3 when it could not read what it counts):
