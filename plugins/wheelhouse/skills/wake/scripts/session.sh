@@ -42,7 +42,7 @@
 # --stopped (release only) is for a waker whose seat stopped on a vendor usage limit (usage-limit.sh), so it
 # releases another run's hold and is stricter: the hold must carry this session's own token (a native subagent
 # shares its waker's), or its ynh session must be gone from `ynh ps`. A hold with no token, or held by a live
-# session with another token, is left (not-yours).
+# session with another token, is left (not-yours). So is a hold that replaced the judged one while `ynh ps` ran.
 #
 # A release that cannot delete the file is owed: it leaves a note in TMPDIR that this token owes the seat a
 # release. Seats the desk runs as subagents all share the desk's session id, so they share its token, and a
@@ -238,6 +238,24 @@ if [ "$cmd" = release ]; then
   if [ "$stopped" = 1 ]; then
     if [ -z "$token" ] || [ "$token" != "$holdtoken" ]; then holder_dead || rel not-yours; fi
   elif [ -n "$token" ] && [ -n "$holdtoken" ] && [ "$token" != "$holdtoken" ]; then rel not-yours; fi
+  if [ "$stopped" = 1 ]; then
+    # holder_dead can wait on `ynh ps`, and a start may take the hold meanwhile: delete only the hold that was
+    # judged, as take does (move it aside, check it, put a different one back).
+    [ -f "$holdfile" ] || rel not-held
+    [ "$(cat "$holdfile" 2>/dev/null)" = "$holdraw" ] || rel not-yours
+    aside="$sessdir/$seat.taken.$nonce"
+    if ! mv "$holdfile" "$aside" 2>/dev/null; then
+      [ -f "$holdfile" ] || rel not-held
+      owe; rel unknown
+    fi
+    if [ "$(cat "$aside" 2>/dev/null)" != "$holdraw" ]; then
+      ln "$aside" "$holdfile" 2>/dev/null
+      rm -f "$aside" 2>/dev/null
+      rel not-yours
+    fi
+    rm -f "$aside" "$owed" 2>/dev/null
+    rel released
+  fi
   if rm -f "$holdfile" 2>/dev/null && [ ! -e "$holdfile" ]; then
     rm -f "$owed" 2>/dev/null; rel released
   fi

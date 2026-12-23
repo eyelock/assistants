@@ -149,6 +149,19 @@ test("a hold whose ynh session is gone is released; a live holder's is left", (t
   assert.equal(json(usage(tokenless, limit)).hold, "not-yours");
 });
 
+test("a hold taken while --stopped waits on ynh ps is left", (t) => {
+  const dir = wheelhouse(t);
+  hold(dir, { token: "other", label: "hynde", ynh: "gone" });
+  const file = join(dir, ".wheelhouse", "sessions", "hynde.json");
+  const fresh = JSON.stringify({ token: "new", label: "hynde", ynh: "alive" });
+  writeFileSync(
+    join(dir, "bin", "ynh"),
+    `#!/bin/sh\nprintf '%s\\n' '${fresh}' > '${file}'\necho '{"sessions":[{"session_id":"alive"}]}'\n`,
+  );
+  assert.equal(json(usage(dir, limit)).hold, "not-yours");
+  assert.equal(readFileSync(file, "utf8").trim(), fresh);
+});
+
 test("the desk as waker sends no report to itself", (t) => {
   const dir = wheelhouse(t);
   const r = usage(dir, [...limit.map((a) => (a === "router" ? "hq" : a))]);
