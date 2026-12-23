@@ -1,6 +1,6 @@
 ---
 name: go-lang
-description: Go development - Makefile-driven build, test, format, lint and release, code patterns, and safe web handlers. Use when writing, reviewing or setting up Go code, including handlers that set cookies, redirect or open files, and tools that generate passwords or tokens.
+description: Go development - Makefile-driven build, test, format, lint and release, code patterns, and safe web handlers. Use when writing, reviewing or setting up Go code, including handlers that set cookies or redirect, and tools that generate passwords or tokens.
 ---
 
 # Go Development
@@ -177,7 +177,6 @@ Before writing or changing code that does any of these, read [references/securit
 
 - sets or clears a cookie
 - redirects to a place taken from a request, form or cookie
-- opens or serves a file named by a request
 - generates a password, token or key
 
 ## Release (goreleaser)

@@ -141,6 +141,7 @@ workspaces
 worktree
 worktrees
 writeback
+WRONLY
 xhigh
 xoxb
 xoxc

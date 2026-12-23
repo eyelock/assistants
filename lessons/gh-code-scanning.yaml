@@ -32,15 +32,6 @@ lessons:
     fixes: [eyelock/collective#10]
     taught: skills/tech/skills/go-lang/references/security.md#secrets-the-program-creates
     evals: [create-admin-password]
-  - weakness: file named by a request
-    rules: [go/path-injection]
-    language: go
-    severity: high
-    alerts: 1
-    cause: not-covered
-    fixes: [eyelock/collective#6]
-    taught: skills/tech/skills/go-lang/references/security.md#files-named-by-a-request
-    evals: [serve-help-page]
 not_taught:
   - weakness: request path built from an unchecked id
     rules: [js/request-forgery]
@@ -63,3 +54,10 @@ not_taught:
     alerts: 1
     fixes: [eyelock/collective#8]
     reason: Specific to one wire protocol. Count it if it comes back.
+  - weakness: file named by a request
+    rules: [go/path-injection]
+    language: go
+    severity: high
+    alerts: 1
+    fixes: [eyelock/collective#6]
+    reason: Agents already got it right in 3 of 3 runs without the lesson. Teach it if it comes back.

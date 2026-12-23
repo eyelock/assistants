@@ -45,21 +45,6 @@ func isLocalURL(p string) bool {
 
 Check the value again when it comes back from a cookie or a form: either can be set elsewhere.
 
-## Files named by a request
-
-Check the name's form first, then open it inside its directory.
-
-```go
-if !fs.ValidPath(name) { // no "..", no leading slash, no empty segments
-	http.NotFound(w, r)
-	return
-}
-f, err := os.OpenInRoot(dir, name) // Go 1.24+: a symbolic link cannot lead out of dir
-```
-
-`filepath.Join(dir, name)` followed by `os.Open` is not a check: `Join` resolves `..` and walks out.
-When one check guards a file and another function serves it, give both the same cleaned name.
-
 ## Secrets the program creates
 
 Never print or log a generated password, token or key: terminals, CI and log collectors keep it.
