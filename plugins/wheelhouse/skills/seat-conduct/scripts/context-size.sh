@@ -10,11 +10,14 @@
 # Only Claude Code's transcript carries usage this reads; on other vendors it stays silent.
 #
 # Usage: context-size.sh < hook-payload.json    (--help prints this header)
-# CONTEXT_HANDOFF_LIMIT (default 150000) changes the limit.
+# CONTEXT_HANDOFF_LIMIT (default 150000) changes the limit. It is a plain token count: anything else
+# (150k, say) is ignored and the default used.
 set -u
 umask 077
 
 LIMIT=${CONTEXT_HANDOFF_LIMIT:-150000}
+# A leading zero would be read as octal, so it does not count as a number either.
+[[ $LIMIT =~ ^[1-9][0-9]*$ ]] || LIMIT=150000
 STEP=10000
 
 if [ "${1:-}" = --help ]; then

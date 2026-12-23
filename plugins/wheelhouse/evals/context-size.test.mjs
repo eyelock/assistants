@@ -97,6 +97,15 @@ test("the limit can be changed", (t) => {
   assert.equal(w.run("UserPromptSubmit", {}, { CONTEXT_HANDOFF_LIMIT: "200000" }), "");
 });
 
+test("a limit that is not a whole number falls back to the default", (t) => {
+  const w = world(t);
+  w.reply(160000);
+  for (const limit of ["150k", "1.5e5", "-1", "0200000", " "]) {
+    const out = w.message(w.run("UserPromptSubmit", {}, { CONTEXT_HANDOFF_LIMIT: limit }));
+    assert.match(out.additionalContext, /past the 150k/, limit);
+  }
+});
+
 test("--help prints usage", () => {
   assert.match(
     execFileSync("bash", [script, "--help"], { encoding: "utf8" }),
