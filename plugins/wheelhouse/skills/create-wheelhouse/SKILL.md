@@ -290,6 +290,7 @@ the files it finds, and would commit the human's.
      "focuses": {
        "wake": { "prompt": "Begin: act on your wake block. If there is none, gather it with the wake skill." }
      },
+     "delegate_questions": "model",
      "delegates_to": []
    }
    ```
@@ -299,6 +300,10 @@ the files it finds, and would commit the human's.
    label into every seat's harness. When several Wheelhouses share the laptop spool,
    `ynr query runs --label wheelhouse:<name>` picks out this one's records. It needs ynh 0.17.0 or
    later: an older ynh refuses the field, so a desk written with it won't start there.
+
+   `delegate_questions: "model"` returns a delegate's question to the desk in the delegate tool's result,
+   never in a dialog, which a remote app may not show (the `comms` skill says what the desk does with it).
+   It needs ynh 0.18.0 or later.
 
    ynh's own `ynh-compose` and `ynh-troubleshoot` skills let the desk add skills, includes,
    profiles and focuses to any seat, and diagnose a seat that won't start. Its hooks are every
