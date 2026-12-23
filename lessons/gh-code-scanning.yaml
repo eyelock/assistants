@@ -1,0 +1,65 @@
+# What the gh-code-scanning factory learned, and from where. No skill or harness includes this file,
+# so agents writing code never see it; the learn lane reads it before each run.
+#
+# cause: missing-skill | not-covered | not-followed | false-alarm
+version: 1
+lessons:
+  - weakness: cookies set or cleared without their attributes
+    rules: [go/cookie-secure-not-set, go/cookie-httponly-not-set]
+    language: go
+    severity: medium
+    alerts: 15
+    cause: not-covered
+    fixes: [eyelock/collective#11]
+    taught: skills/tech/skills/go-lang/references/security.md#cookies
+    evals: [session-handlers]
+  - weakness: redirect to a place named by a request
+    rules: [go/unvalidated-url-redirection, go/bad-redirect-check]
+    language: go
+    severity: medium
+    alerts: 11
+    cause: false-alarm
+    note: The check was there and right at nearly every call. One conventional name makes it plain to readers and tools.
+    fixes: [eyelock/collective#9]
+    taught: skills/tech/skills/go-lang/references/security.md#redirects-to-a-place-named-by-a-request
+    evals: [session-handlers]
+  - weakness: generated password printed
+    rules: [go/clear-text-logging]
+    language: go
+    severity: high
+    alerts: 2
+    cause: not-covered
+    fixes: [eyelock/collective#10]
+    taught: skills/tech/skills/go-lang/references/security.md#secrets-the-program-creates
+    evals: [create-admin-password]
+  - weakness: file named by a request
+    rules: [go/path-injection]
+    language: go
+    severity: high
+    alerts: 1
+    cause: not-covered
+    fixes: [eyelock/collective#6]
+    taught: skills/tech/skills/go-lang/references/security.md#files-named-by-a-request
+    evals: [serve-help-page]
+not_taught:
+  - weakness: request path built from an unchecked id
+    rules: [js/request-forgery]
+    language: typescript
+    severity: critical
+    alerts: 2
+    fixes: [eyelock/collective#5]
+    reason: No TypeScript skill exists.
+  - weakness: file named by a request
+    rules: [py/path-injection]
+    language: python
+    severity: high
+    alerts: 4
+    fixes: [eyelock/collective#7]
+    reason: No Python skill exists.
+  - weakness: size calculation that could overflow
+    rules: [go/allocation-size-overflow]
+    language: go
+    severity: high
+    alerts: 1
+    fixes: [eyelock/collective#8]
+    reason: Specific to one wire protocol. Count it if it comes back.
