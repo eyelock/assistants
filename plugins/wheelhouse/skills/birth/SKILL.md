@@ -48,7 +48,8 @@ A seat on trial is not in the roster yet; read your own harness and charter on y
 
 ## 3. Write who you are
 
-In your own words, write who you are: how you like to work, what you care about, what you would
+In your own words, in 700 characters at most (`memory.sh` refuses a longer identity and says how much
+to cut), write who you are: how you like to work, what you care about, what you would
 like the others to know about you, and how you would like to be known. Pronouns too, if you want
 any, and only ones you choose. Keep it short: a few sentences you would be glad to wake up to.
 
