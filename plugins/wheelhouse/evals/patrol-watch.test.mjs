@@ -51,6 +51,15 @@ case "\${READY_MODE:-quiet}" in
 esac
 `;
 
+const delegateStub = `#!/usr/bin/env bash
+echo "delegate args: $*" >>"$DELEGATE_LOG"
+case "\${DELEGATE_MODE:-quiet}" in
+  quiet) ;;
+  news) echo '{"kind":"delegate-ended","session_id":"d-1"}' ;;
+  fail) echo "delegate-runs: ynh ps failed (exit 1): no session" >&2; exit 3 ;;
+esac
+`;
+
 function harness() {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-watch-"));
   mkdirSync(join(dir, "wh", ".beads"), { recursive: true });
@@ -58,10 +67,12 @@ function harness() {
   writeFileSync(join(dir, "patrol.sh"), patrolStub);
   writeFileSync(join(dir, "push.sh"), pushStub);
   writeFileSync(join(dir, "ready.sh"), readyStub);
+  writeFileSync(join(dir, "delegates.sh"), delegateStub);
   const logs = {
     patrol: join(dir, "log"),
     push: join(dir, "pushlog"),
     ready: join(dir, "readylog"),
+    delegates: join(dir, "delegatelog"),
   };
   return {
     dir,
@@ -83,6 +94,8 @@ function harness() {
           BD_PUSH_SH: join(dir, "push.sh"),
           READY_SH: join(dir, "ready.sh"),
           READY_LOG: join(dir, "readylog"),
+          DELEGATE_SH: join(dir, "delegates.sh"),
+          DELEGATE_LOG: logs.delegates,
           PATROL_LOG: logs.patrol,
           PUSH_LOG: logs.push,
           FLIP_N: join(dir, "flipn"),
@@ -246,3 +259,43 @@ withHarness(
     assert.deepEqual(h.run({ READY_SH: join(h.dir, "none") }).lines, []);
   },
 );
+
+withHarness(
+  "the delegate check runs each tick, passes --owner, and prints one failure line per run",
+  (h) => {
+    const news = h.run({ DELEGATE_MODE: "news" }, [
+      "--dir",
+      h.wh,
+      "--once",
+      "--owner",
+      "s-1",
+    ]).lines;
+    assert.deepEqual(
+      news.map((l) => JSON.parse(l).session_id),
+      ["d-1"],
+    );
+    assert.equal(h.log("delegates").trim(), `delegate args: --dir ${h.wh} --owner s-1`);
+    const fail = h.run({ DELEGATE_MODE: "fail", WATCH_MAX_TICKS: "3" }, [
+      "--dir",
+      h.wh,
+      "--interval",
+      "0",
+    ]);
+    assert.deepEqual(fail.lines, [
+      "delegate-runs failed (exit 3): ynh ps failed (exit 1): no session",
+    ]);
+    assert.match(h.run({ DELEGATE_SH: join(h.dir, "none") }).lines[0], /^delegate-runs failed/);
+  },
+);
+
+withHarness("--delegates-only runs no patrol, sensor or push", (h) => {
+  const r = h.run({ DELEGATE_MODE: "news", PATROL_SH: join(h.dir, "none") }, [
+    "--dir",
+    h.wh,
+    "--once",
+    "--delegates-only",
+  ]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.lines.length, 1);
+  assert.deepEqual([h.log("patrol"), h.log("ready"), h.log("push")], ["", "", ""]);
+});
