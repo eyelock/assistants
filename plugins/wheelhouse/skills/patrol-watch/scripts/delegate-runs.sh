@@ -49,7 +49,8 @@ ps_rows() {
   wl_capture limited "$WL_YNH_SECS" ynh ps "$@" --json
   local rc=$? why
   if [ $rc -eq 0 ] && jq -e '.sessions | type == "array"' <<<"$WL_OUT" >/dev/null 2>&1; then ROWS=$WL_OUT; return 0; fi
-  why=$(jq -r '.error.message // empty' <<<"$WL_OUT" 2>/dev/null)
+  # ynh writes its error JSON to stderr. WL_ERR is cut short, so a long one may not parse.
+  why=$(jq -r '.error.message // empty' <<<"$WL_ERR" 2>/dev/null)
   [ -n "$why" ] || why=$(printf '%s' "${WL_ERR:-$WL_OUT}" | head -n1)
   die 3 "ynh ps failed (exit $rc): ${why:-no output}"
 }

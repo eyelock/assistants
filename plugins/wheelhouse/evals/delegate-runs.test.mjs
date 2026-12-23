@@ -22,7 +22,7 @@ const ynhStub = `#!/usr/bin/env bash
 echo "$*" >>"$YNH_LOG"
 if [ -n "\${YNH_FAIL:-}" ]; then echo "ynh: broken" >&2; exit 1; fi
 if [ "$2" = --all ]; then id=$4 f=runs.json; else id=$2 f=own.json; fi
-[ "$id" = s-1 ] || { echo '{"error":{"message":"no session \\"'"$id"'\\""}}'; exit 1; }
+[ "$id" = s-1 ] || { echo '{"error":{"message":"no session \\"'"$id"'\\""}}' >&2; exit 1; }
 cat "$YNH_DATA/$f"
 `;
 
@@ -148,7 +148,7 @@ withScratch("a missing or unknown session, or a failed ynh ps, is a failure, nev
   assert.match(missing.stderr, /YNH_SESSION_ID is not set/);
   const unknown = h.run(["--owner", "nope"]);
   assert.equal(unknown.status, 3);
-  assert.match(unknown.stderr, /no session "nope"/);
+  assert.equal(unknown.stderr, 'delegate-runs: ynh ps failed (exit 1): no session "nope"\n');
   const broken = h.run([], { YNH_FAIL: "1" });
   assert.equal(broken.status, 3);
   assert.match(broken.stderr, /ynh: broken/);
