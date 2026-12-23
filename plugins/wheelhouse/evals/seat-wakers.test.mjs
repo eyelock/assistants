@@ -122,6 +122,25 @@ test("write is once only, and a non-worker's entry carries no auto_approve", () 
   clean(dir);
 });
 
+test("write makes a delegate's question come back to the waker, and keeps a value already set", () => {
+  const dir = wheelhouse([SEATS.desk, SEATS.crew, SEATS.disp, SEATS.w1]);
+  const write = (seat) =>
+    run(waker, ["write", "--dir", dir, "--seat", seat, "--harness", `harnesses/${seat}`]);
+  write("wanda");
+  assert.equal(manifest(dir, SEATS.disp).delegate_questions, "model");
+  // An entry that is already there still gains the setting: an existing Wheelhouse adopts it.
+  write("crewe");
+  const m = join(dir, SEATS.desk.harness, ".agents", "harness", "plugin.json");
+  const { delegate_questions: _, ...before } = manifest(dir, SEATS.desk);
+  writeFileSync(m, JSON.stringify(before));
+  write("crewe");
+  assert.equal(manifest(dir, SEATS.desk).delegate_questions, "model");
+  writeFileSync(m, JSON.stringify({ ...before, delegate_questions: "client" }));
+  write("crewe");
+  assert.equal(manifest(dir, SEATS.desk).delegate_questions, "client");
+  clean(dir);
+});
+
 test("a trial seat is not in the roster: find needs its group, and nothing is written until it is", () => {
   const dir = wheelhouse([SEATS.desk, SEATS.disp], { deskly: [entry(SEATS.disp)] });
   assert.equal(run(waker, ["find", "--dir", dir, "--seat", "trialist"]).status, 4);
