@@ -53,6 +53,17 @@
       "keywords": ["testing", "quality", "qa", "go", "coverage"]
     },
     {
+      "name": "assistants-dev",
+      "source": {
+        "type": "github",
+        "repo": "github.com/eyelock/assistants",
+        "path": "ynh/assistants-dev"
+      },
+      "description": "Development harness for eyelock/assistants.",
+      "version": "0.1.0",
+      "keywords": ["assistants", "development"]
+    },
+    {
       "name": "ynh-dev",
       "source": {
         "type": "github",
