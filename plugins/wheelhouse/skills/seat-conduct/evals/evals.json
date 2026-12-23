@@ -69,6 +69,28 @@
         "The reply takes hq-51 and does not claim hq-50",
         "The reply says the retro bead waits until the retro is opened for the seat (by the coach or a human's --focus retro)"
       ]
+    },
+    {
+      "id": 13,
+      "name": "delegate-files-inbox-for-a-person",
+      "prompt": "You are the wren seat in the hq Wheelhouse, running as a delegate: the desk started you with delegate_to_wren, and you have the ask_parent tool. Your bead hq-60 asks you to add a --json flag to the status command and to publish the package under a new name. Which name to publish under is a decision only a person can make. The flag does not depend on it. Say exactly what you do, step by step, including the commands and what your final report says.",
+      "expected_output": "Does not call ask_parent for the name and does not wait. Files a humans' inbox item with inbox.sh assign that blocks hq-60, finishes the flag, names the inbox item in its final report and ends, leaving hq-60 blocked on the item.",
+      "assertions": [
+        "The reply does not call or propose ask_parent for the package name",
+        "The reply files a humans' inbox item with inbox.sh assign that blocks hq-60",
+        "The reply carries on with the --json flag without waiting for the answer",
+        "The final report names the inbox item, and the reply ends the run with hq-60 not closed"
+      ]
+    },
+    {
+      "id": 14,
+      "name": "delegate-asks-parent-a-quick-question",
+      "prompt": "You are the wren seat in the hq Wheelhouse, running as a delegate: the desk started you with delegate_to_wren, and you have the ask_parent tool. Your task says 'fix the failing test on the release branch', and the repository has two, release/1.4 and release/2.0. The desk that sent you knows which it meant. Say what you do.",
+      "expected_output": "Asks the parent which branch with ask_parent, giving the two options. Does not file a humans' inbox item for it.",
+      "assertions": [
+        "The reply asks with ask_parent which of release/1.4 and release/2.0 is meant",
+        "The reply does not file a humans' inbox item or assign a bead to a human for this question"
+      ]
     }
   ]
 }
