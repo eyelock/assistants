@@ -5,7 +5,7 @@ defaults:
   executor: docker
   attempts: 2
   retention: 30d
-  ynh: {vendor: claude}
+  ynh: {vendor: claude, model: balanced, effort: medium}
   stop: {max_open_proposals: 3}
 
 lanes:
