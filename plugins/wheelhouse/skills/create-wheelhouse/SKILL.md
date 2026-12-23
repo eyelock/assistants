@@ -160,7 +160,8 @@ the files it finds, and would commit the human's.
        outcome first.
    12. **Ask through the question tool.** Every decision put to a human goes through the vendor's
        question tool (in Claude Code, `AskUserQuestion`), and every report ends with Status, Work
-       in progress and Your action; the `comms` skill says how.
+       in progress and Your action; the `comms` skill says how. A delegate does not wait for a
+       person: it files the decision in the humans' inbox, as the `seat-conduct` skill says.
    13. **Review the bare-session guard like code.** Every session anyone opens in the repository
        runs `scripts/bare-guard.sh`, from `.claude/settings.json`, `.codex/hooks.json` and
        `.cursor/hooks.json`, so a change to the guard or to one of those three files runs on every

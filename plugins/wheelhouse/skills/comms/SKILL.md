@@ -25,7 +25,8 @@ name, not a human's.
 
 Every question or decision put to a human goes through the vendor's structured question tool (in
 Claude Code, `AskUserQuestion`). **Where the vendor has one, a decision asked in prose is a breach
-of this skill, and so is a list of open questions in prose.** The human often follows from the app,
+of this skill, and so is a list of open questions in prose.** (A delegate is not talking to a human: its
+questions go as `seat-conduct` says, under "As a delegate".) The human often follows from the app,
 away from a keyboard, where tapping an option is far easier than typing.
 
 Gather what is waiting on a human, then ask it:

@@ -143,6 +143,15 @@ seats. Never switch branches, check out, detach, commit, reset or stash in one.
   `bash <skills>/work-graph/scripts/inbox.sh note`.
 - **Never merge, release or publish** without being told to by a human; a seat opens a draft pull
   request and a human merges.
+- **As a delegate** (your session was started with `delegate_to_<seat>`), sort your question by who can
+  answer it:
+  - **A quick question your parent can answer** (what the task meant, which of two branches): ask it with
+    `ask_parent`.
+  - **A question that needs a person** (their decision, merge or credential): don't call `ask_parent`
+    and don't wait. File a humans' inbox item that blocks your own bead
+    (`inbox.sh assign --kind decision|merge|credential --blocks <your bead>`, as above), carry on with
+    the work that doesn't depend on the answer, name the item in your final report, and end. The bead
+    stays blocked on the item, and you are free for other work.
 
 ## A review fix on your pull request
 
