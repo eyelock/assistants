@@ -153,3 +153,16 @@ never asks the human which session is which, and never guesses at one.
   it at its next check-in (`ask.sh show`, at each natural break). Nothing more is needed.
 - **Never ask the human which session is which.** If you don't know who answers, address the ask to
   the desk (`--to desk`) and it routes it. A human is asked only through the inbox, for what only a human can do.
+
+## 7. A delegate's question comes back to you
+
+A seat you woke as a delegate may ask you something. The question comes back to you, its parent: the
+delegate tool's result has the state `input-required` and reads `<delegate> asks: <question>`.
+
+- **Answer it yourself** when you can (the work graph, the bead, the constitution or what the human
+  already said settles it), with `delegate_reply` on the same task.
+- **Otherwise ask the person** with the vendor's question tool, as in section 2 (numbered options where
+  there is none), then pass the answer on with `delegate_reply`.
+- **Never leave it as a dialog.** A dialog the person's app may not show leaves them blocked without
+  knowing on what. A harness with `delegates_to` sets `delegate_questions: "model"`, so no dialog opens;
+  if one does, set the key in that harness.

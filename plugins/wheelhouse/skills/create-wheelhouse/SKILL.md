@@ -338,6 +338,7 @@ the files it finds, and would commit the human's.
      "focuses": {
        "wake": { "prompt": "Begin: act on your wake block. If there is none, gather it with the wake skill." }
      },
+     "delegate_questions": "model",
      "delegates_to": []
    }
    ```
@@ -357,6 +358,10 @@ the files it finds, and would commit the human's.
    the wheelhouse include's is its release tag, and the ynh include's is the tag of the installed ynh
    release (`v` and the version `ynh version` prints, such as `v0.18.2`). The human pins either to a full commit SHA
    later (`docs/wheelhouse/adopt-guards-and-sensors.md`).
+
+   `delegate_questions: "model"` returns a delegate's question to the desk in the delegate tool's result,
+   never in a dialog, which a remote app may not show (the `comms` skill says what the desk does with it).
+   It needs ynh 0.18.0 or later.
 
    ynh's own `ynh-compose` and `ynh-troubleshoot` skills let the desk add skills, includes,
    profiles and focuses to any seat, and diagnose a seat that won't start. Its hooks are every

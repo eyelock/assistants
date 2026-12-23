@@ -41,7 +41,7 @@ the story without a model.
 
 ## Prerequisites
 
-- `ynh` and `ynd` 0.17.0 or later (the seats' `labels` need it), `ynm` 0.5.0 or later, and Beads (`bd`) 1.3 or later, on your PATH
+- `ynh` and `ynd` 0.18.0 or later (the desk's and the dispatcher's `delegate_questions` needs it: an older `ynh` refuses the harness at install), `ynm` 0.5.0 or later, and Beads (`bd`) 1.3 or later, on your PATH
 - `git` and `jq`, and a network connection (the seats include skills from GitHub)
 - To talk to the agents: Claude Code (`claude`), signed in. About twenty Sonnet sessions in all,
   most of them short. Without it, follow the "what it did" path instead.

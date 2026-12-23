@@ -451,7 +451,10 @@ with; a standing role or a worker hands it back to the desk.
    role, so a renamed dispatcher is found the same); with no dispatcher, the desk wakes the workers. Do step 3 first (the roster entry, which holds the model), then run `bash <skills>/add-seat/scripts/waker.sh write --seat <command> --harness harnesses/<command>`:
    it finds the waker, and adds `{ "git": ".", "path": "harnesses/<command>", "model": "<roster model>" }`
    to the desk (`"git": "../.."` in a dispatcher's), and the full-permission setting (`all`) for a worker, so a wake
-   opens the same every time; run twice, it adds nothing. `waker.sh find --seat <command>` says who the
+   opens the same every time; run twice, it adds nothing. It also sets `delegate_questions: "model"` on the
+   waker when the key is unset, so a delegate's question returns to the waker and never opens a dialog; a
+   waker's manifest edited by hand needs the key too. The key needs ynh 0.18.0 or later: an older ynh
+   refuses the harness at install. `waker.sh find --seat <command>` says who the
    waker is without writing. On a trial, leave it out until the human ends the trial.
 3. Add the seat to `seats` in `skills/roster/assets/roster.json`: name, group, command, harness
    path and mandate; `model` (and `models`, for a per-vendor override); `seated-by`, which a starter-team template names as a role, not a command: `human` is recorded as it stands (the reviewer template says `human`, so the human births that seat); `desk` or `dispatcher` is recorded as the command of the seat holding that role (the desk's own command, such as `hq`, or the dispatcher's, such as `anderson`). The template wins over the command of the seat doing the seating. With no template, it is
