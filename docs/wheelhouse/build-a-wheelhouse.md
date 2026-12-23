@@ -1019,7 +1019,7 @@ decides what is committed.
 ```bash
 bd update --actor dalglish "$client" --claim --json > /dev/null
 bd close --actor dalglish "$client" --reason "Retries added to the HTTP client: three attempts, exponential backoff" --json > /dev/null
-ynm remember --type reflective --level distributed --namespace seat/dalglish --subject "$client" --tags close-note --content "Surprised: the client already retried once, silently.
+ynm remember --type episodic --level distributed --namespace seat/dalglish --subject "$client" --tags close-note --content "Surprised: the client already retried once, silently.
 Sharp edges: backoff has no cap yet." > /dev/null
 bd update --actor mccoist "$runner" --claim --json > /dev/null
 ynm remember --type episodic --level distributed --namespace seat/mccoist --subject seat:mccoist --tags handoff --content "In progress: the job runner retries. Done: the retry loop. Next: the test for a job that fails three times." > /dev/null

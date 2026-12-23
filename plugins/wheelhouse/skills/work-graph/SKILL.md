@@ -515,6 +515,10 @@ Beads ships its own memory (`bd remember`, `bd memories`) and `bd prime` tells a
 | What happened to a bead (events, not facts) | `bash <skills>/work-graph/scripts/memory.sh remember --actor <command> --kind event --bead <id> --text "..."`; read back with `recall --shared --kind event` |
 | Retire a memory | `bash <skills>/work-graph/scripts/memory.sh forget --id <id> --reason "..."` |
 
+`memory.sh` limits two of a seat's memories, on both backends: an identity over 700 characters is
+refused, and a handoff over 1,900 is refused the first time, saying by how much. The next handoff within
+the hour is saved whatever its length. A close note is kept as an episode.
+
 Likewise, don't track work in Markdown files, TODO lists or memory. If it is work, it is a bead.
 
 ## Pushing the work graph
