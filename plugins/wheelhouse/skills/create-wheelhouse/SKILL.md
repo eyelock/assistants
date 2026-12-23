@@ -328,6 +328,8 @@ the files it finds, and would commit the human's.
        { "git": "https://github.com/eyelock/ynh", "ref": "v<ynh version>", "pick": ["skills/ynh-compose", "skills/ynh-troubleshoot"] }
      ],
      "hooks": {
+       "before_prompt": [{ "command": "for d in \"$CLAUDE_PLUGIN_ROOT\" \"$PLUGIN_ROOT\" \"$CURSOR_PLUGIN_ROOT\" .codex .cursor .opencode; do [ -f \"$d/skills/seat-conduct/scripts/context-size.sh\" ] && { bash \"$d/skills/seat-conduct/scripts/context-size.sh\" || true; break; }; done; true" }],
+       "after_tool": [{ "command": "for d in \"$CLAUDE_PLUGIN_ROOT\" \"$PLUGIN_ROOT\" \"$CURSOR_PLUGIN_ROOT\" .codex .cursor .opencode; do [ -f \"$d/skills/seat-conduct/scripts/context-size.sh\" ] && { bash \"$d/skills/seat-conduct/scripts/context-size.sh\" || true; break; }; done; true" }],
        "on_session_start": [{ "command": "for d in \"$CLAUDE_PLUGIN_ROOT\" \"$PLUGIN_ROOT\" \"$CURSOR_PLUGIN_ROOT\" .codex .cursor .opencode; do [ -f \"$d/skills/wake/scripts/wake.sh\" ] && { bash \"$d/skills/wake/scripts/wake.sh\" --seat <name> --format text || true; break; }; done; true" }],
        "on_session_end": [{ "command": "for d in \"$CLAUDE_PLUGIN_ROOT\" \"$PLUGIN_ROOT\" \"$CURSOR_PLUGIN_ROOT\" .codex .cursor .opencode; do [ -f \"$d/skills/wake/scripts/wake.sh\" ] && { bash \"$d/skills/wake/scripts/wake.sh\" --seat <name> --end || true; break; }; done; true", "timeout": 30 }]
      },
@@ -338,6 +340,9 @@ the files it finds, and would commit the human's.
      "delegates_to": []
    }
    ```
+
+   The `before_prompt` and `after_tool` hooks run the `seat-conduct` skill's `context-size.sh`: the desk
+   runs long, so past 150k of context it is told to hand off (Claude Code only).
 
    `labels` is an object of key to value, and stamps every run record of the desk with
    `wheelhouse:<name>`, the value being the Wheelhouse's own name, and `add-seat` writes the same
