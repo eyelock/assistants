@@ -27,6 +27,7 @@ lanes:
         focus: docs
         auto_approve: edits
         vendor: claude
+        telemetry_relay: true   # Claude Code's own records, into the run's spool folder
     when:
       converged: open_pr
       ci_failed: { retry: 1, then: escalate }
