@@ -29,6 +29,10 @@ lanes:
         auto_approve: edits
         vendors:
           claude: {env: [ANTHROPIC_API_KEY]}
+        budgets:
+          max_turns: 4
+          max_tokens: 100000
+          max_wall: 45m
     when:
       converged: open_pr
       ci_failed: {retry: 2, then: escalate}
