@@ -87,7 +87,7 @@ One JSON object. `--dry-run` fills `install`, `trust`, `restart` and the rest, a
   `reminder` says which.
   Install it for the human to run, don't birth it.
 - `upstream`: `updates`, each `{seat, installed, available, command}`.
-- `doctor`: the `doctor` skill's `ok` and its failing checks, run after the installs.
+- `doctor`: the `doctor` skill's `ok` and its failing checks, run after the installs, "plugin included once" among them: a harness (a profile too) that includes a plugin twice is flagged here before ynh refuses it.
 - `notes`: what it couldn't do, such as no `ynh` on `PATH`.
 
 ## Reporting

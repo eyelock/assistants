@@ -88,7 +88,7 @@ There are two places a hook can live in this repo. Pick by what you are building
 
    `-v cursor` writes `.cursor/hooks.json` with `beforeShellExecution`. Copilot gets no hooks from ynh, so a hook that must hold cannot be your only barrier there.
 
-5. Add a test in `scripts/` if the hook is the only thing standing between the model and a write. `scripts/apple-calendar-guard.test.mjs` checks a hook's `matcher` against every tool name of the server, so a tool added later cannot slip through.
+5. Add a test in `scripts/` if the hook is the only thing standing between the model and a write. `scripts/apple-calendar-guard.test.mjs` checks a hook's `matcher` and command against every tool name of the server, so a tool added later cannot slip through. Keep a matcher free of look-around: Codex cannot parse it and drops the hook.
 
 ## In a plugin
 

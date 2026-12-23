@@ -84,6 +84,7 @@ docker run --rm -v "$PWD:/scan:ro" ghcr.io/eyelock/skillspector:1 gate . \
 - Scripts are idempotent and safe to re-run
 - No interactive prompts — all input via arguments
 - macOS compatible — no bash 4+ features, no GNU-only flags
+- jq filters parse under jq 1.7.1 (the jq macOS ships at `/usr/bin/jq`) as well as 1.8: put parentheses around an object value built with `+`, as in `{text: ("a" + $b)}`, never `{text: "a" + $b}` (see `plugins/wheelhouse/skills/report/scripts/report-build.jq`); CI runs the plugin script tests under the system jq on macOS
 
 ## Branch protection
 

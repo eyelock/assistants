@@ -4,7 +4,8 @@
 # Run in the Wheelhouse's root. Prints one line per item and exits 1 if there is any; exit 3 when it could not read
 # what it counts. Plain bash and jq (and bd or gh where it reads them): runs without ynh.
 set -uo pipefail
-# A seat's session hold (label session:<command>) is claimed with no lease on purpose and is left out.
+# A session:<command> bead is left out: it is an old hold left until closed by hand, or the marker a start from a different machine
+# comments on (the hold itself is a file now), claimed with no lease on purpose.
 [ "${1:-}" != "--help" ] || { sed -n 2,3p "$0"; exit 0; }
 # shellcheck source=../record-lib.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../record-lib.sh"

@@ -15,8 +15,8 @@
 #   2. Blocked     open beads waiting on an open bead, what blocks them and since when.
 #   3. Stalled     (the overnight case) ready beads while a worker slot is free; a pull request with
 #                  no movement for N hours (default 4); a review fix pushed with no re-review open;
-#                  a pull request with no review bead; a held session bead whose seat has no live
-#                  session; a patrol older than twice its interval. (Record sensors are the wake's,
+#                  a pull request with no review bead; a seat holding its session (a file in
+#                  .wheelhouse/sessions) with no live session; a patrol older than twice its interval. (Record sensors are the wake's,
 #                  not repeated here.)
 #   4. In play     each open pull request: stage (building, in review, fix needed, ready to
 #                  merge; read from the latest "review <sha7> ✅|❌|❓" note on the work bead, else from
@@ -29,7 +29,7 @@
 #
 # "Movement" of a pull request is the latest update of any bead that names it (its work bead, review
 # bead, review fix beads, merge bead): the patrol snapshot holds no push times.
-# A seat held by a session bead is live when ynh ps has a session whose harness is local--<seat>;
+# A seat held by a session hold file is live when ynh ps has a session whose harness is local--<seat>;
 # a delegate runs under its parent's harness name, so that line asks for a check rather than
 # declaring the seat dead, and only fires when the seat has held its session more than N hours.
 #
@@ -124,6 +124,16 @@ read_into r_ps "ynh ps" "${REPORT_PS_SECS:-$WL_YNH_SECS}" ynh ps --json &&
   { jq -e '.sessions | type == "array"' >/dev/null 2>&1 <<<"$r_ps" || { note_unread "ynh ps" "printed no session list"; r_ps=""; }; }
 [ -n "$r_ps" ] || r_ps='{"sessions":[]}'
 
+# The seats' session holds: local files, one for each seat that holds its session (session.sh). An unreadable one is
+# named, never dropped; none at all is an empty list.
+r_holds='[]'
+if compgen -G "$dir/.wheelhouse/sessions/*.json" >/dev/null; then
+  r_holds=$(for f in "$dir"/.wheelhouse/sessions/*.json; do
+    s=$(basename "$f" .json)
+    jq -c --arg s "$s" '{seat: $s, started: .started}' "$f" 2>/dev/null || echo "{\"seat\":\"$s\",\"started\":null}"
+  done | jq -sc '.' 2>/dev/null) || { note_unread "session holds" "could not read .wheelhouse/sessions"; r_holds='[]'; }
+fi
+
 patrol="$dir/.wheelhouse/patrol.json"
 if [ -f "$patrol" ] && jq -e '.repos' "$patrol" >/dev/null 2>&1; then r_patrol=$(cat "$patrol")
 else
@@ -138,7 +148,7 @@ if [ "$map" = 1 ]; then
 fi
 
 report=$(jq -n --slurpfile beads <(printf '%s' "$r_beads") --slurpfile ps <(printf '%s' "$r_ps") \
-  --slurpfile patrol <(printf '%s' "$r_patrol") --slurpfile unread <(printf '%s' "$unread") \
+  --slurpfile patrol <(printf '%s' "$r_patrol") --slurpfile holds <(printf '%s' "$r_holds") --slurpfile unread <(printf '%s' "$unread") \
   --argjson now "$now" --argjson since "$since" --arg sincefrom "$sincefrom" --argjson hours "$hours" \
   --argjson cap "${REPORT_WORKER_CAP:-3}" --argjson map "$mapjson" -f "$here/report-build.jq") ||
   die 3 "could not build the report"

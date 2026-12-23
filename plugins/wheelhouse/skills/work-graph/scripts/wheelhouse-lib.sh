@@ -61,8 +61,8 @@
 #                            remote, read from its dolt_remotes table
 #   wl_proxied [DIR]         DIR's work graph runs in bd's proxied-server mode (.beads/metadata.json)
 #   WL_BD_MIN                the oldest bd the plugin's scripts work with (1.3.0: `bd update --if-assignee`
-#                            and `--if-status`, which exit 13 on a stale guard, session.sh and the claim
-#                            semantics rest on them); raise it with the first script that needs a newer bd
+#                            and `--if-status`, which exit 13 on a stale guard, the claim, ask and close-merged scripts
+#                            rest on them); raise it with the first script that needs a newer bd
 #   WL_YNR_MIN               the oldest ynr whose relay a Wheelhouse's telemetry rests on (0.6.0: the standing
 #                            relay's holder record in `ynr info`, and the attribute-name report in `ynr doctor`)
 #   wl_version_ge A B        dotted version A is at least B (numeric parts compared in order; a missing
@@ -73,9 +73,9 @@
 #                            print yes or no: seat C has a pinned identity in its own memory
 #                            (ynm: namespace seat/C, project mount; beads: through MEMORY_SH);
 #                            return 1 when memory can't say
-#   WL_JQ_MODELS             jq definitions: wl_tiers (the roster's tiers over the defaults)
-#                            and wl_model($vendor) (for each seat: {seat, vendor, tier, model},
-#                            model null when it has none on that vendor);
+#   WL_JQ_MODELS             jq definition: wl_model($vendor) (for each seat:
+#                            {seat, harness, vendor, tier, model}: model is the seat's per-vendor override,
+#                            else its tier word, which ynh resolves; null when it has neither);
 #                            use as: jq "$WL_JQ_MODELS"' ... ' roster.json
 #   WL_JQ_WAKERS             jq definitions: wl_desk (the roster's desk seat, the one whose group is
 #                            "desk", else whose harness is "."), wl_dispatcher (the first seat whose
@@ -87,7 +87,7 @@
 #                            use as: jq "$WL_JQ_WAKERS"' ... ' roster.json
 #
 # Time limits, in seconds, each overridable by the environment: WL_BD_SECS (20), WL_YNM_SECS
-# (30), WL_GH_SECS (30), WL_YNH_SECS (30), WL_TRUST_SECS (120), WL_YNR_SECS (30), WL_SYNC_SECS (45), WL_ASK_SECS (90). Every outside
+# (30), WL_YNM_WRITE_SECS (120, a ynm write), WL_GH_SECS (30), WL_YNH_SECS (30), WL_TRUST_SECS (120), WL_YNR_SECS (30), WL_SYNC_SECS (45), WL_ASK_SECS (90). Every outside
 # call (bd, gh, ynh, ynr, ynm) in a wheelhouse script goes through limited with one of them. WL_ASK_SECS
 # bounds a whole `ask.sh show`, whose reads each wait their turn in the queue (WL_QUEUE_SECS, 60)
 # before their WL_BD_SECS (20): the wake (WAKE_ASK_SECS) and the patrol both default to it.
@@ -105,6 +105,9 @@ WL_BD_MIN=1.3.0
 # shellcheck disable=SC2034  # read by check.sh, which sources this library
 WL_YNR_MIN=0.6.0
 WL_YNM_SECS="${WL_YNM_SECS:-30}"
+# A ynm write (remember, supersede, pin, forget) commits to git notes and took 30.4s measured (ynw-3hxcg), so it
+# has its own, longer limit than a read.
+WL_YNM_WRITE_SECS="${WL_YNM_WRITE_SECS:-120}"
 WL_GH_SECS="${WL_GH_SECS:-30}"
 # The one gh call that reads every merge item's pull request for inbox.sh show: well inside WAKE_INBOX_SECS.
 WL_INBOX_GH_SECS="${WL_INBOX_GH_SECS:-10}"
@@ -340,7 +343,7 @@ wl_backend() {
 
 # wheelhouse.json: every key a Wheelhouse may set, with the default a script gets without it.
 # shellcheck disable=SC2016  # jq source, not shell
-WL_CONF_DEFAULTS='{"memory":"ynm","tasks":"beads","shared_checkouts":[],"protected_branches":[],"sanctioned_force":[],"conduct_skills":["seat-conduct","worker-conduct"],"budgets":{},"merge_labels":{"merge commit":"merge: merge commit","squash":"merge: squash"},"guards":{"mode":"block","overrides":{}},"patrol_pushes_work":false}'
+WL_CONF_DEFAULTS='{"memory":"ynm","tasks":"beads","shared_checkouts":[],"protected_branches":[],"sanctioned_force":[],"conduct_skills":["seat-conduct","worker-conduct"],"budgets":{},"merge_labels":{"merge commit":"merge: merge commit","squash":"merge: squash"},"guards":{"mode":"block","overrides":{}},"patrol_pushes_work":false,"pin_exceptions":{}}'
 
 wl_conf() {
   local key="${1:?key}" file="${2:-.}/wheelhouse.json" cfg="{}"
@@ -356,7 +359,7 @@ wl_conf() {
 WL_JQ_CONF_PROBLEMS='
 def strs: type == "array" and all(.[]; type == "string" and length > 0);
 def obj($allowed): type == "object" and (keys - $allowed | length == 0);
-(["memory","tasks","shared_checkouts","protected_branches","sanctioned_force","conduct_skills","budgets","merge_labels","guards","telemetry","patrol_pushes_work"]) as $known
+(["memory","tasks","shared_checkouts","protected_branches","sanctioned_force","conduct_skills","budgets","merge_labels","guards","telemetry","patrol_pushes_work","pin_exceptions"]) as $known
 | ($known | join(", ")) as $list
 | (keys[] | select(. as $k | $known | index($k) | not)
     | "\(.): unknown key. Fix: remove it, or spell it as one of: \($list)"),
@@ -399,6 +402,15 @@ def obj($allowed): type == "object" and (keys - $allowed | length == 0);
    else empty end),
   (if has("patrol_pushes_work") and ((.patrol_pushes_work | type) != "boolean")
     then "patrol_pushes_work: must be true or false. Fix: set it to true when another process (the patrol) keeps the work graph'"'"'s remote current, else remove it" else empty end),
+  (if has("pin_exceptions") and (
+      (.pin_exceptions | type) != "object"
+      or (.pin_exceptions | to_entries | any(.[];
+           (.key | test("^[^/]+/[^/]+$") | not)
+           or (.value | obj(["prefix","from"]) | not)
+           or ((.value.from | type) != "string")
+           or (.value.from | test("^[0-9]+\\.[0-9]+\\.[0-9]+$") | not)
+           or (.value | has("prefix") and ((.prefix | type) != "string")))))
+    then "pin_exceptions: must map each repository (owner/name) to {\"from\": \"X.Y.Z\"} and optionally \"prefix\" (the release tag family, such as \"v\" or \"@scope/name@\"; default \"v\"), and no other keys. Fix: write it as {\"owner/name\": {\"from\": \"0.6.0\"}}" else empty end),
   (if has("telemetry") and (
       (.telemetry | obj(["relay_port","spool","key_file"]) | not)
       or ((.telemetry.relay_port | type) != "number")
@@ -465,6 +477,8 @@ wl_capture() {
   WL_OUT=${res%$'\n@@WL-ERR@@'*}
   WL_OUT=${WL_OUT%$'\n'}
   WL_ERR=${WL_ERR:0:300}
+  # limited exits 142 when it kills a call at its limit; the call prints nothing then, so name the timeout.
+  if [ "$rc" = 142 ]; then WL_ERR="timed out: the call hit its time limit${WL_ERR:+ ($WL_ERR)}"; fi
   return "$rc"
 }
 
@@ -527,11 +541,10 @@ wl_identity_pinned() {
 
 # shellcheck disable=SC2016,SC2034  # jq source, not shell; read by the scripts that source it
 WL_JQ_MODELS='
-def wl_tiers: ({fast: {claude: "sonnet"}, balanced: {claude: "sonnet"}, deep: {claude: "opus"}} * (.models.tiers // {}));
-def wl_model($vendor): . as $root | (wl_tiers) as $tiers | .seats[]? | . as $s
+def wl_model($vendor): . as $root | .seats[]? | . as $s
   | ($s.model // ($root.models.groups // {})[$s.group]) as $tier
-  | {seat: $s.command, vendor: $vendor, tier: $tier,
-     model: ($s.models[$vendor] // (if $tier then $tiers[$tier][$vendor] else null end))};
+  | {seat: $s.command, harness: $s.harness, vendor: $vendor, tier: $tier,
+     model: ($s.models[$vendor] // $tier)};
 '
 
 # shellcheck disable=SC2016,SC2034  # jq source, not shell; read by the scripts that source it

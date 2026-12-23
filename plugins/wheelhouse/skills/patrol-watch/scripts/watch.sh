@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # Runs patrol.sh every INTERVAL seconds and prints only news, one line per change. Each tick it also runs
-# the work-graph skill's bd-push.sh (`bd dolt push` bounded to 120s; in proxied-server mode `dolt_push`, then at most hourly a GC bounded to 300s) and prints a line only when the push timed out or
+# the work-graph skill's bd-push.sh (`bd dolt push` bounded to 120s; in proxied-server mode `dolt_push`, then, every BD_PUSH_GC_EVERY minutes (default 1440, set by the Wheelhouse in the watch's environment) at most, a GC bounded to 300s, the push right after it bounded to 900s) and prints a line only when the push timed out or
 # failed; a push that succeeds prints nothing, and a run of failed pushes prints one line per watch, when it starts
 # (not each tick). The memory lives in the watch process, so a re-armed watch (every 30 minutes) or a --once run
 # prints a continuing failure again. So the work graph's Dolt remote lags the local graph by no fixed bound while a watch
-# runs: a write can wait out the push and GC already in flight (up to 120s and 300s), the sleep (300s), the next patrol
-# (its own run time) and the next push (up to 120s), and longer while a watch has expired (every 30
-# minutes) and is not yet re-armed.
+# runs: a write can wait out the push and GC already in flight (up to 120s and 300s, or 900s for the push right after a
+# GC), the sleep (300s), the next patrol (its own run time) and the next push (up to 120s, or 900s right after a GC), and
+# longer while a watch has expired (every 30 minutes) and is not yet re-armed.
+# Each tick it also runs ready-for-review.sh (beside this script; READY_SH overrides it), the record sensor whose
+# lines (a finished worker's pull request, a review fix's moved head) are printed as they come, and one line when
+# it fails (once for a run of failures).
 # Usage: watch.sh [--dir <wheelhouse>] [--interval <seconds>] [--once]
-#   (PATROL_SH overrides patrol.sh and BD_PUSH_SH overrides bd-push.sh, for tests)
+#   (PATROL_SH overrides patrol.sh, BD_PUSH_SH bd-push.sh and READY_SH ready-for-review.sh, for tests)
 set -uo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -58,6 +61,23 @@ push_graph() {
   echo "push ${state:-failed}: $(printf '%s' "$pout" | head -n1)"
 }
 
+# ready-for-review.sh: the record sensor, shipped beside this script. Each tick it prints a line for a work bead
+# whose pull request opened or a pull request whose head moved ("kind":"ready-for-review"); one line when it
+# fails, once for a run of failures. Without the script the watch still patrols.
+ready=${READY_SH:-$here/ready-for-review.sh}
+last_ready=""
+ready_for_review() {
+  [ -f "$ready" ] || return 0
+  local rout rc
+  rout=$(bash "$ready" --dir "$dir" 2>&1); rc=$?
+  if [ $rc -ne 0 ]; then
+    [ "$last_ready" = failed ] || echo "ready-for-review failed (exit $rc): $(printf '%s' "$rout" | head -n1)"
+    last_ready=failed; return 0
+  fi
+  last_ready=""
+  [ -z "$rout" ] || printf '%s\n' "$rout"
+}
+
 # Why a patrol failed, short. Its stderr's first line when it wrote one; else the detail of the error
 # items in its JSON list (repository and pin read errors add one and set the status without a word on
 # stderr), and a list with none says the changes are above; else the first line of whatever it printed.
@@ -83,6 +103,7 @@ while :; do
     echo "patrol output unreadable: $(printf '%s' "$out" | head -n1)"
   fi
   [ $rc -eq 0 ] || echo "patrol failed (exit $rc): $(failure_reason "$out" "$err")"
+  ready_for_review
   push_graph
   ticks=$((ticks+1))
   [ "$once" = 1 ] && exit 0

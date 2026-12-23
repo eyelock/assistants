@@ -2,7 +2,7 @@
   "name": "@eyelock-assistants/apple-calendar",
   "version": "0.2.1",
   "private": true,
-  "description": "Reads Apple Calendar on a Mac for what is waiting on you and what you are waiting on: unanswered invites, pending replies to your invites, and meetings that need preparation. Read only, enforced by a guard on every other tool.",
+  "description": "Reads Apple Calendar on a Mac for what is waiting on you and what you are waiting on: unanswered invites, pending replies to your invites, and meetings that need preparation. Read only, enforced by a guard on every other tool on Claude Code and Codex; not supported on other vendors.",
   "dependencies": {
     "@eyelock-assistants/platform-skills": "workspace:*",
     "@eyelock-assistants/triage-skills": "workspace:*"

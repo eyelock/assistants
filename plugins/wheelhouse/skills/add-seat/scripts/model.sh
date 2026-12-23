@@ -3,13 +3,16 @@
 #
 # A roster seat names a tier ("model": "fast", "balanced" or "deep") and may override it per
 # vendor ("models": {"claude": "haiku"}). A seat with no tier takes its group's default from the
-# roster's models.groups. models.tiers maps each tier to a model per vendor; the tiers below fill
-# in anything the roster leaves out.
+# roster's models.groups. The roster holds the tier word only: ynh resolves a tier word to the
+# vendor's model (the vendor adapter's row, the harness's model_tiers, the user's config). A per-vendor
+# override is a direct model value and is passed as it is.
 #
 # Usage: model.sh --seat <command> [--dir <wheelhouse repo>] [--vendor <vendor>] [--format value|flag|json]
-#   value (default)  the model name, such as sonnet
-#   flag             the launcher flag, such as --model=sonnet
-#   json             {seat, vendor, tier, model}
+#   value (default)  what to pass as the model: the seat's tier word (balanced), or its per-vendor
+#                    override (haiku); ynh resolves a tier word
+#   flag             the launcher flag, such as --model=balanced
+#   json             {seat, vendor, tier, model, resolved}: resolved is the model ynh info --format json
+#                    gives the seat's harness (null when ynh, or the harness, cannot say)
 # Exit codes: 0 resolved, 1 bad args, 2 no roster, 3 jq missing, 4 the seat is unknown or has
 # no model for the vendor.
 set -uo pipefail
@@ -53,5 +56,14 @@ fi
 case "$format" in
   value) echo "$model" ;;
   flag) echo "--model=$model" ;;
-  json) echo "$out" ;;
+  json)
+    # The resolved model is ynh's: the harness's default_model, carried with its tier when it was a tier word.
+    resolved=null
+    harness=$(jq -r '.harness // empty' <<<"$out")
+    if [ -n "$harness" ] && command -v ynh >/dev/null 2>&1; then
+      info=$(limited "${WL_YNH_SECS:-20}" ynh info "$dir/$harness" --format json 2>/dev/null) || info=""
+      resolved=$(jq -c '.harness | {model: (.default_model // null), tier: (.default_model_tier // null)}' <<<"$info" 2>/dev/null) || resolved=null
+      [ -n "$resolved" ] || resolved=null
+    fi
+    jq -c --argjson r "$resolved" '. + {resolved: $r}' <<<"$out" ;;
 esac

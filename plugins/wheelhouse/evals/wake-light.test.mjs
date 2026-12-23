@@ -38,7 +38,7 @@ function run(args, { group = "workers", env = {}, list: beads = list, worktrees 
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-wake-light-"));
   try {
     mkdirSync(join(dir, "scripts"));
-    for (const f of ["wake.sh", "sync.sh", "session.sh", "render-wake.jq"])
+    for (const f of ["wake.sh", "sync.sh", "session.sh", "render-wake.jq", "limit-wake.jq"])
       writeFileSync(join(dir, "scripts", f), readFileSync(join(wakeDir, f)));
     writeFileSync(join(dir, "scripts", "memory.sh"), readFileSync(memorySrc));
     writeFileSync(join(dir, "scripts", "wheelhouse-lib.sh"), readFileSync(libSrc));
@@ -68,6 +68,8 @@ esac
 `,
       ynm: `#!/bin/sh\necho "ynm $*" >> "${log}"\necho '[]'\n`,
       gh: "#!/bin/sh\nexit 1\n",
+      // The take asks `ynh ps` once; a real one can take seconds on a loaded machine.
+      ynh: "#!/bin/sh\necho '{\"sessions\":[]}'\n",
     };
     for (const [name, body] of Object.entries(stubs)) {
       writeFileSync(join(dir, "bin", name), body);

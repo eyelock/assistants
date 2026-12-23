@@ -309,13 +309,12 @@ test("wl_identity_pinned reads the seat's own namespace from ynm, and returns 1 
   }
 });
 
-test("WL_JQ_MODELS resolves a seat's model from its tier, group default or per-vendor override", () => {
+test("WL_JQ_MODELS names a seat's model as its tier word, group default or per-vendor override", () => {
   const s = scratch();
   try {
     const roster = {
       models: {
-        groups: { workers: "fast" },
-        tiers: { deep: { claude: "big" } },
+        groups: { workers: "balanced" },
       },
       seats: [
         { command: "a", group: "workers" },
@@ -333,8 +332,8 @@ test("WL_JQ_MODELS resolves a seat's model from its tier, group default or per-v
       input: JSON.stringify(roster),
     });
     assert.deepEqual(JSON.parse(r.stdout), [
-      ["a", "sonnet"],
-      ["b", "big"],
+      ["a", "balanced"],
+      ["b", "deep"],
       ["c", "haiku"],
       ["d", null],
     ]);

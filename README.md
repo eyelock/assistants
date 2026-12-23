@@ -66,7 +66,8 @@ assistants/
 │   └── voice/                    # Writing-voice skills
 ├── ynh/                          # ynh harnesses
 │   ├── david/ planner/ tester/ researcher/ ynh-dev/ termq-dev/   # Personas
-│   └── github/ gmail/ google-calendar/ google-drive/ imessage/ slack/ apple-calendar/   # Read-only platform harnesses
+│   ├── github/ gmail/ google-calendar/ google-drive/ imessage/ slack/ apple-calendar/   # Read-only platform harnesses
+│   └── sweep/ respond/                                           # Compose the platform harnesses by delegation
 └── docs/                         # The docs, by area: library, personas, harnesses, testing, triage, wheelhouse
 ```
 
