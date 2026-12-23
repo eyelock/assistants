@@ -55,7 +55,9 @@ Create `wheelhouse.json` at the Wheelhouse's root, beside `tracker.json`:
 ```
 
 - `guards.mode: "log"` lets every command run, prints what the guard would have said, and appends one line to
-  `.wheelhouse/guard.log`: `<UTC time> <seat> <guard> <command>`.
+  `.wheelhouse/guard.log` for each sub-command a guard objects to:
+  `<UTC time> <seat> <guard> <sub-command> | rule: <rule>`. A call no guard objects to is logged too, as
+  `<UTC time> <seat> inward <command>`, which shows it was judged.
 - `shared_checkouts` lists the folders seats share and must never switch, commit in or edit, as paths absolute or
   relative to the Wheelhouse's root.
 - `protected_branches` lists the branches a seat may never push to.
@@ -94,13 +96,14 @@ git commit -m "adopt the wheelhouse guards and sensors"
 
 ## 5. Watch the log
 
-Work as usual for a few days of sessions. Read what the guards would have refused:
+Work as usual for a few days of sessions. Read what the guards would have refused, leaving out the `inward`
+lines:
 
 ```bash
-cat .wheelhouse/guard.log
+awk '$3 != "inward"' .wheelhouse/guard.log
 ```
 
-Each line is a command a guard would have blocked. Expect two kinds of line early on: a `bd` command that
+Each line left is a sub-command a guard would have blocked, with the rule it matched. Expect two kinds of line early on: a `bd` command that
 changes the work graph with no `--actor`, or with an `--actor` that is not the seat (the `work-graph` guard),
 and a `bd close` or `bd update` with `--force` (the `force` guard). For each, either the seat should stop doing it, or the
 guard's setting is wrong for your Wheelhouse (a missing `shared_checkouts` entry, say). For a `--force` the Wheelhouse allows, add a `sanctioned_force` entry:
@@ -114,7 +117,8 @@ guard's setting is wrong for your Wheelhouse (a missing `shared_checkouts` entry
 `who` is a seat's command, or its roster group or role; `on` says the case; `via` is the `bd` call allowed (the
 same subcommand, with every flag the `via` gives), or the script that runs it, such as `inbox.sh close`.
 Fix either, until a
-day's work leaves no new line.
+day's work adds no new line to that command's output. The whole log keeps growing with `inward` lines, so
+do not wait for it to stop.
 
 ## 6. Turn a guard to `block`
 
@@ -133,7 +137,7 @@ Turn `force` to `block` only once `sanctioned_force` names every seat that may u
 bead included.
 
 A guard in `block` mode exits 2: the command does not run, and the seat reads what to do instead. Once a guard
-has been quiet in the log, remove its override. When none is left:
+has been quiet in the log (no new line with its name as the third field), remove its override. When none is left:
 
 ```json
 "guards": { "mode": "block" }

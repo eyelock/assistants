@@ -373,8 +373,9 @@ the files it finds, and would commit the human's.
    is the how-to the human follows from here):
    `{ "tasks": "beads", "memory": "ynm", "guards": { "mode": "log" }, "shared_checkouts": [], "protected_branches": ["main"] }`,
    or the same with `"memory": "beads"`. `guards.mode` starts at `log`, so the guards allow every call and write
-   one line to `.wheelhouse/guard.log` for each they would have refused; the human turns it to `block`
-   once the log is quiet. `protected_branches` names the branch step 3.1 made (`main`). `shared_checkouts` starts empty:
+   to `.wheelhouse/guard.log` one line for each sub-command they would have refused, and an `inward` line for
+   each call no guard objects to; the human turns it to `block` once the log is quiet, with no new lines
+   other than `inward` ones. `protected_branches` names the branch step 3.1 made (`main`). `shared_checkouts` starts empty:
    add each folder seats share (other repositories checked out beside the Wheelhouse) with an absolute path or a path
    relative to the Wheelhouse, as the human names them. A Wheelhouse made this way passes `ynh check` with nothing
    declared by hand: the rule sensors are blocking, and `guards-not-relaxed` is advisory, so a guard left in `log` is
