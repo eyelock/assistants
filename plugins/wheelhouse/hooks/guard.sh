@@ -139,13 +139,40 @@ repo_shared() {
   is_shared "$(dirname "$common")"
 }
 
+# is_arith LINE I: the "$((" or "((" at I closes with an adjacent "))" and runs no command, so it is
+# arithmetic and not a command substitution or subshell that opens with a subshell.
+is_arith() {
+  local line=$1 i=$2 n=${#1} d=2 c q=""
+  [ "${line:i:1}" != '$' ] || i=$((i + 1))
+  for ((i += 2; i < n; i++)); do
+    c=${line:i:1}
+    if [ "$q" != "'" ]; then
+      [ "$c" != '`' ] || return 1
+      [ "${line:i:2}" != "\$(" ] || [ "${line:i:3}" = "\$((" ] || return 1
+    fi
+    if [ -n "$q" ]; then [ "$c" != "$q" ] || q=""; continue; fi
+    case "$c" in
+      "'" | '"') q=$c ;;
+      "(") d=$((d + 1)) ;;
+      ")") d=$((d - 1))
+        if [ "$d" = 1 ]; then [ "${line:i+1:1}" = ")" ]; return; fi ;;
+    esac
+  done
+  return 1
+}
+
 # split_cmd: the command line on stdin as one simple command per line. ; | & ( ) ` and a newline end a
 # command only outside quotes, so a quoted sentence that mentions a git command is not read as one. A
 # backslash escapes the next character outside quotes and inside double quotes, never inside single quotes.
 split_cmd() {
-  local line=$1 out="" c q="" i n=${#1} opens=() j k rest tag dash body bl ad
+  local line=$1 out="" c q="" i n=${#1} opens=() j k tag dash body bl ad eq from comment=0 esc=-1
   for ((i = 0; i < n; i++)); do
     c=${line:i:1}
+    # A comment opens no quote, arithmetic or here-document; its separators still split, so nothing is hidden.
+    if [ "$comment" = 1 ] && [ "$c" != $'\n' ]; then
+      case "$c" in ';' | '|' | '&' | '(' | ')' | '`') out+=$'\n' ;; *) out+=$c ;; esac
+      continue
+    fi
     if [ -n "$q" ]; then
       if [ "$c" = "\\" ] &&[ "$q" = '"' ]; then  # a backslash in double quotes escapes the next character; in single quotes it is literal
         out+=$c; i=$((i + 1)); c=${line:i:1}
@@ -157,12 +184,16 @@ split_cmd() {
       continue
     fi
     case "$c" in
-      \\) out+=$c; i=$((i + 1)); out+=${line:i:1} ;;
+      \\) out+=$c; i=$((i + 1)); out+=${line:i:1}; esc=$i ;;
       "'" | '"') q=$c; out+=$c ;;
+      '#')  # a comment only at the start of a word
+        out+=$c
+        if [ "$i" = 0 ] || { [ "$esc" != "$((i - 1))" ] && [[ "${line:i-1:1}" == [[:space:]\;\|\&\(\)\<\>] ]]; }; then comment=1; fi ;;
       '$' | '(')
         # Arithmetic ($((a<<b)), or (( a<<b )) opening a command): copy it whole, so a shift is never read
         # as a here-document opener and its parentheses never split the command.
-        if [ "${line:i:3}" = "\$((" ] || { [ "$c" = "(" ] && [ "${line:i:2}" = "((" ] && [[ "$out" =~ (^|$'\n')[[:space:]]*$ ]]; }; then
+        if { [ "${line:i:3}" = "\$((" ] || { [ "$c" = "(" ] && [ "${line:i:2}" = "((" ] && [[ "$out" =~ (^|$'\n')[[:space:]]*$ ]]; }; } &&
+          is_arith "$line" "$i"; then
           [ "$c" != '$' ] || { out+=$c; i=$((i + 1)); }
           out+="(("; i=$((i + 2)); ad=2
           while [ "$i" -lt "$n" ] && [ "$ad" -gt 0 ]; do
@@ -183,20 +214,35 @@ split_cmd() {
           j=$((i + 2)); dash=0
           [ "${line:j:1}" != "-" ] || { dash=1; j=$((j + 1)); }
           while [ "${line:j:1}" = " " ]; do j=$((j + 1)); done
-          rest=${line:j}; tag=${rest%%[[:space:];|&()<>]*}
-          tag=${tag//[\'\"\\]/}
+          # The delimiter is one shell word, quoted or not ('E F' keeps its space).
+          tag="" eq=""
+          for (( ; j < n; j++)); do
+            c=${line:j:1}
+            if [ -n "$eq" ]; then
+              if [ "$c" = "$eq" ]; then eq=""; else tag+=$c; fi
+              continue
+            fi
+            case "$c" in
+              "'" | '"') eq=$c ;;
+              \\) j=$((j + 1)); tag+=${line:j:1} ;;
+              [[:space:]] | ';' | '|' | '&' | '(' | ')' | '<' | '>') break ;;
+              *) tag+=$c ;;
+            esac
+          done
           if [ -n "$tag" ]; then opens+=("$dash:$tag"); fi
         fi ;;
       $'\n')
-        out+=$'\n'
+        out+=$'\n' comment=0
         for k in ${opens[@]+"${opens[@]}"}; do
-          dash=${k%%:*}; tag=${k#*:}
+          dash=${k%%:*}; tag=${k#*:} from=$i
           while [ "$i" -lt "$n" ]; do
             body=${line:i+1}; bl=${body%%$'\n'*}
             if [ "$bl" = "$body" ]; then i=$n; else i=$((i + ${#bl} + 1)); fi
             [ "$dash" = 0 ] || bl=${bl#"${bl%%[!$'\t']*}"}
-            [ "$bl" != "$tag" ] || break
+            [ "$bl" != "$tag" ] || continue 2
           done
+          i=$from  # no end line: judge the lines rather than hide them
+          break
         done
         opens=() ;;
       ';' | '|' | '&' | ')' | '`') out+=$'\n' ;;

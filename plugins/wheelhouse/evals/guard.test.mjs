@@ -521,6 +521,26 @@ test("heredoc bodies are not commands; here-strings and shifts are not heredocs"
   }
 });
 
+test("a comment, a spaced delimiter, a subshell in $( ) and a heredoc with no end line hide no later command", () => {
+  const w = outwardWorld();
+  const NL = "\n";
+  for (const cmd of [
+    `# see <<EOF${NL}gh pr merge 12`,
+    `ls # it's <<EOF${NL}gh pr merge 12`,
+    `cat <<"E F"${NL}x${NL}E F${NL}gh pr merge 12`,
+    "x=$((gh pr merge 12); echo hi)",
+    "((gh pr merge 12); echo hi)",
+    "echo $(( $(gh pr merge 12) + 1 ))",
+    `cat <<EOF${NL}gh pr merge 12`,
+  ]) {
+    const r = hook(w, bash(cmd));
+    assert.equal(r.code, 2, cmd);
+    assert.match(r.err, /guard outward refused/, cmd);
+  }
+  // The body under a quoted, spaced delimiter is still not read as commands.
+  assert.equal(hook(w, bash(`cat <<"E F"${NL}gh pr merge 12${NL}E F`)).code, 0);
+});
+
 test("guard.log moves to guard.log.1 past WHEELHOUSE_GUARD_LOG_MAX", () => {
   const w = world({ conf: { guards: { mode: "log" } } });
   const log = join(w.base, "guard.log");
