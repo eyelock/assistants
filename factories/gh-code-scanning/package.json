@@ -1,0 +1,6 @@
+{
+  "name": "@eyelock-assistants/gh-code-scanning",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Fixes GitHub code scanning alerts, and teaches the skills not to repeat them"
+}

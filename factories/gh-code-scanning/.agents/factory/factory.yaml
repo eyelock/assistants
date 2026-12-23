@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=https://eyelock.github.io/ynf/schema/factory.schema.json
+version: 1
+title: GitHub code scanning
+description: Fixes code scanning alerts, and teaches the skills not to repeat them.
+repos:
+  - github.com/eyelock/collective
+  - github.com/eyelock/assistants   # learn only: see its allowed_paths

@@ -21,6 +21,8 @@ importers:
         specifier: ^8.16.0
         version: 8.19.4
 
+  factories/gh-code-scanning: {}
+
   factories/termq-docs: {}
 
   harnesses/apple-calendar:

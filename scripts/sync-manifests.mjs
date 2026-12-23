@@ -48,6 +48,7 @@ const MARKETPLACES_EXCLUDED = [];
 // Workspace directories deliberately left out of the ynh marketplace index. Add a directory
 // here, with the reason, rather than leave it unlisted, or `check` fails.
 const HARNESS_INDEX_EXCLUDED = [
+  "factories/gh-code-scanning", // the same
   "factories/termq-docs", // run by its factory's lane, not installed by a person
 ];
 

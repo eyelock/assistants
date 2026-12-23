@@ -68,6 +68,7 @@ assistants/
 │   ├── david/ planner/ tester/ researcher/ ynh-dev/ termq-dev/   # Personas
 │   └── github/ gmail/ google-calendar/ google-drive/ imessage/ slack/ apple-calendar/   # Read-only platform harnesses
 ├── factories/                    # ynf factories, each with the harness it runs
+│   ├── gh-code-scanning/         # Fixes code scanning alerts and improves the skills (switched off)
 │   └── termq-docs/               # Small fixes to TermQ's help pages (switched off)
 └── docs/                         # The docs, by area: library, personas, harnesses, testing, triage, wheelhouse
 ```

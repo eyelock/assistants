@@ -1,0 +1,67 @@
+# yaml-language-server: $schema=https://eyelock.github.io/ynf/schema/lanes.schema.json
+version: 1
+
+defaults:
+  executor: docker
+  attempts: 2
+  retention: 30d
+  ynh: {vendor: claude}
+  stop: {max_open_proposals: 3}
+
+lanes:
+  # One ticket is one kind of problem in one repository. The run uses that repository's own
+  # harness, which knows its language, skills and checks. Nothing here names a language.
+  fix:
+    enabled: false
+    kind: originate
+    intake:
+      - github.search: 'repo:eyelock/collective is:issue is:open label:"ynf:code-scanning"'
+        every: 1h
+    run:
+      runner: ynh
+      egress:
+        allow: [github.com, proxy.golang.org, sum.golang.org, registry.npmjs.org]
+      ynh:
+        harness: .
+        base: collective-factory-agent:dev
+        focus: ynf-code-scanning
+        profile: factory
+        auto_approve: edits
+        vendors:
+          claude: {env: [ANTHROPIC_API_KEY]}
+    when:
+      converged: open_pr
+      ci_failed: {retry: 2, then: escalate}
+      changes_requested: {resume_with: review_comments, max: 2, then: escalate}
+      outcome.stuck: escalate
+      outcome.budget: escalate
+
+  # One ticket is one period: "Learn from the fixes merged between two dates, top 10".
+  # It may change skills and the history of lessons, and nothing that decides what a factory does.
+  learn:
+    enabled: false
+    kind: originate
+    intake:
+      - github.search: 'repo:eyelock/assistants is:issue is:open label:"ynf:learn"'
+        every: 24h
+    run:
+      runner: ynh
+      env: [GH_READ_TOKEN]
+      egress:
+        allow: [api.github.com, github.com]
+      ynh:
+        harness: factories/gh-code-scanning
+        focus: learn
+        auto_approve: all   # it reads fixes with gh; contained, and the token only reads
+        vendors:
+          claude: {env: [ANTHROPIC_API_KEY]}
+    when:
+      converged: open_pr
+      ci_failed: {retry: 2, then: escalate}
+      changes_requested: {resume_with: review_comments, max: 2, then: escalate}
+      outcome.stuck: escalate
+      outcome.budget: escalate
+    pr:
+      allowed_paths: ['skills/**', 'plugins/*/skills/**', 'lessons/**', '.changeset/*.md']
+    stop:
+      max_open_proposals: 1

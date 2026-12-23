@@ -58,7 +58,7 @@ want those answers from the terminal. They need credentials, covered in
 
 `factories/` holds [ynf](https://github.com/eyelock/ynf) factories: rules for which tickets an
 agent takes on unattended, and what happens to its pull request. Each folder carries the harness
-its lanes run. There is one, `termq-docs`, and it is switched off. Unlike the rest of this
+its lanes run. There are two, `gh-code-scanning` and `termq-docs`, and both are switched off. Unlike the rest of this
 repository a factory is not only an example: a lane that is switched on works on real tickets.
 
 ## The rest of the repository
