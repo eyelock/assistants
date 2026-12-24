@@ -57,6 +57,12 @@ importers:
         specifier: workspace:*
         version: link:../../skills/triage
 
+  ynh/assistants-dev:
+    dependencies:
+      '@eyelock-assistants/dev-skills':
+        specifier: workspace:*
+        version: link:../../skills/dev
+
   ynh/david:
     dependencies:
       '@eyelock-assistants/dev-skills':

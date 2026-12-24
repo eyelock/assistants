@@ -37,7 +37,8 @@ Plugins and skills packages also carry `.claude-plugin/plugin.json` and `.cursor
 | `agent` | object | platform harnesses | Defaults for `ynh agent run`: `max_turns`, `effort` (`low`, `medium`, `high`), also `max_tokens`, `max_wall`. Platform harnesses use `{ "max_turns": 25, "effort": "low" }` |
 | `reads` | object | not used here | Declares files an artifact tells the agent to read; `ynd lint` checks they ship |
 | `delegates_to` | object[] | `ynh/sweep`, `ynh/respond` | Harnesses this one hands work to. See below |
-| `sensors`, `sensor_overrides` | | not used here | See ynh's documentation |
+| `sensors` | object | `ynh/assistants-dev` | Named checks a loop driver runs. See ynh's documentation |
+| `sensor_overrides` | | not used here | See ynh's documentation |
 
 ### includes
 
