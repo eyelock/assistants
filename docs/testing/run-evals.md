@@ -42,6 +42,14 @@ One suite with every option:
 node scripts/skill-evals.mjs skills/voice/skills/voice-warm --help
 ```
 
+A skill in another repository's checkout works too. `--plugin` says which plugin loads it, when more
+than one ships it: here first beside the contributor skills, then as a user has it.
+
+```bash
+node scripts/skill-evals.mjs ../ynh/.agents/skills/ynh-guide --triggers
+node scripts/skill-evals.mjs ../ynh/.agents/skills/ynh-guide --triggers --plugin ../ynh
+```
+
 Results are in `.evals/<skill>-workspace/iteration-<N>/` (gitignored). CI does not run evals.
 
 Each run has Claude Code's own memory off, and can't read skills installed on your machine
