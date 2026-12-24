@@ -30,7 +30,7 @@ the skill; trigger evals (`evals/eval_queries.json`) check it fires on the right
 `plugins/gitflow/skills/push/evals/`.
 
 **focus.** A named prompt in a harness, optionally tied to a profile, started with `--focus`.
-Example: `focuses` in `ynh/termq-dev/.agents/harness/plugin.json`.
+Example: `focuses` in `ynh/github/.agents/harness/plugin.json`.
 
 **guide and sensor.** The two kinds of control in harness engineering. A guide steers before the
 agent acts (skills, rules, instructions). A sensor observes after (tests, linters, scans).
@@ -60,7 +60,7 @@ the session. A server is a local process (`command`, `args`) or a remote `url`.
 `ynh/github/.agents/harness/plugin.json`.
 
 **persona harness.** A harness that only composes skills, with no MCP server: `ynh/david`,
-`planner`, `tester`, `researcher`, `ynh-dev`, `termq-dev`, `assistants-dev`.
+`planner`, `tester`, `researcher`, `assistants-dev`.
 
 **platform harness.** A harness that adds one MCP server to a set of skills and is read only:
 `ynh/github`, `gmail`, `google-calendar`, `google-drive`, `imessage`, `apple-calendar`, `slack`.

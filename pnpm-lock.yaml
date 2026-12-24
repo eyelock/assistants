@@ -162,38 +162,11 @@ importers:
         specifier: workspace:*
         version: link:../../skills/triage
 
-  ynh/termq-dev:
-    dependencies:
-      '@eyelock-assistants/dev-skills':
-        specifier: workspace:*
-        version: link:../../skills/dev
-      '@eyelock-assistants/gitflow':
-        specifier: workspace:*
-        version: link:../../plugins/gitflow
-      '@eyelock-assistants/tech-skills':
-        specifier: workspace:*
-        version: link:../../skills/tech
-
   ynh/tester:
     dependencies:
       '@eyelock-assistants/dev-skills':
         specifier: workspace:*
         version: link:../../skills/dev
-      '@eyelock-assistants/tech-skills':
-        specifier: workspace:*
-        version: link:../../skills/tech
-
-  ynh/ynh-dev:
-    dependencies:
-      '@eyelock-assistants/dev-skills':
-        specifier: workspace:*
-        version: link:../../skills/dev
-      '@eyelock-assistants/gitflow':
-        specifier: workspace:*
-        version: link:../../plugins/gitflow
-      '@eyelock-assistants/pause-skills':
-        specifier: workspace:*
-        version: link:../../skills/pause
       '@eyelock-assistants/tech-skills':
         specifier: workspace:*
         version: link:../../skills/tech
