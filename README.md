@@ -140,6 +140,11 @@ claude plugin uninstall ynh@eyelock-assistants
 claude plugin marketplace update eyelock-assistants
 claude plugin install ynh-guide@eyelock-assistants
 
+# the same, on Copilot CLI
+copilot plugin uninstall ynh@eyelock-assistants
+copilot plugin marketplace update eyelock-assistants
+copilot plugin install ynh-guide@eyelock-assistants
+
 # the two development harnesses now come from their own repositories
 ynh uninstall github.com/eyelock/assistants/ynh-dev
 ynh install github.com/eyelock/ynh
