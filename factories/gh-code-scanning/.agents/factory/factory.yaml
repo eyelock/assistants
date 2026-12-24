@@ -3,5 +3,7 @@ version: 1
 title: GitHub code scanning
 description: Fixes code scanning alerts, and teaches the skills not to repeat them.
 repos:
-  - github.com/eyelock/collective
-  - github.com/eyelock/assistants   # learn only: see its allowed_paths
+  - github.com/eyelock/ynm
+  - github.com/eyelock/ynf
+  - github.com/eyelock/ynh
+  - github.com/eyelock/assistants
