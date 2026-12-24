@@ -34,8 +34,8 @@ lanes:
           max_wall: 45m
     when:
       converged: open_pr
-      ci_failed: {retry: 2, then: escalate}
-      changes_requested: {resume_with: review_comments, max: 2, then: escalate}
+      ci_failed: {retry: 3, then: escalate}
+      changes_requested: {resume_with: review_comments, max: 3, then: escalate}
       outcome.stuck: escalate
       outcome.budget: escalate
   fix-ynh:
@@ -58,8 +58,8 @@ lanes:
           max_wall: 45m
     when:
       converged: open_pr
-      ci_failed: {retry: 2, then: escalate}
-      changes_requested: {resume_with: review_comments, max: 2, then: escalate}
+      ci_failed: {retry: 3, then: escalate}
+      changes_requested: {resume_with: review_comments, max: 3, then: escalate}
       outcome.stuck: escalate
       outcome.budget: escalate
   fix-assistants:
@@ -82,7 +82,7 @@ lanes:
           max_wall: 45m
     when:
       converged: open_pr
-      ci_failed: {retry: 2, then: escalate}
-      changes_requested: {resume_with: review_comments, max: 2, then: escalate}
+      ci_failed: {retry: 3, then: escalate}
+      changes_requested: {resume_with: review_comments, max: 3, then: escalate}
       outcome.stuck: escalate
       outcome.budget: escalate
