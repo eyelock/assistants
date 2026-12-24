@@ -17,9 +17,10 @@ Personas compose skills for a kind of work. They have no MCP server and no platf
 | `tester` | Testing and quality assurance | `dev-quality`, `go-lang` | none | none |
 | `termq-dev` | TermQ development, Gitflow with Swift and SwiftUI | the `gitflow` plugin, `dev-quality`, `dev-review`, `skill-creator`, `gh-cli`, `swift-lang` | `thorough`, `quick`, `security` | `code-review`, `security-audit`, `refactor`, `pr-summary`, `changelog` |
 | `ynh-dev` | ynh development | the `gitflow` plugin, `golang-patterns` and `golang-testing` from `github.com/affaan-m/everything-claude-code` (pinned to a commit, vetted in `ynh/ynh-dev/pinned-skills.md`), `dev-quality`, `dev-review`, `skill-creator`, `gh-cli`, `go-lang`, the `pause` skills | `thorough`, `quick`, `security` | `code-review`, `security-hardening`, `cli-contract`, `refactor`, `changelog` |
+| `assistants-dev` | Development of this repository | none; its `security` profile adds `dev-security`, pinned to a commit of this repository | `security` | `code-scanning-fix` |
 
 `ynh-dev` is the only harness that includes something from outside this repository.
-No persona declares `hooks` or `sensors`.
+No persona declares `hooks`. Only `assistants-dev` declares `sensors`: `lint`, `format` and `tests`.
 
 ## Composed harnesses
 

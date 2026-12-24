@@ -15,7 +15,7 @@ why it exists, and where in this repo you can see it working. For how they combi
 | [Profile](#profiles) | Same harness, different setting? | `ynh/imessage/.agents/harness/plugin.json` |
 | [Focus](#focuses) | A repeatable job with a ready prompt? | `ynh/termq-dev/.agents/harness/plugin.json` |
 | [Hook](#hooks) | What is checked around a tool call? | `plugins/media-management/hooks/hooks.json` |
-| [Sensor](#sensors) | How do we observe the result? | none declared yet |
+| [Sensor](#sensors) | How do we observe the result? | `ynh/assistants-dev/.agents/harness/plugin.json` |
 
 ## Agent skills
 
@@ -106,7 +106,7 @@ when you run it. The wider idea, from the engineering literature ynh cites, is
 access should be small enough to review.
 
 **Here.** `ynh/` holds two kinds. Persona harnesses (`david`, `planner`, `tester`, `researcher`,
-`ynh-dev`, `termq-dev`) compose skills. Platform harnesses (`github`, `gmail`, `google-calendar`,
+`ynh-dev`, `termq-dev`, `assistants-dev`) compose skills. Platform harnesses (`github`, `gmail`, `google-calendar`,
 `google-drive`, `imessage`, `apple-calendar`, `slack`) add one MCP server and are read only. `ynh/david` picks
 specific skills from four plugins; `ynh/termq-dev` includes the whole `plugins/gitflow`.
 [Persona harnesses](../personas/harnesses.md) and [Platform harnesses](../triage/harnesses.md)
@@ -161,9 +161,9 @@ driver (CI or an orchestrator) runs them between turns and feeds the result back
 **Why.** Guides (skills, rules) steer before the model acts; sensors check after. A loop needs
 both.
 
-**Here.** No harness in this repo declares a sensor yet. The repo's nearest equivalents are checks
-that run on the repo itself: `pnpm test`, `pnpm lint` and `pnpm check`, the SkillSpector scan in
-CI, and the evals. To see the feature, read ynh's own `docs/sensors.md` in the ynh repository.
+**Here.** Only `ynh/assistants-dev` declares sensors: `lint`, `format` and `tests`, each a command
+for this repository. The other checks that run on the repo are not sensors: `pnpm check`, the
+SkillSpector scan in CI, and the evals. To see the feature, read ynh's own `docs/sensors.md` in the ynh repository.
 
 ## Read next
 

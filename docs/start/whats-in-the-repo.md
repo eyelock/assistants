@@ -42,9 +42,9 @@ either.
 
 ## The personas
 
-Six personas pick skills from the domains above: `david` (broad development), `planner`,
-`researcher`, `tester`, and two project personas, `termq-dev` and `ynh-dev`, which add Gitflow and
-a language. Reach for a persona when you want one ready-made working mode and not a list of
+Seven personas pick skills from the domains above: `david` (broad development), `planner`,
+`researcher`, `tester`, and three project personas: `termq-dev` and `ynh-dev`, which add Gitflow and
+a language, and `assistants-dev`, which declares this repository's own checks. Reach for a persona when you want one ready-made working mode and not a list of
 skills. See [Run a persona](../personas/run-a-persona.md).
 
 ## The platform harnesses

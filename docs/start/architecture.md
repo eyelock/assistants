@@ -49,7 +49,7 @@ prompts. **Marketplaces** are index files that tell a vendor where the plugins a
 | Media | `plugins/media-management` | music processing, with hooks and an MCP server |
 | Wheelhouse | `plugins/wheelhouse` | building and running a team of named agent seats |
 
-**Persona harnesses** (`ynh/david`, `planner`, `tester`, `researcher`, `ynh-dev`, `termq-dev`)
+**Persona harnesses** (`ynh/david`, `planner`, `tester`, `researcher`, `ynh-dev`, `termq-dev`, `assistants-dev`)
 compose skills. `ynh/david` picks skills from `dev`, `tech`, `infra` and `pause`;
 `ynh/termq-dev` picks from `gitflow`, `dev` and `tech`, and adds profiles and focuses.
 
