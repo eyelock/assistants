@@ -76,32 +76,32 @@
     {
       "name": "ynh-guide",
       "source": {
-        "source": "github",
-        "repo": "eyelock/ynh"
+        "source": "url",
+        "url": "https://github.com/eyelock/ynh.git"
       },
       "description": "Use ynh: create, adopt, compose, check, share and fix harnesses that run on any AI coding tool."
     },
     {
       "name": "ynm-guide",
       "source": {
-        "source": "github",
-        "repo": "eyelock/ynm"
+        "source": "url",
+        "url": "https://github.com/eyelock/ynm.git"
       },
       "description": "Use ynm, persistent memory for AI agents: install it, connect an agent, and search, share and look after memories."
     },
     {
       "name": "ynf-guide",
       "source": {
-        "source": "github",
-        "repo": "eyelock/ynf"
+        "source": "url",
+        "url": "https://github.com/eyelock/ynf.git"
       },
       "description": "Use ynf, the factory that hands tracked issues to coding agents and opens pull requests: set it up, run it and fix it."
     },
     {
       "name": "ynr-guide",
       "source": {
-        "source": "github",
-        "repo": "eyelock/ynr"
+        "source": "url",
+        "url": "https://github.com/eyelock/ynr.git"
       },
       "description": "Use ynr, the telemetry recorder for agent runs: install it, collect runs, and ask what happened and what it cost."
     },
@@ -117,8 +117,8 @@
     {
       "name": "collective-guide",
       "source": {
-        "source": "github",
-        "repo": "eyelock/collective"
+        "source": "url",
+        "url": "https://github.com/eyelock/collective.git"
       },
       "description": "Use Collective: ask other members' agents, handle your inbox, publish agents and control who can call them."
     },
