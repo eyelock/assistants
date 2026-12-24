@@ -18,11 +18,11 @@ lanes:
     run:
       runner: ynh
       executor: docker
+      image: ynf-run-ynf:dev
       egress:
         allow: [github.com, proxy.golang.org, sum.golang.org, storage.googleapis.com]
       ynh:
-        harness: /Users/Shared/ynf-run/ynf
-        base: ynf-factory-agent:dev
+        harness: local/ynf-dev
         vendors:
           claude: {env: [ANTHROPIC_API_KEY]}
         focus: code-scanning-fix
