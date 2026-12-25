@@ -86,7 +86,8 @@ the tool's default branch has.
 | [TermQ](https://github.com/eyelock/TermQ) | `termq-guide` | `termq-dev` |
 | [Collective](https://github.com/eyelock/collective) | `collective-guide` | `collective-dev` |
 
-Each `-guide` plugin is one skill. The Cursor index lists only the guides, because Cursor documents
+Each `-guide` plugin is one skill, except `collective-guide`, which is Collective's whole user
+plugin, with several skills and agents. The Cursor index lists only the guides, because Cursor documents
 no way to name a folder in another repository. The ynh index lists the `-dev` harnesses, and
 `ynm-agent`, which gives an agent ynm's memory. To put a guide in a ynh harness of yours:
 
