@@ -38,9 +38,9 @@ const entwistle = {
 function wake(seats, seat, format) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-wake-first-"));
   try {
-    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
+    mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
     writeFileSync(
-      join(dir, "skills", "roster", "assets", "roster.json"),
+      join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
       JSON.stringify({
         seats,
         humans: [{ name: "Rook", command: "rook", pronouns: "they/them", default: true }],

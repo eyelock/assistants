@@ -20,7 +20,7 @@ A new seat is a **trial** until the human makes it official: see "Seating one se
 one exception is a throwaway sandbox: see "The throwaway sandbox".
 
 Work from the Wheelhouse repository root, the folder holding `.agents/harness/plugin.json`,
-`.beads/` and `skills/roster/`.
+`.beads/` and `.agents/skills/roster/`.
 
 ## The starter team
 
@@ -34,7 +34,7 @@ ask before seating it. A role with more than one standing order lists its focuse
 focus for each.
 
 A Wheelhouse can change its team: a file of the same name in its own
-`skills/roster/assets/starter-team/` replaces the template, and a new file adds a role. Read both
+`.agents/skills/roster/assets/starter-team/` replaces the template, and a new file adds a role. Read both
 folders, the Wheelhouse's winning.
 
 **Asked to set up the team,** don't seat the team: seating is one seat at a time (see "Seating one
@@ -288,7 +288,7 @@ Where a vendor can't be named or messaged, nothing breaks: `session-name.sh --fo
 
 ## 2. Name it
 
-Read `skills/roster/SKILL.md` and `skills/roster/assets/roster.json`, and follow the roster's
+Read `.agents/skills/roster/SKILL.md` and `.agents/skills/roster/assets/roster.json`, and follow the roster's
 rules. In short:
 
 - Take the name from the group's pool: the one the human asked for, or else the first unused one.
@@ -317,7 +317,7 @@ rules. In short:
       "ref": "@eyelock-assistants/wheelhouse@<version>",
       "pick": ["skills/add-seat", "skills/birth", "skills/comms", "skills/create-wheelhouse", "skills/diataxis", "skills/doctor", "skills/handoff", "skills/kudos", "skills/patrol", "skills/seat-conduct", "skills/vet-skill", "skills/wake", "skills/work-graph"]
     },
-    { "git": "../..", "hooks": false, "pick": ["skills/roster"] }
+    { "git": "../..", "path": ".agents", "hooks": false, "pick": ["skills/roster"] }
   ],
   "hooks": {
     "on_session_start": [{ "command": "for d in \"$CLAUDE_PLUGIN_ROOT\" \"$PLUGIN_ROOT\" \"$CURSOR_PLUGIN_ROOT\" .codex .cursor .opencode; do [ -f \"$d/skills/wake/scripts/wake.sh\" ] && { bash \"$d/skills/wake/scripts/wake.sh\" --seat <command> --format text || true; break; }; done; true" }],
@@ -355,8 +355,9 @@ rules. In short:
   `git ls-remote --tags https://github.com/eyelock/assistants '@eyelock-assistants/wheelhouse@*'`
   (highest version, ignoring `^{}` lines). A pin moves by the human's own change: see the
   refresh skill's "Moving a pin".
-- `"git": "../.."` is the Wheelhouse repository itself, resolved from the seat's folder, and
-  `pick` takes the roster skill from it. Use `pick`, not `"path": "skills/roster"`: a `path`
+- `"git": "../.."` is the Wheelhouse repository itself, resolved from the seat's folder. The
+  Wheelhouse's shared skills are in `.agents/skills/`, so the include has `"path": ".agents"` and
+  `pick` takes the roster skill from it. Use `pick`, not `"path": ".agents/skills/roster"`: a `path`
   names a folder that holds `skills/`, so pointing it at the skill itself includes nothing.
   Keep `"hooks": false` on it. Include `../..` once for the whole harness: a retro profile does not include it again (see the next rule).
   The desk's own hooks start the desk's wake, which a seat must not run; without the field, ynh
@@ -456,7 +457,7 @@ with; a standing role or a worker hands it back to the desk.
    waker's manifest edited by hand needs the key too. The key needs ynh 0.18.0 or later: an older ynh
    refuses the harness at install. `waker.sh find --seat <command>` says who the
    waker is without writing. On a trial, leave it out until the human ends the trial.
-3. Add the seat to `seats` in `skills/roster/assets/roster.json`: name, group, command, harness
+3. Add the seat to `seats` in `.agents/skills/roster/assets/roster.json`: name, group, command, harness
    path and mandate; `model` (and `models`, for a per-vendor override); `seated-by`, which a starter-team template names as a role, not a command: `human` is recorded as it stands (the reviewer template says `human`, so the human births that seat); `desk` or `dispatcher` is recorded as the command of the seat holding that role (the desk's own command, such as `hq`, or the dispatcher's, such as `anderson`). The template wins over the command of the seat doing the seating. With no template, it is
    the command of the seat seating it (or `human` when you aren't in a seat, or the human wrote
    every word; the desk's own command is valid even when it is the Wheelhouse's name, such as

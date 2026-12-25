@@ -751,9 +751,9 @@ test("force: refuses bd close and update --force unless sanctioned_force names t
 
 test("force: a who may be the seat's roster group", () => {
   const w = withForce([{ who: "crew", on: "something", via: "bd close --force" }]);
-  mkdirSync(join(w.wh, "skills", "roster", "assets"), { recursive: true });
+  mkdirSync(join(w.wh, ".agents", "skills", "roster", "assets"), { recursive: true });
   writeFileSync(
-    join(w.wh, "skills", "roster", "assets", "roster.json"),
+    join(w.wh, ".agents", "skills", "roster", "assets", "roster.json"),
     JSON.stringify({ seats: [{ command: "hannett", group: "crew" }] }),
   );
   assert.equal(hook(w, bash("bd close x --force --actor hannett"), asHannett).code, 0);

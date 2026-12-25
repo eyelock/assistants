@@ -41,7 +41,7 @@ If anything in them is unclear or seems wrong, say so now. It is easier to fix b
 
 ## 2. Meet the team
 
-Read the roster (`skills/roster/assets/roster.json`): who holds which seat, and what each does.
+Read the roster (`.agents/skills/roster/assets/roster.json`): who holds which seat, and what each does.
 Work out who you get work from and who you hand it to. For a worker, that is the dispatcher and
 the crew; for the crew, the workers and each other.
 A seat on trial is not in the roster yet; read your own harness and charter on your branch instead.

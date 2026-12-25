@@ -65,8 +65,11 @@ const seed = (id, over = {}) => ({
 // A Wheelhouse in a temp folder with the bd stand-in on PATH; beads seeds the store.
 function world(beads = []) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-ask-"));
-  mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
-  writeFileSync(join(dir, "skills", "roster", "assets", "roster.json"), JSON.stringify(roster));
+  mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
+  writeFileSync(
+    join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
+    JSON.stringify(roster),
+  );
   mkdirSync(join(dir, "bin"));
   copyFileSync(bdStub, join(dir, "bin", "bd"));
   chmodSync(join(dir, "bin", "bd"), 0o755);

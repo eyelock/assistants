@@ -678,7 +678,7 @@ bd_calls() {
 # seat_ids: the seat's command, then its roster group and role when the roster names it.
 seat_ids() {
   printf '%s\n' "$seat"
-  local r=$root/skills/roster/assets/roster.json
+  local r=$root/.agents/skills/roster/assets/roster.json
   [ -f "$r" ] && jq -r --arg s "$seat" '.seats[]? | select(.command == $s) | .group // empty, .role // empty' "$r" 2>/dev/null
 }
 

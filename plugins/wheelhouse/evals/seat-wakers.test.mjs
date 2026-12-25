@@ -54,9 +54,9 @@ const entry = (s, git = ".") => ({ git, path: s.harness });
 // A Wheelhouse in a scratch folder: its roster seats, and each seat's delegates_to by command.
 function wheelhouse(seats, delegates = {}) {
   const dir = mkdtempSync(join(tmpdir(), "wakers-"));
-  mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
+  mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
   writeFileSync(
-    join(dir, "skills", "roster", "assets", "roster.json"),
+    join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
     JSON.stringify({ seats, humans: [{ name: "H", command: "h", default: true }] }),
   );
   for (const s of seats) {

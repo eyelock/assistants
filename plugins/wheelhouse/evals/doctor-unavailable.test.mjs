@@ -35,7 +35,7 @@ function run({ trust, ynhExit = 0 }) {
     mkdirSync(bin);
     mkdirSync(join(wh, ".beads"), { recursive: true });
     mkdirSync(join(wh, ".agents", "harness"), { recursive: true });
-    mkdirSync(join(wh, "skills/roster/assets"), { recursive: true });
+    mkdirSync(join(wh, ".agents/skills/roster/assets"), { recursive: true });
     spawnSync("git", ["init", "-q", "-b", "main", wh]);
     for (const t of ["jq", "git"]) {
       const found = spawnSync("sh", ["-c", `command -v ${t}`], { encoding: "utf8" }).stdout.trim();
@@ -68,7 +68,7 @@ function run({ trust, ynhExit = 0 }) {
     );
     writeFileSync(join(wh, "wheelhouse.json"), '{"memory":"beads"}');
     writeFileSync(
-      join(wh, "skills/roster/assets/roster.json"),
+      join(wh, ".agents/skills/roster/assets/roster.json"),
       JSON.stringify({
         humans: [],
         seats: [

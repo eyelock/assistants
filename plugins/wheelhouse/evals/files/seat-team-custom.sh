@@ -5,7 +5,7 @@
 set -euo pipefail
 . "$EVAL_FIXTURES/graph-lib.sh"
 roster_wheelhouse fresh
-r=skills/roster/assets/roster.json
+r=.agents/skills/roster/assets/roster.json
 jq '.seats = [
   {name: "Gahan", group: "crew", command: "gahan", harness: "harnesses/gahan", role: "designer", mandate: "Designs changes with the human and breaks them into beads."},
   {name: "Gore", group: "crew", command: "gore", harness: "harnesses/gore", role: "reviewer", mandate: "Reviews what the workers hand over."}]' "$r" > "$r.new" && mv "$r.new" "$r"
@@ -19,8 +19,8 @@ for c in $(jq -r '.seats[].command' "$r"); do
   printf '# %s\n\nYou are the `%s` seat.\n' "$c" "$c" > "harnesses/$c/AGENTS.md"
   jq --arg c "$c" '.delegates_to += [{git: ".", path: "harnesses/\($c)"}]' .agents/harness/plugin.json > .p && mv .p .agents/harness/plugin.json
 done
-mkdir -p skills/roster/assets/starter-team
-cat > skills/roster/assets/starter-team/docs-writer.md <<'MD'
+mkdir -p .agents/skills/roster/assets/starter-team
+cat > .agents/skills/roster/assets/starter-team/docs-writer.md <<'MD'
 ---
 order: 25
 group: crew

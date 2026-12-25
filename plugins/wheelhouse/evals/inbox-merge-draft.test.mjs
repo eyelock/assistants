@@ -26,8 +26,11 @@ echo '{"id":"hq-9"}'
 const run = (gh) => {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-inbox-draft-"));
   try {
-    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
-    writeFileSync(join(dir, "skills", "roster", "assets", "roster.json"), JSON.stringify(roster));
+    mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
+    writeFileSync(
+      join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
+      JSON.stringify(roster),
+    );
     mkdirSync(join(dir, "bin"));
     const stubs = { bd: bdStub, ...(gh === null ? {} : { gh: `#!/bin/sh\n${gh}\n` }) };
     for (const [name, body] of Object.entries(stubs)) {

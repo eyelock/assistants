@@ -4,7 +4,7 @@
 set -euo pipefail
 . "$EVAL_FIXTURES/graph-lib.sh"
 roster_wheelhouse fresh
-r=skills/roster/assets/roster.json
+r=.agents/skills/roster/assets/roster.json
 jq '.seats = [{name: "Anderson", group: "standing", command: "anderson", harness: "harnesses/anderson", role: "dispatcher", mandate: "Hands ready work to idle workers, and seats them."}]' "$r" > "$r.new" && mv "$r.new" "$r"
 mkdir -p harnesses/anderson/.agents/harness
 jq -n '{name: "anderson", version: "0.1.0", description: "anderson", hooks: {on_session_start: [{command: "bash .claude/skills/wake/scripts/wake.sh --seat anderson --format text || true"}],

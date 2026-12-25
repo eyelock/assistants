@@ -21,8 +21,11 @@ const roster = {
 function wake(seat) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-trial-"));
   try {
-    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
-    writeFileSync(join(dir, "skills", "roster", "assets", "roster.json"), JSON.stringify(roster));
+    mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
+    writeFileSync(
+      join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
+      JSON.stringify(roster),
+    );
     mkdirSync(join(dir, "harnesses", "zed"), { recursive: true });
     writeFileSync(
       join(dir, "harnesses", "zed", "AGENTS.md"),

@@ -100,7 +100,7 @@ so a Wheelhouse cannot lengthen it: seats refresh it at their pauses, and betwee
 The dispatcher seat hands ready work to idle workers, so the workers stay busy without two
 reaching for the same bead. Other seats skip this section.
 
-1. **Who the workers are:** the seats in the roster (`skills/roster/assets/roster.json`) whose
+1. **Who the workers are:** the seats in the roster (`.agents/skills/roster/assets/roster.json`) whose
    group is `workers`, by their `command`. Names still in the workers pool aren't seated yet: ask
    the desk to seat one before handing it work.
 2. **Who is idle:** a worker with no work of its own in progress and nothing waiting for it
