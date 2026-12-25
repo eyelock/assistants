@@ -99,14 +99,17 @@ Run the `doctor` skill to check all of this.
 
 ## The Wheelhouse's shared skills
 
-A Wheelhouse keeps its own shared skills, the roster among them, in `.agents/skills/<name>/`, and each seat's include of the Wheelhouse reads `{"git": "../..", "path": ".agents", "pick": [...]}`. The desk reads them as its repository's own, which needs ynh 0.19.0 or later. The scripts, sensors and guards do not read a root `skills/` folder.
+A Wheelhouse keeps its own shared skills, the roster among them, in `.agents/skills/<name>/`, and each seat's include of the Wheelhouse reads `{"git": "../..", "path": ".agents", "pick": [...]}`. The desk reads them as its repository's own, which needs ynh 0.19.0 or later. The scripts, sensors and guards do not read a root `skills/` folder, and the doctor (and the `roster-consistent` sensor) fails on one.
 
-To move a Wheelhouse made by an earlier release, do all of this in one commit, with no seat running:
+`pick` narrows what an include delivers, not what a vendor finds by itself: Codex (0.180.0) and Copilot CLI (1.0.129) list a skill in `.agents/skills/` with no include, from the repository's root and from a subfolder. So a session of theirs started inside the Wheelhouse or a worktree of it can see every shared skill, not only its picks. This was seen with the plain CLIs, not with `ynh run`.
+
+To move a Wheelhouse made by an earlier release, do steps 1 to 4 in one commit, with no seat running, then step 5:
 
 1. `mkdir -p .agents && git mv skills .agents/skills`
 2. Add `"path": ".agents"` to every seat's `../..` include.
 3. Update what names the old folder: `git grep -n 'skills/'` finds charters, scripts, CI and `wheelhouse.json` entries. `pick` values (`skills/<name>`) stay as they are.
-4. Reinstall the desk and every seat (`ynh install`), then run the `doctor`.
+4. Move the `ref` of every include of the wheelhouse plugin to the release that reads `.agents/skills/`. The old release's scripts read `skills/`.
+5. Reinstall the desk and every seat (`ynh install`), then run the `doctor`.
 
 ## Rule sensors
 
@@ -116,7 +119,7 @@ The plugin declares ten `command` sensors in `.agents/harness/plugin.json`, nine
 |---|---|
 | `includes-pinned` | A git include (or delegate) in any seat's manifest has no `ref`. An include of a path in the same repository is not a git include here |
 | `references-exist` | The constitution or a charter names a path, skill or seat that is not there: a path in backticks, "the X skill", `seat/X`, `--actor X` or `--seat X` |
-| `roster-consistent` | The roster, the `harnesses/` folders, the desk's delegates and the charters' headings, identity lines and bylines disagree on who the seats are; a seat is not started by its own name; or the roster has no default human or more than one |
+| `roster-consistent` | A root `skills/` folder is left over or `.agents/skills/roster/assets/roster.json` is missing; the roster, the `harnesses/` folders, the desk's delegates and the charters' headings, identity lines and bylines disagree on who the seats are; a seat is not started by its own name; or the roster has no default human or more than one |
 | `no-forked-scripts` | The Wheelhouse keeps a copy of a plugin script in its `scripts/`, or a seat's session-start hook runs a `wake.sh` other than the installed wake skill's, which skips the session hold |
 | `work-in-beads` | The Wheelhouse has no `.beads/`, or carries Beads' own agent setup |
 | `seat-skills-match-role` | A seat's manifest `pick`s a skill that the roster's `skills` list for its group (desk, crew, standing, workers) does not name, nor the seat's own `skills` in its roster entry. A group with no list is not checked |

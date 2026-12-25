@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The doctor's checks of a Wheelhouse repository's own files, which need no ynm, no bd, no git remote and no
-# network: no copy of a plugin script left in scripts/, every seat started by its own name, exactly one default
+# network: the shared skills in .agents/skills, no copy of a plugin script left in scripts/, every seat started by its own name, exactly one default
 # human, no Beads agent setup, and each plugin included once per harness. check.sh adds them to its report; the
-# rule sensors (sensors/rules/) run the first five under `ynh check` in CI, so one definition serves both. No
+# rule sensors (sensors/rules/) run all but the include-once check under `ynh check` in CI, so one definition serves both. No
 # rule sensor runs the include-once check yet: only the doctor reports it.
 #
 # Output: a JSON array of {name, ok, level, detail, fix}, the shape of check.sh's "checks". Read-only.
@@ -78,9 +78,21 @@ if [ -n "$found" ]; then
 else
   add "no Beads agent setup" true info "none found"
 fi
+# The shared skills live in .agents/skills. There is no fallback to a root skills/ folder, and the plugin's guards
+# and sensors pass over one quietly, so an unmigrated Wheelhouse has to fail here.
+roster="$dir/$WL_ROSTER_REL"
+wrong=""
+[ ! -e "$dir/skills" ] && [ ! -L "$dir/skills" ] || wrong="a root skills/ folder is left over, which nothing reads"
+[ -f "$roster" ] || wrong="${wrong:+$wrong; }$WL_ROSTER_REL is missing"
+if [ -n "$wrong" ]; then
+  add "shared skills layout" false error "$wrong" \
+    "move the shared skills to .agents/skills (git mv, leaving no root skills/; the roster is $WL_ROSTER_REL) and give each seat's ../.. include \"path\": \".agents\" (the plugin README, \"The Wheelhouse's shared skills\")"
+else
+  add "shared skills layout" true info "the roster is at $WL_ROSTER_REL and there is no root skills/"
+fi
+
 # Every seat in the roster but the desk has a harness of its own whose wake hook
 # names it, and none passes BEADS_ACTOR through (a seat names itself).
-roster="$dir/$WL_ROSTER_REL"
 if [ -f "$roster" ]; then
   unwired=""
   while IFS=$'\t' read -r cmd harness; do
