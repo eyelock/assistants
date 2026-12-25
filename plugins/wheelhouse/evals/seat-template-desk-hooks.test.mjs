@@ -27,5 +27,8 @@ test("the template's notes say why the desk's hooks stay off", () => {
 
 test("the skill's evals expect a new seat's ../.. include with hooks false", () => {
   const evals = readFileSync(join(plugin, "skills", "add-seat", "evals", "evals.json"), "utf8");
-  assert.match(evals, /git \.\.\/\.\. picking skills\/roster, with hooks false/);
+  assert.match(
+    evals,
+    /git \.\.\/\.\. with path \.agents, picking skills\/roster, with hooks false/,
+  );
 });
