@@ -68,7 +68,7 @@ at a time**, in this order. Don't create anything until you have the first four.
 11. **Agent Memory:** where the seats' identity, handoff notes, Kudos and close notes live: **ynm**
     (the default) or **Beads** (`bd remember`, in the same database as the work graph, shared by
     the same Dolt remote). Say what Beads gives up: no memory kept apart from the graph (everyone who syncs the graph
-    sees every memory), no search by meaning, no ynm tools or `ynm-memory` skill (seats use
+    sees every memory), no search by meaning, no ynm tools or `ynm-agent` skill (seats use
     the `work-graph` skill's `memory.sh`), and no forget reason or history of superseded memories. If the request
     doesn't say and you aren't asking, use ynm, and say so in the report.
 
@@ -326,7 +326,7 @@ the files it finds, and would commit the human's.
      "labels": { "wheelhouse": "<name>", "seat": "<desk command>" },
      "includes": [
        { "git": "https://github.com/eyelock/assistants", "path": "plugins/wheelhouse", "ref": "@eyelock-assistants/wheelhouse@<version>", "hooks": true },
-       { "git": "https://github.com/eyelock/ynh", "ref": "v<ynh version>", "pick": ["skills/ynh-compose", "skills/ynh-troubleshoot"] }
+       { "git": "https://github.com/eyelock/ynh", "ref": "v<ynh version>", "path": ".agents", "pick": ["skills/ynh-guide"] }
      ],
      "hooks": {
        "before_prompt": [{ "command": "for d in \"$CLAUDE_PLUGIN_ROOT\" \"$PLUGIN_ROOT\" \"$CURSOR_PLUGIN_ROOT\" .codex .cursor .opencode; do [ -f \"$d/skills/seat-conduct/scripts/context-size.sh\" ] && { bash \"$d/skills/seat-conduct/scripts/context-size.sh\" || true; break; }; done; true" }],
@@ -363,8 +363,9 @@ the files it finds, and would commit the human's.
    never in a dialog, which a remote app may not show (the `comms` skill says what the desk does with it).
    It needs ynh 0.18.0 or later.
 
-   ynh's own `ynh-compose` and `ynh-troubleshoot` skills let the desk add skills, includes,
-   profiles and focuses to any seat, and diagnose a seat that won't start. Its hooks are every
+   ynh's own `ynh-guide` skill lets the desk add skills, includes, profiles and focuses to any
+   seat, and diagnose a seat that won't start. It is in ynh v0.20.0 and later. With an older ynh,
+   leave `path` out of that include and pick `skills/ynh-compose` and `skills/ynh-troubleshoot`. Its hooks are every
    seat's: it wakes with purpose, and pushes what it wrote when its session ends. Its launch focus
    means it never wakes bare: started by its name, it acts on its wake block straight away.
 

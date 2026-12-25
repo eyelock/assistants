@@ -65,7 +65,7 @@ assistants/
 │   ├── platforms/                # One skill per tool: GitHub, Slack, Gmail, Calendar, Drive, iMessage
 │   └── voice/                    # Writing-voice skills
 ├── ynh/                          # ynh harnesses
-│   ├── david/ planner/ tester/ researcher/ ynh-dev/ termq-dev/ assistants-dev/   # Personas
+│   ├── david/ planner/ tester/ researcher/ assistants-dev/   # Personas
 │   ├── github/ gmail/ google-calendar/ google-drive/ imessage/ slack/ apple-calendar/   # Read-only platform harnesses
 │   └── sweep/ respond/                                           # Compose the platform harnesses by delegation
 └── docs/                         # The docs, by area: library, personas, harnesses, testing, triage, wheelhouse
@@ -128,6 +128,29 @@ This resolves `.github/plugin/marketplace.json`, a Copilot-safe mirror of the Cl
 It exists because Copilot rejects the `git-subdir`, `npm`, `archive`, and `command` source types
 Claude allows — and rejects the *whole* index over one unsupported entry, not just that row.
 See `plugins/vendor-harness/skills/vendor-adapters/references/copilot.md`.
+
+## Moved plugins and harnesses
+
+The `ynh` plugin and the `ynh-dev` and `termq-dev` harnesses are no longer in this repository. An installed copy
+keeps working but is never updated again, and `ynh update` reports it as up to date. Replace it:
+
+```bash
+# the ynh plugin is now ynh-guide
+claude plugin uninstall ynh@eyelock-assistants
+claude plugin marketplace update eyelock-assistants
+claude plugin install ynh-guide@eyelock-assistants
+
+# the same, on Copilot CLI
+copilot plugin uninstall ynh@eyelock-assistants
+copilot plugin marketplace update eyelock-assistants
+copilot plugin install ynh-guide@eyelock-assistants
+
+# the two development harnesses now come from their own repositories
+ynh uninstall github.com/eyelock/assistants/ynh-dev
+ynh install github.com/eyelock/ynh
+ynh uninstall github.com/eyelock/assistants/termq-dev
+ynh install github.com/eyelock/TermQ
+```
 
 ## Marketplace Plugins
 

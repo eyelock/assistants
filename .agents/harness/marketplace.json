@@ -67,23 +67,65 @@
       "name": "ynh-dev",
       "source": {
         "type": "github",
-        "repo": "github.com/eyelock/assistants",
-        "path": "ynh/ynh-dev"
+        "repo": "github.com/eyelock/ynh"
       },
-      "description": "Development harness for the ynh project — Gitflow workflow with Go language support",
-      "version": "0.3.3",
-      "keywords": ["ynh", "go", "development", "gitflow"]
+      "description": "Development harness for ynh, kept in its own repository",
+      "keywords": ["ynh", "development"]
+    },
+    {
+      "name": "ynm-dev",
+      "source": {
+        "type": "github",
+        "repo": "github.com/eyelock/ynm"
+      },
+      "description": "Development harness for ynm, kept in its own repository",
+      "keywords": ["ynm", "development"]
+    },
+    {
+      "name": "ynf-dev",
+      "source": {
+        "type": "github",
+        "repo": "github.com/eyelock/ynf"
+      },
+      "description": "Development harness for ynf, kept in its own repository",
+      "keywords": ["ynf", "development"]
+    },
+    {
+      "name": "ynr-dev",
+      "source": {
+        "type": "github",
+        "repo": "github.com/eyelock/ynr"
+      },
+      "description": "Development harness for ynr, kept in its own repository",
+      "keywords": ["ynr", "development"]
     },
     {
       "name": "termq-dev",
       "source": {
         "type": "github",
-        "repo": "github.com/eyelock/assistants",
-        "path": "ynh/termq-dev"
+        "repo": "github.com/eyelock/TermQ"
       },
-      "description": "Development harness for the TermQ project — Gitflow workflow with Swift/SwiftUI language support",
-      "version": "0.3.3",
-      "keywords": ["termq", "swift", "swiftui", "macos", "development", "gitflow"]
+      "description": "Development harness for TermQ, kept in its own repository",
+      "keywords": ["termq", "development"]
+    },
+    {
+      "name": "collective-dev",
+      "source": {
+        "type": "github",
+        "repo": "github.com/eyelock/collective"
+      },
+      "description": "Development harness for Collective, kept in its own repository",
+      "keywords": ["collective", "development"]
+    },
+    {
+      "name": "ynm-agent",
+      "source": {
+        "type": "github",
+        "repo": "github.com/eyelock/ynm",
+        "path": "integrations/ynh"
+      },
+      "description": "Gives any agent ynm's persistent memory: the MCP server, the hooks and the ynm-agent skill",
+      "keywords": ["ynm", "memory", "mcp"]
     },
     {
       "name": "gitflow",

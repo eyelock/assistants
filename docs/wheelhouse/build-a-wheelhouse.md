@@ -258,9 +258,9 @@ export INBOX="$ASSISTANTS/plugins/wheelhouse/skills/work-graph/scripts/inbox.sh"
 Expected: no output.
 
 The **desk** is the repository's own harness: the seat you talk to, which hands work to the
-others. It includes the wheelhouse plugin, so it has the Wheelhouse skills, and two of ynh's own
-skills, `ynh-compose` and `ynh-troubleshoot`, so it can add skills and features to any seat and
-diagnose one that won't start. Its `labels` carry the Wheelhouse's name, which every seat's harness
+others. It includes the wheelhouse plugin, so it has the Wheelhouse skills, and ynh's own
+skill, `ynh-guide`, so it can add skills and features to any seat and diagnose one that won't
+start. Its `labels` carry the Wheelhouse's name, which every seat's harness
 carries too (the seats come below):
 
 ```bash
@@ -271,7 +271,7 @@ jq -n --argjson plugin "$WHEELHOUSE" --arg hook "$WAKE_HOOK" '{
   description: "The desk of the tower Wheelhouse: the seat you talk to about building and releasing the widget tools.",
   default_vendor: "claude",
   labels: {wheelhouse: "tower"},
-  includes: [$plugin, {git: "https://github.com/eyelock/ynh", pick: ["skills/ynh-compose", "skills/ynh-troubleshoot"]}],
+  includes: [$plugin, {git: "https://github.com/eyelock/ynh", path: ".agents", pick: ["skills/ynh-guide"]}],
   hooks: {
     on_session_start: [{command: ($hook | gsub("@SEAT@"; "tower") | gsub("@ARGS@"; "--format text"))}],
     on_session_end: [{command: ($hook | gsub("@SEAT@"; "tower") | gsub("@ARGS@"; "--end")), timeout: 30}]
@@ -328,10 +328,10 @@ jq -c '{mcp: (.mcp_servers | keys), hooks: (.hooks | keys), includes: [.includes
 ```
 
 Expected: a `wrote ... .agents/harness/plugin.json: harness manifest: mcp_servers.ynm; include of
-the ynm-memory skill; ...` line, a `next: ynm validate` line, then:
+the ynm-agent skill; ...` line, a `next: ynm validate` line, then:
 
 ```json
-{"mcp":["ynm"],"hooks":["before_prompt","on_session_end","on_session_start","on_stop"],"includes":["wheelhouse","ynh","integrations"]}
+{"mcp":["ynm"],"hooks":["before_prompt","on_session_end","on_session_start","on_stop"],"includes":["wheelhouse",".agents","integrations"]}
 ```
 
 `ynm init` made this repository a shared memory store. `ynm client install ynh` gave the desk
@@ -713,7 +713,7 @@ ynd compose harnesses/tharg | jq -c '[.artifacts.skills[].name]'
 Expected:
 
 ```json
-["add-seat","birth","create-wheelhouse","doctor","handoff","kudos","wake","work-graph","roster","branching","ci","commits","push","quality-gate","release","ynm-memory"]
+["add-seat","birth","create-wheelhouse","doctor","handoff","kudos","wake","work-graph","roster","branching","ci","commits","push","quality-gate","release","ynm-agent"]
 ```
 
 `ynd compose` assembles a harness, fetching its includes, without starting a session: Tharg has
