@@ -23,7 +23,7 @@ skill's base directory (the wake skill says more). Run them from the Wheelhouse'
 
 ## Giving Kudos
 
-1. **Find the seat.** Read the roster (`skills/roster/assets/roster.json`, under `seats`). If the
+1. **Find the seat.** Read the roster (`.agents/skills/roster/assets/roster.json`, under `seats`). If the
    name isn't a seat there, say so and ask which seat was meant. Don't record anything yet.
 2. **Separate the praise from any request.** "Great release, and update the changelog first next
    time" is Kudos ("great release") plus a request ("update the changelog first"). The request is not

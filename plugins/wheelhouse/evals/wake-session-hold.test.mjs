@@ -40,8 +40,11 @@ const roster = {
 function wheelhouse() {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-session-"));
   spawnSync("git", ["init", "-q", "-b", "main", "."], { cwd: dir });
-  mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
-  writeFileSync(join(dir, "skills", "roster", "assets", "roster.json"), JSON.stringify(roster));
+  mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
+  writeFileSync(
+    join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
+    JSON.stringify(roster),
+  );
   mkdirSync(join(dir, "harnesses", "hynde"), { recursive: true });
   writeFileSync(
     join(dir, "harnesses", "hynde", "AGENTS.md"),

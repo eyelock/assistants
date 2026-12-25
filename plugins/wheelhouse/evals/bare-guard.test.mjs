@@ -90,7 +90,7 @@ function guardCheck({ vendor, guarded }) {
       writeFileSync(join(dir, path), typeof body === "string" ? body : JSON.stringify(body));
     };
     write(".agents/harness/plugin.json", { name: "hq", version: "0.1.0", default_vendor: vendor });
-    write("skills/roster/assets/roster.json", { seats: [] });
+    write(".agents/skills/roster/assets/roster.json", { seats: [] });
     if (guarded) {
       mkdirSync(join(dir, "scripts"));
       copyFileSync(guardSrc, join(dir, "scripts", "bare-guard.sh"));

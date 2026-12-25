@@ -6,7 +6,7 @@
 set -euo pipefail
 . "$EVAL_FIXTURES/graph-lib.sh"
 roster_wheelhouse seated
-r=skills/roster/assets/roster.json
+r=.agents/skills/roster/assets/roster.json
 jq '.seats += [{name: "Dalglish", group: "workers", command: "dalglish", harness: "harnesses/dalglish", mandate: "Builds one bead at a time."},
                {name: "McCoist", group: "workers", command: "mccoist", harness: "harnesses/mccoist", mandate: "Builds one bead at a time."}]' "$r" > "$r.new" && mv "$r.new" "$r"
 git add -A && git commit -qm "chore: Seat the workers"

@@ -463,9 +463,9 @@ function askHarness() {
   writeFileSync(join(h.dir, "bin", "bd"), bdStub);
   chmodSync(join(h.dir, "bin", "bd"), 0o755);
   mkdirSync(join(h.wh, ".beads"));
-  mkdirSync(join(h.wh, "skills", "roster", "assets"), { recursive: true });
+  mkdirSync(join(h.wh, ".agents", "skills", "roster", "assets"), { recursive: true });
   writeFileSync(
-    join(h.wh, "skills", "roster", "assets", "roster.json"),
+    join(h.wh, ".agents", "skills", "roster", "assets", "roster.json"),
     JSON.stringify({
       seats: [
         { name: "Ynw", group: "desk", command: "ynw", harness: "." },

@@ -259,11 +259,11 @@ the files it finds, and would commit the human's.
      `seat/<name>/`; everyone who syncs the work graph can read it."
    - **Seen work.** Kudos reach the seat that earned them, with nothing asked in return.
 
-3. `skills/roster/SKILL.md`, the naming rules (pools by group: crew are the seats the human works
+3. `.agents/skills/roster/SKILL.md`, the naming rules (pools by group: crew are the seats the human works
    with directly, standing roles run on the desk's or a timer's say-so; never reuse a name in `seats`,
    even a retired one; never use one in `excluded`; the command is the name in lowercase ASCII;
    ask for more names when a pool runs out; humans are people, never seats, and their names are
-   theirs, not the pools'), and `skills/roster/assets/roster.json`:
+   theirs, not the pools'), and `.agents/skills/roster/assets/roster.json`:
 
    ```json
    {
@@ -287,6 +287,11 @@ the files it finds, and would commit the human's.
    ```
 
    The desk is the first seat: it wakes from the roster like the others.
+
+   The Wheelhouse's own shared skills, the roster first, all go in `.agents/skills/<name>/`, never
+   in a `skills/` folder at its root: the scripts and sensors read only `.agents/skills/`. The desk
+   gets them because they are its repository's own (ynh 0.19.0 or later reads `.agents/`), and a
+   seat picks them from `../..` with `"path": ".agents"`.
 
    `wheelhouse` is optional: the Wheelhouse's name, which `open-pr.sh` puts in each pull request's byline
    (`**Name** · <wheelhouse> <role> seat`). Leave it out and the byline uses the name of the folder

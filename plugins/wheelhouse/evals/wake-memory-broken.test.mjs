@@ -21,9 +21,9 @@ const worker = {
 function wake(ynm, format, env = {}) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-wake-memory-broken-"));
   try {
-    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
+    mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
     writeFileSync(
-      join(dir, "skills", "roster", "assets", "roster.json"),
+      join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
       JSON.stringify({ seats: [worker], humans: [] }),
     );
     for (const [skill, files] of [

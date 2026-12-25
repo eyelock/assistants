@@ -100,9 +100,9 @@ function wheelhouse({
     join(wh, ".agents/harness/plugin.json"),
     JSON.stringify({ name: "hq", version: "0.1.0" }),
   );
-  mkdirSync(join(wh, "skills/roster/assets"), { recursive: true });
+  mkdirSync(join(wh, ".agents/skills/roster/assets"), { recursive: true });
   writeFileSync(
-    join(wh, "skills/roster/assets/roster.json"),
+    join(wh, ".agents/skills/roster/assets/roster.json"),
     JSON.stringify({
       seats: SEATS.map(([command, group, harness]) => ({ name: command, command, group, harness })),
       humans: [{ name: "Pat", command: "pat", default: true }],
