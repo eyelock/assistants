@@ -59,11 +59,15 @@ open      Creates a bead labelled ask and ask:<kind>, assigned to --to (a seat's
           bead, repo, store: memory}; there is no session to nudge. The desk's wake lists it,
           and the desk retires it with memory.sh forget once relayed. A question or request needs --to, which may not be --from.
           Prints {id, to, askedBy, kind, blocks, repo, session, nudge}. session is the
-          address of the seat that answers it: its live session's ynh:<uuid> from `ynh ps`
-          (empty when none is live), or <wheelhouse>-<command> (just <wheelhouse> for the
-          desk) only where `ynh ps` is unavailable. Where the vendor can message a live session (Claude's SendMessage),
-          send one line there and, if it fails or no session is live, say so on the ask; the
-          script cannot send it, because that is a tool of the agent, not of the shell.
+          address of the seat that answers it: its live interactive session's ynh:<uuid>
+          from `ynh ps` (empty when it has none, even with a headless run live), or
+          <wheelhouse>-<command> (just <wheelhouse> for the desk) only where `ynh ps` is
+          unavailable. Nudge interactive sessions only: where the vendor can message one
+          (Claude's SendMessage), send it one line and, if that fails or there is none, say
+          so on the ask. A message to a headless run is held for approval and not delivered.
+          A delegate_to_<seat> task is not a nudge: queued, it waits, and with no live session
+          it starts a headless run. A seat with that call still messages a live interactive
+          target. The script cannot send the line, a tool of the agent, not of the shell.
 answer    Comments --text on the ask and re-assigns it to its asker (the bead's creator).
           Only the seat the ask is assigned to answers it, and only a question or request.
           The asker reads the answer at its next wake, under "Waiting for you", and closes
@@ -151,20 +155,23 @@ check_from() {
   is_seat "$from" || die 1 "$from is not a seat in the roster, and there is no harnesses/$from/AGENTS.md here (a seat on trial has one on its branch)"
 }
 
-# A seat's session address: the ynh address (ynh:<uuid>) of its live session, found in `ynh ps`
-# by its harness (local--<command>, or <source>--<command>); the interactive session first, else a
-# delegate. Prints nothing when `ynh ps` works and none is live. Only where `ynh ps` is unavailable
-# (not installed, failing or unreadable) it falls back to <wheelhouse>-<command>, the desk just
-# <wheelhouse>, a name a session only has when it was launched with that name.
+# A seat's session address: the ynh address (ynh:<uuid>) of its live interactive session, found in
+# `ynh ps` by its harness (local--<command>, or <source>--<command>). A headless run (a delegate or a
+# one-shot) is no address: a message to it is held for approval and not delivered. Prints
+# "<address>|<true when only headless runs are live>"; the address is empty when `ynh ps` works and no
+# interactive session is live. Only where `ynh ps` is unavailable (not installed, failing or
+# unreadable) it falls back to <wheelhouse>-<command>, the desk just <wheelhouse>, a name a session
+# only has when it was launched with that name.
 session_of() {
   local fallback ps addr
   if [ "$1" = "$desk" ]; then fallback="$desk"; else fallback="$desk-$1"; fi
-  ps=$(limited 10 ynh ps --json 2>/dev/null) || { echo "$fallback"; return; }
+  ps=$(limited 10 ynh ps --json 2>/dev/null) || { echo "$fallback|false"; return; }
   addr=$(jq -r --arg c "$1" '
     [(.sessions // [])[] | select(.status == "live" and ((.harness // "") | test("(^|--)" + $c + "$")))]
-    | (map(select(.mode == "interactive"))[0] // map(select(.mode == "delegate"))[0]) // {}
-    | .address // ""' <<<"$ps" 2>/dev/null) || { echo "$fallback"; return; }
-  echo "$addr"
+    | (map(select(.mode == "interactive"))[0].address // "") as $a
+    | "\($a)|\($a == "" and length > 0)"' <<<"$ps" 2>/dev/null) || { echo "$fallback|false"; return; }
+  # `ynh ps` that printed nothing is unreadable too.
+  echo "${addr:-$fallback|false}"
 }
 
 # Reads a bead as one JSON object, or refuses: a missing bead and a bd that failed or is busy are told apart.
@@ -239,14 +246,19 @@ case "$cmd" in
     out=$(bdb "${args[@]}" --json 2>&1) || die 3 "bd create failed: $out"
     newid=$(bd_first <<<"$out" 2>/dev/null | jq -r '.id // empty' 2>/dev/null)
     [ -n "$newid" ] || die 3 "bd create printed no id: $out"
-    addr=$(session_of "$to")
-    jq -n --arg id "$newid" --arg to "$to" --arg from "$from" --arg kind "$kind" --arg blocks "$blocks" --arg repo "$repo" --arg session "$addr" \
+    found=$(session_of "$to")
+    addr=${found%|*}
+    headless=${found##*|}
+    jq -n --argjson headless "$headless" --arg id "$newid" --arg to "$to" --arg from "$from" --arg kind "$kind" --arg blocks "$blocks" --arg repo "$repo" --arg session "$addr" \
       '{id: $id, to: $to, askedBy: $from, kind: $kind,
         blocks: (if $blocks == "" then null else $blocks end),
         repo: (if $repo == "" then null else $repo end),
         session: $session,
-        nudge: (if $session == "" then "\($to) has no live session, so there is nothing to nudge: comment that on the ask; the check-in rule (ask.sh show at each natural break) is how \($to) finds it at its next wake."
-        else "If the vendor can message a live session (Claude: SendMessage), send \($session) one line saying ask \($id) is waiting; if the send fails, comment that on the ask. Where it can'"'"'t, the check-in rule (ask.sh show at each natural break) is how \($to) finds it." end)}'
+        nudge: ((if $session != "" then "Nudge interactive sessions only: if the vendor can message one (Claude: SendMessage), send \($session) one line saying ask \($id) is waiting; if the send fails, comment that on the ask. Where it can'"'"'t, the check-in rule (ask.sh show at each natural break) is how \($to) finds it."
+          else (if $headless then "\($to) has only a headless run live, and a message to it is held for approval and not delivered, so don'"'"'t send one"
+            else "\($to) has no live session, so there is nothing to nudge" end)
+            + ": comment that on the ask; the check-in rule (ask.sh show at each natural break) is how \($to) finds it at its next wake." end)
+          + " A delegate_to_<seat> task is not a nudge: queued, it waits, and with no live session it starts a headless run.")}'
     ;;
 
   answer)
