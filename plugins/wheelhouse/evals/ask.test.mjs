@@ -847,7 +847,8 @@ test("session address: the live interactive session's ynh address, ahead of a de
       w.ask(["open", "--to", "gore", "--kind", "question", "--title", "t", "--from", "dalglish"]),
     );
     assert.equal(out.session, "ynh:i-1");
-    assert.match(out.nudge, /send ynh:i-1 one line/);
+    assert.match(out.nudge, /^Nudge interactive sessions only:.*send ynh:i-1 one line/);
+    assert.match(out.nudge, /delegate_to_<seat> task is not a nudge.*starts a headless run/);
     const desk = json(
       w.ask(["open", "--to", "desk", "--kind", "request", "--title", "t", "--from", "gore"]),
     );
@@ -857,14 +858,21 @@ test("session address: the live interactive session's ynh address, ahead of a de
   }
 });
 
-test("session address: only a delegate is live, so its address", () => {
+test("session address: only headless runs are live, so no address and the line says not to message", () => {
   const w = world();
   try {
-    w.ynhPs([live("local--gore", "delegate", "d-1"), live("local--hq", "interactive", "h-1")]);
+    w.ynhPs([
+      live("local--gore", "delegate", "d-1"),
+      live("local--gore", "one-shot", "o-1"),
+      live("local--hq", "interactive", "h-1"),
+    ]);
     const out = json(
       w.ask(["open", "--to", "gore", "--kind", "request", "--title", "t", "--from", "dalglish"]),
     );
-    assert.equal(out.session, "ynh:d-1");
+    assert.equal(out.session, "");
+    assert.match(out.nudge, /only a headless run live.*held for approval.*don't send one/);
+    assert.match(out.nudge, /delegate_to_<seat> task is not a nudge/);
+    assert.doesNotMatch(out.nudge, /ynh:d-1|ynh:o-1/);
   } finally {
     w.done();
   }
@@ -879,6 +887,8 @@ test("session address: none live is said so, not an address that goes nowhere", 
     );
     assert.equal(out.session, "");
     assert.match(out.nudge, /gore has no live session/);
+    assert.doesNotMatch(out.nudge, /headless run live/);
+    assert.match(out.nudge, /delegate_to_<seat> task is not a nudge/);
     assert.doesNotMatch(out.nudge, /hq-gore/);
   } finally {
     w.done();
