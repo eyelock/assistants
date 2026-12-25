@@ -68,7 +68,7 @@ at a time**, in this order. Don't create anything until you have the first four.
 11. **Agent Memory:** where the seats' identity, handoff notes, Kudos and close notes live: **ynm**
     (the default) or **Beads** (`bd remember`, in the same database as the work graph, shared by
     the same Dolt remote). Say what Beads gives up: no memory kept apart from the graph (everyone who syncs the graph
-    sees every memory), no search by meaning, no ynm tools or `ynm-memory` skill (seats use
+    sees every memory), no search by meaning, no ynm tools or `ynm-agent` skill (seats use
     the `work-graph` skill's `memory.sh`), and no forget reason or history of superseded memories. If the request
     doesn't say and you aren't asking, use ynm, and say so in the report.
 

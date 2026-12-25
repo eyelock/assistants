@@ -328,7 +328,7 @@ jq -c '{mcp: (.mcp_servers | keys), hooks: (.hooks | keys), includes: [.includes
 ```
 
 Expected: a `wrote ... .agents/harness/plugin.json: harness manifest: mcp_servers.ynm; include of
-the ynm-memory skill; ...` line, a `next: ynm validate` line, then:
+the ynm-agent skill; ...` line, a `next: ynm validate` line, then:
 
 ```json
 {"mcp":["ynm"],"hooks":["before_prompt","on_session_end","on_session_start","on_stop"],"includes":["wheelhouse",".agents","integrations"]}
@@ -713,7 +713,7 @@ ynd compose harnesses/tharg | jq -c '[.artifacts.skills[].name]'
 Expected:
 
 ```json
-["add-seat","birth","create-wheelhouse","doctor","handoff","kudos","wake","work-graph","roster","branching","ci","commits","push","quality-gate","release","ynm-memory"]
+["add-seat","birth","create-wheelhouse","doctor","handoff","kudos","wake","work-graph","roster","branching","ci","commits","push","quality-gate","release","ynm-agent"]
 ```
 
 `ynd compose` assembles a harness, fetching its includes, without starting a session: Tharg has
