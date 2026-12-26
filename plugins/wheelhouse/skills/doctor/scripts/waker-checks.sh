@@ -4,6 +4,8 @@
 # work-graph skill's wheelhouse-lib.sh): the desk wakes every seat whose group is not workers, the seat whose
 # role is dispatcher wakes every worker, and the desk wakes them when there is no dispatcher. A seat on trial
 # (its harness on the checked-out branch, no roster entry yet) has no entry yet and is not flagged missing.
+# It also checks that the desk's constitution (the root AGENTS.md) and the dispatcher's charter carry the
+# waker's rule (assistants #444): the model:<tier> and effort:<level> labels and the usage_limit policy.
 # Read-only; changes nothing.
 #
 # Usage: waker-checks.sh [--dir D]
@@ -72,5 +74,19 @@ if [ -n "$stray" ]; then
       fix: "remove each entry (or seat the seat in the roster, or move the entry to the seat that wakes it), then ynh update"}]' <<<"$checks")
 else
   checks=$(jq -c '. + [{name: "delegates_to entries", ok: true, level: "info", detail: "every delegates_to entry of the desk and dispatcher names a seat on the roster that its owner wakes", fix: ""}]' <<<"$checks")
+fi
+# Every waker's charter carries the labels rule and the usage_limit policy.
+norule=""
+while IFS=$'\t' read -r wcmd wharness; do
+  f="$dir/$wharness/AGENTS.md"
+  [ -f "$f" ] || continue
+  grep -q 'model:<tier>' "$f" && grep -q 'effort:<level>' "$f" && grep -q 'usage_limit' "$f" || norule="$norule $wcmd"
+done < <(jq -r "$WL_JQ_WAKERS"'([wl_desk, wl_dispatcher] | map(select(. != null)) | unique_by(.command))[] | [.command, .harness] | @tsv' "$roster" 2>/dev/null)
+if [ -n "$norule" ]; then
+  checks=$(jq -c --arg d "wakers whose charter lacks the model and effort labels rule or the usage_limit policy:$norule" \
+    '. + [{name: "waker rules", ok: false, level: "warn", detail: $d,
+      fix: "add to each charter the rule about the model:<tier> and effort:<level> labels and the usage_limit policy, as the create-wheelhouse skill'"'"'s desk section and the add-seat skill'"'"'s dispatcher template word them"}]' <<<"$checks")
+else
+  checks=$(jq -c '. + [{name: "waker rules", ok: true, level: "info", detail: "the desk and dispatcher charters carry the labels rule and the usage_limit policy", fix: ""}]' <<<"$checks")
 fi
 printf '%s\n' "$checks"

@@ -152,12 +152,45 @@ reaching for the same bead. Other seats skip this section.
    `<skills>/add-seat/scripts/model.sh --seat <worker>`: `--model` (the tier word) for a launcher or
    a `delegate_to_<worker>` call, and for a subagent the Agent tool's `model` set to the `resolved.model`
    of its `--format json` (the Agent tool takes `sonnet`, `opus`, `haiku`, never a tier word; with a
-   `null` `resolved` leave `model` out).
+   `null` `resolved` leave `model` out). The bead's labels come first ([Model and effort
+   labels](#model-and-effort-labels)), and check it is not waiting on a usage limit
+   ([A seat stopped on a usage limit](#a-seat-stopped-on-a-usage-limit)).
 10. **A worker woken as a subagent ends with its report.** It lives only as long as the session
     that woke it, so its brief says to finish by returning its report (after syncing memory), not
     by asking to be restarted. Whichever seat woke it (the desk, or a dispatcher in a session of
     its own) checks for workers still running before it hands off or exits, and waits for them or
     tells the human which would be lost.
+
+## Model and effort labels
+
+A bead may carry a `model:<tier>` label (`model:fast`, `model:balanced` or `model:deep`) and an
+`effort:<level>` label (`effort:low`, `effort:medium` or `effort:high`), set by a human or by the designer
+when the bead is cut. Whoever wakes a seat for the bead (the desk or the dispatcher) passes them on the
+call: the `model` and `effort` arguments of `delegate_to_<seat>`. With no `model:` label the seat's roster
+tier applies (its own, else its group's default), passed as the tier word (`model.sh --seat <seat>`); with no
+`effort:` label pass no effort. The Agent tool takes no tier word: wake a bead with a `model:` label through
+`delegate_to_<seat>`, or, where the seat has no such tool, give the Agent tool the model the tier maps to for
+its vendor (ynh's built-in Claude row is `fast` `haiku`, `balanced` `sonnet`, `deep` `opus`; a harness's
+`model_tiers` or ynh's config can change it). A usage limit never changes the labels or the tier.
+
+## A seat stopped on a usage limit
+
+ynh marks a delegation whose vendor stopped on a usage limit `failed` with `reason: usage_limit`, and
+`resets_at` when the vendor gave a reset time (`delegate_status`, `delegate_result` and `delegate_list`; needs
+ynh v0.20.0, and on an older ynh the failure is a plain one). The waker then records it, once:
+
+```bash
+bash <skills>/work-graph/scripts/usage-limit.sh record --dir <the Wheelhouse> --bead <id> --seat <seat> \
+  --from <you> --reason usage_limit [--resets-at <resets_at>]
+```
+
+It releases the seat's session hold, notes `usage_limit: seat=<seat> resets_at=<time|none>` on the bead and
+reports to the desk, which tells the human. Leave `--resets-at` out when the result has none; never guess one.
+There is no retry, no change of model tier and never another vendor. Wake nothing for that bead until the
+reset has passed: before waking a seat for any bead (and before reclaiming or dispatching it again), run
+`usage-limit.sh check --bead <id>`, which exits 10 while the bead waits. With no reset time it waits until a
+human says the limit has lifted, and then `usage-limit.sh clear --bead <id> --from <you> --why "<who said so>"`.
+A release that reports `not-yours` or `unknown` left the hold in place: tell the desk.
 
 ## Checking in for lapsed claims
 
