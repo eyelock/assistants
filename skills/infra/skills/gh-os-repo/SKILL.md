@@ -1,6 +1,6 @@
 ---
 name: gh-os-repo
-description: Set up and harden a public GitHub repository — repo settings, security, branch protection with a ruleset, templates, CI, and dependabot.
+description: Set up and harden a public GitHub repository — repo settings, security (secret scanning, push protection, Dependabot, CodeQL code scanning, private vulnerability reporting), a security audit across repositories, branch protection with a ruleset, templates, CI, and dependabot.
 ---
 
 # Open Source Repository Setup
@@ -46,19 +46,115 @@ gh repo edit --add-topic "topic1,topic2,topic3"
 
 ## Step 2: Security settings
 
-Enable all security features:
+A public repository has six security settings on:
+
+| Setting | What it does |
+|---------|--------------|
+| Secret scanning | alerts when a secret is committed |
+| Push protection | blocks a push that contains a detected secret |
+| Dependabot alerts | alerts on vulnerable dependencies |
+| Dependabot security updates | opens pull requests that fix them |
+| CodeQL code scanning (default setup) | finds vulnerabilities in the code |
+| Private vulnerability reporting | lets people report a vulnerability privately |
+
+### Check visibility first
 
 ```bash
-gh api repos/{owner}/{repo} -X PATCH \
-  -f "security_and_analysis[dependabot_security_updates][status]=enabled" \
-  -f "security_and_analysis[secret_scanning][status]=enabled" \
-  -f "security_and_analysis[secret_scanning_push_protection][status]=enabled"
+gh api repos/{owner}/{repo} --jq '.visibility'
 ```
 
-This ensures:
-- **Dependabot security updates** — automatic PRs for vulnerable dependencies
-- **Secret scanning** — alerts if secrets are committed
-- **Push protection** — blocks pushes containing detected secrets
+Change these settings only when the answer is `public`. On a `private` or `internal` repository, change nothing: audit it, and say it was left alone because it is not public.
+
+### Audit
+
+List every setting for every repository in scope, before changing anything. Put each repository's full name in the loop:
+
+```bash
+for r in owner/repo1 owner/repo2; do
+  echo "== $r"
+  gh api "repos/$r" --jq '"visibility: \(.visibility)",
+    "secret scanning: \(.security_and_analysis.secret_scanning.status)",
+    "push protection: \(.security_and_analysis.secret_scanning_push_protection.status)",
+    "dependabot security updates: \(.security_and_analysis.dependabot_security_updates.status)"'
+  if gh api "repos/$r/vulnerability-alerts" >/dev/null 2>&1; then echo "dependabot alerts: enabled"; else echo "dependabot alerts: disabled"; fi
+  v=$(gh api "repos/$r/code-scanning/default-setup" --jq .state 2>/dev/null) || v=unavailable
+  echo "code scanning default setup: $v"
+  v=$(gh api "repos/$r/private-vulnerability-reporting" --jq .enabled 2>/dev/null) || v=unavailable
+  echo "private vulnerability reporting: $v"
+done
+```
+
+Report the result as a table, one row per repository and one column per setting, each on or off. These reads need admin on the repository: without it `security_and_analysis` is `null` and the alerts read as disabled, so report `unknown`, not off.
+
+### Fix the gaps
+
+On each public repository with a gap, run the commands for what is off. Alerts come before security updates, which need them:
+
+```bash
+gh api repos/{owner}/{repo}/vulnerability-alerts -X PUT
+gh api repos/{owner}/{repo} -X PATCH \
+  -f "security_and_analysis[secret_scanning][status]=enabled" \
+  -f "security_and_analysis[secret_scanning_push_protection][status]=enabled" \
+  -f "security_and_analysis[dependabot_security_updates][status]=enabled"
+gh api repos/{owner}/{repo}/code-scanning/default-setup -X PATCH -f state=configured
+gh api repos/{owner}/{repo}/private-vulnerability-reporting -X PUT
+```
+
+Default setup needs a language CodeQL supports, and it replaces no workflow: if the repository already runs CodeQL from a workflow of its own, leave default setup off, and report code scanning as run by that workflow. If GitHub refuses a setting, report its message; don't call the setting on.
+
+### Read back
+
+Run the audit again and report what it shows now. Turning on code scanning starts a first run: check it passes.
+
+### Repositories managed by Terraform
+
+If a repository's settings are managed by Terraform (look for a `github_repository` resource for it, usually under `infra/github/`), record the settings there too, so that an apply does not undo them. Don't run `terraform apply` unless asked.
+
+| Setting | In Terraform (`integrations/github`) |
+|---------|--------------------------------------|
+| Secret scanning, push protection | the `security_and_analysis` block of `github_repository` |
+| Dependabot alerts | `github_repository_vulnerability_alerts` (provider 6.12 or later); remove any `vulnerability_alerts` argument on `github_repository`, which is deprecated |
+| Dependabot security updates | `github_repository_dependabot_security_updates` |
+| Code scanning default setup | no resource in the provider |
+| Private vulnerability reporting | no resource in the provider |
+
+```hcl
+# Inside the existing github_repository resource
+security_and_analysis {
+  secret_scanning {
+    status = "enabled"
+  }
+  secret_scanning_push_protection {
+    status = "enabled"
+  }
+}
+
+# Beside it
+resource "github_repository_vulnerability_alerts" "this" {
+  repository = github_repository.this.name
+  enabled    = true
+}
+
+resource "github_repository_dependabot_security_updates" "this" {
+  repository = github_repository.this.name
+  enabled    = true
+  depends_on = [github_repository_vulnerability_alerts.this]
+}
+
+# The provider has no resource for these two, so call the API with gh
+resource "terraform_data" "security_by_api" {
+  triggers_replace = [github_repository.this.repo_id]
+
+  provisioner "local-exec" {
+    command = <<-SH
+      gh api -X PATCH repos/{owner}/{repo}/code-scanning/default-setup -f state=configured
+      gh api -X PUT repos/{owner}/{repo}/private-vulnerability-reporting
+    SH
+  }
+}
+```
+
+Say in the reply that the provider has no resource for code scanning default setup and private vulnerability reporting, so Terraform cannot see those two turned off by hand: `terraform apply -replace=terraform_data.security_by_api` sets them again. Gate all of the above on the repository being public if the configuration also serves private ones.
 
 ## Step 3: Protect main with a ruleset
 
@@ -209,8 +305,9 @@ Run through this checklist:
 # Repo settings
 gh repo view {owner}/{repo} --json description,visibility,hasIssuesEnabled,hasDiscussionsEnabled,hasWikiEnabled
 
-# Security
-gh api repos/{owner}/{repo} --jq '.security_and_analysis'
+# Security: run the Step 2 audit, which lists all six settings (secret scanning, push
+# protection, Dependabot alerts, Dependabot security updates, code scanning, private
+# vulnerability reporting), and report each one per repository
 
 # The ruleset, and the rules it enforces on main
 gh api repos/{owner}/{repo}/rulesets

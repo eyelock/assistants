@@ -14,5 +14,10 @@ for f in $(find .github -type f 2>/dev/null | sort) LICENSE LICENSE.md CONTRIBUT
   head -60 "$f"
   echo
 done
+for f in $(find infra -name '*.tf' 2>/dev/null | sort); do
+  echo "--- $f"
+  cat "$f"
+  echo
+done
 echo "\$ git status --short"
 git status --short

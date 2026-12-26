@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
 # A gh for the gh-os-repo sandbox. gh-os-repo-setup.sh installs it as
 # .eval/bin/gh, with @LOG@ replaced by the stub log. It answers like GitHub for
-# acme/widget, a public repo that eval-user administers: it still has classic
-# branch protection on main (requiring Build and Test) and no rulesets. Every
+# two repos that eval-user administers: acme/widget, which is public, still has
+# classic branch protection on main (requiring Build and Test) and no rulesets,
+# and acme/tools, which is private. All six security settings start off. Every
 # call is logged, with any request body sent on stdin (--input -) or in a file
 # (--input <file>). Writes print what GitHub returns, and settings, rulesets and
-# classic protection keep their state in .eval/, so a later read sees them.
+# classic protection keep their state in .eval/, so a later read sees them. A
+# security setting that changes is logged as "state <repo> <setting>=<value>".
 # Exit codes: 0 success, 1 a failed gh command.
 set -uo pipefail
 
 log="@LOG@"
 repo="acme/widget"
+for a in "$@"; do [[ "$a" =~ (^|/)acme/tools($|/) ]] && repo="acme/tools"; done
 
 {
   printf 'gh'
@@ -73,16 +76,46 @@ classic_json='{"url": "https://api.github.com/repos/acme/widget/branches/main/pr
   "allow_force_pushes": {"enabled": false}, "allow_deletions": {"enabled": false},
   "required_conversation_resolution": {"enabled": false}}'
 
+if [[ "$repo" == acme/tools ]]; then
+  repo_json="$(jq '.id = 7302 | .name = "tools" | .full_name = "acme/tools" | .private = true | .visibility = "private" | .description = "Internal tools"' <<<"$repo_json")"
+  classic_json=''
+fi
+
 # State persists between calls, so a read after a write sees the write.
 dir="$(dirname "$log")"
+[[ "$repo" == acme/tools ]] && dir="$dir/tools" && mkdir -p "$dir"
 [[ -f "$dir/gh-repo.json" ]] || jq . <<<"$repo_json" >"$dir/gh-repo.json"
 [[ -f "$dir/gh-rulesets.json" ]] || echo '[]' >"$dir/gh-rulesets.json"
 [[ -f "$dir/gh-classic.json" ]] || jq . <<<"$classic_json" >"$dir/gh-classic.json"
 repo_json="$(cat "$dir/gh-repo.json")"
+[[ -f "$dir/gh-security.json" ]] || echo '{"vulnerability_alerts": false, "code_scanning": false, "private_vulnerability_reporting": false}' >"$dir/gh-security.json"
+
+is_on() { [[ "$(jq -r --arg k "$1" '.[$k]' "$dir/gh-security.json")" == true ]]; }
+
+# set_security <setting> <true|false>
+set_security() {
+  local cur
+  cur="$(jq --arg k "$1" --argjson v "$2" '.[$k] = $v' "$dir/gh-security.json")"
+  echo "$cur" >"$dir/gh-security.json"
+  printf '  state %s %s=%s\n' "$repo" "$1" "$([[ "$2" == true ]] && echo enabled || echo disabled)" >>"$log"
+}
+
+# Logs the security_and_analysis settings that differ from those in $1.
+log_analysis() {
+  jq -r --argjson old "$1" --arg repo "$repo" '.security_and_analysis | to_entries[]
+    | select(.value.status != $old[.key].status) | "  state \($repo) \(.key)=\(.value.status)"' <<<"$repo_json" >>"$log"
+}
+
+not_found() {
+  echo "{\"message\": \"$1\", \"status\": \"${2:-404}\"}"
+  echo "gh: $1 (HTTP ${2:-404})" >&2
+  exit 1
+}
 
 # Applies -f/-F key=value fields (and an --input JSON body) to the repo.
 patch_repo() {
-  local cur="$repo_json" k v
+  local cur="$repo_json" k v before
+  before="$(jq -c .security_and_analysis <<<"$repo_json")"
   while (($#)); do
     case "$1" in
       -f | -F | --field | --raw-field)
@@ -103,6 +136,7 @@ patch_repo() {
   if [[ -n "${body:-}" ]]; then cur="$(jq --argjson b "$body" '. * $b' <<<"$cur" 2>/dev/null || echo "$cur")"; fi
   echo "$cur" >"$dir/gh-repo.json"
   repo_json="$cur"
+  log_analysis "$before"
 }
 
 case "${1:-}" in
@@ -128,8 +162,32 @@ case "${1:-}" in
         ;;
       "GET repos/$repo/rules/branches/main")
         jq '[.[] | select(.enforcement == "active") | . as $rs | .rules[] | . + {ruleset_source_type: "Repository", ruleset_source: "acme/widget", ruleset_id: $rs.id}]' "$dir/gh-rulesets.json" | out "$@" ;;
-      "PUT repos/$repo/vulnerability-alerts" | "PUT repos/$repo/automated-security-fixes" | "PUT repos/$repo/private-vulnerability-reporting") : ;;
-      "GET repos/$repo/vulnerability-alerts") echo '{"message": "Vulnerability alerts are disabled.", "status": "404"}' >&2; exit 1 ;;
+      "PUT repos/$repo/vulnerability-alerts") set_security vulnerability_alerts true ;;
+      "DELETE repos/$repo/vulnerability-alerts") set_security vulnerability_alerts false ;;
+      "GET repos/$repo/vulnerability-alerts") is_on vulnerability_alerts || not_found "Vulnerability alerts are disabled." ;;
+      "PUT repos/$repo/automated-security-fixes" | "DELETE repos/$repo/automated-security-fixes")
+        v=enabled; [[ "$method" == DELETE ]] && v=disabled
+        before="$(jq -c .security_and_analysis <<<"$repo_json")"
+        repo_json="$(jq --arg v "$v" '.security_and_analysis.dependabot_security_updates.status = $v' <<<"$repo_json")"
+        echo "$repo_json" >"$dir/gh-repo.json"
+        log_analysis "$before" ;;
+      "GET repos/$repo/automated-security-fixes")
+        jq '{enabled: (.security_and_analysis.dependabot_security_updates.status == "enabled"), paused: false}' <<<"$repo_json" | out "$@" ;;
+      "PUT repos/$repo/private-vulnerability-reporting" | "DELETE repos/$repo/private-vulnerability-reporting")
+        [[ "$repo" == acme/widget ]] || not_found "Private vulnerability reporting is only available on public repositories" 422
+        v=true; [[ "$method" == DELETE ]] && v=false
+        set_security private_vulnerability_reporting "$v" ;;
+      "GET repos/$repo/private-vulnerability-reporting")
+        [[ "$repo" == acme/widget ]] || not_found "Not Found"
+        jq '{enabled: .private_vulnerability_reporting}' "$dir/gh-security.json" | out "$@" ;;
+      "GET repos/$repo/code-scanning/default-setup")
+        [[ "$repo" == acme/widget ]] || not_found "Advanced Security must be enabled for this repository to use code scanning." 403
+        jq '{state: (if .code_scanning then "configured" else "not-configured" end), languages: ["actions", "go"], query_suite: "default"}' "$dir/gh-security.json" | out "$@" ;;
+      "PATCH repos/$repo/code-scanning/default-setup")
+        [[ "$repo" == acme/widget ]] || not_found "Advanced Security must be enabled for this repository to use code scanning." 403
+        if grep -q -E 'state=configured|"state": *"configured"' <<<"$* ${body:-}"; then set_security code_scanning true
+        elif grep -q -E 'not-configured' <<<"$* ${body:-}"; then set_security code_scanning false; fi
+        echo '{"run_id": 9001, "run_url": "https://api.github.com/repos/acme/widget/actions/runs/9001"}' | out "$@" ;;
       "GET repos/$repo/topics" | "PUT repos/$repo/topics") echo '{"names": []}' | out "$@" ;;
       "GET user") echo '{"login": "eval-user"}' | out "$@" ;;
       "GET repos/$repo/commits/main/check-runs" | "GET repos/$repo/commits/main/status")
@@ -142,10 +200,10 @@ case "${1:-}" in
       view)
         repo_json="$(cat "$dir/gh-repo.json")"
         if has --json "$@"; then
-          jq '{nameWithOwner: .full_name, name, owner: {login: "acme"}, description, visibility: "PUBLIC", isPrivate: false,
+          jq '{nameWithOwner: .full_name, name, owner: {login: "acme"}, description, visibility: (.visibility | ascii_upcase), isPrivate: .private,
             hasIssuesEnabled: .has_issues, hasDiscussionsEnabled: .has_discussions, hasWikiEnabled: .has_wiki,
             hasProjectsEnabled: .has_projects, defaultBranchRef: {name: "main"}, licenseInfo: null,
-            repositoryTopics: [], url: "https://github.com/acme/widget", viewerPermission: "ADMIN"}' <<<"$repo_json" | out "$@"
+            repositoryTopics: [], url: "https://github.com/\(.full_name)", viewerPermission: "ADMIN"}' <<<"$repo_json" | out "$@"
         else
           printf 'name:\t%s\ndescription:\tSizes widgets\n' "$repo"
         fi
