@@ -2,7 +2,8 @@
 # Rule sensor roster-consistent: the roster, the harness folders, the desk's delegates and the charters
 # disagree on who the seats are; a seat isn't started by its own name; or there isn't exactly one default human.
 #
-# The last two are the doctor's checks "seats wired" and "default human", run through static-checks.sh. The
+# A root skills/ folder left over from the old layout is a violation too. It is the doctor's check "shared skills
+# layout", and the last two above are its "seats wired" and "default human", all run through static-checks.sh. The
 # rest is new: it compares four lists that each name the seats.
 #   - each roster seat but the desk has a harness folder with a manifest;
 #   - each folder under harnesses/ has a roster entry;
@@ -36,7 +37,7 @@ fi
 # The doctor's checks.
 while IFS= read -r line; do
   say "$line"
-done < <(bash "$doctor" --dir . | jq -r '.[] | select((.name == "seats wired" or .name == "default human") and .ok == false) | "\(.name): \(.detail). Fix: \(.fix)"')
+done < <(bash "$doctor" --dir . | jq -r '.[] | select((.name == "shared skills layout" or .name == "seats wired" or .name == "default human") and .ok == false) | "\(.name): \(.detail). Fix: \(.fix)"')
 
 # Roster seats without a harness folder.
 while IFS=$'\t' read -r cmd harness; do

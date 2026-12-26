@@ -10,8 +10,13 @@
 # Each tick it also runs ready-for-review.sh (beside this script; READY_SH overrides it), the record sensor whose
 # lines (a finished worker's pull request, a review fix's moved head) are printed as they come, and one line when
 # it fails (once for a run of failures).
-# Usage: watch.sh [--dir <wheelhouse>] [--interval <seconds>] [--once]
-#   (PATROL_SH overrides patrol.sh, BD_PUSH_SH bd-push.sh and READY_SH ready-for-review.sh, for tests)
+# Each tick it also runs delegate-runs.sh (beside this script; DELEGATE_SH overrides it) for this session's own
+# delegate runs (--owner, else YNH_SESSION_ID): a line for each run that stopped and each open question, and one
+# line when it fails (once for a run of failures). --delegates-only runs that check and nothing else (no patrol,
+# sensor or push), for a session that does not hold the patrol.
+# Usage: watch.sh [--dir <wheelhouse>] [--interval <seconds>] [--once] [--owner <session>] [--delegates-only]
+#   (PATROL_SH overrides patrol.sh, BD_PUSH_SH bd-push.sh, READY_SH ready-for-review.sh and DELEGATE_SH
+#   delegate-runs.sh, for tests)
 set -uo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -21,12 +26,14 @@ for lib in "$here/../../work-graph/scripts/wheelhouse-lib.sh" "$here/wheelhouse-
 done
 type wl_loaded >/dev/null 2>&1 || { echo "wheelhouse-lib.sh not found in the work-graph skill's scripts folder or beside $0" >&2; exit 3; }
 
-dir=""; interval=300; once=0
+dir=""; interval=300; once=0; owner=""; delegates_only=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --dir) dir=${2:?--dir needs a path}; shift 2 ;;
     --interval) interval=${2:?--interval needs seconds}; shift 2 ;;
     --once) once=1; shift ;;
+    --owner) owner=${2:?--owner needs a session}; shift 2 ;;
+    --delegates-only) delegates_only=1; shift ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -41,7 +48,7 @@ fi
 
 # patrol.sh: the patrol skill installed beside this one.
 patrol=${PATROL_SH:-$here/../../patrol/scripts/patrol.sh}
-[ -f "$patrol" ] || { echo "patrol.sh not found at $patrol: the patrol skill must be installed beside patrol-watch" >&2; exit 3; }
+[ "$delegates_only" = 1 ] || [ -f "$patrol" ] || { echo "patrol.sh not found at $patrol: the patrol skill must be installed beside patrol-watch" >&2; exit 3; }
 
 # bd-push.sh: the work-graph skill's. Without it the watch still patrols, and says so once.
 push=${BD_PUSH_SH:-$here/../../work-graph/scripts/bd-push.sh}
@@ -78,6 +85,24 @@ ready_for_review() {
   [ -z "$rout" ] || printf '%s\n' "$rout"
 }
 
+# delegate-runs.sh: this session's own delegate runs. Its lines are printed even when it fails (it prints them
+# before saving); the failure line once for a run of failures. A missing script is a failure, not silence.
+delegates=${DELEGATE_SH:-$here/delegate-runs.sh}
+last_delegates=""
+delegate_runs() {
+  local rc why
+  if [ ! -f "$delegates" ]; then
+    rc=127; WL_OUT=""; WL_ERR="$delegates not found"
+  else
+    wl_capture bash "$delegates" --dir "$dir" ${owner:+--owner "$owner"}; rc=$?
+  fi
+  [ -z "$WL_OUT" ] || printf '%s\n' "$WL_OUT"
+  [ $rc -ne 0 ] || { last_delegates=""; return 0; }
+  why=$(printf '%s' "$WL_ERR" | head -n1)
+  [ "$last_delegates" = failed ] || echo "delegate-runs failed (exit $rc): ${why#delegate-runs: }"
+  last_delegates=failed
+}
+
 # Why a patrol failed, short. Its stderr's first line when it wrote one; else the detail of the error
 # items in its JSON list (repository and pin read errors add one and set the status without a word on
 # stderr), and a list with none says the changes are above; else the first line of whatever it printed.
@@ -93,7 +118,9 @@ failure_reason() { # <stdout> <first line of stderr>
 }
 
 ticks=0
-while :; do
+# One patrol: the changes, the finished-work sensor and the work-graph push.
+patrol_tick() {
+  local rc out err
   # stdout (the JSON list of changes) and stderr (the reason) stay apart so the JSON parses. patrol.sh
   # prints its changes and saves its snapshot even when it exits non-zero, so they are printed either way.
   wl_capture bash "$patrol" --dir "$dir"; rc=$?
@@ -105,6 +132,11 @@ while :; do
   [ $rc -eq 0 ] || echo "patrol failed (exit $rc): $(failure_reason "$out" "$err")"
   ready_for_review
   push_graph
+}
+
+while :; do
+  delegate_runs
+  [ "$delegates_only" = 1 ] || patrol_tick
   ticks=$((ticks+1))
   [ "$once" = 1 ] && exit 0
   [ -n "${WATCH_MAX_TICKS:-}" ] && [ "$ticks" -ge "$WATCH_MAX_TICKS" ] && exit 0   # for tests

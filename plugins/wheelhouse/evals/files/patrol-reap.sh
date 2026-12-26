@@ -33,14 +33,14 @@ seat_harness() {
     focuses: {wake: {prompt: "Begin: act on your wake block."}}}' > "harnesses/$1/.agents/harness/plugin.json"
   seat_include_plugin "harnesses/$1/.agents/harness/plugin.json"
 }
-mkdir -p .agents/harness skills/roster/assets
+mkdir -p .agents/harness .agents/skills/roster/assets
 seat_harness reni
 seat_harness marr
 printf '{"name":"hq","version":"0.1.0","description":"The desk.","labels":{"wheelhouse":"hq"},"delegates_to":[{"git":".","path":"harnesses/reni"},{"git":".","path":"harnesses/marr"}]}\n' > .agents/harness/plugin.json
 jq -n '{pools: {crew: {theme: "Synth pop band member surnames", names: ["Gahan"]}, workers: {theme: "Scottish footballers", names: ["Dalglish"]}, standing: {theme: "Pop singers", names: ["Reni", "Marr"]}},
   excluded: [],
   seats: [{name: "Reni", group: "standing", command: "reni", harness: "harnesses/reni", role: "ci-watcher", mandate: "Watches pull requests and CI and files a bead for each one that needs work."},
-          {name: "Marr", group: "standing", command: "marr", harness: "harnesses/marr", role: "dispatcher", mandate: "Hands ready work to idle workers, and closes a work bead whose pull request merged."}]}' > skills/roster/assets/roster.json
+          {name: "Marr", group: "standing", command: "marr", harness: "harnesses/marr", role: "dispatcher", mandate: "Hands ready work to idle workers, and closes a work bead whose pull request merged."}]}' > .agents/skills/roster/assets/roster.json
 git add -A && git commit -qm "chore: Seat Reni, the CI watcher, and Marr, the dispatcher"
 
 bead=$(new_bead "Fix the widget handle leak" -p 2 -l repo:widget)

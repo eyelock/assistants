@@ -29,8 +29,11 @@ const LINE =
 function wake(seat) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-wake-comms-"));
   try {
-    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
-    writeFileSync(join(dir, "skills", "roster", "assets", "roster.json"), JSON.stringify(roster));
+    mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
+    writeFileSync(
+      join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
+      JSON.stringify(roster),
+    );
     mkdirSync(join(dir, "harnesses", "hynde"), { recursive: true });
     writeFileSync(join(dir, "harnesses", "hynde", "AGENTS.md"), "**Mandate:** Build.\n");
     mkdirSync(join(dir, "scripts"));
@@ -38,6 +41,7 @@ function wake(seat) {
       [src("wake", "scripts", "wake.sh"), "wake.sh"],
       [src("wake", "scripts", "sync.sh"), "sync.sh"],
       [src("wake", "scripts", "render-wake.jq"), "render-wake.jq"],
+      [src("wake", "scripts", "limit-wake.jq"), "limit-wake.jq"],
       [src("work-graph", "scripts", "memory.sh"), "memory.sh"],
       [src("work-graph", "scripts", "wheelhouse-lib.sh"), "wheelhouse-lib.sh"],
       [src("work-graph", "scripts", "inbox.sh"), "inbox.sh"],

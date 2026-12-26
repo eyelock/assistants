@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -140,7 +141,7 @@ test("Edit and Write into a shared checkout are refused; the scratchpad's are no
 
 test("log mode lets the call run and writes exactly one line the guard-log sensor reads", () => {
   const w = world({ conf: { shared_checkouts: ["../shared"], guards: { mode: "log" } } });
-  const r = hook(w, bash(`git -C ${w.shared} commit -m x\ngit status`));
+  const r = hook(w, bash(`git -C ${w.shared} commit -m x\ngit -C ${w.scratch} status`));
   assert.equal(r.code, 0);
   assert.match(r.err, /log mode/);
   const lines = readFileSync(join(w.wh, ".wheelhouse", "guard.log"), "utf8")
@@ -149,15 +150,14 @@ test("log mode lets the call run and writes exactly one line the guard-log senso
   assert.equal(lines.length, 1);
   assert.match(
     lines[0],
-    /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ gahan shared-checkout git -C .*commit -m x git status$/,
+    /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ gahan shared-checkout git -C \S+ commit -m x \| rule: git commit in a shared checkout/,
   );
   assert.equal(hook(w, bash("ls")).code, 0);
-  assert.equal(
-    readFileSync(join(w.wh, ".wheelhouse", "guard.log"), "utf8")
-      .trimEnd()
-      .split("\n").length,
-    1,
-  );
+  const after = readFileSync(join(w.wh, ".wheelhouse", "guard.log"), "utf8")
+    .trimEnd()
+    .split("\n");
+  assert.equal(after.length, 2);
+  assert.match(after[1], /^\S+ gahan inward ls$/);
 });
 
 test("an override puts one guard in log mode while the rest block", () => {
@@ -486,7 +486,10 @@ test("outward: log mode runs the call and writes one line, an override beats the
   const r = hook(w, bash("gh pr merge 5"), { env: { WHEELHOUSE_GUARD_LOG: log } });
   assert.equal(r.code, 0);
   assert.match(r.err, /guard outward \(log mode/);
-  assert.match(readFileSync(log, "utf8"), /^\S+ gahan outward gh pr merge 5 \n$/);
+  assert.match(
+    readFileSync(log, "utf8"),
+    /^\S+ gahan outward gh pr merge 5 \| rule: gh pr merge merges a pull request, and a seat never merges\n$/,
+  );
   assert.equal(hook(w, bash("git stash"), { env: { WHEELHOUSE_GUARD_LOG: log } }).code, 2);
 });
 
@@ -711,7 +714,7 @@ test("pr: log mode lets the call run and writes one line; an override relaxes on
   assert.match(r.err, /log mode/);
   const lines = readFileSync(log, "utf8").trim().split("\n");
   assert.equal(lines.length, 1);
-  assert.match(lines[0], / gahan pr gh pr create --fill$/);
+  assert.match(lines[0], / gahan pr gh pr create --fill \| rule: gh pr create is not used/);
   assert.equal(hook(w, bash(`git -C ${w.shared} commit -m x`)).code, 2);
 });
 
@@ -748,9 +751,9 @@ test("force: refuses bd close and update --force unless sanctioned_force names t
 
 test("force: a who may be the seat's roster group", () => {
   const w = withForce([{ who: "crew", on: "something", via: "bd close --force" }]);
-  mkdirSync(join(w.wh, "skills", "roster", "assets"), { recursive: true });
+  mkdirSync(join(w.wh, ".agents", "skills", "roster", "assets"), { recursive: true });
   writeFileSync(
-    join(w.wh, "skills", "roster", "assets", "roster.json"),
+    join(w.wh, ".agents", "skills", "roster", "assets", "roster.json"),
     JSON.stringify({ seats: [{ command: "hannett", group: "crew" }] }),
   );
   assert.equal(hook(w, bash("bd close x --force --actor hannett"), asHannett).code, 0);
@@ -932,4 +935,130 @@ test("force and work-graph: log mode runs the call and writes one line", () => {
   assert.equal(lines.length, 2);
   assert.match(lines[0], / gahan force bd close/);
   assert.match(lines[1], / gahan work-graph bd prime/);
+});
+
+const logLines = (path) => readFileSync(path, "utf8").trimEnd().split("\n");
+
+test("log mode judges each sub-command of a compound call and names the one that matched, with its rule", () => {
+  const w = world({ conf: { shared_checkouts: ["../shared"], guards: { mode: "log" } } });
+  const log = join(w.base, "guard.log");
+  const env = { WHEELHOUSE_GUARD_LOG: log };
+  const r = hook(
+    w,
+    bash(
+      `echo hi && git -C ${w.shared} commit -m x; ls | gh pr merge 5\ngit -C ${w.shared} reset --hard`,
+    ),
+    { env },
+  );
+  assert.equal(r.code, 0);
+  const lines = logLines(log);
+  assert.equal(lines.length, 3);
+  assert.match(
+    lines[0],
+    / gahan shared-checkout git -C \S+ commit -m x \| rule: git commit in a shared checkout/,
+  );
+  assert.match(
+    lines[1],
+    / gahan shared-checkout git -C \S+ reset --hard \| rule: git reset in a shared checkout/,
+  );
+  assert.match(lines[2], / gahan outward gh pr merge 5 \| rule: gh pr merge merges a pull request/);
+  for (const l of lines) assert.doesNotMatch(l, /echo hi|ls \|/);
+});
+
+test("log mode judges force and work-graph per sub-command, naming each and its rule", () => {
+  const w = world({ conf: { guards: { mode: "log" } } });
+  const log = join(w.base, "guard.log");
+  const r = hook(
+    w,
+    bash("echo hi && bd close a --force --actor gahan; bd prime\nbd close b --force --actor gahan"),
+    { env: { WHEELHOUSE_GUARD_LOG: log } },
+  );
+  assert.equal(r.code, 0);
+  const lines = logLines(log);
+  assert.equal(lines.length, 3);
+  assert.match(lines[0], / gahan force bd close a --force --actor gahan \| rule: bd close --force/);
+  assert.match(lines[1], / gahan force bd close b --force --actor gahan \| rule: bd close --force/);
+  assert.match(lines[2], / gahan work-graph bd prime \| rule: bd prime is not used/);
+  for (const l of lines) assert.doesNotMatch(l, /echo hi/);
+});
+
+test("log mode resumes after the sub-command that hit, not after an identical earlier one", () => {
+  const w = world({ conf: { shared_checkouts: ["../shared"], guards: { mode: "log" } } });
+  const log = join(w.base, "guard.log");
+  const r = hook(w, bash(`git commit -m x\ncd ${w.shared}\ngit commit -m x`), {
+    env: { WHEELHOUSE_GUARD_LOG: log },
+  });
+  assert.equal(r.code, 0);
+  const lines = logLines(log);
+  assert.equal(lines.length, 1);
+  assert.match(
+    lines[0],
+    / gahan shared-checkout git commit -m x \| rule: git commit in a shared checkout/,
+  );
+});
+
+test("log mode judges the pr guard per sub-command: gh pr create and an unsigned comment in one call, each with its rule", () => {
+  const w = world({ conf: { shared_checkouts: ["../shared"], guards: { mode: "log" } } });
+  const log = join(w.base, "guard.log");
+  const r = hook(
+    w,
+    bash(
+      `ls && gh pr create --title t; gh pr comment 3 --body "no byline"\ngit -C ${w.shared} reset --hard`,
+    ),
+    { env: { WHEELHOUSE_GUARD_LOG: log } },
+  );
+  assert.equal(r.code, 0);
+  const lines = logLines(log);
+  assert.equal(lines.length, 3);
+  assert.match(
+    lines[0],
+    / gahan shared-checkout git -C \S+ reset --hard \| rule: git reset in a shared checkout/,
+  );
+  assert.match(lines[1], / gahan pr gh pr create --title t \| rule: gh pr create is not used/);
+  assert.match(
+    lines[2],
+    / gahan pr gh pr comment 3 --body no byline \| rule: the body of gh pr comment must start with your byline/,
+  );
+  for (const l of lines) assert.doesNotMatch(l, /ls &&/);
+});
+
+test("log mode logs a call judged inward, and a block-mode call logs nothing", () => {
+  const w = world({ conf: { shared_checkouts: ["../shared"], guards: { mode: "log" } } });
+  const log = join(w.base, "guard.log");
+  hook(w, bash("ls && git status"), { env: { WHEELHOUSE_GUARD_LOG: log } });
+  hook(
+    w,
+    { tool_name: "Edit", tool_input: { file_path: join(w.scratch, "f.txt") } },
+    { env: { WHEELHOUSE_GUARD_LOG: log } },
+  );
+  const lines = logLines(log);
+  assert.equal(lines.length, 2);
+  assert.match(lines[0], /^\S+ gahan inward ls && git status$/);
+  assert.match(lines[1], /^\S+ gahan inward Edit \S+f\.txt$/);
+  const b = world();
+  const blog = join(b.base, "guard.log");
+  hook(b, bash("ls"), { env: { WHEELHOUSE_GUARD_LOG: blog } });
+  assert.equal(existsSync(blog), false);
+});
+
+test("the actor is the seat whose harness ran the call, not the one that delegated to it", () => {
+  const w = world({ conf: { guards: { mode: "log" } } });
+  const log = join(w.base, "guard.log");
+  const base = { WHEELHOUSE_GUARD_LOG: log, YNH_LABELS: "seat:gaffer" };
+  // The folder the hook was installed in, over the labels the delegate inherited.
+  const home = join(w.base, "run", ".snapshots", "local--hynde", "abc", "hooks");
+  mkdirSync(home, { recursive: true });
+  const copy = join(home, "guard.sh");
+  copyFileSync(guard, copy);
+  const r = spawnSync("bash", [copy], {
+    input: JSON.stringify({ cwd: w.scratch, ...bash("gh pr merge 6") }),
+    encoding: "utf8",
+    env: { ...process.env, WHEELHOUSE_ROOT: w.wh, ...base },
+  });
+  assert.equal(r.status, 0);
+  // Only the labels: the old behaviour stays as the last resort.
+  hook(w, bash("gh pr merge 7"), { env: base });
+  const lines = logLines(log);
+  assert.match(lines[0], /^\S+ hynde outward gh pr merge 6 /);
+  assert.match(lines[1], /^\S+ gaffer outward gh pr merge 7 /);
 });

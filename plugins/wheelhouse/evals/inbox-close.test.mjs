@@ -29,8 +29,11 @@ const beads = {
 function run(args) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-inbox-close-"));
   try {
-    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
-    writeFileSync(join(dir, "skills", "roster", "assets", "roster.json"), JSON.stringify(roster));
+    mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
+    writeFileSync(
+      join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
+      JSON.stringify(roster),
+    );
     mkdirSync(join(dir, "bin"));
     const stub = `#!/bin/sh
 echo "$@" >> "${dir}/bd.log"

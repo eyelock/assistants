@@ -34,15 +34,18 @@ const roster = {
 
 function installed() {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-wake-layout-"));
-  mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
-  writeFileSync(join(dir, "skills", "roster", "assets", "roster.json"), JSON.stringify(roster));
+  mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
+  writeFileSync(
+    join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
+    JSON.stringify(roster),
+  );
   mkdirSync(join(dir, "harnesses", "hynde"), { recursive: true });
   writeFileSync(
     join(dir, "harnesses", "hynde", "AGENTS.md"),
     "**Mandate:** Build one bead at a time.\n",
   );
   for (const [skill, files] of [
-    ["wake", ["wake.sh", "sync.sh", "render-wake.jq"]],
+    ["wake", ["wake.sh", "sync.sh", "render-wake.jq", "limit-wake.jq"]],
     ["work-graph", ["memory.sh", "wheelhouse-lib.sh"]],
   ]) {
     mkdirSync(join(dir, "plugin", "skills", skill, "scripts"), { recursive: true });
@@ -93,7 +96,7 @@ test("wake.sh runs from the installed layout, with sync.sh and render-wake.jq be
   }
 });
 
-for (const missing of ["sync.sh", "render-wake.jq"]) {
+for (const missing of ["sync.sh", "render-wake.jq", "limit-wake.jq"]) {
   test(`wake.sh stops with exit 3 and names ${missing} when it is not beside it`, () => {
     const dir = installed();
     try {

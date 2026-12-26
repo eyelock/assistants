@@ -23,7 +23,7 @@ function withWheelhouse({ desk, seats }, fn) {
       writeFileSync(join(dir, path), JSON.stringify(json));
     };
     write(".agents/harness/plugin.json", desk);
-    write("skills/roster/assets/roster.json", {
+    write(".agents/skills/roster/assets/roster.json", {
       seats: Object.keys(seats).map((c) => ({
         name: c,
         group: "workers",

@@ -80,13 +80,16 @@ const unassigned = [
 function wake(format) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-wake-retro-"));
   try {
-    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
-    writeFileSync(join(dir, "skills", "roster", "assets", "roster.json"), JSON.stringify(roster));
+    mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
+    writeFileSync(
+      join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
+      JSON.stringify(roster),
+    );
     mkdirSync(join(dir, "harnesses", "hynde"), { recursive: true });
     writeFileSync(join(dir, "harnesses", "hynde", "AGENTS.md"), "**Mandate:** Build.\n");
     mkdirSync(join(dir, "scripts"));
     writeFileSync(join(dir, "scripts", "wake.sh"), readFileSync(wakeSrc));
-    for (const f of ["sync.sh", "render-wake.jq"])
+    for (const f of ["sync.sh", "render-wake.jq", "limit-wake.jq"])
       writeFileSync(join(dir, "scripts", f), readFileSync(wakeSrc.replace(/wake\.sh$/, f)));
     writeFileSync(join(dir, "scripts", "memory.sh"), readFileSync(memorySrc));
     writeFileSync(join(dir, "scripts", "wheelhouse-lib.sh"), readFileSync(libSrc));

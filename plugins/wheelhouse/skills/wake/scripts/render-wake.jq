@@ -2,7 +2,9 @@
 # The JSON is what wake.sh prints by default; this only lays it out, and reads nothing else.
   def retire(id; why): "bash \($memsh) forget --id \(id) --reason \"\(why)\"";
   def list(xs; empty_text): if (xs | length) == 0 then empty_text else (xs | map("- " + .) | join("\n")) end;
+
   "# Waking: \(.seat)\n",
+  (.leftOut // empty),
   ([if .sync.memory == "failed" then (if .backend == "beads" then "memory and the work graph (bd sync)" else "memory (ynm sync)" end) else empty end,
     if .sync.work == "failed" and .backend != "beads" then "the work graph (bd sync)" else empty end] as $failed
    | if ($failed | length) > 0
@@ -47,7 +49,7 @@
              (if ((.held // []) | length) > 0 then "Held (not the human's to do yet; say so, and why):\n" + (.held | map(item(.why)) | join("\n")) + "\n" else empty end),
              (if (.notes // [] | length) > 0 then "Notes:\n" + (.notes | map(note) | join("\n")) + "\n" else empty end)
            end)),
-        "Open your reply with this, before anything else (even who you are), naming each pull request or page by its short form as a Markdown link. Retire each note you relay, in the same turn, so it is not shown twice: `bash \($memsh) forget --id <its memoryId> --reason relayed`.\n"
+        "Open your reply with this, before anything else (even who you are), naming each pull request or page by its short form as a Markdown link. Retire each note you relay, in the same turn, so it is not shown twice: `bash \($memsh) forget --id <its memoryId> --reason relayed`. A note ending in … is cut: read it in full with `inbox.sh show` first.\n"
       end),
      (if .inbox.you == null then "This is the default human's inbox, and the desk treats the human at the desk as them. After the inbox, tell the human so in your reply, and that they can name themselves for this session (\"it's me, <name>\") to see their own inbox instead; nothing is saved. Always say it: do not leave it out because the inbox is empty or you have much else to report.\n" else empty end)
    end),
@@ -70,7 +72,7 @@
       else "Oldest first. An answered ask waits for its asker to close it; a return (kind return) waits for you to route it.\n\n" + (.asks.asks | map(ask) | join("\n")) + "\n" end),
      ((.asks.reports // []) as $reports
       | if ($reports | length) == 0 then empty
-        else "### Reports to read\n\nSeats left these for you; none needs an answer. Relay each to the human with the inbox, then retire it in the same turn, so it is not shown twice: `bash \($memsh) forget --id <its id> --reason relayed`.\n\n"
+        else "### Reports to read\n\nSeats left these for you; none needs an answer. Each shows its headline only: read its full text with `ask.sh show` before you relay or retire it. Relay each to the human with the inbox, then retire it in the same turn, so it is not shown twice: `bash \($memsh) forget --id <its id> --reason relayed`.\n\n"
           + ($reports | map("- \(.title)" + (if .bead then " (\(.bead))" else "" end) + ", from \(.askedBy // "a seat") (report \(.id))" + (if (.text | contains("\n")) then ":\n" + (.text | split("\n")[1:] | map(select(. != "")) | map("  " + .) | join("\n")) else "" end)) | join("\n")) + "\n" end)
    end),
   (if .recordSensors == null then empty
@@ -94,7 +96,7 @@
   (if .scratchHome then "Your scratch home: `\(.scratchHome)` (outside every checkout: make your worktrees and scratch files here).\n" else empty end),
   "## Where you left off\n",
   (if .handoff
-    then "\(.handoff)\n\nSay where you are picking up when you reply. Once you have, retire this note so it is not read twice: `\(retire(.handoffId; "picked up"))`.\n"
+    then "\(.handoff)\n\nSay where you are picking up when you reply. \(if (.handoff | endswith("…")) then "This note is cut: read it in full first, with `bash \($memsh) recall --seat \(.seat) --kind handoff --limit 1`. " else "" end)Once you have, retire this note so it is not read twice: `\(retire(.handoffId; "picked up"))`.\n"
     elif .memoryRead == false then "Not read: memory couldn't be read (see Who you are), so there may be notes you can't see.\n"
     else "No handoff notes: start fresh.\n" end),
   (if (.facts | length) == 0 then empty

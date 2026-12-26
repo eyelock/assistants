@@ -51,6 +51,10 @@ skill's base directory (the wake skill says more). Run them from the Wheelhouse'
    are kept in your own namespace in the Wheelhouse's memory, shared with the team: write nothing there
    you would not want a teammate to read.
 
+   Keep them to 1,900 characters. `memory.sh` refuses a longer handoff the first time, saying how many
+   characters to cut. Cut and send it again: the next one is saved whatever its length, so you never end
+   without notes. Your wake shows only the start of a long note and says how to read it in full.
+
    The notes are for you, tomorrow, and are short and concrete, and hold only what you can act on next:
 
    - **Done:** what is finished this session, with bead ids.

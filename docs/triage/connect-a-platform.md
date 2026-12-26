@@ -82,7 +82,13 @@ The server has not been run against a real calendar yet; the steps below come fr
    a Swift binary. Pin one release, check its SHA-256 against the release, or build it from
    source with `swift build -c release`. Put it on your `PATH` as `che-ical-mcp`. Never use the
    server's built-in update option.
-2. When macOS asks, allow Calendar and deny Reminders. macOS offers Calendar only as Full
+2. Have `jq` on your `PATH`. The harness's read-only guard uses it to read the tool's name. macOS
+   15 and later include it; on an older release, install it (`brew install jq`). Without `jq` the
+   guard blocks every call to the server, reads included, and its message lists only the allowed
+   tools, not that `jq` is missing.
+3. Run the harness with Claude Code or Codex. The guard is supported on those two only; on any
+   other vendor it may not run at all, so do not run this harness there.
+4. When macOS asks, allow Calendar and deny Reminders. macOS offers Calendar only as Full
    Access, which can write; a `before_tool` hook in the harness blocks every tool except six
    read tools.
 

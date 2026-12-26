@@ -54,9 +54,9 @@ const entry = (s, git = ".") => ({ git, path: s.harness });
 // A Wheelhouse in a scratch folder: its roster seats, and each seat's delegates_to by command.
 function wheelhouse(seats, delegates = {}) {
   const dir = mkdtempSync(join(tmpdir(), "wakers-"));
-  mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
+  mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
   writeFileSync(
-    join(dir, "skills", "roster", "assets", "roster.json"),
+    join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
     JSON.stringify({ seats, humans: [{ name: "H", command: "h", default: true }] }),
   );
   for (const s of seats) {
@@ -119,6 +119,25 @@ test("write is once only, and a non-worker's entry carries no auto_approve", () 
     { git: ".", path: "harnesses/crewe", model: "deep" },
   ]);
   assert.deepEqual(manifest(dir, SEATS.disp).delegates_to, []);
+  clean(dir);
+});
+
+test("write makes a delegate's question come back to the waker, and keeps a value already set", () => {
+  const dir = wheelhouse([SEATS.desk, SEATS.crew, SEATS.disp, SEATS.w1]);
+  const write = (seat) =>
+    run(waker, ["write", "--dir", dir, "--seat", seat, "--harness", `harnesses/${seat}`]);
+  write("wanda");
+  assert.equal(manifest(dir, SEATS.disp).delegate_questions, "model");
+  // An entry that is already there still gains the setting: an existing Wheelhouse adopts it.
+  write("crewe");
+  const m = join(dir, SEATS.desk.harness, ".agents", "harness", "plugin.json");
+  const { delegate_questions: _, ...before } = manifest(dir, SEATS.desk);
+  writeFileSync(m, JSON.stringify(before));
+  write("crewe");
+  assert.equal(manifest(dir, SEATS.desk).delegate_questions, "model");
+  writeFileSync(m, JSON.stringify({ ...before, delegate_questions: "client" }));
+  write("crewe");
+  assert.equal(manifest(dir, SEATS.desk).delegate_questions, "client");
   clean(dir);
 });
 

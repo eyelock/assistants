@@ -433,10 +433,12 @@ test("guard-log counts the lines newer than the patrol's last run, and all of th
     [
       "2026-11-27T09:00:00Z albarn shared-checkout git -C ../ynh checkout x",
       "2026-11-27T11:00:00Z albarn force bd close x --force",
-      "2026-11-27T11:30:00Z gahan outward gh pr merge 1",
+      "2026-11-27T11:30:00Z gahan outward gh pr merge 1 | rule: gh pr merge merges a pull request",
+      "2026-11-27T11:40:00Z gahan inward ls",
       "",
     ].join("\n"),
   );
+  // A call judged inward is logged to show it was judged, and is not news.
   assert.equal(sensor(w, "guard-log").lines.length, 3);
   const at = Date.parse("2026-11-27T10:00:00Z") / 1000;
   writeFileSync(

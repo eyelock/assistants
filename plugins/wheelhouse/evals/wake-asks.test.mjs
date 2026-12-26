@@ -58,15 +58,15 @@ function run(
     const wgDir = beside ? join(dir, "scripts") : join(dir, "skills", "work-graph", "scripts");
     mkdirSync(wakeDir, { recursive: true });
     mkdirSync(wgDir, { recursive: true });
-    for (const f of ["wake.sh", "sync.sh", "render-wake.jq"])
+    for (const f of ["wake.sh", "sync.sh", "render-wake.jq", "limit-wake.jq"])
       writeFileSync(join(wakeDir, f), readFileSync(wakeSrc.replace(/wake\.sh$/, f)));
     for (const name of ["memory.sh", "wheelhouse-lib.sh", "inbox.sh"])
       writeFileSync(join(wgDir, name), readFileSync(join(wg, name)));
     if (askShBroken) writeFileSync(join(wgDir, "ask.sh"), "#!/bin/bash\nexit 1\n");
     else if (!noAskSh) writeFileSync(join(wgDir, "ask.sh"), readFileSync(join(wg, "ask.sh")));
-    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
+    mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
     writeFileSync(
-      join(dir, "skills", "roster", "assets", "roster.json"),
+      join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
       JSON.stringify({
         seats: [
           { name: "Ynw", group: "desk", command: "ynw", harness: ".", mandate: "Talk." },
@@ -195,15 +195,61 @@ test("the desk's wake lists unread reports with their bead tags and says how to 
   ];
   const { text, json } = run("ynw", { reports });
   assert.match(text.stdout, /### Reports to read/);
-  assert.match(
-    text.stdout,
-    /- x-9 opened a pull request \(x-9\), from albarn \(report M7\):\n {2}head abc1234/,
-  );
+  assert.match(text.stdout, /- x-9 opened a pull request \(x-9\), from albarn \(report M7\)\n/);
+  assert.match(text.stdout, /read its full text with `ask\.sh show` before you relay or retire it/);
   assert.match(text.stdout, /memory\.sh forget --id <its id> --reason relayed/);
   assert.deepEqual(
     json.asks.reports.map((r) => [r.id, r.bead]),
     [["M7", "x-9"]],
   );
+});
+
+test("a pile of reports shows the newest five, says how many there are and stays small", () => {
+  const reports = Array.from({ length: 30 }, (_, i) => ({
+    memoryId: `R${i}`,
+    namespace: "seat/ynw",
+    tags: ["report"],
+    subject: "seat:ynw",
+    content: `report number ${i} ${"long ".repeat(200)}\n\nbody`,
+    data: { kind: "report", by: "albarn" },
+    updatedAt: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(),
+  }));
+  const { text } = run("ynw", { reports });
+  assert.match(text.stdout, /## How much you are seeing/);
+  assert.match(text.stdout, /- Reports: 5 of 30\./);
+  assert.match(text.stdout, /report number 29 /);
+  assert.doesNotMatch(text.stdout, /report number 24 /);
+  assert.ok(text.stdout.length <= 10_000, `${text.stdout.length} characters`);
+});
+
+test("a long title keeps its waiting mark, and a full ynm result shows as 200+", () => {
+  const url = "https://github.com/eyelock/assistants/pull/1234";
+  const out = spawnSync(
+    "jq",
+    ["--arg", "memsh", "memory.sh", "-f", join(plugin, "skills/wake/scripts/limit-wake.jq")],
+    {
+      encoding: "utf8",
+      input: JSON.stringify({
+        seat: "tess",
+        group: "workers",
+        sync: {},
+        session: {},
+        facts: ["f"],
+        totals: { facts: 200 },
+        kudos: [],
+        closeNotes: [],
+        record: [],
+        inProgress: [`${"long ".repeat(60)} (waiting on PR ${url})`],
+        assigned: [],
+        unassignedReady: [],
+        retro: [],
+        workRead: true,
+      }),
+    },
+  );
+  assert.equal(out.status, 0, out.stderr);
+  assert.ok(JSON.parse(out.stdout).inProgress[0].endsWith(`… (waiting on PR ${url})`), out.stdout);
+  assert.match(out.stdout, /What the Wheelhouse knows: 1 of 200\+\./);
 });
 
 test("no reports: the desk's wake has no Reports section", () => {

@@ -22,9 +22,12 @@ const seat = (command, group) => ({
 function name(roster, ...args) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-session-name-"));
   try {
-    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
+    mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
     if (roster)
-      writeFileSync(join(dir, "skills", "roster", "assets", "roster.json"), JSON.stringify(roster));
+      writeFileSync(
+        join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
+        JSON.stringify(roster),
+      );
     return spawnSync("bash", [script, "--dir", dir, ...args], { encoding: "utf8" });
   } finally {
     rmSync(dir, { recursive: true, force: true });

@@ -51,6 +51,12 @@ hand off or exit while any runs, and wait for its report or ask the human to let
 the desk woke you as a subagent, tell it, whenever you report, which workers are running, because
 it must not hand off or exit while you or they run.
 
+**Hands off at 150k of context,** as `seat-conduct` says; your harness has the hook that tells you (the
+`add-seat` skill writes it). Wake no more workers and dispatch nothing more, then wait for every worker
+you woke as a subagent to report before you hand off, since it would die with your session. Only headless
+runs are left going: name them to the desk with an `ask:report`. A session a human opened is not a
+standing watch: it ends at its hand-off.
+
 **A build bead freed by a closed design bead** (it depended on the design bead) is ready like any
 other: pick it up on the next round.
 

@@ -1,6 +1,6 @@
 ---
 name: patrol-watch
-description: Arm the 5-minute patrol watch from inside a live session - a background watch that runs the patrol skill's patrol.sh, the finished-work sensor (ready-for-review.sh) and the work-graph push every 300 seconds, printing only news, a ready-for-review line and a failed push, re-armed on every expiry - so patrolling travels with the seat to any machine or session and dies with nobody's terminal. Use when a live CI-watcher session wakes, when the desk wakes and no CI-watcher session is live, or when asked to start, re-arm or check the patrol watch.
+description: Arm the 5-minute patrol watch from inside a live session - a background watch that runs the patrol skill's patrol.sh, the finished-work sensor (ready-for-review.sh) and the work-graph push every 300 seconds, plus a check of this session's own delegate runs, printing only news, a ready-for-review line, a failed push and a delegate run that stopped or has a question, re-armed on every expiry - so patrolling travels with the seat to any machine or session and dies with nobody's terminal. Use when a live CI-watcher session wakes, when the desk wakes and no CI-watcher session is live, or when asked to start, re-arm or check the patrol watch, or to watch your own delegate runs while another session holds the patrol.
 allowed-tools: Read Bash Monitor
 ---
 
@@ -33,6 +33,35 @@ start it again, the same way. Before arming, check you haven't a watch already r
 list), so there is never a second one: two would race on one snapshot, and the loser reports
 nothing.
 
+## Your own delegate runs
+
+A delegate run's completion notice can be missed, and so can a question it waits on. Each tick
+`delegate-runs.sh` reads `ynh ps` (never ynh's delegation record files) for the runs this session
+started, and prints:
+
+- `{"kind":"delegate-ended",...}` once for each run that stops running: its `harness`, `status`
+  (`ended`, `dead` or `orphaned`; an `orphaned` run is still running but its owner is gone),
+  `session_id` and `bead` if the call named one.
+- `{"kind":"delegate-question",...}` once for each open question: the `delegate`, its `handle`, the
+  `question` and `asked_at`. Answer it as your charter says.
+- `delegate-runs failed (exit N): <reason>` once for a run of failures (no session id, an unknown
+  session, or `ynh ps` failing). It means the runs are unchecked, not that there are none.
+
+The first run for a session saves the runs already stopped without printing them, and prints any
+question already open. Its memory is `.wheelhouse/delegate-runs/<session>.json`.
+
+**When another session holds the patrol**, check your own runs alone, with no second patrol or
+work-graph push: arm the same Monitor with
+`bash <skills>/patrol-watch/scripts/watch.sh --interval 300 --delegates-only`, and re-arm it on
+expiry. Don't arm it beside a full watch of your own, which already does this.
+
+**What it cannot see:**
+
+- `ended` means the session exited, not that the task succeeded: read `delegate_status`.
+- A task queued at a live session, or a start that made no session, has no row, so nothing is printed.
+- The session is `YNH_SESSION_ID`, which a nested shell can inherit from an outer session; pass
+  `--owner <session>` (its id or `ynh:` address, as `ynh ps` shows it) to name it.
+
 ## A vendor with no background watch
 
 Say so to the desk with an `ask:report`:
@@ -45,4 +74,4 @@ Stop the Monitor (TaskStop). The desk does this when a CI-watcher session goes l
 
 ## Check it by hand
 
-`bash <skills>/patrol-watch/scripts/watch.sh --once` runs one patrol and one real push of the work graph (`bd dolt push`, or `dolt_push` in proxied-server mode, which may also run the daily GC), printing news, `ready-for-review` lines and a `push timeout`/`push failed` line only. It also runs the sensor, `ready-for-review.sh`, which saves its memory (`.wheelhouse/ready-for-review.json`) as the patrol saves its snapshot: a `ready-for-review` line printed in a hand run is not printed again by the armed watch, so pass that line on yourself. Its tests are `plugins/wheelhouse/evals/patrol-watch.test.mjs`, `plugins/wheelhouse/evals/ready-for-review.test.mjs` and `plugins/wheelhouse/skills/patrol-watch/scripts/ready-for-review.test.sh`.
+`bash <skills>/patrol-watch/scripts/watch.sh --once` runs the delegate check, one patrol and one real push of the work graph (`bd dolt push`, or `dolt_push` in proxied-server mode, which may also run the daily GC), printing only news, `ready-for-review` lines, `delegate-ended`, `delegate-question` and `delegate-runs failed` lines, and a `push timeout`/`push failed` line. It also runs the sensor, `ready-for-review.sh`, which saves its memory (`.wheelhouse/ready-for-review.json`) as the patrol saves its snapshot: a `ready-for-review` line printed in a hand run is not printed again by the armed watch, so pass that line on yourself. The same holds for `delegate-ended` and `delegate-question` lines (`delegate-runs.sh` saves `.wheelhouse/delegate-runs/<session>.json` on every run): act on them yourself. Its tests are `plugins/wheelhouse/evals/patrol-watch.test.mjs`, `plugins/wheelhouse/evals/delegate-runs.test.mjs`, `plugins/wheelhouse/evals/ready-for-review.test.mjs` and `plugins/wheelhouse/skills/patrol-watch/scripts/ready-for-review.test.sh`.

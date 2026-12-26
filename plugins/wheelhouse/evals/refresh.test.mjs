@@ -54,7 +54,7 @@ const manifest = (name, over = {}) => ({
   version: "0.1.0",
   includes: [
     { git: "https://example.com/assistants", path: "plugins/wheelhouse" },
-    { git: "../..", pick: ["skills/roster"] },
+    { git: "../..", path: ".agents", pick: ["skills/roster"] },
   ],
   ...over,
 });
@@ -110,8 +110,8 @@ function wheelhouse() {
   git(dir, "init", "-q", "-b", "main", wh);
   write(wh, "AGENTS.md", "# hq\n");
   write(wh, ".agents/harness/plugin.json", manifest("hq", { workspace: ["../api"] }));
-  write(wh, "skills/roster/SKILL.md", "roster\n");
-  write(wh, "skills/roster/assets/roster.json", {
+  write(wh, ".agents/skills/roster/SKILL.md", "roster\n");
+  write(wh, ".agents/skills/roster/assets/roster.json", {
     seats: SEATS.map(([command, group]) => ({
       name: command,
       command,
@@ -119,7 +119,7 @@ function wheelhouse() {
       harness: command === "hq" ? "." : `harnesses/${command}`,
     })),
   });
-  write(wh, "skills/extra/SKILL.md", "extra\n");
+  write(wh, ".agents/skills/extra/SKILL.md", "extra\n");
   write(wh, "scripts/wake.sh", "#!/bin/sh\n# v1\n");
   write(wh, "docs/notes.md", "notes\n");
   for (const [command] of SEATS.slice(1)) {
@@ -131,7 +131,9 @@ function wheelhouse() {
   write(
     wh,
     "harnesses/dree/.agents/harness/plugin.json",
-    manifest("dree", { includes: [{ git: "../..", pick: ["skills/roster", "skills/extra"] }] }),
+    manifest("dree", {
+      includes: [{ git: "../..", path: ".agents", pick: ["skills/roster", "skills/extra"] }],
+    }),
   );
   git(wh, "add", "-A");
   git(wh, "commit", "-qm", "base");
@@ -208,7 +210,7 @@ test("the root AGENTS.md, root plugin.json and the roster reinstall the desk and
         ".agents/harness/plugin.json",
         manifest("hq", { workspace: ["../api"], description: "changed" }),
       ),
-    (put) => put("skills/roster/assets/extra.md", "roster change\n"),
+    (put) => put(".agents/skills/roster/assets/extra.md", "roster change\n"),
   ]) {
     const w = wheelhouse();
     try {
@@ -232,7 +234,7 @@ test("the root AGENTS.md, root plugin.json and the roster reinstall the desk and
 test("another desk skill reinstalls the desk and only the seats whose ../.. include picks it", () => {
   const w = wheelhouse();
   try {
-    w.change((put) => put("skills/extra/SKILL.md", "extra, changed\n"));
+    w.change((put) => put(".agents/skills/extra/SKILL.md", "extra, changed\n"));
     const r = w.run(diff);
     assert.deepEqual(r.json.install, ["ynh install .", "ynh install harnesses/dree"]);
     assert.deepEqual(r.json.restart, ["dree", "hq"]);

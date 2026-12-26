@@ -41,7 +41,7 @@ the story without a model.
 
 ## Prerequisites
 
-- `ynh` and `ynd` 0.17.0 or later (the seats' `labels` need it), `ynm` 0.5.0 or later, and Beads (`bd`) 1.3 or later, on your PATH
+- `ynh` and `ynd` 0.19.0 or later (the desk reads the Wheelhouse's `.agents/skills/`; an older `ynh` does not), `ynm` 0.5.0 or later, and Beads (`bd`) 1.3 or later, on your PATH
 - `git` and `jq`, and a network connection (the seats include skills from GitHub)
 - To talk to the agents: Claude Code (`claude`), signed in. About twenty Sonnet sessions in all,
   most of them short. Without it, follow the "what it did" path instead.
@@ -134,7 +134,7 @@ git init -q -b main tower
 cd tower
 git config user.name tutorial
 git config user.email tutorial@example.com
-mkdir -p .agents/harness skills/roster/assets harnesses
+mkdir -p .agents/harness .agents/skills/roster/assets harnesses
 ```
 
 Expected: no output. The two `git config` lines give this repository its own commit identity.
@@ -198,7 +198,7 @@ synth pop surnames for the crew, Scottish footballers for the workers and 2000 A
 the standing roles; a Wheelhouse can use any themes it likes.
 
 ```bash
-cat > skills/roster/SKILL.md << 'EOF'
+cat > .agents/skills/roster/SKILL.md << 'EOF'
 ---
 name: roster
 description: Who's who in the tower Wheelhouse - the naming pools and which name holds which seat. Use when naming a seat, or asked who a seat is or what it does.
@@ -216,7 +216,7 @@ Humans are people, never seats: they are in `humans`, beside `seats`, and their 
 not the pools'. Exactly one is the default human, the name for work that needs a human but no
 particular one.
 EOF
-cat > skills/roster/assets/roster.json << 'EOF'
+cat > .agents/skills/roster/assets/roster.json << 'EOF'
 {
   "pools": {
     "crew": { "theme": "Synth pop band member surnames", "names": ["Gahan", "Gore", "Fletcher"] },
@@ -258,9 +258,9 @@ export INBOX="$ASSISTANTS/plugins/wheelhouse/skills/work-graph/scripts/inbox.sh"
 Expected: no output.
 
 The **desk** is the repository's own harness: the seat you talk to, which hands work to the
-others. It includes the wheelhouse plugin, so it has the Wheelhouse skills, and two of ynh's own
-skills, `ynh-compose` and `ynh-troubleshoot`, so it can add skills and features to any seat and
-diagnose one that won't start. Its `labels` carry the Wheelhouse's name, which every seat's harness
+others. It includes the wheelhouse plugin, so it has the Wheelhouse skills, and ynh's own
+skill, `ynh-guide`, so it can add skills and features to any seat and diagnose one that won't
+start. Its `labels` carry the Wheelhouse's name, which every seat's harness
 carries too (the seats come below):
 
 ```bash
@@ -271,7 +271,7 @@ jq -n --argjson plugin "$WHEELHOUSE" --arg hook "$WAKE_HOOK" '{
   description: "The desk of the tower Wheelhouse: the seat you talk to about building and releasing the widget tools.",
   default_vendor: "claude",
   labels: {wheelhouse: "tower"},
-  includes: [$plugin, {git: "https://github.com/eyelock/ynh", pick: ["skills/ynh-compose", "skills/ynh-troubleshoot"]}],
+  includes: [$plugin, {git: "https://github.com/eyelock/ynh", path: ".agents", pick: ["skills/ynh-guide"]}],
   hooks: {
     on_session_start: [{command: ($hook | gsub("@SEAT@"; "tower") | gsub("@ARGS@"; "--format text"))}],
     on_session_end: [{command: ($hook | gsub("@SEAT@"; "tower") | gsub("@ARGS@"; "--end")), timeout: 30}]
@@ -328,10 +328,10 @@ jq -c '{mcp: (.mcp_servers | keys), hooks: (.hooks | keys), includes: [.includes
 ```
 
 Expected: a `wrote ... .agents/harness/plugin.json: harness manifest: mcp_servers.ynm; include of
-the ynm-memory skill; ...` line, a `next: ynm validate` line, then:
+the ynm-agent skill; ...` line, a `next: ynm validate` line, then:
 
 ```json
-{"mcp":["ynm"],"hooks":["before_prompt","on_session_end","on_session_start","on_stop"],"includes":["wheelhouse","ynh","integrations"]}
+{"mcp":["ynm"],"hooks":["before_prompt","on_session_end","on_session_start","on_stop"],"includes":["wheelhouse",".agents","integrations"]}
 ```
 
 `ynm init` made this repository a shared memory store. `ynm client install ynh` gave the desk
@@ -483,8 +483,9 @@ This function writes a seat's harness. Each seat's harness includes:
   `ynr query runs --label wheelhouse:tower` picks out this Wheelhouse's records when several share
   a spool. The doctor warns about a harness without it;
 - **the roster**, picked from the Wheelhouse repository itself: `"git": "../.."` is resolved from
-  the seat's folder. Use `pick`; `"path": "skills/roster"` would include nothing, because a
-  `path` names a folder that holds `skills/`;
+  the seat's folder, and `"path": ".agents"` is where the Wheelhouse's shared skills are. Use `pick`;
+  `"path": ".agents/skills/roster"` would include nothing, because a `path` names a folder that holds
+  `skills/`;
 - **a session-start hook** that runs the installed `wake.sh --seat <command>`, so the seat wakes
   knowing who it is, and **a session-end hook** that runs it with `--end`, so what the seat
   wrote is pushed when it stops;
@@ -505,7 +506,7 @@ seat() { # seat <command> <description> <focus> <focus prompt> [extra include as
     labels: {wheelhouse: "tower"},
     includes: ([
       $plugin,
-      {git: "../..", pick: ["skills/roster"]}
+      {git: "../..", path: ".agents", pick: ["skills/roster"]}
     ] + (if $extra then [$extra] else [] end)),
     hooks: {
       on_session_start: [{command: ($hook | gsub("@SEAT@"; $name) | gsub("@ARGS@"; "--format text"))}],
@@ -518,8 +519,8 @@ seat() { # seat <command> <description> <focus> <focus prompt> [extra include as
 }
 connect() { # connect <Name> <group> <mandate> [role]
   c=$(echo "$1" | tr '[:upper:]' '[:lower:]')
-  jq --arg n "$1" --arg c "$c" --arg g "$2" --arg m "$3" --arg r "${4:-}" '.seats += [{name: $n, group: $g, command: $c, harness: "harnesses/\($c)", mandate: $m} + (if $r != "" then {role: $r} else {} end)]' skills/roster/assets/roster.json > roster.json
-  mv roster.json skills/roster/assets/roster.json
+  jq --arg n "$1" --arg c "$c" --arg g "$2" --arg m "$3" --arg r "${4:-}" '.seats += [{name: $n, group: $g, command: $c, harness: "harnesses/\($c)", mandate: $m} + (if $r != "" then {role: $r} else {} end)]' .agents/skills/roster/assets/roster.json > roster.json
+  mv roster.json .agents/skills/roster/assets/roster.json
   bash "$ASSISTANTS/plugins/wheelhouse/skills/add-seat/scripts/waker.sh" write --seat "$c" --harness "harnesses/$c" --dir . > /dev/null
 }
 ```
@@ -713,7 +714,7 @@ ynd compose harnesses/tharg | jq -c '[.artifacts.skills[].name]'
 Expected:
 
 ```json
-["add-seat","birth","create-wheelhouse","doctor","handoff","kudos","wake","work-graph","roster","branching","ci","commits","push","quality-gate","release","ynm-memory"]
+["add-seat","birth","create-wheelhouse","doctor","handoff","kudos","wake","work-graph","roster","branching","ci","commits","push","quality-gate","release","ynm-agent"]
 ```
 
 `ynd compose` assembles a harness, fetching its includes, without starting a session: Tharg has
@@ -829,7 +830,7 @@ Expected: no output.
 The roster records who holds which seat, whoever seated them. Who wakes whom follows from the roster, by group and role and never by name: the desk wakes every seat whose group is not `workers`, and the seat whose role is `dispatcher` wakes the workers. So the desk delegates to five seats and Anderson to the three workers:
 
 ```bash
-jq -r '[.seats[].command] | sort | join(" ")' skills/roster/assets/roster.json
+jq -r '[.seats[].command] | sort | join(" ")' .agents/skills/roster/assets/roster.json
 jq -r '[.delegates_to[].path] | length' .agents/harness/plugin.json
 jq -r '[.delegates_to[].path | sub("harnesses/"; "")] | sort | join(" ")' harnesses/anderson/.agents/harness/plugin.json
 ```
@@ -1019,7 +1020,7 @@ decides what is committed.
 ```bash
 bd update --actor dalglish "$client" --claim --json > /dev/null
 bd close --actor dalglish "$client" --reason "Retries added to the HTTP client: three attempts, exponential backoff" --json > /dev/null
-ynm remember --type reflective --level distributed --namespace seat/dalglish --subject "$client" --tags close-note --content "Surprised: the client already retried once, silently.
+ynm remember --type episodic --level distributed --namespace seat/dalglish --subject "$client" --tags close-note --content "Surprised: the client already retried once, silently.
 Sharp edges: backoff has no cap yet." > /dev/null
 bd update --actor mccoist "$runner" --claim --json > /dev/null
 ynm remember --type episodic --level distributed --namespace seat/mccoist --subject seat:mccoist --tags handoff --content "In progress: the job runner retries. Done: the retry loop. Next: the test for a job that fails three times." > /dev/null
@@ -1583,7 +1584,7 @@ terminal; nothing is left there to run.
 | Crew | `harnesses/gahan` designs, `harnesses/gore` reviews |
 | Workers | `harnesses/dalglish`, `harnesses/mccoist` and `harnesses/strachan`: one mandate, three selves |
 | Standing roles | `harnesses/anderson` dispatches, `harnesses/dredd` watches CI, `harnesses/tharg` releases |
-| Who's who | `skills/roster/`, with its pools, the seats that are filled, and the humans: Rogue, the default human, and you, Pat |
+| Who's who | `.agents/skills/roster/`, with its pools, the seats that are filled, and the humans: Rogue, the default human, and you, Pat |
 | The humans' inbox | the `work-graph` skill's `inbox.sh`: seats assign a human a bead or leave them a note, and the desk's wake opens with them, **For the humans** |
 | Character | each seat's identity, in its own words, pinned in its own namespace `seat/<name>` |
 | Waking | the `wake` skill's `wake.sh`, run by every seat's session-start hook: purpose, notes, Kudos, record; and by its session-end hook with `--end`, to push what it wrote |

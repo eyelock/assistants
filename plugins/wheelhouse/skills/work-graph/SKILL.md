@@ -100,7 +100,7 @@ so a Wheelhouse cannot lengthen it: seats refresh it at their pauses, and betwee
 The dispatcher seat hands ready work to idle workers, so the workers stay busy without two
 reaching for the same bead. Other seats skip this section.
 
-1. **Who the workers are:** the seats in the roster (`skills/roster/assets/roster.json`) whose
+1. **Who the workers are:** the seats in the roster (`.agents/skills/roster/assets/roster.json`) whose
    group is `workers`, by their `command`. Names still in the workers pool aren't seated yet: ask
    the desk to seat one before handing it work.
 2. **Who is idle:** a worker with no work of its own in progress and nothing waiting for it
@@ -452,17 +452,21 @@ An ask is a bead labelled `ask` plus one kind:
 | `ask:question` | something you need to know | the seat that answers it | your bead | you close it after reading the answer |
 | `ask:request` | something you need done | the seat that does it | your bead | you close it after checking it was done |
 | `ask:return` | a bead handed back as outside your charter, unclear or unsafe (no new bead) | the desk (`--to desk`) | nothing new | the desk reroutes it or asks the human |
-| `ask:report` | something to know, needing no answer (a ynm memory in the desk's namespace, not a bead) | the desk (`--to desk`) | nothing | the desk retires it with `memory.sh forget` once it has relayed or acted on it |
+| `ask:report` | something the human or the desk must decide, act on or know as a risk, needing no answer to you (a ynm memory in the desk's namespace, not a bead) | the desk (`--to desk`) | nothing | the desk retires it with `memory.sh forget` once it has relayed or acted on it |
 
 1. **Open it** (a question, a request or a report):
    `bash <skills>/work-graph/scripts/ask.sh open --to <seat> --kind question --title "<what you need>" --from <you> --blocks <your bead>`.
    Address it to the seat that answers it, by its `command`. Only when you don't know who answers
    does it go to the desk (`--to desk`), and it routes it. `--blocks` makes your bead wait on it, and the
-   repository label comes from that bead. It prints the answering seat's live session address from `ynh ps`,
-   `ynh:<uuid>`, which is empty when the seat has no live session (only where `ynh ps` is
+   repository label comes from that bead. It prints the answering seat's live interactive session address from `ynh ps`,
+   `ynh:<uuid>`, which is empty when the seat has no live interactive session (only where `ynh ps` is
    unavailable does it fall back to `<wheelhouse>-<command>`, the desk just `<wheelhouse>`). A `ynh:<uuid>`
    reaches a session over A2A (the delegate tools), but a Claude SendMessage nudge needs the session's
-   ListAgents name, not a `ynh:<uuid>`: the comms skill says what to do with it.
+   ListAgents name, not a `ynh:<uuid>`: the comms skill says what to do with it. **Nudge interactive
+   sessions only:** a message to a headless run (a delegate or a one-shot) is held for approval and
+   not delivered, so put it on the ask. A `delegate_to_<seat>` task is not a nudge: a queued task
+   waits, and with no live session it starts a headless run. A seat with that call still messages a
+   live interactive target.
 2. **Answer** (the seat the ask is assigned to):
    `bash <skills>/work-graph/scripts/ask.sh answer <ask> --text "<the answer>" --from <you>` comments the answer and
    re-assigns the ask to its asker. The asker reads it under "Waiting for you" at its next wake and
@@ -547,6 +551,10 @@ Beads ships its own memory (`bd remember`, `bd memories`) and `bd prime` tells a
 | Read the facts back | `bash <skills>/work-graph/scripts/memory.sh recall --shared` |
 | What happened to a bead (events, not facts) | `bash <skills>/work-graph/scripts/memory.sh remember --actor <command> --kind event --bead <id> --text "..."`; read back with `recall --shared --kind event` |
 | Retire a memory | `bash <skills>/work-graph/scripts/memory.sh forget --id <id> --reason "..."` |
+
+`memory.sh` limits two of a seat's memories, on both backends: an identity over 700 characters is
+refused, and a handoff over 1,900 is refused the first time, saying by how much. The next handoff within
+the hour is saved whatever its length. A close note is kept as an episode.
 
 Likewise, don't track work in Markdown files, TODO lists or memory. If it is work, it is a bead.
 

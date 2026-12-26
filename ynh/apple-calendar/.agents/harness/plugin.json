@@ -2,7 +2,7 @@
   "$schema": "https://eyelock.github.io/ynh/schema/plugin.schema.json",
   "name": "apple-calendar",
   "version": "0.2.1",
-  "description": "Reads Apple Calendar on a Mac for what is waiting on you and what you are waiting on: unanswered invites, pending replies to your invites, and meetings that need preparation. Read only, enforced by a guard on every other tool.",
+  "description": "Reads Apple Calendar on a Mac for what is waiting on you and what you are waiting on: unanswered invites, pending replies to your invites, and meetings that need preparation. Read only, enforced by a guard on every other tool on Claude Code and Codex; not supported on other vendors.",
   "default_vendor": "claude",
   "keywords": ["calendar", "apple", "icloud", "meetings", "invites", "triage", "read-only"],
   "includes": [
@@ -26,8 +26,8 @@
   "hooks": {
     "before_tool": [
       {
-        "matcher": "mcp__.*apple-calendar__(?!(list_calendars|list_events|list_events_quick|search_events|check_conflicts|find_duplicate_events)$)",
-        "command": "echo 'apple-calendar is read only: only list_calendars, list_events, list_events_quick, search_events, check_conflicts and find_duplicate_events may be called. Do not retry or look for another way to change a calendar.' >&2; exit 2"
+        "matcher": "mcp__.*apple.calendar__",
+        "command": "t=$(jq -r '.tool_name // empty' 2>/dev/null); case \"${t#*apple?calendar__}\" in list_calendars|list_events|list_events_quick|search_events|check_conflicts|find_duplicate_events) exit 0 ;; esac; echo 'apple-calendar is read only: only list_calendars, list_events, list_events_quick, search_events, check_conflicts and find_duplicate_events may be called. Do not retry or look for another way to change a calendar.' >&2; exit 2"
       }
     ]
   },
