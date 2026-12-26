@@ -58,7 +58,9 @@ ynh translates into the vendors.
 | Who can add one | any user | Teams and Enterprise (this repo's README) | manual install (this repo's README) | any user |
 | Source types | many, including `git-subdir`, `npm`, `archive`, `command` | not covered in the references | a `source` object with a `policy` object | version-dependent: relative path, `github` and `url` on every version probed; `git-subdir` from v1.0.117; `archive` from v1.0.125; `npm` and `command` rejected |
 
-The Codex index has a different shape from the other three. The Copilot row is the one that bites:
+The Codex index has a different shape from the other three. Codex also reads the
+Claude index, but does not find a plugin there whose source is `github`; `url` and `git-subdir` work.
+So the Claude index lists a whole repository as `url`. The Copilot row is the one that bites:
 Copilot validates the whole index, so one entry of an unsupported type makes
 every plugin in the marketplace uninstallable from Copilot, not just that entry. On v1.0.80 that
 included `git-subdir`; v1.0.117 and later accept it (and v1.0.125 accepts `archive`), but `npm` and

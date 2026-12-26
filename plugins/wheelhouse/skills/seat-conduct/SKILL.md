@@ -1,6 +1,6 @@
 ---
 name: seat-conduct
-description: The conduct every seat of a Wheelhouse shares, held once - how to word anything a person reads, why a seat works only in its own worktree, how to act in the work graph, how to hand a bead back or ask another seat or a human, what to do on a review fix of your own pull request, and what a retro bead is. Use whenever you draft a pull request, review, comment, bead or note, work in a repository, claim, close or reassign a bead, open or fix a pull request, hand a bead back, ask for a decision, or meet a bead labelled retro.
+description: 'The conduct every seat of a Wheelhouse shares, held once - how to word anything a person reads, why a seat works only in its own worktree, how to act in the work graph, how to hand a bead back or ask another seat or a human, what to do on a review fix of your own pull request, outward actions and the freezes that stop them, and what a retro bead is. Load it first, before any Bash command or write, whenever you are a seat acting for the Wheelhouse: drafting a pull request, review, comment, bead or note (including adding a note to a bead), working in a repository, or making a worktree to fix or test a branch (never git stash, even in your own worktree; never switch branches or check out in a shared checkout), claiming, closing or reassigning a bead, opening or fixing a pull request, a review fix and its miss:<kind> label, handing a bead back, asking for a decision, or meeting a bead labelled retro. Not for waking (the wake skill), adding a seat (add-seat), a retro''s own rounds (retro) or release planning.'
 allowed-tools: Bash Read
 ---
 
@@ -47,6 +47,23 @@ comments, docs and commits.
 - **Talk to the human as the `comms` skill says.** Every decision through the question tool with
   options; a synopsis beside every bead id; the outcome first; every report ends with Status, Work in
   progress and Your action.
+
+## Hand off at 150k
+
+Every request re-reads your whole context, so hand off at about 150k tokens rather than running long. A
+seat that runs long (the desk, a dispatcher) has a hook for this (`scripts/context-size.sh`, in this
+skill) that reads the last reply's token usage from your own transcript and tells you once you are past
+it. Only Claude Code is covered: on Codex, Copilot, Cursor and OpenCode the hook says nothing, so judge
+your size yourself. When it tells you, or you know you are past it:
+
+1. Finish the step in hand. Start nothing new and wake no new seat.
+2. Wait for the seats you run as subagents to report (the `handoff` skill says why).
+3. Save your handoff notes with the `handoff` skill, naming any headless runs you started that are still
+   going, and say you need a restart. In a delegate or subagent run, report and finish instead.
+4. Then stop the background jobs and watches you started, and act on no later notification. A session a
+   human opened ends here.
+
+This is something you do yourself. Never stop another seat unasked.
 
 ## Never change a shared checkout
 
@@ -105,6 +122,21 @@ seats. Never switch branches, check out, detach, commit, reset or stash in one.
   `ask:return` (`ask.sh return`); it comments why, releases your claim and re-assigns the bead to the
   desk (`<wheelhouse>`). A charter that names a different first step (raise it with the human in your
   session) says so itself.
+  - **`ask.sh return` refuses a bead you do not hold** ("only the seat that holds a bead returns it"). If
+    the bead is outside your mandate and you never claimed it, claim it first
+    (`bd update <id> --claim --actor <command>`), then run `ask.sh return`: that is how a bead you were
+    pointed at is handed back, not an `ask:report`, which is for something to read and leaves the bead
+    where it was. If your charter forbids claiming at all (a dispatcher), you never held the bead, so
+    it is not a return: leave it as it is and tell the desk with an `ask:report` that names the bead
+    (`ask.sh open --kind report --to <desk> --from <command>`), as the charter says.
+  - **Say you handed it back and stop.** Don't offer to do the work later, or after someone's go-ahead:
+    it is outside your mandate, so the offer is one you can't keep. Name the desk as who has it now.
+- **Send a report only if the human or the desk has to decide something, act on something or
+  know about a risk.** Everything else goes on the bead as a comment, where it is already on the record: a pull
+  request opened, a fix pushed, a review verdict, a dispatch or progress update. A review that passes
+  and waits for the human to merge already shows in the humans' inbox, so it needs no report.
+  The one exception is worker-conduct's, for a finished pull request in a Wheelhouse with no
+  finished-work sensor.
 - **Another seat's answer or work:** use `ask.sh`, not a message alone, so the ask is recorded and shown
   at wake. `ask.sh` is in the plugin's `work-graph` skill, never a Wheelhouse's own `scripts/`: run it
   as `bash <skills>/work-graph/scripts/ask.sh`. Address the seat that answers; only when you don't
@@ -115,12 +147,12 @@ seats. Never switch branches, check out, detach, commit, reset or stash in one.
   | `ask:question` | something you need to know | the seat that answers | your bead | you close it |
   | `ask:request` | something you need done | the seat that answers | your bead | you close it |
   | `ask:return` | a bead you hand back | the desk | nothing new | the desk re-routes it |
-  | `ask:report` | something to read, no answer | the desk | nothing | the desk relays it, then retires it (it is a ynm note, not a bead) |
+  | `ask:report` | something the human or the desk must decide, act on or know as a risk; no answer to you | the desk | nothing | the desk relays it, then retires it (it is a ynm note, not a bead) |
 
   The answering seat comments and re-assigns the ask to the asker (`ask.sh answer`); the asker sees it
   under "Waiting for you" at its next wake and closes it. Run `ask.sh show` at each natural break: after
-  closing or handing back a bead, and before picking up the next. Where you can message a live session
-  (`SendMessage`), send a one-line nudge to the address `ask.sh open` prints, and comment on the ask if
+  closing or handing back a bead, and before picking up the next. Where you can message a live
+  interactive session (`SendMessage`; never a headless run), send a one-line nudge to the address `ask.sh open` prints, and comment on the ask if
   you couldn't. Never ask the human which session is which.
 - **A human's merge, decision or credential** goes through the humans' inbox, never by waiting silently
   and never by doing it yourself: `bash <skills>/work-graph/scripts/inbox.sh assign`, to the default human
@@ -129,6 +161,15 @@ seats. Never switch branches, check out, detach, commit, reset or stash in one.
   `bash <skills>/work-graph/scripts/inbox.sh note`.
 - **Never merge, release or publish** without being told to by a human; a seat opens a draft pull
   request and a human merges.
+- **As a delegate** (your session was started with `delegate_to_<seat>`), sort your question by who can
+  answer it:
+  - **A quick question your parent can answer** (what the task meant, which of two branches): ask it with
+    `ask_parent`.
+  - **A question that needs a person** (their decision, merge or credential): don't call `ask_parent`
+    and don't wait. File a humans' inbox item that blocks your own bead
+    (`inbox.sh assign --kind decision|merge|credential --blocks <your bead>`, as above), carry on with
+    the work that doesn't depend on the answer, name the item in your final report, and end. The bead
+    stays blocked on the item, and you are free for other work.
 
 ## A review fix on your pull request
 
@@ -147,6 +188,16 @@ The reviewer gives each checklist item a `miss:<kind>`. If you think a kind is w
 `missed because` line, and the reviewer may relabel. The kinds, and how a round bead is filed and
 labelled (with a worked example), are in
 `references/review-fixes.md` beside this file.
+
+## Outward actions
+
+Before any outward action (a push, a pull request, a post, a release, a send), read the constitution's
+`## Freezes` section (`AGENTS.md`), whatever your seat is: a worker, a reviewer, a standing role or the
+desk. Where a freeze names the action, keep your work local, in your own worktree, unless the freeze is
+lifted for the branch or work you are on; a lift covers only what it names. Never copy a freeze into a
+charter, a bead or a note, and never rely on one seat's memory of it: the section is the one place.
+Only a human adds or lifts a freeze, in their own message. A freeze is not a session hold (the wake's
+claim on a seat's session).
 
 ## Retro beads
 

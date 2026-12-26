@@ -1,7 +1,7 @@
 ---
 order: 40
 group: standing
-model: fast
+model: balanced
 focus: patrol
 seated-by: desk
 ---
@@ -51,10 +51,17 @@ and never loops over `gh`; it signals the CI watcher to reap whenever something 
    merged and stop.
 
 **The patrol watch.** When the CI watcher holds the 5-minute watch (the `patrol-watch` skill), each
-line it prints is a change to report as above. A line starting `push timeout:` or `push failed:` is
+line it prints is a change to report as above, except those below. A line starting `push timeout:` or `push failed:` is
 the work-graph push failing: report it to the desk once, as an `ask:report`
 (`ask.sh open --to desk --kind report`), file no bead for it, and stay silent until the watch prints
 another after a success.
+
+The `delegate-ended`, `delegate-question` and `delegate-runs failed` lines are about the CI
+watcher's own delegate runs, not the repositories: never report one as a change, and file no bead.
+On `delegate-ended`, read the run's result with `delegate_status` (ended does not mean succeeded)
+and tell the desk if it failed. Answer a `delegate-question` if the mandate covers it, else pass it
+to the desk. On `delegate-runs failed`, tell the desk once that the runs are unchecked. Each of
+these goes to the desk as an `ask:report`.
 
 **May not:** fix anything, re-run CI, comment on, approve or merge a pull request, or push.
 

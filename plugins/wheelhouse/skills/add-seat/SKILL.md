@@ -20,7 +20,7 @@ A new seat is a **trial** until the human makes it official: see "Seating one se
 one exception is a throwaway sandbox: see "The throwaway sandbox".
 
 Work from the Wheelhouse repository root, the folder holding `.agents/harness/plugin.json`,
-`.beads/` and `skills/roster/`.
+`.beads/` and `.agents/skills/roster/`.
 
 ## The starter team
 
@@ -34,7 +34,7 @@ ask before seating it. A role with more than one standing order lists its focuse
 focus for each.
 
 A Wheelhouse can change its team: a file of the same name in its own
-`skills/roster/assets/starter-team/` replaces the template, and a new file adds a role. Read both
+`.agents/skills/roster/assets/starter-team/` replaces the template, and a new file adds a role. Read both
 folders, the Wheelhouse's winning.
 
 **Asked to set up the team,** don't seat the team: seating is one seat at a time (see "Seating one
@@ -178,6 +178,9 @@ seat. Asked for several workers, seat one, and the next when it is official or d
   leave changes uncommitted in the working tree (never commit or push), or commit them on a
   branch and open a **draft** pull request. If the constitution says nothing, leave them
   uncommitted.
+- **Freezes** on outward actions are in the constitution's `## Freezes` section (if it has one),
+  and every seat reads them from `seat-conduct`, "Outward actions". The charter adds nothing and
+  copies no freeze, so a lift changes one place.
 - Its standing order is `next`: take the next bead, build it and hand it over; a bead with a pull
   request stays in progress and closes when the pull request merges, one without closes with what
   actually happened.
@@ -199,28 +202,32 @@ stronger model; watching, releasing and building get the cheaper one. The roster
 vendor-agnostic way, so the Wheelhouse is not tied to one vendor's model names:
 
 - A seat's `model` is a **tier**: `fast`, `balanced` or `deep`. A starter-team template carries
-  its tier (workers, specialist workers, CI watchers and releasers `fast`; designers, reviewers,
+  its tier (workers, specialist workers, CI watchers and releasers `balanced`; designers, reviewers,
   programme managers, verifiers and dispatchers `deep`); copy it to the roster seat, and ask only when you can't tell.
 - A seat's optional `models` overrides the tier per vendor: `"models": {"claude": "haiku"}`.
-- The roster's `models.tiers` says which model each tier is on each vendor, and `models.groups`
-  gives each group a default tier for a seat with none, `desk` included. Without `tiers`, the
-  plugin's own table applies (`fast` and `balanced` are `sonnet` and `deep` is `opus` on
-  `claude`); add `models.tiers` to change it for a vendor.
+- The roster holds tier words only: ynh resolves a tier to the vendor's model (the vendor adapter's
+  row, the harness's `model_tiers`, the user's config). `models.groups` gives each group a default
+  tier for a seat with none, `desk` included. There is no `models.tiers`: the doctor flags a roster
+  that still names it. ynh's `fast` is Haiku, where the plugin's was Sonnet: a seat that relied on
+  `fast` moves to `balanced`.
 
 ```json
 "models": {
-  "groups": { "desk": "deep", "crew": "deep", "standing": "fast", "workers": "fast" },
-  "tiers": { "deep": { "claude": "opus", "codex": "<model>" } }
+  "groups": { "desk": "deep", "crew": "deep", "standing": "balanced", "workers": "balanced" }
 }
 ```
 
 `<skills>/add-seat/scripts/model.sh --seat <command> [--vendor <vendor>] [--format value|flag|json]` (in this
-skill's folder, run from the Wheelhouse root or with `--dir`) resolves a seat's model, and
-exits 4 when there is none. **Launch with it:** pass `$(model.sh --seat <command> --format flag)`
-(`--model=sonnet`) when starting a seat from a launcher, and its `value` as the Agent tool's
-`model` parameter when waking it as a subagent. ynh's `plugin.json` has no field for a launch
+skill's folder, run from the Wheelhouse root or with `--dir`) prints a seat's tier word (or its
+per-vendor override), and exits 4 when there is none; its `json` adds the model ynh resolves for the
+seat's harness. **Launch with it:** pass `$(model.sh --seat <command> --format flag)`
+(`--model=balanced`) when starting a seat from a launcher, and its `value` as the model of the
+`delegate_to_<seat>` call (ynh resolves the tier word). Claude Code's Agent tool takes its own model names
+(`sonnet`, `opus`, `haiku`), never a tier word: when waking a seat as a subagent pass the `resolved.model`
+of `model.sh --seat <command> --format json`, and when that is `null` (ynh, or the harness, cannot say)
+leave the Agent tool's `model` out so the subagent inherits the parent's. ynh's `plugin.json` has no field for a launch
 model, so the roster is where it is declared, and the launcher or the Agent call is where it is
-applied. The `doctor` warns about a seat with no model.
+applied. The `doctor` warns about a seat with no model, about a harness (or the desk's `delegates_to` entry) that resolves to another tier than the roster names, about a tier unmapped for the seat's vendor, and about a roster still naming `models.tiers`.
 
 **Which skills a seat may pick.** A Wheelhouse made by `create-wheelhouse` has no `skills` key in its roster, so
 nothing is checked. A Wheelhouse that wants to say, by role, which skills a seat's manifest may `pick` (so a
@@ -281,7 +288,7 @@ Where a vendor can't be named or messaged, nothing breaks: `session-name.sh --fo
 
 ## 2. Name it
 
-Read `skills/roster/SKILL.md` and `skills/roster/assets/roster.json`, and follow the roster's
+Read `.agents/skills/roster/SKILL.md` and `.agents/skills/roster/assets/roster.json`, and follow the roster's
 rules. In short:
 
 - Take the name from the group's pool: the one the human asked for, or else the first unused one.
@@ -310,7 +317,7 @@ rules. In short:
       "ref": "@eyelock-assistants/wheelhouse@<version>",
       "pick": ["skills/add-seat", "skills/birth", "skills/comms", "skills/create-wheelhouse", "skills/diataxis", "skills/doctor", "skills/handoff", "skills/kudos", "skills/patrol", "skills/seat-conduct", "skills/vet-skill", "skills/wake", "skills/work-graph"]
     },
-    { "git": "../..", "hooks": false, "pick": ["skills/roster"] }
+    { "git": "../..", "path": ".agents", "hooks": false, "pick": ["skills/roster"] }
   ],
   "hooks": {
     "on_session_start": [{ "command": "for d in \"$CLAUDE_PLUGIN_ROOT\" \"$PLUGIN_ROOT\" \"$CURSOR_PLUGIN_ROOT\" .codex .cursor .opencode; do [ -f \"$d/skills/wake/scripts/wake.sh\" ] && { bash \"$d/skills/wake/scripts/wake.sh\" --seat <command> --format text || true; break; }; done; true" }],
@@ -324,6 +331,15 @@ rules. In short:
   }
 }
 ```
+
+- A seat that runs long, such as a dispatcher (the desk's own harness has them from `create-wheelhouse`), also
+  gets these two entries in `hooks`, so it is told to hand off past 150k of context (`seat-conduct`, "Hand off at
+  150k"; Claude Code only). Other seats don't:
+
+  ```json
+  "before_prompt": [{ "command": "for d in \"$CLAUDE_PLUGIN_ROOT\" \"$PLUGIN_ROOT\" \"$CURSOR_PLUGIN_ROOT\" .codex .cursor .opencode; do [ -f \"$d/skills/seat-conduct/scripts/context-size.sh\" ] && { bash \"$d/skills/seat-conduct/scripts/context-size.sh\" || true; break; }; done; true" }],
+  "after_tool": [{ "command": "for d in \"$CLAUDE_PLUGIN_ROOT\" \"$PLUGIN_ROOT\" \"$CURSOR_PLUGIN_ROOT\" .codex .cursor .opencode; do [ -f \"$d/skills/seat-conduct/scripts/context-size.sh\" ] && { bash \"$d/skills/seat-conduct/scripts/context-size.sh\" || true; break; }; done; true" }]
+  ```
 
 - `ref` pins the plugin to a release tag, so a seat runs the released plugin and a merge to
   `develop` doesn't reach it on the next `ynh update`. The tag is `@eyelock-assistants/wheelhouse@<version>`.
@@ -339,12 +355,19 @@ rules. In short:
   `git ls-remote --tags https://github.com/eyelock/assistants '@eyelock-assistants/wheelhouse@*'`
   (highest version, ignoring `^{}` lines). A pin moves by the human's own change: see the
   refresh skill's "Moving a pin".
-- `"git": "../.."` is the Wheelhouse repository itself, resolved from the seat's folder, and
-  `pick` takes the roster skill from it. Use `pick`, not `"path": "skills/roster"`: a `path`
+- `"git": "../.."` is the Wheelhouse repository itself, resolved from the seat's folder. The
+  Wheelhouse's shared skills are in `.agents/skills/`, so the include has `"path": ".agents"` and
+  `pick` takes the roster skill from it. Use `pick`, not `"path": ".agents/skills/roster"`: a `path`
   names a folder that holds `skills/`, so pointing it at the skill itself includes nothing.
-  Keep `"hooks": false` on it, and on every other include of `../..` (such as a retro profile's).
+  Keep `"hooks": false` on it. Include `../..` once for the whole harness: a retro profile does not include it again (see the next rule).
   The desk's own hooks start the desk's wake, which a seat must not run; without the field, ynh
   prints "included harness ../.. declares hooks ... that are not active" at every launch of the seat.
+- **Include each plugin once for the whole harness, profiles included.** A profile's `includes` add to the
+  harness's, and an include brings the whole plugin's sensors whatever it `pick`s, so a second include of one
+  plugin (even at the same `ref`, even inside a profile such as `retro`) declares every sensor twice and ynh
+  refuses the harness: the seat is unavailable. A profile that needs a skill the harness already includes
+  relies on that include; one that needs another skill of the same plugin adds it to the harness's `pick`.
+  The doctor's "plugin included once" check flags a duplicate (assistants #492).
 - A seat other than the desk picks the wheelhouse skills one by one: every skill in
   `plugins/wheelhouse/skills/` except `refresh`, as above (list the folder for the current set).
   `refresh` is the desk's alone: it reinstalls seats, so it belongs to the seat the human talks to,
@@ -362,7 +385,8 @@ rules. In short:
   older ynh refuses the field, so a seat written with it won't start there. The value is always
   the desk's own name, never another Wheelhouse's or a person's. It also carries `seat: <command>`,
   the seat's own command, which stamps `seat:<command>` on every run: the guard hook
-  (`hooks/guard.sh`) learns who is acting only from that label, and without it it skips the
+  (`hooks/guard.sh`) learns who is acting first from the folder it was installed in (`.snapshots/local--<seat>/`),
+  and from that label only when the folder does not say (a seat run from outside an install); with neither it skips the
   branch-prefix rule and cannot find the Wheelhouse root. The doctor warns about a seat without it.
 - Add only what the mandate needs: other includes (such as `plugins/gitflow` for releases),
   MCP servers, and the environment variables they need in `env_passthrough`. Don't pass
@@ -428,9 +452,12 @@ with; a standing role or a worker hands it back to the desk.
    role, so a renamed dispatcher is found the same); with no dispatcher, the desk wakes the workers. Do step 3 first (the roster entry, which holds the model), then run `bash <skills>/add-seat/scripts/waker.sh write --seat <command> --harness harnesses/<command>`:
    it finds the waker, and adds `{ "git": ".", "path": "harnesses/<command>", "model": "<roster model>" }`
    to the desk (`"git": "../.."` in a dispatcher's), and the full-permission setting (`all`) for a worker, so a wake
-   opens the same every time; run twice, it adds nothing. `waker.sh find --seat <command>` says who the
+   opens the same every time; run twice, it adds nothing. It also sets `delegate_questions: "model"` on the
+   waker when the key is unset, so a delegate's question returns to the waker and never opens a dialog; a
+   waker's manifest edited by hand needs the key too. The key needs ynh 0.18.0 or later: an older ynh
+   refuses the harness at install. `waker.sh find --seat <command>` says who the
    waker is without writing. On a trial, leave it out until the human ends the trial.
-3. Add the seat to `seats` in `skills/roster/assets/roster.json`: name, group, command, harness
+3. Add the seat to `seats` in `.agents/skills/roster/assets/roster.json`: name, group, command, harness
    path and mandate; `model` (and `models`, for a per-vendor override); `seated-by`, which a starter-team template names as a role, not a command: `human` is recorded as it stands (the reviewer template says `human`, so the human births that seat); `desk` or `dispatcher` is recorded as the command of the seat holding that role (the desk's own command, such as `hq`, or the dispatcher's, such as `anderson`). The template wins over the command of the seat doing the seating. With no template, it is
    the command of the seat seating it (or `human` when you aren't in a seat, or the human wrote
    every word; the desk's own command is valid even when it is the Wheelhouse's name, such as

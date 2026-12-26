@@ -6,8 +6,8 @@
 #
 #   harnesses/<seat>/...                 ynh install harnesses/<seat>
 #   AGENTS.md, .agents/harness/plugin.json   ynh install . and every seat
-#   skills/roster/...                    ynh install . and every seat
-#   skills/<other>/...                   ynh install ., and each seat whose
+#   .agents/skills/roster/...            ynh install . and every seat
+#   .agents/skills/<other>/...           ynh install ., and each seat whose
 #                                        `../..` include picks that skill
 #   scripts/...                          restarts (the Wheelhouse's own scripts, run from disk)
 #   a change to what ynh's trust covers   print `ynh trust accept local/<seat>`;
@@ -172,11 +172,11 @@ while IFS= read -r path; do
       if [ "$path" = ".agents/harness/plugin.json" ]; then
         trust_changed "$path" && trust="$trust$desk"$'\n'
       fi ;;
-    skills/roster/*)
+    .agents/skills/roster/*)
       desk_install=1; seat_install="$seat_install$(all_seats)"$'\n' ;;
-    skills/*/*)
+    .agents/skills/*/*)
       desk_install=1
-      sk=${path#skills/}; sk="skills/${sk%%/*}"
+      sk=${path#.agents/skills/}; sk="skills/${sk%%/*}"
       for s in $(all_seats); do seat_picks "$s" "$sk" && seat_install="$seat_install$s"$'\n'; done ;;
     scripts/*)
       scripts_changed="$scripts_changed$path"$'\n'; restart_all=1 ;;

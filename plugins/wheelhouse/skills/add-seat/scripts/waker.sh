@@ -12,6 +12,7 @@
 #   waker.sh write --seat <command> --harness <path> [--group <group>] [--dir <wheelhouse repo>]
 #       add the seat's entry to its waker's delegates_to, with the roster model and, for a
 #       worker, the full-permission setting "all"; once (a second run changes nothing). Run for a trial seat only when the trial ends.
+#       Also sets the waker's delegate_questions to "model" when it has none (a value already set is kept).
 # Exit codes: 0 done (including "no waker"), 1 bad args, 2 no roster or manifest, 3 jq or library missing,
 # 4 the seat is unknown and no --group was given.
 set -uo pipefail
@@ -75,7 +76,8 @@ isworker=$(jq -r --arg c "$seat" --arg g "$group" '
 # The waker's own folder is "." for the desk, "../.." for a harness under harnesses/<command>.
 if [ "$wharness" = "." ]; then git_ref="."; else git_ref="../.."; fi
 out=$(jq --arg path "$harness" --arg git "$git_ref" --arg model "$model" --argjson worker "$isworker" '
-  (.delegates_to // []) as $d
+  .delegate_questions //= "model"
+  | (.delegates_to // []) as $d
   | if ($d | any(.path == $path)) then .
     else .delegates_to = $d + [{git: $git, path: $path}
         + (if $model != "" then {model: $model} else {} end)

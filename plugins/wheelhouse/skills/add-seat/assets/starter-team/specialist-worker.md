@@ -1,7 +1,7 @@
 ---
 order: 70
 group: workers
-model: fast
+model: balanced
 focus: next
 seated-by: dispatcher
 optional: true

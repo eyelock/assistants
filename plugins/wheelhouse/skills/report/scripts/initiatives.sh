@@ -23,7 +23,7 @@
 #          most urgent first, and count the rest). Read-only. Inbox beads (label inbox) are asks of a
 #          human, not work, so they are never orphans; one that blocks a bead
 #          of an initiative is what "waits on a human" lists. Session beads
-#          (any label starting session:, the wake's one-live-session hold)
+#          (any label starting session:, an old one-live-session hold or the marker a different-machine start comments on)
 #          are never orphans either.
 # Exit codes: 0 printed, 1 bad args, 2 not a Wheelhouse, 3 jq or bd missing or failed. The bd read
 # is bounded by INITIATIVES_BD_SECS (default WL_BD_SECS).

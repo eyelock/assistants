@@ -14,8 +14,8 @@ fails=0
 now=$(jq -nr '"2026-11-07T12:00:00Z" | fromdateiso8601')
 export HEALTH_NOW="$now"
 fix="$tmp/fix"; bin="$tmp/bin"; wh="$tmp/wh"
-mkdir -p "$fix" "$bin" "$wh/skills/roster/assets" "$wh/harnesses/tess/.agents/harness" "$wh/ws/present"
-cat >"$wh/skills/roster/assets/roster.json" <<'J'
+mkdir -p "$fix" "$bin" "$wh/.agents/skills/roster/assets" "$wh/harnesses/tess/.agents/harness" "$wh/ws/present"
+cat >"$wh/.agents/skills/roster/assets/roster.json" <<'J'
 {"seats":[{"command":"tess","group":"workers","harness":"harnesses/tess"}]}
 J
 cat >"$wh/harnesses/tess/.agents/harness/plugin.json" <<'J'
@@ -174,8 +174,8 @@ check "a missing workspace folder fails, a present one passes" 4 "$(status_of wo
 echo '{"workspace":["../../ws/present"]}' >"$wh/harnesses/tess/.agents/harness/plugin.json"
 
 # Workspace folders resolve from the installed harness's source, not from --dir.
-wt="$tmp/wt"; mkdir -p "$wt/skills/roster/assets" "$wt/harnesses/tess/.agents/harness"
-cp "$wh/skills/roster/assets/roster.json" "$wt/skills/roster/assets/"
+wt="$tmp/wt"; mkdir -p "$wt/.agents/skills/roster/assets" "$wt/harnesses/tess/.agents/harness"
+cp "$wh/.agents/skills/roster/assets/roster.json" "$wt/.agents/skills/roster/assets/"
 cp "$wh/harnesses/tess/.agents/harness/plugin.json" "$wt/harnesses/tess/.agents/harness/"
 reset; run_wt() { out=$(bash "$health" --seat tess --dir "$wt" 2>/dev/null); code=$?; }
 run_wt

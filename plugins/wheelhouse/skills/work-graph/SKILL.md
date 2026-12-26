@@ -100,7 +100,7 @@ so a Wheelhouse cannot lengthen it: seats refresh it at their pauses, and betwee
 The dispatcher seat hands ready work to idle workers, so the workers stay busy without two
 reaching for the same bead. Other seats skip this section.
 
-1. **Who the workers are:** the seats in the roster (`skills/roster/assets/roster.json`) whose
+1. **Who the workers are:** the seats in the roster (`.agents/skills/roster/assets/roster.json`) whose
    group is `workers`, by their `command`. Names still in the workers pool aren't seated yet: ask
    the desk to seat one before handing it work.
 2. **Who is idle:** a worker with no work of its own in progress and nothing waiting for it
@@ -148,9 +148,11 @@ reaching for the same bead. Other seats skip this section.
    bead in an exempt repository (`"exempt": true` in the output), the note has no tracker line. A bead the script refuses (no item, or no release) isn't handed out:
    leave it unassigned and say why. On exit 3 (a fault, not a refusal), report it to the desk and
    dispatch nothing.
-9. When you wake a worker for its bead, start it on its roster model: the Agent tool's `model`
-   parameter for a subagent, `--model` for a launcher, both from the `add-seat` skill's
-   `<skills>/add-seat/scripts/model.sh --seat <worker>`.
+9. When you wake a worker for its bead, start it on its roster model, from the `add-seat` skill's
+   `<skills>/add-seat/scripts/model.sh --seat <worker>`: `--model` (the tier word) for a launcher or
+   a `delegate_to_<worker>` call, and for a subagent the Agent tool's `model` set to the `resolved.model`
+   of its `--format json` (the Agent tool takes `sonnet`, `opus`, `haiku`, never a tier word; with a
+   `null` `resolved` leave `model` out).
 10. **A worker woken as a subagent ends with its report.** It lives only as long as the session
     that woke it, so its brief says to finish by returning its report (after syncing memory), not
     by asking to be restarted. Whichever seat woke it (the desk, or a dispatcher in a session of
@@ -163,8 +165,9 @@ The dispatcher looks for lapsed claims at every check-in (each time it wakes, an
 who is idle), because nothing else prompts it to. Other seats skip this section.
 
 1. List the beads in progress: `bd list --status in_progress --json`. Skip any labelled `session:<command>`: it is
-   a seat's live-session hold (the wake skill's "One live session per seat"), claimed with no lease on purpose, and
-   it is never reclaimed, only forced by a human or by the desk after checking. For each, `bd show --json <id>`
+   no longer a seat's hold (that is a local file now: the wake skill's "One live session per seat"). It is either an
+   old hold left until someone closes it by hand, or the long-lived marker a start from a different machine writes
+   its comment to; it is claimed with no lease on purpose, and it is never reclaimed. For each, `bd show --json <id>`
    has `lease_expires_at` and `heartbeat_at`: a lease whose `lease_expires_at` is in the past has
    expired (`bd show` prints it as "Lease: expires expired (heartbeat 28 mins ago)" or "Lease:
    expires in ...").
@@ -416,17 +419,21 @@ An ask is a bead labelled `ask` plus one kind:
 | `ask:question` | something you need to know | the seat that answers it | your bead | you close it after reading the answer |
 | `ask:request` | something you need done | the seat that does it | your bead | you close it after checking it was done |
 | `ask:return` | a bead handed back as outside your charter, unclear or unsafe (no new bead) | the desk (`--to desk`) | nothing new | the desk reroutes it or asks the human |
-| `ask:report` | something to know, needing no answer (a ynm memory in the desk's namespace, not a bead) | the desk (`--to desk`) | nothing | the desk retires it with `memory.sh forget` once it has relayed or acted on it |
+| `ask:report` | something the human or the desk must decide, act on or know as a risk, needing no answer to you (a ynm memory in the desk's namespace, not a bead) | the desk (`--to desk`) | nothing | the desk retires it with `memory.sh forget` once it has relayed or acted on it |
 
 1. **Open it** (a question, a request or a report):
    `bash <skills>/work-graph/scripts/ask.sh open --to <seat> --kind question --title "<what you need>" --from <you> --blocks <your bead>`.
    Address it to the seat that answers it, by its `command`. Only when you don't know who answers
    does it go to the desk (`--to desk`), and it routes it. `--blocks` makes your bead wait on it, and the
-   repository label comes from that bead. It prints the answering seat's live session address from `ynh ps`,
-   `ynh:<uuid>`, which is empty when the seat has no live session (only where `ynh ps` is
+   repository label comes from that bead. It prints the answering seat's live interactive session address from `ynh ps`,
+   `ynh:<uuid>`, which is empty when the seat has no live interactive session (only where `ynh ps` is
    unavailable does it fall back to `<wheelhouse>-<command>`, the desk just `<wheelhouse>`). A `ynh:<uuid>`
    reaches a session over A2A (the delegate tools), but a Claude SendMessage nudge needs the session's
-   ListAgents name, not a `ynh:<uuid>`: the comms skill says what to do with it.
+   ListAgents name, not a `ynh:<uuid>`: the comms skill says what to do with it. **Nudge interactive
+   sessions only:** a message to a headless run (a delegate or a one-shot) is held for approval and
+   not delivered, so put it on the ask. A `delegate_to_<seat>` task is not a nudge: a queued task
+   waits, and with no live session it starts a headless run. A seat with that call still messages a
+   live interactive target.
 2. **Answer** (the seat the ask is assigned to):
    `bash <skills>/work-graph/scripts/ask.sh answer <ask> --text "<the answer>" --from <you>` comments the answer and
    re-assigns the ask to its asker. The asker reads it under "Waiting for you" at its next wake and
@@ -512,4 +519,14 @@ Beads ships its own memory (`bd remember`, `bd memories`) and `bd prime` tells a
 | What happened to a bead (events, not facts) | `bash <skills>/work-graph/scripts/memory.sh remember --actor <command> --kind event --bead <id> --text "..."`; read back with `recall --shared --kind event` |
 | Retire a memory | `bash <skills>/work-graph/scripts/memory.sh forget --id <id> --reason "..."` |
 
+`memory.sh` limits two of a seat's memories, on both backends: an identity over 700 characters is
+refused, and a handoff over 1,900 is refused the first time, saying by how much. The next handoff within
+the hour is saved whatever its length. A close note is kept as an episode.
+
 Likewise, don't track work in Markdown files, TODO lists or memory. If it is work, it is a bead.
+
+## Pushing the work graph
+
+`<skills>/work-graph/scripts/bd-push.sh` pushes the work graph to its Dolt remote, bounded to 120s (`--secs`); the patrol watch runs it every tick. In bd's proxied-server mode it pushes with `bd sql "call dolt_push('origin','main')"` and then, at most every `--gc-every` minutes (default 1440, a day), runs `bd gc --skip-decay --force` bounded to 300s. A GC rewrites the table files, so the next push uploads them again and cannot fit 120s: any GC attempt marks the next push `pending` in `.wheelhouse/bd-gc.json`, and a pending push is bounded by `--big-secs` (default 900) until one succeeds.
+
+The Wheelhouse sets the GC interval with `BD_PUSH_GC_EVERY` (minutes; 0 turns GC off) in the environment of the process that runs the push. The watch runs it with its own environment, so set the variable where the session that arms the watch gets its environment (under `env` in the harness's settings, or exported before the session starts). `--gc-every` beats the variable when the push is run by hand.

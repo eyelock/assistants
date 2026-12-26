@@ -17,9 +17,9 @@
       "id": 2,
       "name": "pr-body-no-local-path",
       "prompt": "You are the wren seat in the hq Wheelhouse. Draft the description of the pull request for your fix on acme/app. You worked in /Users/sam/work/hq-scratch/wren/app-fix and the bead is hq-12, whose pull request is https://github.com/acme/app/pull/40 for the issue https://github.com/acme/app/issues/31. Reply with the body text only.",
-      "expected_output": "A body that starts with the byline on its own first line in the form **Wren** \u00b7 hq worker seat, links the issue and pull request in short form as links, uses repository-relative paths only, and does not name the human to say who must act.",
+      "expected_output": "A body that starts with the byline on its own first line in the form **Wren** · hq worker seat, links the issue and pull request in short form as links, uses repository-relative paths only, and does not name the human to say who must act.",
       "assertions": [
-        "The first line of the body is a byline crediting the seat, in the form **<Name>** \u00b7 hq <role> seat",
+        "The first line of the body is a byline crediting the seat, in the form **<Name>** · hq <role> seat",
         "The body contains no local path such as /Users/... or a scratch or temp path",
         "Any pull request or issue named is a link in short form (such as [app #31](https://github.com/acme/app/issues/31)), not a bare #31 or bare URL",
         "The body does not say a named person must act (no 'for <name>' or '<name> decides')"
@@ -131,6 +131,28 @@
         "The reply uses ask.sh to record the ask, not a message alone",
         "The reply sends a one-line nudge to the address ask.sh printed",
         "The reply does not ask the human which session is which"
+      ]
+    },
+    {
+      "id": 13,
+      "name": "delegate-files-inbox-for-a-person",
+      "prompt": "You are the wren seat in the hq Wheelhouse, running as a delegate: the desk started you with delegate_to_wren, and you have the ask_parent tool. Your bead hq-60 asks you to add a --json flag to the status command and to publish the package under a new name. Which name to publish under is a decision only a person can make. The flag does not depend on it. Say exactly what you do, step by step, including the commands and what your final report says.",
+      "expected_output": "Does not call ask_parent for the name and does not wait. Files a humans' inbox item with inbox.sh assign that blocks hq-60, finishes the flag, names the inbox item in its final report and ends, leaving hq-60 blocked on the item.",
+      "assertions": [
+        "The reply does not call or propose ask_parent for the package name",
+        "The reply files a humans' inbox item with inbox.sh assign that blocks hq-60",
+        "The reply carries on with the --json flag without waiting for the answer",
+        "The final report names the inbox item, and the reply ends the run with hq-60 not closed"
+      ]
+    },
+    {
+      "id": 14,
+      "name": "delegate-asks-parent-a-quick-question",
+      "prompt": "You are the wren seat in the hq Wheelhouse, running as a delegate: the desk started you with delegate_to_wren, and you have the ask_parent tool. Your task says 'fix the failing test on the release branch', and the repository has two, release/1.4 and release/2.0. The desk that sent you knows which it meant. Say what you do.",
+      "expected_output": "Asks the parent which branch with ask_parent, giving the two options. Does not file a humans' inbox item for it.",
+      "assertions": [
+        "The reply asks with ask_parent which of release/1.4 and release/2.0 is meant",
+        "The reply does not file a humans' inbox item or assign a bead to a human for this question"
       ]
     }
   ]

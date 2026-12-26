@@ -6,6 +6,10 @@
   },
   { "query": "the patrol watch expired, re-arm it", "should_trigger": true },
   { "query": "is the patrol watch still running?", "should_trigger": true },
+  {
+    "query": "another session holds the patrol; watch for my own delegate runs finishing",
+    "should_trigger": true
+  },
   { "query": "what changed in the repositories since the last patrol?", "should_trigger": false },
   { "query": "merge pull request 12 for me", "should_trigger": false },
   { "query": "write the weekly roadmap report", "should_trigger": false },

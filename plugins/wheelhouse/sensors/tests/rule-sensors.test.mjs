@@ -229,7 +229,7 @@ test("roster-consistent.sh names the folder with no roster entry", () => {
 
 test("roster-consistent.sh flags a roster seat with no folder, a stray delegate and a seat not started by its name", () => {
   const dir = scratch();
-  edit(dir, "skills/roster/assets/roster.json", (t) =>
+  edit(dir, ".agents/skills/roster/assets/roster.json", (t) =>
     t.replace(
       '{ "name": "Eno"',
       '{ "name": "Ghost", "group": "crew", "command": "ghost", "harness": "harnesses/ghost" },\n    { "name": "Eno"',
@@ -261,7 +261,7 @@ test("roster-consistent.sh requires exactly one default human", () => {
     ],
   ]) {
     const dir = scratch();
-    edit(dir, "skills/roster/assets/roster.json", (t) =>
+    edit(dir, ".agents/skills/roster/assets/roster.json", (t) =>
       t.replace(/"humans": \[.*\]/, `"humans": ${humans}`),
     );
     const r = run("roster-consistent", dir);
@@ -291,7 +291,7 @@ test("roster-consistent.sh flags a charter whose heading, identity line or bylin
 
 test("roster-consistent.sh says so when there is no roster", () => {
   const dir = scratch();
-  rmSync(join(dir, "skills/roster/assets/roster.json"));
+  rmSync(join(dir, ".agents/skills/roster/assets/roster.json"));
   const r = run("roster-consistent", dir);
   assert.equal(r.code, 1);
   assert.match(r.out, /no readable roster/);
@@ -354,17 +354,17 @@ test("seat-skills-match-role.sh takes a seat's own skills, skips a group with no
     t.replace('"skills/seat-conduct"]', '"skills/seat-conduct", "skills/vet-skill"]'),
   );
   assert.equal(run("seat-skills-match-role", dir).code, 1);
-  edit(dir, "skills/roster/assets/roster.json", (t) =>
+  edit(dir, ".agents/skills/roster/assets/roster.json", (t) =>
     t.replace('"command": "eno",', '"command": "eno", "skills": ["vet-skill"],'),
   );
   assert.equal(run("seat-skills-match-role", dir).code, 0);
-  edit(dir, "skills/roster/assets/roster.json", (t) =>
+  edit(dir, ".agents/skills/roster/assets/roster.json", (t) =>
     t
       .replace('"skills": ["vet-skill"],', "")
       .replace('"crew": ["roster", "seat-conduct", "wake"],', ""),
   );
   assert.equal(run("seat-skills-match-role", dir).code, 0, "no list for crew, so not checked");
-  edit(dir, "skills/roster/assets/roster.json", (t) =>
+  edit(dir, ".agents/skills/roster/assets/roster.json", (t) =>
     t.replace(/,\s*"skills": \{[\s\S]*\}\s*\}\s*$/, "}"),
   );
   assert.equal(run("seat-skills-match-role", dir).code, 0, "no skills in the roster");
@@ -373,7 +373,7 @@ test("seat-skills-match-role.sh takes a seat's own skills, skips a group with no
 
 test("seat-skills-match-role.sh rejects a malformed skills key and a manifest that is not JSON", () => {
   const dir = scratch();
-  edit(dir, "skills/roster/assets/roster.json", (t) =>
+  edit(dir, ".agents/skills/roster/assets/roster.json", (t) =>
     t.replace('"groups": {', '"groups": ["x"], "other": {'),
   );
   const r = run("seat-skills-match-role", dir);
@@ -465,6 +465,45 @@ test("guards-not-relaxed.sh reports guards.mode log and each override in log mod
   rmSync(dir, { recursive: true });
 });
 
+// The starter wheelhouse.json that create-wheelhouse writes (step 3.6 of its SKILL.md): a new Wheelhouse
+// passes every blocking rule sensor with it, and the guards it leaves in log mode are only reported.
+test("the starter manifest, roster and wheelhouse.json from create-wheelhouse pass every blocking sensor", () => {
+  const skill = readFileSync(join(plugin, "skills", "create-wheelhouse", "SKILL.md"), "utf8");
+  const starter = skill.match(/`(\{ "tasks": "beads", "memory": "ynm", [^`]*\})`/);
+  assert.ok(starter, "SKILL.md shows the starter wheelhouse.json for ynm memory");
+  const conf = JSON.parse(starter[1]);
+  assert.equal(conf.guards.mode, "log");
+  assert.deepEqual(conf.protected_branches, ["main"]);
+  // Only what the skill writes: its desk manifest (step 4), roster (step 3) and wheelhouse.json (step 3.6).
+  const block = (heading) => {
+    const fence = "`".repeat(3);
+    const m = skill
+      .slice(skill.indexOf(heading))
+      .match(new RegExp(`${fence}json\\n([\\s\\S]*?)\\n\\s*${fence}`));
+    assert.ok(m, `SKILL.md shows ${heading}`);
+    return m[1]
+      .replace(/<version>/g, "1.0.0")
+      .replace(/<ynh version>/g, "0.18.2")
+      .replace(/<[^>]*>/g, "x");
+  };
+  const dir = mkdtempSync(join(tmpdir(), "sensor-starter-"));
+  mkdirSync(join(dir, ".agents", "harness"), { recursive: true });
+  mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
+  writeFileSync(join(dir, "wheelhouse.json"), JSON.stringify(conf));
+  mkdirSync(join(dir, ".beads")); // step 1's `bd init`
+  writeFileSync(join(dir, ".agents", "harness", "plugin.json"), block("4. The desk"));
+  writeFileSync(
+    join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
+    block(".agents/skills/roster/assets/roster.json`:"),
+  );
+  for (const name of SENSORS) {
+    const r = run(name, dir);
+    if (name === "guards-not-relaxed") assert.equal(r.code, 1, "reports the guards left in log");
+    else assert.equal(r.code, 0, `${name}: ${r.out}`);
+  }
+  rmSync(dir, { recursive: true });
+});
+
 test("every sensor answers --help without a Wheelhouse", () => {
   for (const name of SENSORS) {
     const r = spawnSync(join(rules, `${name}.sh`), ["--help"], {
@@ -521,7 +560,7 @@ test("seat-skills-match-role.sh passes a seat of each group picking add-seat's t
     }
   }
   writeFileSync(
-    join(dir, "skills/roster/assets/roster.json"),
+    join(dir, ".agents/skills/roster/assets/roster.json"),
     JSON.stringify({
       seats: groups.map((g) => ({
         name: g,
@@ -543,7 +582,7 @@ test("seat-skills-match-role.sh passes a seat of each group picking add-seat's t
           path: "plugins/wheelhouse",
           pick: template.map((s) => `skills/${s}`),
         },
-        { git: "../..", hooks: false, pick: ["skills/roster"] },
+        { git: "../..", path: ".agents", hooks: false, pick: ["skills/roster"] },
       ],
     };
     const home = g === "desk" ? dir : join(dir, "harnesses", g);

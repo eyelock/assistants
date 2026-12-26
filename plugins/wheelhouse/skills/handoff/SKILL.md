@@ -51,6 +51,10 @@ skill's base directory (the wake skill says more). Run them from the Wheelhouse'
    are kept in your own namespace in the Wheelhouse's memory, shared with the team: write nothing there
    you would not want a teammate to read.
 
+   Keep them to 1,900 characters. `memory.sh` refuses a longer handoff the first time, saying how many
+   characters to cut. Cut and send it again: the next one is saved whatever its length, so you never end
+   without notes. Your wake shows only the start of a long note and says how to read it in full.
+
    The notes are for you, tomorrow, and are short and concrete, and hold only what you can act on next:
 
    - **Done:** what is finished this session, with bead ids.
@@ -66,7 +70,7 @@ skill's base directory (the wake skill says more). Run them from the Wheelhouse'
    Closing step has you write that, two lines, when a bead closes or when you give one to another
    seat unfinished. If you closed a bead this session, make sure its close note is written too.
 
-5. **Your session hold goes with the session.** You hold your seat's session bead from your wake (the wake
+5. **Your session hold goes with the session.** You hold your seat's session hold (a local file) from your wake (the wake
    skill's "One live session per seat"), and the session-end hook releases it (`wake.sh --end`) once
    you stop, so the next session of you is not refused. If you handed off and no hook will run (a seat run by hand
    with no hook), release it yourself: `bash <skills>/wake/scripts/wake.sh --seat <command> --end`. A crash leaves it held,

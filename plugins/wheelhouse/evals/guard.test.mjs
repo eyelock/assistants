@@ -5,10 +5,13 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
+  copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -48,9 +51,9 @@ function world({ conf = { shared_checkouts: ["../shared"] } } = {}) {
 }
 
 // Run the hook on one tool call. The session's directory defaults to the scratchpad.
-function hook(w, call, { cwd, env = {} } = {}) {
+function hook(w, call, { cwd, env = {}, shell = "bash" } = {}) {
   const payload = { hook_event_name: "PreToolUse", cwd: cwd ?? w.scratch, ...call };
-  const r = spawnSync("bash", [guard], {
+  const r = spawnSync(shell, [guard], {
     input: JSON.stringify(payload),
     encoding: "utf8",
     env: { ...process.env, WHEELHOUSE_ROOT: w.wh, YNH_LABELS: "seat:gahan", ...env },
@@ -138,7 +141,7 @@ test("Edit and Write into a shared checkout are refused; the scratchpad's are no
 
 test("log mode lets the call run and writes exactly one line the guard-log sensor reads", () => {
   const w = world({ conf: { shared_checkouts: ["../shared"], guards: { mode: "log" } } });
-  const r = hook(w, bash(`git -C ${w.shared} commit -m x\ngit status`));
+  const r = hook(w, bash(`git -C ${w.shared} commit -m x\ngit -C ${w.scratch} status`));
   assert.equal(r.code, 0);
   assert.match(r.err, /log mode/);
   const lines = readFileSync(join(w.wh, ".wheelhouse", "guard.log"), "utf8")
@@ -147,15 +150,14 @@ test("log mode lets the call run and writes exactly one line the guard-log senso
   assert.equal(lines.length, 1);
   assert.match(
     lines[0],
-    /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ gahan shared-checkout git -C .*commit -m x git status$/,
+    /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ gahan shared-checkout git -C \S+ commit -m x \| rule: git commit in a shared checkout/,
   );
   assert.equal(hook(w, bash("ls")).code, 0);
-  assert.equal(
-    readFileSync(join(w.wh, ".wheelhouse", "guard.log"), "utf8")
-      .trimEnd()
-      .split("\n").length,
-    1,
-  );
+  const after = readFileSync(join(w.wh, ".wheelhouse", "guard.log"), "utf8")
+    .trimEnd()
+    .split("\n");
+  assert.equal(after.length, 2);
+  assert.match(after[1], /^\S+ gahan inward ls$/);
 });
 
 test("an override puts one guard in log mode while the rest block", () => {
@@ -221,7 +223,7 @@ test("the root comes from ynh info of the seat when WHEELHOUSE_ROOT is not set",
 test("quoted text is never read as a command, but a command after a quote still is", () => {
   const w = world();
   const allowed = [
-    'bd comment ynw-1 "workers never run (git stash) here"',
+    'bd comment ynw-1 "workers never run (git stash) here" --actor gahan',
     `cd ${w.shared} && echo "a; git checkout main"`,
     `echo 'x | git -C ${w.shared} commit -m y'`,
     `git -C ${w.scratch} commit -m "fix (git stash) and git checkout; docs"`,
@@ -239,7 +241,7 @@ test("a backslash inside double quotes escapes the next character; inside single
   const w = world();
   const allowed = [
     `cd ${w.shared} && echo "a \\"; git checkout main"`,
-    `cd ${w.shared} && bd comment x "the rule: \\"never\\"; git stash is refused"`,
+    `cd ${w.shared} && bd comment x "the rule: \\"never\\"; git stash is refused" --actor gahan`,
   ];
   for (const c of allowed) assert.equal(hook(w, bash(c)).code, 0, c);
   const refused = [
@@ -377,7 +379,7 @@ test("outward: allows a seat's own branch, reads and mentions in a quoted senten
     "git push --force-with-lease origin gahan/x:gahan/x",
     "git push origin HEAD:gahan/x",
     "git push",
-    "gh pr create --draft",
+    "gh pr view 1 --comments",
     "gh pr view 12",
     "gh release list",
     "git tag v1",
@@ -420,7 +422,11 @@ test("outward: the GitHub MCP tools, with or without a plugin prefix", () => {
     ["mcp__github__push_files", {}, 2],
     ["mcp__github__push_files", { branch: "gahan/x" }, 0],
     ["mcp__plugin_gahan_github__push_files", { branch: "gahan/x" }, 0],
-    ["mcp__github__create_pull_request", { head: "gahan/x" }, 0],
+    [
+      "mcp__github__create_pull_request",
+      { head: "gahan/x", body: "**Gahan** · ynw worker seat" },
+      0,
+    ],
   ]) {
     assert.equal(
       hook(w, { tool_name: t, tool_input: input }).code,
@@ -480,7 +486,10 @@ test("outward: log mode runs the call and writes one line, an override beats the
   const r = hook(w, bash("gh pr merge 5"), { env: { WHEELHOUSE_GUARD_LOG: log } });
   assert.equal(r.code, 0);
   assert.match(r.err, /guard outward \(log mode/);
-  assert.match(readFileSync(log, "utf8"), /^\S+ gahan outward gh pr merge 5 \n$/);
+  assert.match(
+    readFileSync(log, "utf8"),
+    /^\S+ gahan outward gh pr merge 5 \| rule: gh pr merge merges a pull request, and a seat never merges\n$/,
+  );
   assert.equal(hook(w, bash("git stash"), { env: { WHEELHOUSE_GUARD_LOG: log } }).code, 2);
 });
 
@@ -488,4 +497,568 @@ test("outward: with no wheelhouse.json it blocks a merge", () => {
   const w = world({ conf: null });
   assert.equal(hook(w, bash("gh pr merge 1")).code, 2);
   assert.equal(hook(w, bash("git push origin main")).code, 0);
+});
+
+// The pr guard: a pull request is opened only with open-pr.sh, and a posted body starts with the seat's byline.
+const BYLINE = "**Gahan** · ynw worker seat";
+const mcp = (name, body) => ({
+  tool_name: `mcp__plugin_ynw_github__${name}`,
+  tool_input: { body },
+});
+
+test("pr: gh pr create is refused and open-pr.sh runs", () => {
+  const w = world();
+  for (const c of [
+    "gh pr create --title x --body y",
+    "gh -R eyelock/ynw pr create --draft",
+    "cd /tmp && gh pr create --fill",
+  ]) {
+    const r = hook(w, bash(c));
+    assert.equal(r.code, 2, `${c}: ${r.err}`);
+    assert.match(r.err, /guard pr /);
+    assert.match(r.err, /open-pr\.sh/);
+  }
+  assert.equal(hook(w, bash("bash scripts/open-pr.sh --bead x --actor gahan")).code, 0);
+  assert.equal(hook(w, bash('bd comment x "never run gh pr create" --actor gahan')).code, 0);
+});
+
+test("pr: a body without the seat's byline is refused; one with it runs", () => {
+  const w = world();
+  const refused = [
+    `gh pr comment 1 --body "looks fine"`,
+    `gh pr comment 1 -b "looks fine"`,
+    `gh pr comment 1 --body="looks fine"`,
+    `gh pr review 1 --comment --body "looks fine"`,
+    `gh issue comment 5 --body "hi"`,
+    `gh issue comment 5 --body "**Hannett** · ynw review seat"`,
+    `gh pr comment 1 --body "text then ${BYLINE}"`,
+    `gh pr comment 1 --body "$(cat <<'EOF'\nno byline\n${BYLINE}\nEOF\n)"`,
+  ];
+  for (const c of refused) {
+    const r = hook(w, bash(c));
+    assert.equal(r.code, 2, `${c}: ${r.err}`);
+    assert.match(r.err, /guard pr /);
+    assert.match(r.err, /byline/);
+  }
+  const allowed = [
+    `gh pr comment 1 --body "${BYLINE}\n\nlooks fine"`,
+    `gh pr comment 1 -b '${BYLINE}'`,
+    `gh issue comment 5 --body="${BYLINE}"`,
+    `gh pr review 1 --approve`,
+    `gh pr comment 1 --body "$(cat <<'EOF'\n${BYLINE}\n\ntext\nEOF\n)"`,
+    `gh pr comment 1 --body "$SOME_VAR"`,
+    `gh pr view 1 --comments`,
+    `gh api repos/x/y/pulls/1/comments -f body=inline`,
+  ];
+  for (const c of allowed) {
+    const r = hook(w, bash(c));
+    assert.equal(r.code, 0, `${c}: ${r.err}`);
+  }
+});
+
+test("pr: a body read from --body-file is checked, and a missing file or stdin is not", () => {
+  const w = world();
+  const bad = join(w.scratch, "bad.md");
+  const good = join(w.scratch, "good.md");
+  writeFileSync(bad, "no byline\n");
+  writeFileSync(good, `${BYLINE}\n\ntext\n`);
+  for (const c of [
+    `gh pr comment 1 --body-file ${bad}`,
+    `gh pr review 1 -F ${bad}`,
+    `gh issue comment 1 --body-file=${bad}`,
+  ]) {
+    const r = hook(w, bash(c));
+    assert.equal(r.code, 2, `${c}: ${r.err}`);
+    assert.match(r.err, /byline/);
+  }
+  for (const c of [
+    `gh pr comment 1 --body-file ${good}`,
+    `gh pr comment 1 -F good.md`,
+    `gh pr comment 1 --body-file ${join(w.scratch, "missing.md")}`,
+  ]) {
+    assert.equal(hook(w, bash(c)).code, 0, c);
+  }
+  assert.equal(hook(w, bash(`gh pr comment 1 -F - <<'EOF'\n${BYLINE}\ntext\nEOF`)).code, 0);
+  assert.equal(hook(w, bash(`gh pr comment 1 -F - <<'EOF'\ntext\nEOF`)).code, 2);
+});
+
+test("pr: every command of a line is checked, under the system bash too (bash 3.2 on macOS)", () => {
+  const w = world();
+  const shells = ["bash", ...(existsSync("/bin/bash") ? ["/bin/bash"] : [])];
+  for (const shell of shells) {
+    for (const c of [
+      "cd /tmp && gh pr create --fill",
+      "echo hi; gh pr create",
+      'git push && gh pr comment 1 --body "no"',
+      "true | gh pr create",
+    ]) {
+      const r = hook(w, bash(c), { shell });
+      assert.equal(r.code, 2, `${shell}: ${c}: ${r.err}`);
+      assert.match(r.err, /guard pr /);
+    }
+    assert.equal(
+      hook(w, bash(`echo hi; gh pr comment 1 --body "${BYLINE}"`), { shell }).code,
+      0,
+      shell,
+    );
+  }
+});
+
+test("pr: heredoc text is not read as commands, and -F - reads the heredoc of its own gh call", () => {
+  const w = world();
+  const allowed = [
+    "cat > /tmp/x.md <<EOF\ngh pr create --fill\nEOF",
+    "bd comment ynw-1 --actor gahan - <<'EOF'\ngh pr create is not used here\nEOF",
+    "cat <<-EOF\n\tgh pr create\n\tEOF",
+    `cat > /tmp/x.md <<EOF\nnotes\nEOF\ngh pr comment 1 -F - <<'EOF'\n${BYLINE}\ntext\nEOF`,
+    `gh pr comment 1 --body-file /dev/stdin <<'EOF'\n${BYLINE}\ntext\nEOF`,
+    `cat <<A | cat\nx\nA\ngh pr comment 1 --body "${BYLINE}"`,
+  ];
+  for (const c of allowed) {
+    const r = hook(w, bash(c));
+    assert.equal(r.code, 0, `${c}: ${r.err}`);
+  }
+  const refused = [
+    "cat <<EOF >/dev/null\nnotes\nEOF\ngh pr create --fill",
+    `cat > /tmp/x.md <<EOF\n${BYLINE}\nEOF\ngh pr comment 1 -F - <<'EOF'\nno byline\nEOF`,
+    "gh pr comment 1 -F - <<'EOF'\n\nno byline after a blank line\nEOF",
+    "gh pr comment 1 -F - <<'EOF'\nEOF",
+    `gh pr comment 1 --body-file /dev/stdin <<'EOF'\nno byline\nEOF`,
+  ];
+  for (const c of refused) {
+    const r = hook(w, bash(c));
+    assert.equal(r.code, 2, `${c}: ${r.err}`);
+    assert.match(r.err, /guard pr /);
+  }
+});
+
+test("pr: a body file named by a variable or a substitution is refused, a literal path is read", () => {
+  const w = world();
+  for (const c of [
+    'body=/tmp/nb.md; gh pr comment 1 --body-file "$body"',
+    "gh pr comment 1 -F $(mktemp)",
+    "gh pr review 1 --body-file=`mktemp`",
+    'gh issue comment 1 -F "$BODY"',
+  ]) {
+    const r = hook(w, bash(c));
+    assert.equal(r.code, 2, `${c}: ${r.err}`);
+    assert.match(r.err, /literal path/);
+  }
+  const good = join(w.scratch, "good2.md");
+  writeFileSync(good, `${BYLINE}\n\ntext\n`);
+  assert.equal(hook(w, bash(`gh pr comment 1 --body-file ${good}`)).code, 0);
+});
+
+test("pr: a body written by a heredoc in the same command is the body, whatever the file held before", () => {
+  const w = world();
+  const fixed = join(w.scratch, "fixed-body.md");
+  const post = (text, extra = "") =>
+    `cat > ${fixed} <<'EOF'\n${text}\nEOF\n${extra}gh pr comment 12 --body-file ${fixed}`;
+  for (const shell of ["bash", ...(existsSync("/bin/bash") ? ["/bin/bash"] : [])]) {
+    // no file yet, unsigned body: refused
+    rmSync(fixed, { force: true });
+    let r = hook(w, bash(post("no byline")), { shell });
+    assert.equal(r.code, 2, `${shell}: ${r.err}`);
+    assert.match(r.err, /byline/);
+    // no file yet, signed body: runs, with the sed step between
+    assert.equal(
+      hook(w, bash(post(`${BYLINE}\n\ntext`, `sed -i.bak "s/A/B/" ${fixed}\n`)), { shell }).code,
+      0,
+      shell,
+    );
+    // stale unsigned file, signed new body: runs
+    writeFileSync(fixed, "stale, no byline\n");
+    assert.equal(hook(w, bash(post(`${BYLINE}\n\ntext`)), { shell }).code, 0, shell);
+    // stale signed file, unsigned new body: refused
+    writeFileSync(fixed, `${BYLINE}\n\nstale\n`);
+    r = hook(w, bash(post("no byline")), { shell });
+    assert.equal(r.code, 2, `${shell}: ${r.err}`);
+    assert.match(r.err, /byline/);
+  }
+});
+
+test("pr: the GitHub MCP tools are checked the same way, and inline review comments are not", () => {
+  const w = world();
+  for (const t of ["create_pull_request", "add_issue_comment", "create_pull_request_review"]) {
+    const r = hook(w, mcp(t, "no byline"));
+    assert.equal(r.code, 2, `${t}: ${r.err}`);
+    assert.match(r.err, /byline/);
+    assert.equal(hook(w, mcp(t, `${BYLINE}\n\ntext`)).code, 0, t);
+  }
+  assert.equal(hook(w, mcp("create_pull_request", "")).code, 2);
+  assert.equal(hook(w, mcp("create_pull_request_review", undefined)).code, 0);
+  assert.equal(hook(w, mcp("add_comment_to_pending_review", "inline")).code, 0);
+  assert.equal(hook(w, mcp("get_pull_request", undefined)).code, 0);
+});
+
+test("pr: the byline must name the seat; with no seat known any byline passes", () => {
+  const w = world();
+  const other = `gh pr comment 1 --body "**Hannett** · ynw review seat\\n\\nx"`;
+  assert.equal(hook(w, bash(other)).code, 2);
+  const refused = hook(w, bash(`gh pr comment 1 --body "no byline"`));
+  assert.doesNotMatch(refused.err, /Hannett/);
+  assert.equal(hook(w, bash(other), { env: { YNH_LABELS: "" } }).code, 0);
+  assert.equal(
+    hook(w, bash(`gh pr comment 1 --body "no byline"`), { env: { YNH_LABELS: "" } }).code,
+    2,
+  );
+});
+
+test("pr: log mode lets the call run and writes one line; an override relaxes only this guard", () => {
+  const w = world({
+    conf: { shared_checkouts: ["../shared"], guards: { mode: "block", overrides: { pr: "log" } } },
+  });
+  const log = join(w.base, "guard.log");
+  const r = hook(w, bash("gh pr create --fill"), { env: { WHEELHOUSE_GUARD_LOG: log } });
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.err, /log mode/);
+  const lines = readFileSync(log, "utf8").trim().split("\n");
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], / gahan pr gh pr create --fill \| rule: gh pr create is not used/);
+  assert.equal(hook(w, bash(`git -C ${w.shared} commit -m x`)).code, 2);
+});
+
+test("pr: the message names no person", () => {
+  const w = world();
+  const r = hook(w, bash("gh pr create"));
+  assert.doesNotMatch(r.err, /David|Stakker/);
+});
+
+const asHannett = { env: { YNH_LABELS: "seat:hannett" } };
+const withForce = (sanctioned_force) =>
+  world({ conf: { shared_checkouts: ["../shared"], sanctioned_force } });
+
+test("force: refuses bd close and update --force unless sanctioned_force names the seat", () => {
+  const w = withForce([
+    { who: "hannett", on: "review-fix bead held by its author", via: "bd close --force" },
+  ]);
+  for (const c of [
+    "bd close x --force --actor gahan",
+    "bd update x --force --actor gahan",
+    "BEADS_ACTOR=gahan bd close x --force",
+  ]) {
+    const r = hook(w, bash(c));
+    assert.equal(r.code, 2, `${c}: ${r.err}`);
+    assert.match(r.err, /force/);
+    assert.match(r.err, /hand it back/);
+  }
+  assert.equal(hook(w, bash("bd close x --force --actor hannett"), asHannett).code, 0);
+  assert.equal(hook(w, bash("bd close x --actor gahan")).code, 0);
+  assert.equal(hook(w, bash("bash inbox.sh close x --reason done")).code, 0);
+  assert.equal(hook(w, bash('bd comment x "never use bd close --force" --actor gahan')).code, 0);
+  assert.equal(hook(withForce([]), bash("bd close x --force --actor hannett"), asHannett).code, 2);
+});
+
+test("force: a who may be the seat's roster group", () => {
+  const w = withForce([{ who: "crew", on: "something", via: "bd close --force" }]);
+  mkdirSync(join(w.wh, ".agents", "skills", "roster", "assets"), { recursive: true });
+  writeFileSync(
+    join(w.wh, ".agents", "skills", "roster", "assets", "roster.json"),
+    JSON.stringify({ seats: [{ command: "hannett", group: "crew" }] }),
+  );
+  assert.equal(hook(w, bash("bd close x --force --actor hannett"), asHannett).code, 0);
+  assert.equal(hook(w, bash("bd close x --force --actor gahan")).code, 2);
+});
+
+test("work-graph: refuses bd remember and prime, and a change with no --actor or another seat's", () => {
+  const w = world();
+  for (const c of [
+    "bd remember x",
+    "bd prime",
+    "bd create t",
+    "bd close x",
+    "bd update x --status open --actor hannett",
+    "bd comments add x hi",
+    "bd --actor hannett close x",
+  ]) {
+    const r = hook(w, bash(c));
+    assert.equal(r.code, 2, `${c}: ${r.err}`);
+    assert.match(r.err, /work-graph/);
+  }
+  assert.match(hook(w, bash("bd remember x")).err, /ynm/);
+  assert.match(hook(w, bash("bd close x")).err, /--actor gahan/);
+});
+
+test("work-graph: allows read-only bd and a change as the seat", () => {
+  const w = world();
+  for (const c of [
+    "bd show x",
+    "bd list --json",
+    "bd ready",
+    "bd comments x",
+    "bd close x --actor gahan",
+    "BEADS_ACTOR=gahan bd update x --claim",
+    "bd update x --actor=gahan --claim",
+    "bd --actor gahan create t",
+    'bd comment x "bd remember" --actor gahan',
+    "echo bd prime",
+  ]) {
+    const r = hook(w, bash(c));
+    assert.equal(r.code, 0, `${c}: ${r.err}`);
+  }
+});
+
+const sanctionedAll = [
+  { who: "hannett", on: "review-fix bead held by its author", via: "bd close --force" },
+  { who: "ynw", on: "human's inbox bead", via: "inbox.sh close" },
+  { who: "martin", on: "retro bead of a gone seat", via: "bd update --assignee martin --force" },
+  { who: "human or desk", on: "session bead", via: "wake.sh --force" },
+];
+const asSeat = (seat) => ({ env: { YNH_LABELS: `seat:${seat}` } });
+
+test("force: -f, --force=<value> and a short cluster count as force", () => {
+  const w = withForce(sanctionedAll);
+  for (const c of [
+    "bd close x -f --actor gahan",
+    "bd close -f x --actor gahan",
+    "bd close x --force=true --actor gahan",
+    "bd close x -qf --actor gahan",
+    "bd update x -f --claim --actor gahan",
+  ]) {
+    assert.equal(hook(w, bash(c)).code, 2, c);
+  }
+  for (const c of [
+    "bd close x --force=false --actor gahan",
+    "bd close x --force=0 --actor gahan",
+  ]) {
+    assert.equal(hook(w, bash(c)).code, 0, c);
+  }
+});
+
+test("force: a forced call passes only when the seat's entry has a via that is that bd call", () => {
+  const w = withForce(sanctionedAll);
+  const ok = (seat, c) => hook(w, bash(c), asSeat(seat)).code;
+  assert.equal(ok("hannett", "bd close x --force --actor hannett"), 0);
+  assert.equal(ok("hannett", "bd close x -f --actor hannett"), 0);
+  assert.equal(ok("hannett", "bd update x --force --claim --actor hannett"), 2);
+  assert.equal(ok("ynw", "bd close x --force --actor ynw"), 2);
+  assert.equal(ok("martin", "bd close x --force --actor martin"), 2);
+  assert.equal(ok("martin", "bd update x --force --assignee martin --actor martin"), 0);
+  assert.equal(ok("martin", "bd update x --assignee=martin --force --actor martin"), 0);
+  assert.equal(ok("martin", "bd update x --force --claim --actor martin"), 2);
+  assert.equal(ok("martin", "bd update x --force --assignee gahan --actor martin"), 2);
+  assert.equal(ok("hannett", "bd update x --force --assignee martin --actor hannett"), 2);
+  // the via's flag in its short spelling, and not inside quoted text
+  assert.equal(ok("martin", "bd update x -a martin --force --actor martin"), 0);
+  assert.equal(ok("martin", "bd update x -a=martin -f --actor martin"), 0);
+  assert.equal(ok("martin", 'bd update x --force --assignee "martin" --actor martin'), 0);
+  assert.equal(ok("martin", "bd update x -a gahan --force --actor martin"), 2);
+  assert.equal(ok("martin", 'bd update x --force --actor martin --notes "--assignee martin"'), 2);
+  assert.equal(ok("martin", 'bd update x --force --actor martin --notes "-a martin"'), 2);
+});
+
+test("quoted text is one word: a reason or description that mentions --force or --actor is not read as a flag", () => {
+  const w = withForce(sanctionedAll);
+  assert.equal(hook(w, bash('bd close x --reason "never use --force here" --actor gahan')).code, 0);
+  assert.equal(hook(w, bash("bd create t --actor gahan -d 'do not pass --actor ynw'")).code, 0);
+  assert.equal(hook(w, bash('bd update x --notes "run bd remember" --actor gahan')).code, 0);
+  assert.equal(hook(w, bash('bd close x "--force" --actor gahan')).code, 0);
+  assert.equal(hook(w, bash('bd close x --force --reason "ok" --actor gahan')).code, 2);
+});
+
+test("work-graph: the writing subcommands match bd's, global flags with values are skipped, bd sql reads or writes by its query", () => {
+  const w = world();
+  for (const c of [
+    "bd reclaim x",
+    "bd tag x y",
+    "bd priority x 1",
+    "bd forget k",
+    "bd kv set a b",
+    "bd --database /p close x",
+    "bd --db /p --json close x",
+    "bd -C /p close x",
+    "bd duplicate x --of y",
+    "bd gc",
+    "bd compact",
+    "bd purge",
+    "bd batch",
+    "bd epic create x",
+    "bd gate create",
+    'bd sql "update issues set x=1"',
+    'bd sql "select 1; delete from issues"',
+    "bd provenance record x",
+    "bd vc commit",
+    "bd dolt commit",
+    "bd recompute-blocked",
+    "bd dep add a b",
+    "bd dep a --blocks b",
+    "bd dep a -b b",
+    "bd dolt remote add x y",
+    "bd dep remove a b",
+    "bd label add x y",
+    "bd label remove x y",
+    'bd sql "delete from issues"',
+    "bd todo add x",
+    "bd config set a b",
+  ]) {
+    const r = hook(w, bash(c));
+    assert.equal(r.code, 2, `${c}: ${r.err}`);
+  }
+  for (const c of [
+    'bd sql "select 1"',
+    'bd sql "select 1;"',
+    "bd dep tree x",
+    "bd dep list x",
+    "bd dep cycles",
+    "bd label list x",
+    "bd label list-all",
+    "bd provenance log x",
+    "bd vc status",
+    "bd dolt status",
+    "bd dolt remote list",
+    "bd sql 'SELECT * from issues'",
+    'bd sql --json "show tables"',
+    "bd kv get a",
+    "bd kv list",
+    "bd epic status",
+    "bd todo list",
+    "bd config get a",
+    "bd --database /p show x",
+    "bd duplicates",
+    "bd tag x y --actor gahan",
+    "bd --database /p close x --actor gahan",
+  ]) {
+    const r = hook(w, bash(c));
+    assert.equal(r.code, 0, `${c}: ${r.err}`);
+  }
+});
+
+test("force and work-graph: log mode runs the call and writes one line", () => {
+  const w = world({
+    conf: { guards: { mode: "block", overrides: { "work-graph": "log", force: "log" } } },
+  });
+  const log = join(w.base, "g.log");
+  for (const c of ["bd close x --force --actor gahan", "bd prime"]) {
+    assert.equal(hook(w, bash(c), { env: { WHEELHOUSE_GUARD_LOG: log } }).code, 0, c);
+  }
+  const lines = readFileSync(log, "utf8").trim().split("\n");
+  assert.equal(lines.length, 2);
+  assert.match(lines[0], / gahan force bd close/);
+  assert.match(lines[1], / gahan work-graph bd prime/);
+});
+
+const logLines = (path) => readFileSync(path, "utf8").trimEnd().split("\n");
+
+test("log mode judges each sub-command of a compound call and names the one that matched, with its rule", () => {
+  const w = world({ conf: { shared_checkouts: ["../shared"], guards: { mode: "log" } } });
+  const log = join(w.base, "guard.log");
+  const env = { WHEELHOUSE_GUARD_LOG: log };
+  const r = hook(
+    w,
+    bash(
+      `echo hi && git -C ${w.shared} commit -m x; ls | gh pr merge 5\ngit -C ${w.shared} reset --hard`,
+    ),
+    { env },
+  );
+  assert.equal(r.code, 0);
+  const lines = logLines(log);
+  assert.equal(lines.length, 3);
+  assert.match(
+    lines[0],
+    / gahan shared-checkout git -C \S+ commit -m x \| rule: git commit in a shared checkout/,
+  );
+  assert.match(
+    lines[1],
+    / gahan shared-checkout git -C \S+ reset --hard \| rule: git reset in a shared checkout/,
+  );
+  assert.match(lines[2], / gahan outward gh pr merge 5 \| rule: gh pr merge merges a pull request/);
+  for (const l of lines) assert.doesNotMatch(l, /echo hi|ls \|/);
+});
+
+test("log mode judges force and work-graph per sub-command, naming each and its rule", () => {
+  const w = world({ conf: { guards: { mode: "log" } } });
+  const log = join(w.base, "guard.log");
+  const r = hook(
+    w,
+    bash("echo hi && bd close a --force --actor gahan; bd prime\nbd close b --force --actor gahan"),
+    { env: { WHEELHOUSE_GUARD_LOG: log } },
+  );
+  assert.equal(r.code, 0);
+  const lines = logLines(log);
+  assert.equal(lines.length, 3);
+  assert.match(lines[0], / gahan force bd close a --force --actor gahan \| rule: bd close --force/);
+  assert.match(lines[1], / gahan force bd close b --force --actor gahan \| rule: bd close --force/);
+  assert.match(lines[2], / gahan work-graph bd prime \| rule: bd prime is not used/);
+  for (const l of lines) assert.doesNotMatch(l, /echo hi/);
+});
+
+test("log mode resumes after the sub-command that hit, not after an identical earlier one", () => {
+  const w = world({ conf: { shared_checkouts: ["../shared"], guards: { mode: "log" } } });
+  const log = join(w.base, "guard.log");
+  const r = hook(w, bash(`git commit -m x\ncd ${w.shared}\ngit commit -m x`), {
+    env: { WHEELHOUSE_GUARD_LOG: log },
+  });
+  assert.equal(r.code, 0);
+  const lines = logLines(log);
+  assert.equal(lines.length, 1);
+  assert.match(
+    lines[0],
+    / gahan shared-checkout git commit -m x \| rule: git commit in a shared checkout/,
+  );
+});
+
+test("log mode judges the pr guard per sub-command: gh pr create and an unsigned comment in one call, each with its rule", () => {
+  const w = world({ conf: { shared_checkouts: ["../shared"], guards: { mode: "log" } } });
+  const log = join(w.base, "guard.log");
+  const r = hook(
+    w,
+    bash(
+      `ls && gh pr create --title t; gh pr comment 3 --body "no byline"\ngit -C ${w.shared} reset --hard`,
+    ),
+    { env: { WHEELHOUSE_GUARD_LOG: log } },
+  );
+  assert.equal(r.code, 0);
+  const lines = logLines(log);
+  assert.equal(lines.length, 3);
+  assert.match(
+    lines[0],
+    / gahan shared-checkout git -C \S+ reset --hard \| rule: git reset in a shared checkout/,
+  );
+  assert.match(lines[1], / gahan pr gh pr create --title t \| rule: gh pr create is not used/);
+  assert.match(
+    lines[2],
+    / gahan pr gh pr comment 3 --body no byline \| rule: the body of gh pr comment must start with your byline/,
+  );
+  for (const l of lines) assert.doesNotMatch(l, /ls &&/);
+});
+
+test("log mode logs a call judged inward, and a block-mode call logs nothing", () => {
+  const w = world({ conf: { shared_checkouts: ["../shared"], guards: { mode: "log" } } });
+  const log = join(w.base, "guard.log");
+  hook(w, bash("ls && git status"), { env: { WHEELHOUSE_GUARD_LOG: log } });
+  hook(
+    w,
+    { tool_name: "Edit", tool_input: { file_path: join(w.scratch, "f.txt") } },
+    { env: { WHEELHOUSE_GUARD_LOG: log } },
+  );
+  const lines = logLines(log);
+  assert.equal(lines.length, 2);
+  assert.match(lines[0], /^\S+ gahan inward ls && git status$/);
+  assert.match(lines[1], /^\S+ gahan inward Edit \S+f\.txt$/);
+  const b = world();
+  const blog = join(b.base, "guard.log");
+  hook(b, bash("ls"), { env: { WHEELHOUSE_GUARD_LOG: blog } });
+  assert.equal(existsSync(blog), false);
+});
+
+test("the actor is the seat whose harness ran the call, not the one that delegated to it", () => {
+  const w = world({ conf: { guards: { mode: "log" } } });
+  const log = join(w.base, "guard.log");
+  const base = { WHEELHOUSE_GUARD_LOG: log, YNH_LABELS: "seat:gaffer" };
+  // The folder the hook was installed in, over the labels the delegate inherited.
+  const home = join(w.base, "run", ".snapshots", "local--hynde", "abc", "hooks");
+  mkdirSync(home, { recursive: true });
+  const copy = join(home, "guard.sh");
+  copyFileSync(guard, copy);
+  const r = spawnSync("bash", [copy], {
+    input: JSON.stringify({ cwd: w.scratch, ...bash("gh pr merge 6") }),
+    encoding: "utf8",
+    env: { ...process.env, WHEELHOUSE_ROOT: w.wh, ...base },
+  });
+  assert.equal(r.status, 0);
+  // Only the labels: the old behaviour stays as the last resort.
+  hook(w, bash("gh pr merge 7"), { env: base });
+  const lines = logLines(log);
+  assert.match(lines[0], /^\S+ hynde outward gh pr merge 6 /);
+  assert.match(lines[1], /^\S+ gaffer outward gh pr merge 7 /);
 });

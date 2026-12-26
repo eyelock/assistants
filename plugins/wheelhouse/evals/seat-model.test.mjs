@@ -1,5 +1,5 @@
-// A seat's model comes from the roster: its own tier, else its group's default, mapped to a model
-// per vendor with per-vendor overrides, by add-seat's model.sh; the starter-team templates carry
+// A seat's model comes from the roster: its own tier word, else its group's default, or a per-vendor
+// direct override, by add-seat's model.sh (ynh resolves a tier word); the starter-team templates carry
 // the tiers (workers and watchers cheaper, designers, reviewers and dispatchers stronger); and
 // the doctor warns about a seat with none. Each case runs the real scripts on a small roster.
 import assert from "node:assert/strict";
@@ -27,8 +27,11 @@ const seat = (command, group, extra = {}) => ({
 function withRoster(roster, fn) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-seat-model-"));
   try {
-    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
-    writeFileSync(join(dir, "skills", "roster", "assets", "roster.json"), JSON.stringify(roster));
+    mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
+    writeFileSync(
+      join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
+      JSON.stringify(roster),
+    );
     fn(dir);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -40,8 +43,7 @@ const model = (dir, ...args) =>
 
 const roster = {
   models: {
-    groups: { crew: "deep", workers: "fast" },
-    tiers: { deep: { claude: "opus", codex: "big-model" } },
+    groups: { crew: "deep", workers: "balanced" },
   },
   seats: [
     seat("okafor", "workers"),
@@ -52,31 +54,69 @@ const roster = {
   ],
 };
 
-test("a seat takes its group's tier, its own tier, or a vendor override, and the plugin's table fills gaps", () => {
+test("a seat's value is its tier word, its group's, or its vendor override, and a tier needs no table", () => {
   withRoster(roster, (dir) => {
-    assert.equal(model(dir, "--seat", "okafor").stdout.trim(), "sonnet");
-    assert.equal(model(dir, "--seat", "gore").stdout.trim(), "opus");
-    assert.equal(model(dir, "--seat", "tharg").stdout.trim(), "opus");
+    assert.equal(model(dir, "--seat", "okafor").stdout.trim(), "balanced");
+    assert.equal(model(dir, "--seat", "gore").stdout.trim(), "deep");
+    assert.equal(model(dir, "--seat", "tharg").stdout.trim(), "deep");
     assert.equal(model(dir, "--seat", "quick").stdout.trim(), "haiku");
-    assert.equal(model(dir, "--seat", "gore", "--vendor", "codex").stdout.trim(), "big-model");
+    assert.equal(model(dir, "--seat", "quick", "--vendor", "codex").stdout.trim(), "balanced");
+    assert.equal(model(dir, "--seat", "gore", "--vendor", "codex").stdout.trim(), "deep");
     assert.equal(
       model(dir, "--seat", "okafor", "--format", "flag").stdout.trim(),
-      "--model=sonnet",
+      "--model=balanced",
     );
-    assert.deepEqual(JSON.parse(model(dir, "--seat", "gore", "--format", "json").stdout), {
-      seat: "gore",
-      vendor: "claude",
-      tier: "deep",
-      model: "opus",
+  });
+});
+
+// A stand-in ynh that answers `ynh info <path> --format json` from <dir>/<basename of path>.json.
+function withYnh(files, fn) {
+  const dir = mkdtempSync(join(tmpdir(), "wheelhouse-ynh-"));
+  try {
+    for (const [name, body] of Object.entries(files)) {
+      if (name === "version") writeFileSync(join(dir, "version.out"), JSON.stringify(body));
+      else writeFileSync(join(dir, `${name}.json`), JSON.stringify(body));
+    }
+    const stub = join(dir, "ynh");
+    writeFileSync(
+      stub,
+      `#!/usr/bin/env bash\nif [ "$1" = version ]; then cat "${dir}/version.out" 2>/dev/null || exit 1; exit 0; fi\nn=$(basename "$2"); [ "$n" = . ] && n=desk\nf="${dir}/$n.json"\n[ -f "$f" ] && cat "$f" || exit 1\n`,
+      { mode: 0o755 },
+    );
+    fn({ ...process.env, PATH: `${dir}:${process.env.PATH}` });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("model.sh json carries the model ynh resolves for the seat's harness, and null when ynh cannot say", () => {
+  withRoster(roster, (dir) => {
+    withYnh({ gore: { harness: { default_model: "opus", default_model_tier: "deep" } } }, (env) => {
+      const r = spawnSync("bash", [modelSh, "--dir", dir, "--seat", "gore", "--format", "json"], {
+        encoding: "utf8",
+        env,
+      });
+      const j = JSON.parse(r.stdout);
+      assert.equal(j.tier, "deep");
+      assert.equal(j.model, "deep");
+      assert.deepEqual(j.resolved, { model: "opus", tier: "deep" });
+      const none = spawnSync(
+        "bash",
+        [modelSh, "--dir", dir, "--seat", "okafor", "--format", "json"],
+        {
+          encoding: "utf8",
+          env,
+        },
+      );
+      assert.equal(JSON.parse(none.stdout).resolved, null);
     });
   });
 });
 
-test("a seat with no model, no vendor mapping or no place in the roster exits 4", () => {
+test("a seat with no tier or no place in the roster exits 4", () => {
   withRoster(roster, (dir) => {
     for (const args of [
       ["--seat", "dredd"],
-      ["--seat", "okafor", "--vendor", "codex"],
       ["--seat", "nobody"],
     ]) {
       const r = model(dir, ...args);
@@ -87,7 +127,7 @@ test("a seat with no model, no vendor mapping or no place in the roster exits 4"
   });
 });
 
-test("the starter team puts workers and watchers on the cheaper tier, and designers, reviewers, verifiers and dispatchers on the stronger", () => {
+test("the starter team puts workers and watchers on the balanced tier, and designers, reviewers, verifiers and dispatchers on the stronger", () => {
   const tier = Object.fromEntries(
     readdirSync(team).map((f) => [
       f.replace(/\.md$/, ""),
@@ -95,15 +135,15 @@ test("the starter team puts workers and watchers on the cheaper tier, and design
     ]),
   );
   assert.deepEqual(tier, {
-    "ci-watcher": "fast",
+    "ci-watcher": "balanced",
     designer: "deep",
     dispatcher: "deep",
     "programme-manager": "deep",
-    releaser: "fast",
+    releaser: "balanced",
     reviewer: "deep",
-    "specialist-worker": "fast",
+    "specialist-worker": "balanced",
     verifier: "deep",
-    worker: "fast",
+    worker: "balanced",
   });
 });
 
@@ -145,7 +185,137 @@ test("the verifier is an optional standing role on the desk's seating, with a ve
       seats: [seat("may", "standing", { model: "deep" })],
     },
     (dir) => {
-      assert.equal(model(dir, "--seat", "may").stdout.trim(), "opus");
+      assert.equal(model(dir, "--seat", "may").stdout.trim(), "deep");
     },
   );
+});
+
+const driftCheck = (dir, env, name = "model drift") => {
+  const r = spawnSync("bash", [checkSh, "--dir", dir], { encoding: "utf8", env });
+  return JSON.parse(r.stdout).checks.find((c) => c.name === name);
+};
+
+const tiered = {
+  models: { groups: { crew: "deep", workers: "balanced" } },
+  seats: [
+    seat("okafor", "workers"),
+    seat("gore", "crew"),
+    seat("quick", "workers", { models: { claude: "haiku" } }),
+    seat("desk", "desk", { harness: "." }),
+  ],
+};
+const resolvesAs = (m, tier) => ({
+  harness: { default_model: m, default_model_tier: tier, delegates_to: [] },
+});
+
+test("the doctor's model drift check passes when each harness resolves to the roster's tier or override", () => {
+  withRoster({ ...tiered }, (dir) => {
+    withYnh(
+      {
+        okafor: resolvesAs("sonnet", "balanced"),
+        gore: resolvesAs("opus", "deep"),
+        quick: resolvesAs("haiku"),
+        desk: {
+          harness: {
+            default_model: "opus",
+            default_model_tier: "deep",
+            delegates_to: [
+              { path: "harnesses/gore", model: "opus", model_tier: "deep", model_from: "entry" },
+            ],
+          },
+        },
+      },
+      (env) => {
+        const c = driftCheck(dir, env);
+        assert.equal(c.ok, true, c.detail);
+      },
+    );
+  });
+});
+
+test("the doctor warns when a harness's default_model, or the desk's delegates_to entry, resolves to a different tier than the roster names", () => {
+  withRoster({ ...tiered }, (dir) => {
+    withYnh(
+      {
+        okafor: resolvesAs("haiku", "fast"),
+        gore: resolvesAs("opus", "deep"),
+        quick: resolvesAs("sonnet"),
+        desk: {
+          harness: {
+            default_model: "opus",
+            default_model_tier: "deep",
+            delegates_to: [
+              {
+                path: "harnesses/gore",
+                model: "sonnet",
+                model_tier: "balanced",
+                model_from: "entry",
+              },
+            ],
+          },
+        },
+      },
+      (env) => {
+        const c = driftCheck(dir, env);
+        assert.equal(c.ok, false);
+        assert.equal(c.level, "warn");
+        assert.match(c.detail, /okafor\(roster balanced, harness fast\)/);
+        assert.match(c.detail, /quick\(roster haiku, harness sonnet\)/);
+        assert.match(c.detail, /desk>gore\(roster deep, harness balanced\)/);
+        assert.doesNotMatch(c.detail, / gore\(/);
+      },
+    );
+  });
+});
+
+test("the doctor warns when a seat's tier is unmapped for its vendor, which ynh returns as the word named", () => {
+  withRoster({ ...tiered }, (dir) => {
+    withYnh(
+      {
+        okafor: { harness: { default_model: "balanced", delegates_to: [] } },
+        gore: resolvesAs("opus", "deep"),
+        quick: resolvesAs("haiku"),
+        desk: resolvesAs("opus", "deep"),
+      },
+      (env) => {
+        const c = driftCheck(dir, env);
+        assert.equal(c.ok, false);
+        assert.match(c.detail, /no model on their vendor.*okafor\(balanced\)/);
+        assert.doesNotMatch(c.detail, /different model tier/);
+      },
+    );
+  });
+});
+
+test("the doctor flags a roster that still names models.tiers", () => {
+  withRoster(
+    { ...tiered, models: { ...tiered.models, tiers: { deep: { claude: "opus" } } } },
+    (dir) => {
+      const c = driftCheck(dir, process.env, "roster model tiers");
+      assert.equal(c.ok, false);
+      assert.equal(c.level, "warn");
+      assert.match(c.detail, /models\.tiers/);
+      assert.match(c.fix ?? c.hint ?? JSON.stringify(c), /balanced/);
+    },
+  );
+  withRoster({ ...tiered }, (dir) => {
+    assert.equal(driftCheck(dir, process.env, "roster model tiers").ok, true);
+  });
+});
+
+test("the doctor warns when the installed ynh predates model tiers, and is silent when it cannot say", () => {
+  withRoster({ ...tiered }, (dir) => {
+    withYnh({ version: { capabilities: "0.12.0" } }, (env) => {
+      const c = driftCheck(dir, env, "ynh model tiers");
+      assert.equal(c.ok, false);
+      assert.match(c.detail, /predates model tiers/);
+      assert.match(JSON.stringify(c), /v0\.20\.0/);
+    });
+    withYnh({ version: { capabilities: "0.13.0" } }, (env) => {
+      assert.equal(driftCheck(dir, env, "ynh model tiers").ok, true);
+    });
+    withYnh({}, (env) => {
+      assert.equal(driftCheck(dir, env, "ynh model tiers"), undefined);
+    });
+  });
 });

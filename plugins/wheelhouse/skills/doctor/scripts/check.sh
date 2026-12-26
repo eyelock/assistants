@@ -270,7 +270,7 @@ else
     add "beads version" true info "$bdnumber is at least $WL_BD_MIN"
   else
     add "beads installed" true info "$bdversion"
-    add "beads version" false error "bd $bdnumber is older than $WL_BD_MIN, the oldest the plugin's scripts work with: claims and session holds rely on bd update --if-assignee and --if-status (exit 13 on a stale guard), which older bd lacks" \
+    add "beads version" false error "bd $bdnumber is older than $WL_BD_MIN, the oldest the plugin's scripts work with: the claim, ask and close-merged scripts rely on bd update --if-assignee and --if-status (exit 13 on a stale guard), which older bd lacks" \
       "brew upgrade beads (needs $WL_BD_MIN or later)"
   fi
   if [ ! -d "$dir/.beads" ]; then
@@ -287,9 +287,22 @@ fi
 
 # --- seats -------------------------------------------------------------------
 # The checks of the Wheelhouse's own files (no forked plugin scripts, every seat started by its own name, one
-# default human, no Beads agent setup) are static-checks.sh's, which the rule sensors run too: ynh check runs
-# them in CI with no ynm, no bd and no network.
+# default human, no Beads agent setup, each plugin included once) are static-checks.sh's. The rule sensors run
+# all but the include-once check: ynh check runs them in CI with no ynm, no bd and no network.
 checks=$(jq -c --argjson m "$(bash "$here/static-checks.sh" --dir "$dir")" '. + $m' <<<"$checks")
+
+# A seat's session hold is a file in .wheelhouse/sessions (assistants #458). It is local to the machine, so git
+# must never see it: the folder writes its own .gitignore (*) when the first start makes it.
+if [ ! -d "$dir/.wheelhouse/sessions" ]; then
+  add "session holds ignored" true info "no session hold yet: the first start makes .wheelhouse/sessions with its own .gitignore"
+elif ! git -C "$dir" rev-parse --git-dir >/dev/null 2>&1; then
+  add "session holds ignored" true info "not a git repository, so nothing to ignore"
+elif git -C "$dir" check-ignore -q ".wheelhouse/sessions/doctor-probe.json" 2>/dev/null; then
+  add "session holds ignored" true info ".wheelhouse/sessions is ignored by git"
+else
+  add "session holds ignored" false error ".wheelhouse/sessions holds the seats' session holds and git does not ignore it, so a hold could be committed and carried to another machine" \
+    "write a single line * to .wheelhouse/sessions/.gitignore (the next start does it by itself), or add .wheelhouse/sessions/ to the Wheelhouse's .gitignore"
+fi
 
 roster="$dir/$WL_ROSTER_REL"
 if [ -f "$roster" ]; then
@@ -362,8 +375,9 @@ if [ -f "$roster" ]; then
     fi
   fi
   # Every harness, the desk's too, carries seat:<its own command> in its labels, an object {"seat": "<command>"}:
-  # the guard hook (hooks/guard.sh) learns who is acting only from the seat run label, and without it skips the
-  # branch-prefix rule and cannot find the Wheelhouse root. The command is the roster's.
+  # the guard hook (hooks/guard.sh) learns who is acting only from the seat run label, and without it the
+  # branch-prefix rule is skipped, the force guard cannot tell whose sanctioned case applies, the work-graph guard
+  # cannot check that --actor is the seat, and the hook cannot find the Wheelhouse root. The command is the roster's.
   noseat=""
   wrongseat=""
   while IFS=$'\t' read -r cmd harness; do
@@ -412,6 +426,29 @@ if [ -f "$roster" ]; then
   else
     add "workspace folders" true info "every folder a seat asks for exists; granting them is the human's (ynh trust accept, or workspace_roots)"
   fi
+  # ynh lists a seat it cannot read completely (an include that fails, a profile that re-includes the
+  # plugin) as unavailable, with its problems, and will not run it. `ynh trust ls` is the one place that says
+  # so, and it is slow (it digests every installed harness), so it gets WL_TRUST_SECS. With no ynh there is
+  # nothing to ask, and the ynm check already says ynh is missing.
+  if command -v ynh >/dev/null 2>&1; then
+    if trust=$(limited "$WL_TRUST_SECS" ynh trust ls --format json 2>/dev/null) && jq -e 'type == "array"' >/dev/null 2>&1 <<<"$trust"; then
+      unavail=$(jq -r --slurpfile r "$roster" --arg desk "$(jq -r '.name // empty' "$dir/.agents/harness/plugin.json" 2>/dev/null)" '
+        ([$r[0].seats[]?.command, $desk] | map(select(. != null and . != ""))) as $cmds
+        | [.[] | select(.state == "unavailable") | . as $h
+            | select(any($cmds[]; . as $c | ($h.harness | split("/") | last) == $c))
+            | "\($h.harness): \((($h.problems // []) | if length == 0 then ["ynh gave no reason"] else . end) | join("; "))"]
+        | join(" | ")' <<<"$trust" 2>/dev/null)
+      if [ -n "$unavail" ]; then
+        add "seats available to ynh" false error "ynh lists these seats as unavailable and will not run them: $unavail" \
+          "fix what ynh names (ynh trust show <harness> prints it in full), then ynh update or reinstall the seat"
+      else
+        add "seats available to ynh" true info "ynh lists no seat as unavailable"
+      fi
+    else
+      add "seats available to ynh" false warn "ynh trust ls --format json gave no readable answer within ${WL_TRUST_SECS}s, so which seats are unavailable is unknown" \
+        "run ynh trust ls --format json by hand and read its error"
+    fi
+  fi
   # Every seat starts on a model: its own tier, or its group's default, that maps to a model
   # (the same resolution the add-seat skill gives a seat's model, for the claude vendor).
   nomodel=$(jq -r "$WL_JQ_MODELS"'[wl_model("claude") | select(.model == null) | .seat] | join(" ")' "$roster" 2>/dev/null)
@@ -420,6 +457,71 @@ if [ -f "$roster" ]; then
       "give each seat a \"model\" tier (fast, balanced or deep) in the roster, or its group a default in \"models\": {\"groups\": {...}} (the add-seat skill)"
   else
     add "seat models" true info "every seat has a model"
+  fi
+  # The roster names each seat's model tier only; ynh resolves it. A roster still carrying models.tiers
+  # (the plugin's old tier table) is flagged: the table now lives in ynh (the adapter's row, a harness's
+  # model_tiers, the user's config).
+  if jq -e '(.models // {}) | has("tiers")' "$roster" >/dev/null 2>&1; then
+    add "roster model tiers" false warn "the roster still names models.tiers, which the plugin no longer reads: ynh resolves a seat's tier word"       "remove models.tiers from the roster; to change what a tier means for a vendor use the harness's model_tiers or ynh's config. The plugin's fast meant Sonnet and ynh's means Haiku: a seat that relied on fast moves to balanced"
+  else
+    add "roster model tiers" true info "the roster names tiers only, with no models.tiers table"
+  fi
+  # Model tiers are ynh v0.20.0 (capabilities 0.13.0): an older ynh passes a tier word to the vendor as a literal model.
+  if command -v ynh >/dev/null 2>&1; then
+    ycaps=$(limited "${WL_YNH_SECS:-20}" ynh version --format json 2>/dev/null | jq -r '.capabilities // empty' 2>/dev/null)
+    if [ -n "$ycaps" ]; then
+      tier_ok=$(jq -rn --arg v "$ycaps" '($v | split(".") | map(tonumber? // 0)) as $a | ([0,13,0]) as $b | if $a >= $b then "yes" else "no" end' 2>/dev/null)
+      if [ "$tier_ok" = "yes" ]; then
+        add "ynh model tiers" true info "ynh capabilities $ycaps resolve model tier words"
+      else
+        add "ynh model tiers" false warn "the installed ynh (capabilities $ycaps) predates model tiers, so a tier word such as balanced reaches the vendor as a literal model name" \
+          "install ynh v0.20.0 or later (capabilities 0.13.0)"
+      fi
+    fi
+  fi
+  # Each seat's harness resolves, through ynh, to the tier the roster names (the desk's delegates_to entries too),
+  # and every tier word has a model on the seat's vendor.
+  if command -v ynh >/dev/null 2>&1; then
+    drift=""
+    unmapped=""
+    # tier-state <label> <expected tier> <override> <model> <tier>: sets drift and unmapped
+    tier_state() {
+      local label="$1" want="$2" over="$3" got="$4" gtier="$5"
+      if [ -n "$over" ]; then
+        [ "$got" = "$over" ] || drift="$drift $label(roster $over, harness ${got:-none})"
+      elif [ "$gtier" = "$want" ]; then :
+      elif [ -z "$got" ]; then drift="$drift $label(roster $want, harness none)"
+      elif [ -z "$gtier" ] && [ "$got" = "$want" ]; then unmapped="$unmapped $label($want)"
+      else drift="$drift $label(roster $want, harness ${gtier:-$got})"
+      fi
+    }
+    while IFS=$'\t' read -r cmd harness want over; do
+      [ -n "$want" ] || [ "$harness" = "." ] || continue
+      info=$(limited "${WL_YNH_SECS:-20}" ynh info "$dir/$harness" --format json 2>/dev/null) || continue
+      got=$(jq -r '.harness.default_model // empty' <<<"$info" 2>/dev/null)
+      gtier=$(jq -r '.harness.default_model_tier // empty' <<<"$info" 2>/dev/null)
+      [ -z "$want" ] || tier_state "$cmd" "$want" "$over" "$got" "$gtier"
+      if [ "$harness" = "." ]; then
+        while IFS=$'\t' read -r dpath dmodel dtier; do
+          dcmd=$(basename "$dpath")
+          dwant=$(jq -r --arg c "$dcmd" '. as $r | [.seats[] | select(.command == $c)][0] | (.model // (($r.models.groups // {})[.group]) // "")' "$roster" 2>/dev/null)
+          dover=$(jq -r --arg c "$dcmd" '[.seats[] | select(.command == $c)][0].models.claude // ""' "$roster" 2>/dev/null)
+          [ -n "$dwant" ] || continue
+          tier_state "desk>$dcmd" "$dwant" "$dover" "$dmodel" "$dtier"
+        done < <(jq -r '.harness.delegates_to[]? | select(.model_from == "entry") | [.path, (.model // ""), (.model_tier // "")] | @tsv' <<<"$info" 2>/dev/null)
+      fi
+    done < <(jq -r '. as $r | .seats[] | [.command, .harness, (.model // (($r.models.groups // {})[.group]) // ""), (.models.claude // "")] | @tsv' "$roster" 2>/dev/null)
+    if [ -n "$drift" ] || [ -n "$unmapped" ]; then
+      detail=""
+      [ -n "$drift" ] && detail="seats whose harness (or the desk's delegates_to entry) resolves to a different model tier than the roster names:$drift"
+      [ -n "$unmapped" ] && detail="${detail:+$detail; }seats whose tier has no model on their vendor, so ynh cannot resolve it:$unmapped"
+      add "model drift" false warn "$detail" \
+        "set the harness's default_model (and the desk's delegates_to entry model) to the roster's tier, or the roster to the harness's; for an unmapped tier add the vendor's model to the harness's model_tiers or ynh's config (the add-seat skill)"
+    else
+      add "model drift" true info "every seat's harness, and the desk's delegates_to entries, resolve through ynh to the tier the roster names"
+    fi
+  else
+    add "model drift" true info "ynh is not installed here, so seat model tiers were not checked against it"
   fi
   # Specialist workers hand their overflow to a general-purpose worker.
   specialists=$(jq -r '[.seats[] | select(.group == "workers" and ((.specialities // []) | length) > 0) | .command] | join(" ")' "$roster" 2>/dev/null)

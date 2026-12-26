@@ -20,13 +20,13 @@ function run(args, { fails = 0, syncFails = false, ynmSyncFails = false } = {}) 
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-wake-retry-"));
   try {
     mkdirSync(join(dir, "scripts"));
-    for (const f of ["wake.sh", "sync.sh", "session.sh", "render-wake.jq"])
+    for (const f of ["wake.sh", "sync.sh", "session.sh", "render-wake.jq", "limit-wake.jq"])
       writeFileSync(join(dir, "scripts", f), readFileSync(join(wakeDir, f)));
     writeFileSync(join(dir, "scripts", "memory.sh"), readFileSync(memorySrc));
     writeFileSync(join(dir, "scripts", "wheelhouse-lib.sh"), readFileSync(libSrc));
-    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
+    mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
     writeFileSync(
-      join(dir, "skills", "roster", "assets", "roster.json"),
+      join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
       JSON.stringify({
         seats: [
           { name: "Tess", group: "workers", command: "tess", harness: ".", mandate: "Build." },

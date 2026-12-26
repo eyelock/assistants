@@ -6,6 +6,9 @@
 # release of the pin's own tag family (patrol-pins.jq says which):
 #   {kind: "pin-bump-due", repo, url, pinned, pinned_tag, tag, commit, seats, manifests, title}
 # seats and manifests list every seat and manifest that holds that pin, so one bump bead covers it.
+# A pin at a commit that is no release is skipped unless wheelhouse.json's pin_exceptions names its
+# repository: once a release of that tag prefix at or above the set version exists, it is reported
+# (pinned_tag ""), which ends a time-boxed exception such as a develop-commit pin.
 # A repository git could not read is {kind: "error", repo, detail}. Prints nothing when every pin is current.
 set -uo pipefail
 
@@ -29,6 +32,10 @@ pins=$(for m in "${manifests[@]}"; do
 done | sort -u)
 [ -n "$pins" ] || exit 0
 
+# The Wheelhouse's pin exceptions (wheelhouse.json: pin_exceptions), by repository; {} without any.
+exceptions=$(wl_conf pin_exceptions . 2>/dev/null) || exceptions='{}'
+[ -n "$exceptions" ] || exceptions='{}'
+
 # One ls-remote for each repository, however many seats pin it, held in a variable (no temp file);
 # one line for each seat and manifest that holds a pin that is behind, then grouped by repository and pin.
 rows=""
@@ -39,7 +46,8 @@ while IFS= read -r url; do
     continue
   }
   while IFS=$'\t' read -r pin; do
-    hit=$(jq -Rsc --arg pin "$pin" -f "$here/patrol-pins.jq" <<<"$tags" 2>/dev/null) || continue
+    exc=$(jq -c --arg r "$repo" '.[$r] // null' <<<"$exceptions" 2>/dev/null) || exc=null
+    hit=$(jq -Rsc --arg pin "$pin" --argjson exc "$exc" -f "$here/patrol-pins.jq" <<<"$tags" 2>/dev/null) || continue
     [ -n "$hit" ] && [ "$hit" != null ] || continue
     while IFS=$'\t' read -r seat m; do
       row=$(jq -nc --arg seat "$seat" --arg repo "$repo" --arg pin "$pin" --arg m "$m" --argjson hit "$hit" \

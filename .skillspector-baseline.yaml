@@ -227,7 +227,7 @@ rules:
 
   - id: "AS3"
     path: "plugins/wheelhouse/skills/add-seat/SKILL.md"
-    reason: "Adding a seat reads and updates the Wheelhouse's own roster skill (skills/roster), in the repository it is building."
+    reason: "Adding a seat reads and updates the Wheelhouse's own roster skill (.agents/skills/roster), in the repository it is building."
 
   - id: "EA2"
     path: "plugins/wheelhouse/skills/add-seat/scripts/waker.sh"
@@ -239,7 +239,7 @@ rules:
 
   - id: "AS3"
     path: "plugins/wheelhouse/skills/create-wheelhouse/SKILL.md"
-    reason: "Creating a Wheelhouse writes its roster skill (skills/roster) into the new repository."
+    reason: "Creating a Wheelhouse writes its roster skill (.agents/skills/roster) into the new repository."
 
   - id: "AS1"
     path: "plugins/wheelhouse/skills/create-wheelhouse/scripts/add-bare-guard-hook.sh"

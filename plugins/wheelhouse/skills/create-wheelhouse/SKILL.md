@@ -68,7 +68,7 @@ at a time**, in this order. Don't create anything until you have the first four.
 11. **Agent Memory:** where the seats' identity, handoff notes, Kudos and close notes live: **ynm**
     (the default) or **Beads** (`bd remember`, in the same database as the work graph, shared by
     the same Dolt remote). Say what Beads gives up: no memory kept apart from the graph (everyone who syncs the graph
-    sees every memory), no search by meaning, no ynm tools or `ynm-memory` skill (seats use
+    sees every memory), no search by meaning, no ynm tools or `ynm-agent` skill (seats use
     the `work-graph` skill's `memory.sh`), and no forget reason or history of superseded memories. If the request
     doesn't say and you aren't asking, use ynm, and say so in the report.
 
@@ -79,6 +79,10 @@ Ask questions 10 and 11 one at a time like the rest. Both go into `wheelhouse.js
     `ynr relay` on a loopback port that the seats report their runs through, with account ids hashed
     by a key kept on this machine, never content; nothing runs on its own (no daemon), and the human
     starts and stops the relay. Take anything but a clear yes as no.
+13. **A freeze on outward actions.** Ask whether any outward action (a push, a pull request, a post,
+    a release, a send) is frozen for now, and for each freeze what it covers, why, and the branches
+    or work it is lifted for. Only the human's own answer starts one. If the request doesn't say and
+    you aren't asking, write none, and say so in the report.
 
 ## 2. Check the tools
 
@@ -97,7 +101,7 @@ anything else, or is a git repository with uncommitted changes, stop and ask: `b
 the files it finds, and would commit the human's.
 
 1. `git init -b main`, unless the folder is already a fresh repository.
-   Session ends leave a local marker in `.wheelhouse/sessions/`; the folder writes its own `.gitignore` (`*`), so nothing to add to the Wheelhouse's.
+   Seats' session holds are local files in `.wheelhouse/sessions/`; the folder writes its own `.gitignore` (`*`), so nothing to add to the Wheelhouse's.
 2. `AGENTS.md`, the constitution: what the Wheelhouse is for, its layers (the table above, made
    specific), and these rules, adjusted with the human:
 
@@ -156,12 +160,21 @@ the files it finds, and would commit the human's.
        outcome first.
    12. **Ask through the question tool.** Every decision put to a human goes through the vendor's
        question tool (in Claude Code, `AskUserQuestion`), and every report ends with Status, Work
-       in progress and Your action; the `comms` skill says how.
+       in progress and Your action; the `comms` skill says how. A delegate does not wait for a
+       person: it files the decision in the humans' inbox, as the `seat-conduct` skill says.
    13. **Review the bare-session guard like code.** Every session anyone opens in the repository
        runs `scripts/bare-guard.sh`, from `.claude/settings.json`, `.codex/hooks.json` and
        `.cursor/hooks.json`, so a change to the guard or to one of those three files runs on every
        session start. Such a change is reviewed like code, and the guard stays output-only: it
        prints a notice and exits 0, and never reads files, writes anything or runs another command.
+
+   14. **Keep work local while a freeze stands.** The constitution's `## Freezes` section names every
+       freeze on outward actions (a push, a pull request, a post, a release, a send) and the branches
+       or work each is lifted for. While a freeze stands, a seat keeps its work local, in its own
+       worktree, and takes no outward action the freeze names; a lift applies only to the branch it
+       names, never to another. A freeze lives there, written and shared, and never only in one
+       seat's memory, so a reviewer or another seat can find it. Only a human adds or lifts a
+       freeze, in their own message, and the constitution is changed to record it.
 
    The numbered rules stay in the constitution, which wins where it and a skill differ. Seats work from the
    `seat-conduct` skill (and, for the seats that build a bead into a pull request, `worker-conduct`), which
@@ -169,6 +182,12 @@ the files it finds, and would commit the human's.
 
    Write rule 9 with examples from this Wheelhouse's own reach: one of its repositories on the
    web, and a path in one of its checkouts.
+
+   A `## Freezes` section lists each freeze on outward actions, one line each, written from the
+   answer to question 13: what is frozen (for example "push, pull request and post"), why, and the
+   lift per branch, such as "lifted on `feature/login` only". Start it with the line "No freeze
+   stands." when the human said there is none, so a seat reading it knows the section was looked at. Seats and reviewers read this
+   section, not a seat's memory, to learn whether an outward action is allowed on a branch.
 
    A `## What it reaches` section lists the repositories, each with where it is checked out
    relative to the Wheelhouse root (such as "`ynh`: `../ynh`"), and the platforms. Seats ask for
@@ -221,8 +240,9 @@ the files it finds, and would commit the human's.
    `review <sha7> ✅ merge:<method>` note on the work bead, the inbox lists it under Ready to merge, and the patrol closes the
    work bead when the pull request merges (an old merge bead still blocks its work bead until the desk closes it with `inbox.sh close`). The desk closes each reported inbox item with `inbox.sh close`, with a reason saying what happened.
    It starts every seat on the model the roster gives it: the Agent tool's
-   `model` parameter when it wakes a seat as a subagent, `--model` when it starts a launcher,
-   the model being what the `add-seat` skill says that seat starts on.
+   `model` parameter when it wakes a seat as a subagent (the `resolved.model` of the `add-seat` skill's
+   `model.sh --format json`, a model name, not a tier word; left out when `resolved` is `null`), `--model`
+   with the tier word when it starts a launcher, the model being what the `add-seat` skill says that seat starts on.
 
    And how the Wheelhouse cares for its seats, after Yegge's
    [model welfare](https://yegge.ai/essays/model-welfare/) principles:
@@ -239,11 +259,11 @@ the files it finds, and would commit the human's.
      `seat/<name>/`; everyone who syncs the work graph can read it."
    - **Seen work.** Kudos reach the seat that earned them, with nothing asked in return.
 
-3. `skills/roster/SKILL.md`, the naming rules (pools by group: crew are the seats the human works
+3. `.agents/skills/roster/SKILL.md`, the naming rules (pools by group: crew are the seats the human works
    with directly, standing roles run on the desk's or a timer's say-so; never reuse a name in `seats`,
    even a retired one; never use one in `excluded`; the command is the name in lowercase ASCII;
    ask for more names when a pool runs out; humans are people, never seats, and their names are
-   theirs, not the pools'), and `skills/roster/assets/roster.json`:
+   theirs, not the pools'), and `.agents/skills/roster/assets/roster.json`:
 
    ```json
    {
@@ -255,7 +275,7 @@ the files it finds, and would commit the human's.
      },
      "excluded": [],
      "models": {
-       "groups": { "desk": "deep", "crew": "deep", "standing": "fast", "workers": "fast" }
+       "groups": { "desk": "deep", "crew": "deep", "standing": "balanced", "workers": "balanced" }
      },
      "seats": [
        { "name": "<Name>", "group": "desk", "command": "<name>", "harness": ".", "mandate": "<the desk's mandate>" }
@@ -267,6 +287,11 @@ the files it finds, and would commit the human's.
    ```
 
    The desk is the first seat: it wakes from the roster like the others.
+
+   The Wheelhouse's own shared skills, the roster first, all go in `.agents/skills/<name>/`, never
+   in a `skills/` folder at its root: the scripts and sensors read only `.agents/skills/`. The desk
+   gets them because they are its repository's own (ynh 0.19.0 or later reads `.agents/`), and a
+   seat picks them from `../..` with `"path": ".agents"`.
 
    `wheelhouse` is optional: the Wheelhouse's name, which `open-pr.sh` puts in each pull request's byline
    (`**Name** · <wheelhouse> <role> seat`). Leave it out and the byline uses the name of the folder
@@ -281,8 +306,8 @@ the files it finds, and would commit the human's.
    warns on a seat with no waker entry, and on an entry for a seat off the roster.
 
    `models` says which model each seat starts on, by tier (`fast`, `balanced`, `deep`), and the
-   `add-seat` skill explains it: a seat's `model` overrides its group's default, `models.tiers`
-   maps tiers to models per vendor, and the desk wakes its subagents with the Agent tool's
+   `add-seat` skill explains it: a seat's `model` overrides its group's default, ynh resolves each tier
+   word to a model per vendor, and the desk wakes its subagents with the Agent tool's
    `model` parameter and starts launchers with `--model`, the model being what the `add-seat` skill says each seat starts on.
 
    `humans` holds only the default human, beside `seats` and never in it: `name`, `command` (the
@@ -305,10 +330,12 @@ the files it finds, and would commit the human's.
      "default_vendor": "claude",
      "labels": { "wheelhouse": "<name>", "seat": "<desk command>" },
      "includes": [
-       { "git": "https://github.com/eyelock/assistants", "path": "plugins/wheelhouse", "ref": "@eyelock-assistants/wheelhouse@<version>" },
-       { "git": "https://github.com/eyelock/ynh", "pick": ["skills/ynh-compose", "skills/ynh-troubleshoot"] }
+       { "git": "https://github.com/eyelock/assistants", "path": "plugins/wheelhouse", "ref": "@eyelock-assistants/wheelhouse@<version>", "hooks": true },
+       { "git": "https://github.com/eyelock/ynh", "ref": "v<ynh version>", "path": ".agents", "pick": ["skills/ynh-guide"] }
      ],
      "hooks": {
+       "before_prompt": [{ "command": "for d in \"$CLAUDE_PLUGIN_ROOT\" \"$PLUGIN_ROOT\" \"$CURSOR_PLUGIN_ROOT\" .codex .cursor .opencode; do [ -f \"$d/skills/seat-conduct/scripts/context-size.sh\" ] && { bash \"$d/skills/seat-conduct/scripts/context-size.sh\" || true; break; }; done; true" }],
+       "after_tool": [{ "command": "for d in \"$CLAUDE_PLUGIN_ROOT\" \"$PLUGIN_ROOT\" \"$CURSOR_PLUGIN_ROOT\" .codex .cursor .opencode; do [ -f \"$d/skills/seat-conduct/scripts/context-size.sh\" ] && { bash \"$d/skills/seat-conduct/scripts/context-size.sh\" || true; break; }; done; true" }],
        "on_session_start": [{ "command": "for d in \"$CLAUDE_PLUGIN_ROOT\" \"$PLUGIN_ROOT\" \"$CURSOR_PLUGIN_ROOT\" .codex .cursor .opencode; do [ -f \"$d/skills/wake/scripts/wake.sh\" ] && { bash \"$d/skills/wake/scripts/wake.sh\" --seat <name> --format text || true; break; }; done; true" }],
        "on_session_end": [{ "command": "for d in \"$CLAUDE_PLUGIN_ROOT\" \"$PLUGIN_ROOT\" \"$CURSOR_PLUGIN_ROOT\" .codex .cursor .opencode; do [ -f \"$d/skills/wake/scripts/wake.sh\" ] && { bash \"$d/skills/wake/scripts/wake.sh\" --seat <name> --end || true; break; }; done; true", "timeout": 30 }]
      },
@@ -316,9 +343,13 @@ the files it finds, and would commit the human's.
      "focuses": {
        "wake": { "prompt": "Begin: act on your wake block. If there is none, gather it with the wake skill." }
      },
+     "delegate_questions": "model",
      "delegates_to": []
    }
    ```
+
+   The `before_prompt` and `after_tool` hooks run the `seat-conduct` skill's `context-size.sh`: the desk
+   runs long, so past 150k of context it is told to hand off (Claude Code only).
 
    `labels` is an object of key to value, and stamps every run record of the desk with
    `wheelhouse:<name>`, the value being the Wheelhouse's own name, and `add-seat` writes the same
@@ -328,8 +359,18 @@ the files it finds, and would commit the human's.
    `ynr query runs --label wheelhouse:<name>` picks out this one's records. It needs ynh 0.17.0 or
    later: an older ynh refuses the field, so a desk written with it won't start there.
 
-   ynh's own `ynh-compose` and `ynh-troubleshoot` skills let the desk add skills, includes,
-   profiles and focuses to any seat, and diagnose a seat that won't start. Its hooks are every
+   Every git include carries a `ref`, because the blocking `includes-pinned` sensor refuses one without it:
+   the wheelhouse include's is its release tag, and the ynh include's is the tag of the installed ynh
+   release (`v` and the version `ynh version` prints, such as `v0.18.2`). The human pins either to a full commit SHA
+   later (`docs/wheelhouse/adopt-guards-and-sensors.md`).
+
+   `delegate_questions: "model"` returns a delegate's question to the desk in the delegate tool's result,
+   never in a dialog, which a remote app may not show (the `comms` skill says what the desk does with it).
+   It needs ynh 0.18.0 or later.
+
+   ynh's own `ynh-guide` skill lets the desk add skills, includes, profiles and focuses to any
+   seat, and diagnose a seat that won't start. It is in ynh v0.20.0 and later. With an older ynh,
+   leave `path` out of that include and pick `skills/ynh-compose` and `skills/ynh-troubleshoot`. Its hooks are every
    seat's: it wakes with purpose, and pushes what it wrote when its session ends. Its launch focus
    means it never wakes bare: started by its name, it acts on its wake block straight away.
 
@@ -344,10 +385,20 @@ the files it finds, and would commit the human's.
    loaded from (the skills' "Where the scripts are"). The Wheelhouse's `scripts/` holds only scripts of its own, if it
    ever has any, and none that takes a plugin script's name. The one exception is the bare-session guard, which step 8
    copies as `scripts/bare-guard.sh`.
-6. `wheelhouse.json` at the Wheelhouse root, beside `tracker.json`, from questions 10 and 11:
-   `{ "tasks": "beads", "memory": "ynm" }` or `{ "tasks": "beads", "memory": "beads" }`. Nothing in
+6. `wheelhouse.json` at the Wheelhouse root, beside `tracker.json`, from questions 10 and 11, as a starter that
+   gives the Wheelhouse its guards and sensors from the first commit (`docs/wheelhouse/adopt-guards-and-sensors.md`
+   is the how-to the human follows from here):
+   `{ "tasks": "beads", "memory": "ynm", "guards": { "mode": "log" }, "shared_checkouts": [], "protected_branches": ["main"] }`,
+   or the same with `"memory": "beads"`. `guards.mode` starts at `log`, so the guards allow every call and write
+   to `.wheelhouse/guard.log` one line for each sub-command they would have refused, and an `inward` line for
+   each call no guard objects to; the human turns it to `block` once the log is quiet, with no new lines
+   other than `inward` ones. `protected_branches` names the branch step 3.1 made (`main`). `shared_checkouts` starts empty:
+   add each folder seats share (other repositories checked out beside the Wheelhouse) with an absolute path or a path
+   relative to the Wheelhouse, as the human names them. A Wheelhouse made this way passes `ynh check` with nothing
+   declared by hand: the rule sensors are blocking, and `guards-not-relaxed` is advisory, so a guard left in `log` is
+   reported and never fails the check. Nothing in
    it is run. Without the file, or without the `memory` key, the scripts assume ynm. The file may also
-   hold `shared_checkouts`, `protected_branches`, `sanctioned_force`, `conduct_skills`, `budgets`, `merge_labels`, `guards` and `patrol_pushes_work` (true when the patrol keeps the work graph's remote current, so `wake.sh --end` skips the work-graph sync and still releases the session hold, which travels with the patrol's next push; default false), read by
+   hold `shared_checkouts`, `protected_branches`, `sanctioned_force`, `conduct_skills`, `budgets`, `merge_labels`, `guards`, `pin_exceptions` (repository -> `{from, prefix}`: when a pin on a branch head on purpose ends, read by the patrol; see the patrol skill) and `patrol_pushes_work` (true when the patrol keeps the work graph's remote current, so `wake.sh --end` skips the work-graph sync and still releases the session hold, which travels with the patrol's next push; default false), read by
    the plugin's scripts and checked by the doctor; each is optional and has a default. `merge_labels` maps a merge
    method to the label that names it on a pull request, `{ "merge commit": "merge: merge commit", "squash": "merge: squash" }`
    by default; `ready-for-merge.sh` reads it, and the label must exist in the repository (its `labels.tf`).
