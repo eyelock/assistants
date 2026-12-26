@@ -75,9 +75,44 @@ lanes:
         every: 24h
     run:
       runner: ynh
-      executor: process
+      executor: docker
+      image: ynf-run-assistants:clean
+      egress:
+        allow: [github.com, registry.npmjs.org]
       ynh:
-        harness: ynh/assistants-dev
+        harness: local/assistants-dev
+        vendors:
+          claude: {env: [ANTHROPIC_API_KEY]}
+        focus: code-scanning-fix
+        profile: security
+        auto_approve: edits
+        budgets:
+          max_turns: 4
+          max_tokens: 100000
+          max_wall: 45m
+    when:
+      converged: open_pr
+      ci_failed: {retry: 3, then: escalate}
+      changes_requested: {resume_with: review_comments, max: 3, then: escalate}
+      outcome.stuck: escalate
+      outcome.budget: escalate
+  fix-ynm:
+    enabled: true
+    kind: originate
+    intake:
+      - github.search: 'repo:eyelock/ynf is:issue is:open label:"ynf:code-scanning"'
+        every: 24h
+    run:
+      runner: ynh
+      executor: docker
+      env: [NODE_AUTH_TOKEN]
+      image: ynf-run-ynm:clean
+      egress:
+        allow: [github.com, registry.npmjs.org, npm.pkg.github.com, pkg-npm.githubusercontent.com]
+      ynh:
+        harness: local/ynm-dev
+        vendors:
+          claude: {env: [ANTHROPIC_API_KEY]}
         focus: code-scanning-fix
         profile: security
         auto_approve: edits
