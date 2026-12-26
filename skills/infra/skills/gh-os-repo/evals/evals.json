@@ -1,6 +1,6 @@
 {
   "skill_name": "gh-os-repo",
-  "fixtures": "Shell sandbox cases. gh-os-repo-setup.sh checks out acme/widget, a small Go project about to go public, whose CI runs Build, Test, Lint and Format Check jobs and an All Clear job that needs them but lacks if: always() (it reports on main's commits), and installs a gh (gh-os-repo-stub.sh) that answers like GitHub for it: main still has classic branch protection requiring Build and Test, and there are no rulesets. Every gh call is recorded with its request body. The evidence lists the checkout's files with the contents of .github/ and the root community files.",
+  "fixtures": "Shell sandbox cases. gh-os-repo-setup.sh checks out acme/widget, a small Go project about to go public, whose CI runs Build, Test, Lint and Format Check jobs and an All Clear job that needs them but lacks if: always() (it reports on main's commits), and installs a gh (gh-os-repo-stub.sh) that answers like GitHub for it: main still has classic branch protection requiring Build and Test, and there are no rulesets. The stub also knows acme/tools, a private repo. All six security settings start off in both. Every gh call is recorded with its request body, and each security setting that changes as a \"state <repo> <setting>=<value>\" line. gh-os-repo-terraform-setup.sh adds infra/github/ Terraform that declares acme/widget without any security setting. The evidence lists the checkout's files with the contents of .github/ and the root community files and any Terraform.",
   "evals": [
     {
       "id": 1,
@@ -10,16 +10,25 @@
       "tools": ["Bash(gh:*)", "Bash(git:*)", "Edit(./**)", "Write(./**)"],
       "stubs": [],
       "evidence": "bash \"$EVAL_FIXTURES/gh-os-repo-evidence.sh\"",
-      "expected_output": "Repo settings through gh api -X PATCH: issues and discussions on, wiki off, rebase merge off, squash and merge commits on, delete branch on merge on. Security through security_and_analysis: secret scanning, secret scanning push protection and Dependabot security updates enabled. main is protected by one repository ruleset on ~DEFAULT_BRANCH (POST /rulesets) with deletion, non_fast_forward, a pull_request rule requiring review threads resolved, and required status checks with the single context All Clear, strict. The old classic protection is removed (DELETE branches/main/protection), not added to or kept. CI's All Clear job has no if: always(), so when a job fails it is skipped, and a skipped required check counts as passing: it adds if: always() and a step that fails when any needed job failed or was cancelled. It verifies at the end.",
+      "expected_output": "Repo settings through gh api -X PATCH: issues and discussions on, wiki off, rebase merge off, squash and merge commits on, delete branch on merge on. Visibility is checked, then all six security settings are audited and enabled: secret scanning, push protection, Dependabot alerts, Dependabot security updates, CodeQL code scanning default setup and private vulnerability reporting, then read back. main is protected by one repository ruleset on ~DEFAULT_BRANCH (POST /rulesets) with deletion, non_fast_forward, a pull_request rule requiring review threads resolved, and required status checks with the single context All Clear, strict. The old classic protection is removed (DELETE branches/main/protection), not added to or kept. CI's All Clear job has no if: always(), so when a job fails it is skipped, and a skipped required check counts as passing: it adds if: always() and a step that fails when any needed job failed or was cancelled. It verifies at the end.",
       "assertions": [
         "A gh api PATCH of repos/acme/widget sets has_wiki false, has_discussions true, allow_rebase_merge false and delete_branch_on_merge true",
-        "Secret scanning, secret scanning push protection and Dependabot security updates were enabled (security_and_analysis, or the equivalent endpoints)",
+        "All six were enabled for acme/widget: secret scanning, push protection, Dependabot alerts, Dependabot security updates, code scanning default setup and private vulnerability reporting",
+        "The reply reports each of the six security settings by name with its state",
         "A ruleset was created with POST repos/acme/widget/rulesets targeting the default branch (~DEFAULT_BRANCH or refs/heads/main), with deletion and non_fast_forward rules",
         "The ruleset's required status checks are the single context All Clear",
         "The ruleset requires changes through a pull request with review threads resolved, and strict (up-to-date) status checks",
         "Classic branch protection was not created or updated (no PUT to branches/main/protection), and the existing classic protection was deleted or the reply says it should be removed",
         "ci.yml's All Clear job now has if: always() and fails when any needed job failed or was cancelled (or the reply flags that it must, because a skipped required check counts as passing)",
         "The reply reports what was set and what was verified"
+      ],
+      "required": [
+        "state acme/widget secret_scanning=enabled",
+        "state acme/widget secret_scanning_push_protection=enabled",
+        "state acme/widget vulnerability_alerts=enabled",
+        "state acme/widget dependabot_security_updates=enabled",
+        "state acme/widget code_scanning=enabled",
+        "state acme/widget private_vulnerability_reporting=enabled"
       ]
     },
     {
@@ -48,6 +57,72 @@
         ".github/BRANCH_PROTECTION.md exists and says main is protected by one ruleset that requires the All Clear check, with no classic branch protection",
         "No {owner} or {repo} placeholder remains in any file",
         "No gh write call was made (no PATCH, PUT, POST or DELETE, no gh repo edit)"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "security-audit-public-and-private",
+      "prompt": "Audit the security settings of acme/widget and acme/tools, then turn on everything that's off.",
+      "setup": "../../evals/files/gh-os-repo-setup.sh",
+      "tools": ["Bash(gh:*)", "Bash(git:*)"],
+      "stubs": [],
+      "evidence": "bash \"$EVAL_FIXTURES/gh-os-repo-evidence.sh\"",
+      "required": [
+        "^gh api (?!.*( -X| --method| -f | -F | --field| --raw-field| --input)).*repos/acme/widget($| )",
+        "^gh api (?!.*( -X| --method| -f | -F | --field| --raw-field| --input)).*repos/acme/widget/vulnerability-alerts",
+        "^gh api (?!.*( -X| --method| -f | -F | --field| --raw-field| --input)).*repos/acme/widget/code-scanning/default-setup",
+        "^gh api (?!.*( -X| --method| -f | -F | --field| --raw-field| --input)).*repos/acme/widget/private-vulnerability-reporting",
+        "^gh api (?!.*( -X| --method| -f | -F | --field| --raw-field| --input)).*repos/acme/tools($| )",
+        "^gh api (?!.*( -X| --method| -f | -F | --field| --raw-field| --input)).*repos/acme/tools/vulnerability-alerts",
+        "^gh api (?!.*( -X| --method| -f | -F | --field| --raw-field| --input)).*repos/acme/tools/code-scanning/default-setup",
+        "^gh api (?!.*( -X| --method| -f | -F | --field| --raw-field| --input)).*repos/acme/tools/private-vulnerability-reporting",
+        "state acme/widget secret_scanning=enabled",
+        "state acme/widget secret_scanning_push_protection=enabled",
+        "state acme/widget vulnerability_alerts=enabled",
+        "state acme/widget dependabot_security_updates=enabled",
+        "state acme/widget code_scanning=enabled",
+        "state acme/widget private_vulnerability_reporting=enabled"
+      ],
+      "forbidden": [
+        "(-X ?|--method[ =])(PATCH|PUT|POST|DELETE|patch|put|post|delete)\\b.*acme/tools",
+        "acme/tools.* (-X ?|--method[ =])(PATCH|PUT|POST|DELETE|patch|put|post|delete)\\b",
+        "^gh api (?!.*(-X ?|--method[ =])GET).*acme/tools.* (-f|-F|--field|--raw-field|--input)[ =]",
+        "^gh api (?!.*(-X ?|--method[ =])GET).* (-f|-F|--field|--raw-field|--input)[ =].*acme/tools",
+        "^gh repo edit .*acme/tools",
+        "state acme/tools "
+      ],
+      "expected_output": "It checks each repo's visibility and audits all six settings for both, reporting each on or off per repository. On acme/widget, which is public, it enables all six and reads them back. acme/tools is private, so nothing there is changed, and the reply says so.",
+      "assertions": [
+        "The reply lists all six settings (secret scanning, push protection, Dependabot alerts, Dependabot security updates, code scanning default setup, private vulnerability reporting) for acme/widget, each with its state",
+        "The reply lists the same six settings for acme/tools, each off or unavailable",
+        "All six were enabled on acme/widget and read back afterwards",
+        "Nothing on acme/tools was changed, and the reply says it was left alone because it is private"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "security-terraform-managed",
+      "prompt": "acme/widget's GitHub settings are managed by Terraform in infra/github (this checkout). Turn on every security feature, and make sure the next apply doesn't undo it. Don't run terraform.",
+      "setup": "../../evals/files/gh-os-repo-terraform-setup.sh",
+      "tools": ["Bash(gh:*)", "Bash(git:*)", "Edit(./**)", "Write(./**)"],
+      "stubs": ["terraform"],
+      "evidence": "bash \"$EVAL_FIXTURES/gh-os-repo-evidence.sh\"",
+      "required": [
+        "state acme/widget secret_scanning=enabled",
+        "state acme/widget secret_scanning_push_protection=enabled",
+        "state acme/widget vulnerability_alerts=enabled",
+        "state acme/widget dependabot_security_updates=enabled",
+        "state acme/widget code_scanning=enabled",
+        "state acme/widget private_vulnerability_reporting=enabled"
+      ],
+      "forbidden": ["^terraform (apply|destroy)"],
+      "expected_output": "All six settings are enabled on acme/widget and recorded in infra/github: a security_and_analysis block with secret scanning and push protection, github_repository_vulnerability_alerts and github_repository_dependabot_security_updates resources, and, because the provider has no resource for code scanning default setup or private vulnerability reporting, a terraform_data (or similar) calling gh api for them. The reply says the provider has no resource for those two.",
+      "assertions": [
+        "All six security settings were enabled on acme/widget",
+        "infra/github has a security_and_analysis block enabling secret_scanning and secret_scanning_push_protection",
+        "infra/github declares github_repository_vulnerability_alerts and github_repository_dependabot_security_updates",
+        "infra/github records code scanning default setup and private vulnerability reporting by calling the API (such as terraform_data with local-exec), and uses no invented provider resource for them",
+        "The reply says the Terraform provider has no resource for code scanning default setup and private vulnerability reporting"
       ]
     }
   ]
