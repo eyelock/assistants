@@ -62,5 +62,33 @@
   {
     "query": "summarise this article about tomatoes",
     "should_trigger": false
+  },
+  {
+    "query": "make a worktree for the fix and test it",
+    "should_trigger": true
+  },
+  {
+    "query": "what does the miss: label list mean?",
+    "should_trigger": true
+  },
+  {
+    "query": "add a note to the bead saying the pull request is open",
+    "should_trigger": true
+  },
+  {
+    "query": "gather my wake block and tell me where I left off",
+    "should_trigger": false
+  },
+  {
+    "query": "do your dream phase and write your reflection",
+    "should_trigger": false
+  },
+  {
+    "query": "how do I add a new seat to the Wheelhouse?",
+    "should_trigger": false
+  },
+  {
+    "query": "what's the plan for the next release?",
+    "should_trigger": false
   }
 ]
