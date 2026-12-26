@@ -6,6 +6,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { namesScript } from "./lib/names-script.mjs";
 
 const evals = dirname(fileURLToPath(import.meta.url));
 const skills = join(evals, "..", "skills");
@@ -31,9 +32,8 @@ test("the plugin has scripts to cover", () => {
 
 for (const script of scripts) {
   test(`${script} is named by a test`, () => {
-    const named = new RegExp(`(^|[^\\w-])${script.replace(/\./g, "\\.")}`);
     assert.ok(
-      tests.some((t) => named.test(t)),
+      tests.some((t) => namesScript(t, script)),
       `no test under plugins/wheelhouse/evals names ${script}: add one beside the others`,
     );
   });
