@@ -398,7 +398,8 @@ the files it finds, and would commit the human's.
    declared by hand: the rule sensors are blocking, and `guards-not-relaxed` is advisory, so a guard left in `log` is
    reported and never fails the check. Nothing in
    it is run. Without the file, or without the `memory` key, the scripts assume ynm. The file may also
-   hold `shared_checkouts`, `protected_branches`, `sanctioned_force`, `conduct_skills`, `budgets`, `merge_labels`, `guards`, `pin_exceptions` (repository -> `{from, prefix}`: when a pin on a branch head on purpose ends, read by the patrol; see the patrol skill) and `patrol_pushes_work` (true when the patrol keeps the work graph's remote current, so `wake.sh --end` skips the work-graph sync and still releases the session hold, which travels with the patrol's next push; default false), read by
+   hold `shared_checkouts`, `protected_branches`, `sanctioned_force`, `conduct_skills`, `budgets`, `merge_labels`, `guards`, `pin_exceptions` (repository -> `{from, prefix}`: when a pin on a branch head on purpose ends, read by the patrol; see the patrol skill) and `patrol_pushes_work` (true when the patrol keeps the work graph's remote current, so `wake.sh --end` skips the work-graph sync and still releases the session hold, which travels with the patrol's next push; default false) and `refresh_accept`
+   (`content` or `all`, the human's to set: what the refresh skill accepts itself; default `content`), read by
    the plugin's scripts and checked by the doctor; each is optional and has a default. `merge_labels` maps a merge
    method to the label that names it on a pull request, `{ "merge commit": "merge: merge commit", "squash": "merge: squash" }`
    by default; `ready-for-merge.sh` reads it, and the label must exist in the repository (its `labels.tf`).
@@ -503,7 +504,8 @@ config and no ynm push sync.
    birth (the `birth` skill), where it writes who it is: leave that to the seat.
 2. Run the `doctor` skill and fix what it reports, asking first as it says.
 3. Tell the human the desk applies merged changes with the `refresh` skill after they pull: it
-   reinstalls the seats the diff touches, prints each `ynh trust accept local/<seat>` for them to run (it asks ynh which seats are no longer trusted), and
+   reinstalls the seats the diff touches, prints each `ynh trust accept local/<seat>` for them to run (it asks ynh which seats are no longer trusted),
+   accepts itself the seats whose instructions or skills alone changed, from a clean `origin/main` (`refresh_accept`), and
    lists the seats to restart. It is the desk's alone; no other seat is told to run it.
 
 4. **Telemetry, only when the human said yes to question 12** (and again later, whenever they ask to

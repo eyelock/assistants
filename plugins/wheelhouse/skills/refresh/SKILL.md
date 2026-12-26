@@ -1,6 +1,6 @@
 ---
 name: refresh
-description: Apply merged Wheelhouse changes after a pull - works out from the git diff which seats to reinstall (ynh install), which seats ynh no longer counts as trusted (any change to a seat's sensors, hooks, MCP servers, workspace or focuses) and need the human to run ynh trust accept local/<seat>, and which seats to restart, runs the safe steps, then the doctor. Also checks every roster seat is installed and born, and offers ynh update when a seat's cached wheelhouse plugin is behind upstream and its include floats; an include pinned to a full commit SHA is never updated, it is reported as pinned and moves only by a pin bump pull request. The desk's skill. Use after the human pulls the Wheelhouse repository, when the CI watcher reports merges to it, or when asked what needs reinstalling or restarting.
+description: Apply merged Wheelhouse changes after a pull - works out from the git diff which seats to reinstall (ynh install), which seats ynh no longer counts as trusted (any change to a seat's sensors, hooks, MCP servers, workspace or focuses) and need the human to run ynh trust accept local/<seat>, accepts seats whose content alone changed with ynh install --trust from a clean origin/main, and which seats to restart, runs the safe steps, then the doctor. Also checks every roster seat is installed and born, and offers ynh update when a seat's cached wheelhouse plugin is behind upstream and its include floats; an include pinned to a full commit SHA is never updated, it is reported as pinned and moves only by a pin bump pull request. The desk's skill. Use after the human pulls the Wheelhouse repository, when the CI watcher reports merges to it, or when asked what needs reinstalling or restarting.
 allowed-tools: Bash Read
 ---
 
@@ -9,7 +9,9 @@ allowed-tools: Bash Read
 Merged changes don't reach the running seats by themselves. A seat is an installed ynh harness,
 so a changed charter, roster or desk skill needs `ynh install`; a change to a seat's sensors, hooks,
 MCP servers, workspace or focuses leaves it not accepted, and it loses its workspace folders until
-the human runs `ynh trust accept local/<seat>`; a changed script needs a restart. `refresh.sh` works out which,
+the human runs `ynh trust accept local/<seat>`; a change to its instructions, skills, agents, rules or
+commands leaves it `accepted (content changed)`, and its unattended runs open at permission `none` until it
+is accepted again (see "Acceptance"); a changed script needs a restart. `refresh.sh` works out which,
 from the diff, so nobody has to remember the sequence.
 
 This is the desk's skill, and no other seat's. The desk runs it whenever the human pulls, or when
@@ -36,7 +38,7 @@ just moved. After anything else that moved `ORIG_HEAD` since the pull, give the 
 | `harnesses/<seat>/...` | `ynh install harnesses/<seat>` |
 | the root `AGENTS.md`, the root `.agents/harness/plugin.json`, `.agents/skills/roster/...` | `ynh install .` and every seat (they include `../..`) |
 | another `.agents/skills/<name>/...` | `ynh install .`, and each seat whose `../..` include picks that skill |
-| a change to a harness's workspace, sensors, hooks or MCP servers (top level or in any profile, and a profile's `includes`), launch focus (its name, and the profile and prompt of that entry in `focuses`) or `delegates_to` entries in its `plugin.json`, or a seat ynh lists as `changed` or `unreviewed` after the installs | **printed** `ynh trust accept local/<seat>`, never run |
+| a change to a harness's workspace, sensors, hooks or MCP servers (top level or in any profile, and a profile's `includes`), launch focus (its name, and the profile and prompt of that entry in `focuses`) or `delegates_to` entries in its `plugin.json`, or a seat ynh lists as `changed` or `unreviewed` after the installs | **printed** `ynh trust accept local/<seat>`, never run (see "Acceptance" for the override) |
 | `scripts/...` (the Wheelhouse's own) | a restart of every seat: hooks run them from disk, and a running session keeps the old ones |
 | anything else, such as `docs/` or a `pinned-skills.md` | nothing |
 
@@ -55,6 +57,32 @@ isn't cached) is reported in `notes` with the problems ynh gives. It loses its w
 `ynh trust accept` does not fix it: `ynh update local/<seat>` fetches the include, and then refresh
 is run again. For an include pinned to a full SHA that fetches the pinned commit and does not move
 the pin, so it is safe to run.
+
+## Acceptance
+
+After the installs, a seat ynh reports `accepted` with `content.state` `changed` is accepted by refresh
+itself, with `ynh install <folder> --trust`, when all of these hold:
+
+- the checkout is clean (nothing uncommitted or untracked, and no git-ignored file among `.agents/`, `harnesses/`
+  or the desk's own instructions and artifacts) and `HEAD` is `origin/main` (as last fetched: refresh does not fetch);
+- the seat is installed from this checkout;
+- no include source is new (a changed pick list or pin of the same source is not new), and no native delegate's content changed;
+- every remote include is pinned to a full commit SHA;
+- its composition holds no slash command: ynh keeps one content digest per source, so it cannot say whether a
+  command or a skill changed (checked with `ynd compose`, so `ynd` must be on `PATH`);
+- for a seat with `delegates_to`: every delegate is a seat of this Wheelhouse, and no seat needs a person.
+  Accepting such a seat accepts its a2a delegates with it, whatever state they are in.
+
+Anything else waits for a person: it is listed under `acceptance.held` with why, and in `trust` as the
+`ynh trust accept` command. That includes a change to what the seat runs or may reach (commands, hooks, sensors,
+MCP servers, workspace folders, settings) and a seat never accepted.
+
+**Override.** `"refresh_accept": "all"` in `wheelhouse.json` makes refresh accept every changed or unreviewed
+seat, new powers included, still only from a clean `origin/main` and a seat installed from this checkout.
+It is the human's to set: never add or change it yourself. The default is `"content"`, the rules above.
+
+**Known risk.** A merged `main` is not proof that a person reviewed it: where seats share one GitHub account
+and the merge guards only log, a seat could merge a change that refresh then accepts.
 
 ## With no diff
 
@@ -75,6 +103,9 @@ One JSON object. `--dry-run` fills `install`, `trust`, `restart` and the rest, a
 
 - `install`, `ran`: the installs planned, and each one run with its outcome. A failed install
   doesn't stop the rest; `failed` is true and the exit code is 3.
+- `acceptance`: `mode` (`content` or `all`), `accepted`, each `{seat, state, changed, command, ok}` (`changed` names the
+  content sources that differ; `ok` is null on a dry run), and `held`, each `{seat, state, changed, why}`. A failed
+  `ynh install --trust` also lists the seat in `trust`.
 - `trust`: `ynh trust accept local/<seat>` commands for the human to run themselves. `ynh trust accept` records that they read what
   the harness executes; a seat doing it for them defeats it. When `ynh trust ls` times out (limit `WL_TRUST_SECS`, 120) or
   its output does not parse, `failed` is also true and the exit code is 3, and `trust` is empty because trust was not
@@ -92,7 +123,8 @@ One JSON object. `--dry-run` fills `install`, `trust`, `restart` and the rest, a
 
 ## Reporting
 
-Lead with whether anything needs doing. Then, in the order the human acts: the `trust` commands
+Lead with whether anything needs doing. List every entry of `acceptance.accepted` with what changed, and every
+entry of `acceptance.held` with why. Then, in the order the human acts: the `trust` commands
 (they come first, since a restart before the trust starts the seat without its new folder); the
 seats to restart; the seats not installed or born; the doctor's failures. Name nothing the report
 doesn't list, and never run `ynh trust accept`.
