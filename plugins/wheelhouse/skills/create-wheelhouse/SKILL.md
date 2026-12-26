@@ -398,7 +398,7 @@ the files it finds, and would commit the human's.
    declared by hand: the rule sensors are blocking, and `guards-not-relaxed` is advisory, so a guard left in `log` is
    reported and never fails the check. Nothing in
    it is run. Without the file, or without the `memory` key, the scripts assume ynm. The file may also
-   hold `shared_checkouts`, `protected_branches`, `sanctioned_force`, `conduct_skills`, `budgets`, `merge_labels`, `guards`, `pin_exceptions` (repository -> `{from, prefix}`: when a pin on a branch head on purpose ends, read by the patrol; see the patrol skill) and `patrol_pushes_work` (true when the patrol keeps the work graph's remote current, so `wake.sh --end` skips the work-graph sync and still releases the session hold, which travels with the patrol's next push; default false), read by
+   hold `shared_checkouts`, `protected_branches`, `sanctioned_force`, `conduct_skills`, `budgets`, `merge_labels`, `guards`, `wake` and `seat_wake` (`full`, the default, or `brief`: the wake skill's "The prepared brief"), `pin_exceptions` (repository -> `{from, prefix}`: when a pin on a branch head on purpose ends, read by the patrol; see the patrol skill) and `patrol_pushes_work` (true when the patrol keeps the work graph's remote current, so `wake.sh --end` skips the work-graph sync and still releases the session hold, which travels with the patrol's next push; default false), read by
    the plugin's scripts and checked by the doctor; each is optional and has a default. `merge_labels` maps a merge
    method to the label that names it on a pull request, `{ "merge commit": "merge: merge commit", "squash": "merge: squash" }`
    by default; `ready-for-merge.sh` reads it, and the label must exist in the repository (its `labels.tf`).
@@ -467,8 +467,13 @@ config and no ynm push sync.
 2. **ynm** (ynm memory only)**:** `ynm init` here (the distributed mount the seats share), then `ynm client install ynh`
    at the root (ynm's server, hooks and memory skill for the desk). Add
    `"sync": { "auto": true, "intervalMinutes": 5 }` to `.ynm/config.json` (ynm 0.5.0 or later), so
-   memory syncs itself after a turn, as the work graph does after a write. Commit
-   `.ynm/config.json` and the desk's manifest.
+   memory syncs itself after a turn, as the work graph does after a write. For the prepared brief (the wake
+   skill's "The prepared brief"; ynm 0.6.7 or later), also add
+   `"context": { "tags": [{ "tag": "handoff", "limit": 1 }, { "tag": "kudos", "limit": "since-start" }] }` and
+   `"dream": { "brief": { "qualifyTags": ["lesson", "feedback"] } }`, and make the desk's ynm hook
+   `ynm hook session-start --namespace seat/<desk> --namespace common=15%`. This changes nothing until
+   `wheelhouse.json` says `"wake": "brief"`, which stays unset here: the default is `full`. Commit
+   `.ynm/config.json` (`git add -f`: `.ynm/` is excluded) and the desk's manifest.
 3. **Push sync** (ynm memory only)**:** Beads points the git hooks at `.beads/hooks`, so `ynm init` can't add its
    pre-push sync. Ask the human to append, after the Beads block in `.beads/hooks/pre-push`:
 

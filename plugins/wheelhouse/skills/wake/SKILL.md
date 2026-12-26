@@ -219,6 +219,26 @@ other is refused, naming it. Nothing heartbeats the hold, no lease expires on it
   after the switch; the `session:` label filters in the wake, the report and the sensors stay for one release, as
   dead code.
 
+## The prepared brief
+
+A Wheelhouse whose memory is ynm can have ynm print the memory instead. `wheelhouse.json`'s `wake` chooses:
+`full` (the default: the block above, memory included) or `brief`. `seat_wake`, a map of seat command to
+`full` or `brief`, overrides it for one seat. With `brief`, `wake.sh` prints work only (beads, asks and, for
+the desk, the inbox and its reports): no **Who you are**, **Where you left off**, **What the Wheelhouse knows**,
+Kudos or close notes, and one line that says where the memory is. ynm's `session-start` hook prints it, from
+the configuration add-seat and create-wheelhouse write and the doctor checks:
+
+- the seat's namespace and the shared one, `common`, on the hook:
+  `ynm hook session-start --namespace seat/<command> --namespace common=15%` (15% is 1,500 characters at
+  large, the default size; 900 at medium and 450 at small);
+- in `.ynm/config.json`, the latest handoff and the Kudos since the last start (`context.tags`), and lessons
+  and human feedback qualifying alone (`dream.brief.qualifyTags`).
+
+A seat with no identity is still told of its birth. A subagent runs no session-start hook, so it runs
+`ynm context --namespace seat/<command> --namespace common=15%` itself. To retire a handoff note you have picked
+up, `memory.sh recall --seat <command> --kind handoff --limit 1` gives its id. With Beads as the memory the
+setting does nothing: the block prints memory as before. This needs ynm 0.6.7 or later.
+
 ## What the block holds
 
 | Section | Where it comes from |

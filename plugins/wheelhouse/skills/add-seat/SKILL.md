@@ -446,6 +446,10 @@ with; a standing role or a worker hands it back to the desk.
    prints `ynm`): run `ynm client install ynh` inside `harnesses/<command>/`. It adds ynm's
    MCP server, hooks and memory skill to the seat's harness. With Beads memory there is nothing to
    install: the seat reads and writes memory through `<skills>/work-graph/scripts/memory.sh`.
+   If the seat wakes with the prepared brief (`wheelhouse.json`'s `wake` or `seat_wake` says `brief`; the wake
+   skill's "The prepared brief"), change its `on_session_start` ynm hook to
+   `ynm hook session-start --namespace seat/<command> --namespace common=15%`, and check that `.ynm/config.json`
+   has the `context.tags` and `dream.brief.qualifyTags` that create-wheelhouse writes.
 2. Add the seat to its waker's `delegates_to`, in the waker's `.agents/harness/plugin.json`. The roster
    says who wakes whom, by group and role, never by name: the desk wakes every seat whose group is not
    `workers`; the seat whose `role` is `dispatcher` wakes every seat whose group is `workers` (found by its
