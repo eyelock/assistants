@@ -3,7 +3,8 @@
 # identity, pinned in its ynm namespace), what it is for (its charter's
 # mandate), where it left off (its handoff notes), what it has been thanked for
 # (its Kudos), its record (what it closed lately), its latest close notes (the
-# two lines it wrote on closing a bead) and what is waiting for it.
+# two lines it wrote on closing a bead) and what is waiting for it. With wheelhouse.json's "wake": "brief"
+# (or a seat's "seat_wake") and ynm memory, it prints work only: ynm's session-start hook prints the memory.
 #
 # Memory is read and synced through memory.sh (in the work-graph skill, beside
 # the wake skill, where ynh installed it), which follows
@@ -82,7 +83,8 @@
 # session hold (session.sh), and the JSON gains session: released|not-held|not-yours|unknown|headless|none. With --no-sync it syncs
 # neither and reports both as skipped.
 #
-# Output: JSON on stdout by default, {seat, group, backend, firstWake, identity, mandate,
+# Output: JSON on stdout by default, {seat, group, backend, wake (full or brief; brief: identity, handoff, facts,
+# kudos and closeNotes are empty), firstWake, identity, mandate,
 # handoff, handoffId, facts (the Wheelhouse's shared facts, at most 10), totals {facts, closeNotes, handoffs, kudos, closed, ownCapped} (how many there are of each), kudos, closeNotes [{bead, note}], record, inProgress, assigned,
 # retro (the seat's own beads labelled retro, in progress and ready, kept apart from the two before it),
 # unassignedReady (titles, most urgent first, retro beads skipped), workRead (false when bd was too slow to read), memoryRead (false when the seat's own memory could not be read; firstWake is then false too), sync {memory, work: synced|skipped|failed}, session {state: held|forced|unknown|unchecked, hold, ...; held may carry resumed, recovered or tookEnded; see session.sh}, scratchHome (the seat's scratch folder, <worktrees.json scratch_root>/<seat>; null without a scratch_root), inbox (the desk's
@@ -289,7 +291,18 @@ recall() {
 # split by kind here. Newest first, so each slice keeps the latest.
 # memoryread is false when that recall failed: the seat's identity, notes and Kudos are missing, not empty.
 memoryread=true
-mine=$(recall --seat "$seat" --limit 200) || memoryread=false
+# wheelhouse.json's "wake" (a seat's "seat_wake" overrides it): with "brief" and ynm memory, ynm's own
+# session-start hook prints the memory, so the wake reads none but whether the seat has an identity (a
+# seat without one still has to be told of its birth).
+wakemode=$(wl_wake_mode "$seat" .)
+born=false
+if [ "$wakemode" = brief ]; then
+  mine='[]'
+  who=$(recall --seat "$seat" --kind identity --limit 1) || memoryread=false
+  [ "$(jq length <<<"$who")" = 0 ] || born=true
+else
+  mine=$(recall --seat "$seat" --limit 200) || memoryread=false
+fi
 of() { jq -c --arg k "$1" '[.[] | select(.kind == $k)]' <<<"$mine"; }
 identity=$(of identity | jq -c '[.[] | .text][0] // null')
 notes=$(of handoff | jq -c '.[:1]')
@@ -299,7 +312,8 @@ kudos=$(of kudos | jq -c '.[:5] | [.[] | .text]')
 # Close notes are about a bead, not the seat: the latest three, newest first.
 closenotes=$(of close-note | jq -c '.[:3] | map({bead: .bead, note: .text})')
 # What the whole Wheelhouse knows (shared facts), capped.
-allfacts=$(recall --shared --limit 200 | jq -c '[.[] | .text]')
+allfacts='[]'
+[ "$wakemode" = brief ] || allfacts=$(recall --shared --limit 200 | jq -c '[.[] | .text]')
 facts=$(jq -c '.[:10]' <<<"$allfacts")
 # How many there are of what the block only shows some of, for its "How much you are seeing".
 totals=$(jq -nc --argjson f "$(jq length <<<"$allfacts")" --argjson c "$(of close-note | jq length)" --argjson h "$(of handoff | jq length)" --argjson k "$(of kudos | jq length)" --argjson o "$(jq 'length >= 200' <<<"$mine")" '{facts: $f, closeNotes: $c, handoffs: $h, kudos: $k, ownCapped: $o}')
@@ -457,7 +471,7 @@ fi
 json=$(jq -n --arg seat "$seat" --arg scratchhome "$scratchhome" --arg group "$group" --arg mandate "$mandate" \
   --argjson identity "$identity" --argjson handoff "$handoff" --argjson handoffid "$handoffid" --argjson kudos "$kudos" --argjson closenotes "$closenotes" --argjson facts "$facts" --argjson totals "$totals" --arg backend "$backend" \
   --argjson record "$record" --argjson inprogress "$inprogress" --argjson assigned "$assigned" --argjson retro "$retro" \
-  --argjson unassigned "$unassigned" --arg memsync "$memsync" --arg worksync "$worksync" --arg syncwhy "$syncwhy" --argjson workread "$workread" --argjson memoryread "$memoryread" \
+  --argjson unassigned "$unassigned" --arg memsync "$memsync" --arg worksync "$worksync" --arg syncwhy "$syncwhy" --argjson workread "$workread" --argjson memoryread "$memoryread" --arg wakemode "$wakemode" --argjson born "$born" \
   --arg today "${WAKE_TODAY:-$(date -u +%F)}" \
   --argjson inbox "$inbox" --argjson session "$sessionjson" --argjson asks "$asks" --argjson wakefirst "$wakefirst" --argjson recordsensors "$recordsensors" '
   # The go-ahead for a retro cycle is due once it is open and a Tuesday has come since it was filed
@@ -473,7 +487,7 @@ json=$(jq -n --arg seat "$seat" --arg scratchhome "$scratchhome" --arg group "$g
        | select($now >= $due)
        | {id, title, dueSince: ($due | strftime("%Y-%m-%d")), waitingDays: (($now - $c) / 86400 | floor)}];
   {
-    seat: $seat, group: $group, backend: $backend, firstWake: ($memoryread and $identity == null), memoryRead: $memoryread, identity: $identity,
+    seat: $seat, group: $group, backend: $backend, wake: $wakemode, firstWake: ($memoryread and $identity == null and ($born | not)), memoryRead: $memoryread, identity: $identity,
     mandate: $mandate, handoff: $handoff, handoffId: $handoffid, facts: $facts, totals: $totals, kudos: $kudos, closeNotes: $closenotes, record: $record,
     inProgress: $inprogress, assigned: $assigned, retro: $retro, unassignedReady: $unassigned, workRead: $workread,
     sync: ({memory: $memsync, work: $worksync} + (if $syncwhy != "" then {why: $syncwhy} else {} end)), session: $session, inbox: $inbox,

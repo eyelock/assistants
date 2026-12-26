@@ -36,7 +36,7 @@
 #   wl_backend [DIR]         print the memory backend (ynm or beads) from DIR/wheelhouse.json,
 #                            ynm when there is no file or no key; return 2 on any other value
 #   wl_conf KEY [DIR]        print the value of KEY (memory, tasks, shared_checkouts,
-#                            protected_branches, sanctioned_force, budgets, merge_labels or guards) from
+#                            protected_branches, sanctioned_force, budgets, merge_labels, guards, wake or seat_wake) from
 #                            DIR/wheelhouse.json as compact JSON (not telemetry: telemetry.sh and
 #                            check.sh read that key with jq, and wl_conf_problems still checks it), its default when the file or
 #                            key is missing (memory "ynm", tasks "beads", lists [], budgets {},
@@ -343,7 +343,7 @@ wl_backend() {
 
 # wheelhouse.json: every key a Wheelhouse may set, with the default a script gets without it.
 # shellcheck disable=SC2016  # jq source, not shell
-WL_CONF_DEFAULTS='{"memory":"ynm","tasks":"beads","shared_checkouts":[],"protected_branches":[],"sanctioned_force":[],"conduct_skills":["seat-conduct","worker-conduct"],"budgets":{},"merge_labels":{"merge commit":"merge: merge commit","squash":"merge: squash"},"guards":{"mode":"block","overrides":{}},"patrol_pushes_work":false,"pin_exceptions":{}}'
+WL_CONF_DEFAULTS='{"memory":"ynm","tasks":"beads","shared_checkouts":[],"protected_branches":[],"sanctioned_force":[],"conduct_skills":["seat-conduct","worker-conduct"],"budgets":{},"merge_labels":{"merge commit":"merge: merge commit","squash":"merge: squash"},"guards":{"mode":"block","overrides":{}},"patrol_pushes_work":false,"pin_exceptions":{},"wake":"full","seat_wake":{}}'
 
 wl_conf() {
   local key="${1:?key}" file="${2:-.}/wheelhouse.json" cfg="{}"
@@ -359,7 +359,7 @@ wl_conf() {
 WL_JQ_CONF_PROBLEMS='
 def strs: type == "array" and all(.[]; type == "string" and length > 0);
 def obj($allowed): type == "object" and (keys - $allowed | length == 0);
-(["memory","tasks","shared_checkouts","protected_branches","sanctioned_force","conduct_skills","budgets","merge_labels","guards","telemetry","patrol_pushes_work","pin_exceptions"]) as $known
+(["memory","tasks","shared_checkouts","protected_branches","sanctioned_force","conduct_skills","budgets","merge_labels","guards","telemetry","patrol_pushes_work","pin_exceptions","wake","seat_wake"]) as $known
 | ($known | join(", ")) as $list
 | (keys[] | select(. as $k | $known | index($k) | not)
     | "\(.): unknown key. Fix: remove it, or spell it as one of: \($list)"),
@@ -400,6 +400,10 @@ def obj($allowed): type == "object" and (keys - $allowed | length == 0);
       then "guards.overrides: must map a guard name to \"log\". Fix: write it as {\"guard-name\": \"log\"}"
       else empty end)
    else empty end),
+  (if has("wake") and (.wake | IN("full","brief") | not)
+    then "wake: must be \"full\" or \"brief\". Fix: set it to one of them" else empty end),
+  (if has("seat_wake") and ((.seat_wake | type) != "object" or (.seat_wake | any(.[]; IN("full","brief") | not)))
+    then "seat_wake: must map a seat command to \"full\" or \"brief\". Fix: write it as {\"seat\": \"brief\"}" else empty end),
   (if has("patrol_pushes_work") and ((.patrol_pushes_work | type) != "boolean")
     then "patrol_pushes_work: must be true or false. Fix: set it to true when another process (the patrol) keeps the work graph'"'"'s remote current, else remove it" else empty end),
   (if has("pin_exceptions") and (
@@ -454,6 +458,15 @@ wl_repos() {
   printf '%s' "$found"
 }
 
+# wl_wake_mode SEAT [DIR]: how SEAT wakes, "full" (the wake prints memory) or "brief" (ynm's session-start
+# hook prints it, and the wake prints work only). wheelhouse.json's seat_wake.SEAT, else its wake, else full.
+# With Beads memory there is no ynm brief, so always full.
+wl_wake_mode() {
+  local dir="${2:-.}" mode
+  [ "$(wl_backend "$dir" 2>/dev/null)" = ynm ] && [ -f "$dir/wheelhouse.json" ] || { echo full; return 0; }
+  mode=$(jq -r --arg s "$1" '(.seat_wake? // {})[$s]? // .wake // "full"' "$dir/wheelhouse.json" 2>/dev/null) || mode=full
+  [ "$mode" = brief ] && echo brief || echo full
+}
 wl_is_trial_seat() { [ -f "$1/harnesses/$2/AGENTS.md" ]; }
 
 wl_is_seat() {
