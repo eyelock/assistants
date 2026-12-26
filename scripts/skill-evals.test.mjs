@@ -25,6 +25,7 @@ import { fileURLToPath } from "node:url";
 import {
   armsFor,
   findOnPath,
+  findPackage,
   grade,
   plainChecks,
   relocateGitDir,
@@ -402,5 +403,21 @@ test("relocateGitDir: a run's repository keeps its git directory elsewhere in th
     assert.equal(relocateGitDir(work), false, "already moved");
   } finally {
     rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test("findPackage: the nearest plugin above the skill, also in another checkout, or the one named", () => {
+  const repo = mkdtempSync(join(tmpdir(), "find-package-"));
+  try {
+    const skill = join(repo, ".agents", "skills", "tool-guide");
+    mkdirSync(skill, { recursive: true });
+    for (const dir of [repo, join(repo, ".agents")]) {
+      mkdirSync(join(dir, ".claude-plugin"), { recursive: true });
+      writeFileSync(join(dir, ".claude-plugin", "plugin.json"), "{}");
+    }
+    assert.equal(findPackage(skill), join(repo, ".agents"));
+    assert.equal(findPackage(skill, repo), repo);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
   }
 });

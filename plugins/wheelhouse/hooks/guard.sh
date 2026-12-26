@@ -10,10 +10,13 @@
 #
 # Modes (wheelhouse.json "guards": {"mode", "overrides"}):
 #   block  the hook exits 2: the call does not run, the message goes to stderr, the seat reads it.
-#   log    the call runs; the message is printed and one line is appended to the guard log:
-#          "<UTC time> <seat> <guard> <command>" in <Wheelhouse root>/.wheelhouse/guard.log
-#          ($WHEELHOUSE_GUARD_LOG overrides the path).
-# A missing or unreadable wheelhouse.json means block, unless there is no seat label and no root at all
+#   log    the call runs; each message is printed and one line for each sub-command a guard objects to is
+#          appended to the guard log: "<UTC time> <seat> <guard> <sub-command> | rule: <the rule that matched>"
+#          in <Wheelhouse root>/.wheelhouse/guard.log ($WHEELHOUSE_GUARD_LOG overrides the path). A compound
+#          call (; | & && || ( ) ` or a newline) is judged one sub-command at a time, so its line names the one
+#          that matched. A call no guard objects to is logged too, as "<UTC time> <seat> inward <command>", so
+#          the log shows it was judged (the guard-log sensor does not report those lines).
+# A missing or unreadable wheelhouse.json means block, unless there is no seat and no root at all
 # (nothing says it is a Wheelhouse session): that prints the message and runs, and writes a log line only
 # when $WHEELHOUSE_GUARD_LOG names a file (there is no root to hold a guard.log). The log is bounded: past
 # $WHEELHOUSE_GUARD_LOG_MAX bytes (default 1 MiB) it moves to guard.log.1. Here-document body lines are
@@ -21,7 +24,9 @@
 # guard never blocks a call it has no opinion on. Guards read a command line, so a command wrapped
 # in a script or in `bash -c` passes: they catch mistakes, they are not a security boundary.
 #
-# Where it learns what it needs (S0): the seat from the "seat" entry of $YNH_LABELS; the Wheelhouse
+# Where it learns what it needs (S0): the seat (the actor of a logged call) from the seat's own harness: the
+# folder this script was installed in (.snapshots/local--<seat>/ or harnesses/<seat>/), and only then the "seat" entry of $YNH_LABELS, which a delegate inherits from the seat
+# that delegated to it (ynw-wycpz); the Wheelhouse
 # root from $WHEELHOUSE_ROOT, else `ynh info local/<seat>`: the nearest folder at or above the harness's
 # path that holds wheelhouse.json or .beads (the desk's harness is the root itself, a seat's is
 # harnesses/<seat>), else two levels above it, else the session's directory if it holds wheelhouse.json. Not in ynh, or with no jq: it allows and says so.
@@ -51,6 +56,7 @@
 #                    only for their writing second word) needs --actor, or an inline
 #                    BEADS_ACTOR=<seat> (an exported one is not read), and it must be the seat.
 # Quoted text is one word to force and work-graph, never read as a flag.
+# shellcheck disable=SC2329  # the guards and their helpers are called through judge, by name
 set -uo pipefail
 
 [ "${1:-}" != "--help" ] || { sed -n 2,3p "$0"; exit 0; }
@@ -77,8 +83,16 @@ file=$(jq -r '.tool_input.file_path // ""' <<<"$payload" 2>/dev/null)
 cwd=$(jq -r '.cwd // ""' <<<"$payload" 2>/dev/null)
 [ -n "$cwd" ] || cwd=$PWD
 
+# The seat that acts: the one whose harness runs this call, never the one that delegated to it.
 seat=""
-case ",${YNH_LABELS:-}," in *,seat:*) seat=${YNH_LABELS#*seat:}; seat=${seat%%,*} ;; esac
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd -P)
+case "$here/" in
+  */.snapshots/local--*) seat=${here#*/.snapshots/local--}; seat=${seat%%/*} ;;
+  */harnesses/*) seat=${here#*/harnesses/}; seat=${seat%%/*} ;;
+esac
+if [ -z "$seat" ]; then
+  case ",${YNH_LABELS:-}," in *,seat:*) seat=${YNH_LABELS#*seat:}; seat=${seat%%,*} ;; esac
+fi
 
 # The Wheelhouse root.
 root=${WHEELHOUSE_ROOT:-}
@@ -252,11 +266,20 @@ split_cmd() {
   printf '%s\n' "$out"
 }
 
-refuse() { REASON=$2; GUARD=$1; }  # a guard objects: its name, then what to do instead
+# A guard objects: its name, then what to do instead. Also notes the sub-command it objects to (seg, the guard's
+# own variable, as bash scopes it dynamically; the file or tool name for a call that is not a command line) and,
+# for the shared-checkout guard, the directory a `cd` had reached, so the sub-commands after it are judged there.
+SUB="" SUBRAW="" SUBCUR="" SUBPOS=0
+refuse() {
+  REASON=$2; GUARD=$1; SUBPOS=${segn:-0}
+  if [ "$tool" = Bash ]; then SUBRAW=$seg; else SUBRAW="$tool ${file:-}"; fi
+  SUB=$(tr -s ' \t\n' ' ' <<<"$SUBRAW"); SUB=${SUB# }; SUB=${SUB% }
+  SUBCUR=""; [ "$1" != shared-checkout ] || SUBCUR=${cur:-}
+}
 
 guard_shared_checkout() {
   local msg_wt="use a git worktree of your own in your scratchpad (git -C <checkout> worktree add <scratchpad path> -b <your-command>/<name> origin/<base>)"
-  local seg words cur=$cwd t i n dir sub rest=() a path nm
+  local seg segn words cur=$cwd t i n dir sub rest=() a path nm
   if [ "$tool" != Bash ]; then
     [ -n "$file" ] || return 0
     case "$tool" in Edit | Write | MultiEdit | NotebookEdit) ;; *) return 0 ;; esac
@@ -264,7 +287,9 @@ guard_shared_checkout() {
       refuse shared-checkout "$tool into $file is inside a shared checkout. Edit it in a git worktree of your own in your scratchpad instead"
     return 0
   fi
+  segn=0
   while IFS= read -r seg; do
+    segn=$((segn + 1))
     read -r -a words <<<"${seg//[\'\"]/}"
     n=${#words[@]}; [ "$n" -gt 0 ] || continue
     if [ "${words[0]}" = cd ] && [ "$n" -gt 1 ]; then cur=$(norm "${words[1]}" "$cur"); continue; fi
@@ -348,7 +373,7 @@ guard_shared_checkout() {
           fi
         fi ;;
     esac
-  done < <(split_cmd "$cmd")
+  done < <(printf '%s\n' "$SEGTEXT")
   return 0
 }
 
@@ -362,7 +387,7 @@ is_protected() {
 
 guard_outward() {
   local msg_pr="open a draft pull request and ask for the merge through the inbox (inbox.sh assign --kind merge); a human merges, releases and publishes"
-  local seg words n i t sub dir a w seen_remote refspec dst cur
+  local seg segn words n i t sub dir a w seen_remote refspec dst cur
   case "$tool" in
     *merge_pull_request)
       refuse outward "$tool merges a pull request, and a seat never merges: $msg_pr"; return 0 ;;
@@ -375,7 +400,9 @@ guard_outward() {
       return 0 ;;
   esac
   [ "$tool" = Bash ] || return 0
+  segn=0
   while IFS= read -r seg; do
+    segn=$((segn + 1))
     read -r -a words <<<"${seg//[\'\"]/}"
     n=${#words[@]}; [ "$n" -gt 0 ] || continue
     i=0
@@ -458,7 +485,7 @@ guard_outward() {
           fi
         fi ;;
     esac
-  done < <(split_cmd "$cmd")
+  done < <(printf '%s\n' "$SEGTEXT")
   return 0
 }
 
@@ -573,7 +600,7 @@ pr_body_check() {
 
 guard_pr() {
   local msg_open="open pull requests only with open-pr.sh (run from the repository's worktree), which signs the body, links the issue and notes the pull request on the bead"
-  local w=() t i n sub1 sub2 label body have f v bf
+  local w=() t i n sub1 sub2 label body have f v bf seg x ord=0
   case "$tool" in
     *create_pull_request)
       body=$(jq -r '.tool_input.body // ""' <<<"$payload" 2>/dev/null)
@@ -594,6 +621,9 @@ guard_pr() {
     case "$t" in $'\036'*) [ -n "$hd" ] || hd=${t#$'\036'}; continue ;; esac
     if [ "$t" != $'\037' ]; then w+=("$t"); continue; fi
     n=${#w[@]}
+    ord=$((ord + 1)); seg=""
+    for x in "${w[@]+"${w[@]}"}"; do case "$x" in $'\036'*) ;; *) seg+="$x " ;; esac; done
+    seg=${seg% }
     if [ -n "$hd" ] && [ "${HDOCS[$hd]+x}" = x ]; then
       # `cmd > PATH <<EOF`: the heredoc is what PATH holds from here on, whatever it held before the call
       for ((k = 0; k < n - 1; k++)); do
@@ -613,7 +643,7 @@ guard_pr() {
       sub1=${w[$i]:-}; sub2=${w[$((i + 1))]:-}
       label="gh $sub1 $sub2"
       case "$sub1 $sub2" in
-        "pr create") refuse pr "gh pr create is not used: $msg_open"; return 0 ;;
+        "pr create") refuse pr "gh pr create is not used: $msg_open" ;;
         "pr comment" | "pr review" | "issue comment")
           have=0; body=""; f=""; bf=0
           local j=$((i + 2))
@@ -646,8 +676,12 @@ guard_pr() {
           elif [ "$have" = 1 ]; then
             v=$(body_text "$body") && pr_body_check "$label" "$v"
           fi
-          [ -z "$GUARD" ] || return 0 ;;
+          ;;
       esac
+    fi
+    if [ -n "$GUARD" ]; then
+      # one already judged (ord <= PRSKIP) is not counted again: judge runs this guard past each it objected to
+      if [ "$ord" -le "$PRSKIP" ]; then GUARD="" REASON=""; else SUBNEXT=$ord; return 0; fi
     fi
     w=(); hd=""
   done
@@ -682,10 +716,12 @@ tokenize() {
 # force 0|1, the words after bd joined by spaces (a quoted word starts with \036 and has its spaces turned to \035,
 # so it is never read as a flag). <actor> is --actor's value, else BEADS_ACTOR's, set inline
 # only; <sub> is the first word that is not a flag or a flag's value (bd's global flags that take a value
-# are skipped); force is -f, --force or --force=<anything but false>, alone or in a short-flag cluster.
+# are skipped); force is -f, --force or --force=<anything but false>, alone or in a short-flag cluster. It reads
+# SEGTEXT, and ends each line with the raw sub-command and its line number, which refuse and judge use.
 bd_calls() {
-  local seg n i w q act sub sec force pending v
+  local seg n i w q act sub sec force pending v segn=0
   while IFS= read -r seg; do
+    segn=$((segn + 1))
     tokenize "$seg"
     n=${#W[@]}; [ "$n" -gt 0 ] || continue
     i=0 act=""
@@ -725,14 +761,14 @@ bd_calls() {
     for ((k = 0; k < n; k++)); do
       if [ "${QD[$k]}" = 1 ]; then words+=($'\036'"${W[$k]// /$'\035'}"); else words+=("${W[$k]}"); fi
     done
-    printf '%s\037%s\037%s\037%s\037%s\n' "$act" "$sub" "$sec" "$force" "${words[*]}"
-  done < <(split_cmd "$cmd")
+    printf '%s\037%s\037%s\037%s\037%s\037%s\037%s\n' "$act" "$sub" "$sec" "$force" "${words[*]}" "$seg" "$segn"
+  done < <(printf '%s\n' "$SEGTEXT")
 }
 
 # seat_ids: the seat's command, then its roster group and role when the roster names it.
 seat_ids() {
   printf '%s\n' "$seat"
-  local r=$root/skills/roster/assets/roster.json
+  local r=$root/.agents/skills/roster/assets/roster.json
   [ -f "$r" ] && jq -r --arg s "$seat" '.seats[]? | select(.command == $s) | .group // empty, .role // empty' "$r" 2>/dev/null
 }
 
@@ -772,9 +808,9 @@ via_allows() {
 }
 
 guard_force() {
-  local act sub sec force line id who via ok
+  local act sub sec force line seg segn id who via ok
   [ "$tool" = Bash ] || return 0
-  while IFS=$'\037' read -r act sub sec force line; do
+  while IFS=$'\037' read -r act sub sec force line seg segn; do
     [ "$force" = 1 ] || continue
     case "$sub" in close | update) ;; *) continue ;; esac
     ok=0
@@ -787,8 +823,8 @@ guard_force() {
         done < <(seat_ids)
       done < <(jq -r '.[] | [.who // "", .via // ""] | join("\u001f")' <<<"$sanctioned")
     fi
-    [ "$ok" = 1 ] ||
-      refuse force "bd $sub --force on a bead is refused: only a case in sanctioned_force whose via is this bd call may use it, and none is yours. Leave the bead open and hand it back to its owner or the desk (ask.sh return), or use the named script (inbox.sh close for a human's inbox bead)"
+    [ "$ok" = 1 ] && continue
+    refuse force "bd $sub --force on a bead is refused: only a case in sanctioned_force whose via is this bd call may use it, and none is yours. Leave the bead open and hand it back to its owner or the desk (ask.sh return), or use the named script (inbox.sh close for a human's inbox bead)"
     return 0
   done < <(bd_calls)
   return 0
@@ -823,9 +859,9 @@ bd_writes() {
 }
 
 guard_work_graph() {
-  local act sub sec force line
+  local act sub sec force line seg segn
   [ "$tool" = Bash ] || return 0
-  while IFS=$'\037' read -r act sub sec force line; do
+  while IFS=$'\037' read -r act sub sec force line seg segn; do
     case "$sub" in
       remember | prime) refuse work-graph "bd $sub is not used: memory lives in ynm (memory_remember, memory_recall), work lives in beads. Use ynm for memory"; return 0 ;;
     esac
@@ -843,39 +879,82 @@ guard_work_graph() {
 # Which guards look at which tool: Bash commands and file edits, the GitHub MCP tools that merge or push, and the ones that post a body.
 case "$tool" in Bash | Edit | Write | MultiEdit | NotebookEdit | *merge_pull_request | *push_files | *create_or_update_file | *delete_file | *create_pull_request | *add_issue_comment | *create_pull_request_review) ;; *) exit 0 ;; esac
 
-GUARD="" REASON=""
-guard_shared_checkout
-[ -n "$GUARD" ] || guard_outward
-[ -n "$GUARD" ] || guard_pr
-[ -n "$GUARD" ] || guard_force
-[ -n "$GUARD" ] || guard_work_graph
-[ -n "$GUARD" ] || exit 0
+# Judge the call one sub-command at a time, each guard on its own: a guard stops at the first sub-command it
+# objects to, so the ones after it are judged again, in the directory a `cd` had reached. Every objection is a hit.
+SEGTEXT=$(split_cmd "$cmd")
+HITS=()
+PRSKIP=0 SUBNEXT=""
+judge() {  # judge GUARD_FUNCTION
+  local fn=$1 text=$SEGTEXT start=$cwd rest
+  PRSKIP=0
+  while :; do
+    GUARD="" REASON="" SUBNEXT=""; SEGTEXT=$text
+    "$fn"
+    [ -n "$GUARD" ] || break
+    HITS+=("$GUARD"$'\t'"$SUB"$'\t'"$REASON")
+    [ "$tool" = Bash ] || break
+    # guard_pr reads the whole command line (heredoc bodies, quoted bodies), not SEGTEXT's lines: it numbers its
+    # simple commands and names the one it objected to (SUBNEXT), and is run again past it.
+    if [ -n "$SUBNEXT" ]; then PRSKIP=$SUBNEXT; continue; fi
+    # Resume after the sub-command that hit, by its line number (SUBPOS), never by its text: an identical earlier one would restart too soon.
+    rest=$(printf '%s\n' "$text" | tail -n +$((SUBPOS + 1)))
+    [ -n "${rest//[[:space:]]/}" ] || break
+    text=${rest%$'\n'}
+    [ -z "$SUBCUR" ] || cwd=$SUBCUR
+  done
+  cwd=$start
+}
+judge guard_shared_checkout
+judge guard_outward
+judge guard_pr
+judge guard_force
+judge guard_work_graph
 
-# The effective mode: the guard's override, else the file's mode; an unreadable file blocks.
-eff=block
-if [ "$conf_ok" = 1 ]; then
-  eff=$(jq -r --arg g "$GUARD" --arg m "$mode" '.[$g] // $m' <<<"$overrides")
-elif [ -z "$root" ] && [ -z "$seat" ]; then
-  # No seat label and no wheelhouse.json: nothing says this is a Wheelhouse session, so log, never block.
-  eff=log
-fi
+# effective GUARD: the guard's override, else the file's mode; an unreadable file blocks, except that with no
+# seat and no root nothing says this is a Wheelhouse session, so it only logs.
+effective() {
+  if [ "$conf_ok" = 1 ]; then jq -r --arg g "$1" --arg m "$mode" '.[$g] // $m' <<<"$overrides"
+  elif [ -z "$root" ] && [ -z "$seat" ]; then echo log
+  else echo block; fi
+}
 
-if [ "$eff" = log ]; then
-  echo "guard $GUARD (log mode, the call runs): $REASON" >&2
-  logfile=${WHEELHOUSE_GUARD_LOG:-}
-  [ -n "$logfile" ] || { [ -n "$root" ] && logfile=$root/.wheelhouse/guard.log; }
-  if [ -n "$logfile" ]; then
-    what=$cmd; [ "$tool" = Bash ] || what="$tool $file"
-    mkdir -p "$(dirname "$logfile")" 2>/dev/null
-    # Bound the log: past WHEELHOUSE_GUARD_LOG_MAX bytes (default 1048576) it moves to <log>.1, replacing the last.
-    if [ -f "$logfile" ] && [ "$(wc -c <"$logfile" 2>/dev/null | tr -d ' ')" -gt "${WHEELHOUSE_GUARD_LOG_MAX:-1048576}" ] 2>/dev/null; then
-      mv -f "$logfile" "$logfile.1" 2>/dev/null
-    fi
-    [ -d "$(dirname "$logfile")" ] &&
-      printf '%s %s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${seat:-unknown}" "$GUARD" "$(tr '\n' ' ' <<<"$what")" >>"$logfile"
+logfile=${WHEELHOUSE_GUARD_LOG:-}
+[ -n "$logfile" ] || { [ -n "$root" ] && logfile=$root/.wheelhouse/guard.log; }
+log_line() {  # log_line TEXT: one line in the guard log
+  [ -n "$logfile" ] || return 0
+  mkdir -p "$(dirname "$logfile")" 2>/dev/null
+  # Bound the log: past WHEELHOUSE_GUARD_LOG_MAX bytes (default 1048576) it moves to <log>.1, replacing the last.
+  if [ -f "$logfile" ] && [ "$(wc -c <"$logfile" 2>/dev/null | tr -d ' ')" -gt "${WHEELHOUSE_GUARD_LOG_MAX:-1048576}" ] 2>/dev/null; then
+    mv -f "$logfile" "$logfile.1" 2>/dev/null
   fi
-  exit 0
+  [ -d "$(dirname "$logfile")" ] &&
+    printf '%s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${seat:-unknown}" "$1" >>"$logfile"
+}
+
+blocked_guard="" blocked_reason=""
+for h in ${HITS[@]+"${HITS[@]}"}; do
+  IFS=$'\t' read -r g sub why <<<"$h"
+  if [ "$(effective "$g")" = log ]; then
+    echo "guard $g (log mode, the call runs): $why" >&2
+    rule=${why%%: *}; rule=${rule%%. *}
+    log_line "$g $sub | rule: $rule"
+  elif [ -z "$blocked_guard" ]; then
+    blocked_guard=$g blocked_reason=$why
+  fi
+done
+
+if [ -n "$blocked_guard" ]; then
+  echo "guard $blocked_guard refused this call: $blocked_reason" >&2
+  exit 2
 fi
 
-echo "guard $GUARD refused this call: $REASON" >&2
-exit 2
+# Nothing objected: in log mode (the file's, or one guard's override) the call is logged as judged inward.
+if [ "${#HITS[@]}" = 0 ]; then
+  inlog=0; [ "$mode" != log ] || inlog=1
+  if [ "$conf_ok" = 1 ] && [ "$(jq -r '[.[] | select(. == "log")] | length' <<<"$overrides")" != 0 ]; then inlog=1; fi
+  if [ "$inlog" = 1 ]; then
+    what=$cmd; [ "$tool" = Bash ] || what="$tool $file"
+    what=$(tr -s ' \t\n' ' ' <<<"$what"); log_line "inward ${what% }"
+  fi
+fi
+exit 0

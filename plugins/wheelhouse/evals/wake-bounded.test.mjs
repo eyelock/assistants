@@ -35,9 +35,9 @@ function run(args, { mode, env = {}, remote = false, lockedBy } = {}) {
       join(dir, "scripts", "wheelhouse-lib.sh"),
       readFileSync(join(plugin, "skills", "work-graph", "scripts", "wheelhouse-lib.sh")),
     );
-    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
+    mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
     writeFileSync(
-      join(dir, "skills", "roster", "assets", "roster.json"),
+      join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
       JSON.stringify({
         seats: [
           { name: "Tess", group: "workers", command: "tess", harness: ".", mandate: "Build." },

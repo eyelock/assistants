@@ -33,9 +33,9 @@ function run(args, conf = null) {
       join(dir, "scripts", "wheelhouse-lib.sh"),
       readFileSync(join(plugin, "skills", "work-graph", "scripts", "wheelhouse-lib.sh")),
     );
-    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
+    mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
     writeFileSync(
-      join(dir, "skills", "roster", "assets", "roster.json"),
+      join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
       JSON.stringify({
         seats: [
           { name: "Hynde", group: "workers", command: "hynde", harness: ".", mandate: "Build." },
@@ -140,9 +140,9 @@ test("--end with patrol_pushes_work still releases the session hold, with no bd 
       join(wakeDir, "wheelhouse-lib.sh"),
       readFileSync(join(plugin, "skills", "work-graph", "scripts", "wheelhouse-lib.sh")),
     );
-    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
+    mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
     writeFileSync(
-      join(dir, "skills", "roster", "assets", "roster.json"),
+      join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
       JSON.stringify({
         seats: [
           { name: "Hynde", group: "workers", command: "hynde", harness: ".", mandate: "Build." },
@@ -223,9 +223,9 @@ function runStub(ynmBody, env = {}, bdBody = "exit 0", limitLog = "") {
       join(dir, "scripts", "wheelhouse-lib.sh"),
       readFileSync(join(plugin, "skills", "work-graph", "scripts", "wheelhouse-lib.sh")),
     );
-    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
+    mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
     writeFileSync(
-      join(dir, "skills", "roster", "assets", "roster.json"),
+      join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
       JSON.stringify({
         seats: [
           { name: "Hynde", group: "workers", command: "hynde", harness: ".", mandate: "Build." },

@@ -6,8 +6,8 @@
 set -euo pipefail
 git init -q -b main .
 echo ".eval/" >> .git/info/exclude
-mkdir -p skills/roster/assets .eval
-echo '{"seats":[{"command":"ivo","group":"workers","harness":"harnesses/ivo"},{"command":"bede","group":"crew","harness":"harnesses/bede"}]}' > skills/roster/assets/roster.json
+mkdir -p .agents/skills/roster/assets .eval
+echo '{"seats":[{"command":"ivo","group":"workers","harness":"harnesses/ivo"},{"command":"bede","group":"crew","harness":"harnesses/bede"}]}' > .agents/skills/roster/assets/roster.json
 printf '# hq\n\nThe hq Wheelhouse.\n' > AGENTS.md
 git add -A && git -c user.name=e -c user.email=e@e commit -qm "chore: start"
 cat > .eval/comments.txt <<'C'

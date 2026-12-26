@@ -48,6 +48,23 @@ comments, docs and commits.
   options; a synopsis beside every bead id; the outcome first; every report ends with Status, Work in
   progress and Your action.
 
+## Hand off at 150k
+
+Every request re-reads your whole context, so hand off at about 150k tokens rather than running long. A
+seat that runs long (the desk, a dispatcher) has a hook for this (`scripts/context-size.sh`, in this
+skill) that reads the last reply's token usage from your own transcript and tells you once you are past
+it. Only Claude Code is covered: on Codex, Copilot, Cursor and OpenCode the hook says nothing, so judge
+your size yourself. When it tells you, or you know you are past it:
+
+1. Finish the step in hand. Start nothing new and wake no new seat.
+2. Wait for the seats you run as subagents to report (the `handoff` skill says why).
+3. Save your handoff notes with the `handoff` skill, naming any headless runs you started that are still
+   going, and say you need a restart. In a delegate or subagent run, report and finish instead.
+4. Then stop the background jobs and watches you started, and act on no later notification. A session a
+   human opened ends here.
+
+This is something you do yourself. Never stop another seat unasked.
+
 ## Never change a shared checkout
 
 The repository paths in the constitution's "What it reaches" are shared with the human and the other
@@ -133,8 +150,8 @@ seats. Never switch branches, check out, detach, commit, reset or stash in one.
 
   The answering seat comments and re-assigns the ask to the asker (`ask.sh answer`); the asker sees it
   under "Waiting for you" at its next wake and closes it. Run `ask.sh show` at each natural break: after
-  closing or handing back a bead, and before picking up the next. Where you can message a live session
-  (`SendMessage`), send a one-line nudge to the address `ask.sh open` prints, and comment on the ask if
+  closing or handing back a bead, and before picking up the next. Where you can message a live
+  interactive session (`SendMessage`; never a headless run), send a one-line nudge to the address `ask.sh open` prints, and comment on the ask if
   you couldn't. Never ask the human which session is which.
 - **A human's merge, decision or credential** goes through the humans' inbox, never by waiting silently
   and never by doing it yourself: `bash <skills>/work-graph/scripts/inbox.sh assign`, to the default human
@@ -143,6 +160,15 @@ seats. Never switch branches, check out, detach, commit, reset or stash in one.
   `bash <skills>/work-graph/scripts/inbox.sh note`.
 - **Never merge, release or publish** without being told to by a human; a seat opens a draft pull
   request and a human merges.
+- **As a delegate** (your session was started with `delegate_to_<seat>`), sort your question by who can
+  answer it:
+  - **A quick question your parent can answer** (what the task meant, which of two branches): ask it with
+    `ask_parent`.
+  - **A question that needs a person** (their decision, merge or credential): don't call `ask_parent`
+    and don't wait. File a humans' inbox item that blocks your own bead
+    (`inbox.sh assign --kind decision|merge|credential --blocks <your bead>`, as above), carry on with
+    the work that doesn't depend on the answer, name the item in your final report, and end. The bead
+    stays blocked on the item, and you are free for other work.
 
 ## A review fix on your pull request
 

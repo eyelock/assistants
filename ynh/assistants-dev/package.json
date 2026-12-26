@@ -1,0 +1,9 @@
+{
+  "name": "@eyelock-assistants/assistants-dev",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Development harness for eyelock/assistants.",
+  "dependencies": {
+    "@eyelock-assistants/dev-skills": "workspace:*"
+  }
+}

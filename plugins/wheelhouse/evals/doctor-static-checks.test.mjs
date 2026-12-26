@@ -3,7 +3,15 @@
 // rule sensors run all but the include-once check, so the two must report the same checks.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -18,12 +26,13 @@ const NAMES = [
   "plugin included once",
   "plugin script copies",
   "seats wired",
+  "shared skills layout",
   "wake hooks take the session hold",
 ];
 
 const json = (cmd, args) => JSON.parse(spawnSync(cmd, args, { encoding: "utf8" }).stdout);
 
-test("static-checks.sh reports the six file checks, all ok on the clean fixture", () => {
+test("static-checks.sh reports the seven file checks, all ok on the clean fixture", () => {
   const checks = json("bash", [join(doctor, "static-checks.sh"), "--dir", clean]);
   assert.deepEqual(checks.map((c) => c.name).sort(), NAMES);
   assert.ok(
@@ -32,7 +41,7 @@ test("static-checks.sh reports the six file checks, all ok on the clean fixture"
   );
 });
 
-test("static-checks.sh and the doctor's check.sh report the same six checks", () => {
+test("static-checks.sh and the doctor's check.sh report the same seven checks", () => {
   const own = json("bash", [join(doctor, "static-checks.sh"), "--dir", clean]);
   const report = json("bash", [join(doctor, "check.sh"), "--dir", clean]);
   for (const c of own) {
@@ -90,6 +99,41 @@ test("include-checks.sh flags a plugin included twice, in a profile too, and sta
       (c) => c.name === "plugin included once",
     );
     assert.deepEqual(viaStatic.ok, false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("an old or half-moved layout fails the doctor and roster-consistent, naming the fix", () => {
+  const dir = mkdtempSync(join(tmpdir(), "static-checks-layout-"));
+  try {
+    cpSync(clean, dir, { recursive: true });
+    const layout = () =>
+      json("bash", [join(doctor, "check.sh"), "--dir", dir]).checks.find(
+        (c) => c.name === "shared skills layout",
+      );
+    const sensor = () =>
+      spawnSync("bash", [join(plugin, "sensors", "rules", "roster-consistent.sh")], {
+        cwd: dir,
+        encoding: "utf8",
+      });
+    const fails = (detail) => {
+      const check = layout();
+      assert.equal(check.ok, false);
+      assert.equal(check.level, "error");
+      assert.match(check.detail, detail);
+      assert.match(check.fix, /git mv/);
+      assert.equal(sensor().status, 1);
+    };
+
+    mkdirSync(join(dir, "skills"));
+    fails(/root skills\/ folder is left over/);
+
+    renameSync(join(dir, ".agents", "skills", "roster"), join(dir, "skills", "roster"));
+    fails(/left over.*roster\.json is missing/);
+
+    rmSync(join(dir, "skills"), { recursive: true });
+    fails(/^\.agents\/skills\/roster\/assets\/roster\.json is missing$/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -34,8 +34,8 @@ just moved. After anything else that moved `ORIG_HEAD` since the pull, give the 
 | Path | Needs |
 |---|---|
 | `harnesses/<seat>/...` | `ynh install harnesses/<seat>` |
-| the root `AGENTS.md`, the root `.agents/harness/plugin.json`, `skills/roster/...` | `ynh install .` and every seat (they include `../..`) |
-| another `skills/<name>/...` | `ynh install .`, and each seat whose `../..` include picks that skill |
+| the root `AGENTS.md`, the root `.agents/harness/plugin.json`, `.agents/skills/roster/...` | `ynh install .` and every seat (they include `../..`) |
+| another `.agents/skills/<name>/...` | `ynh install .`, and each seat whose `../..` include picks that skill |
 | a change to a harness's workspace, sensors, hooks or MCP servers (top level or in any profile, and a profile's `includes`), launch focus (its name, and the profile and prompt of that entry in `focuses`) or `delegates_to` entries in its `plugin.json`, or a seat ynh lists as `changed` or `unreviewed` after the installs | **printed** `ynh trust accept local/<seat>`, never run |
 | `scripts/...` (the Wheelhouse's own) | a restart of every seat: hooks run them from disk, and a running session keeps the old ones |
 | anything else, such as `docs/` or a `pinned-skills.md` | nothing |

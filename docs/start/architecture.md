@@ -49,9 +49,9 @@ prompts. **Marketplaces** are index files that tell a vendor where the plugins a
 | Media | `plugins/media-management` | music processing, with hooks and an MCP server |
 | Wheelhouse | `plugins/wheelhouse` | building and running a team of named agent seats |
 
-**Persona harnesses** (`ynh/david`, `planner`, `tester`, `researcher`, `ynh-dev`, `termq-dev`)
+**Persona harnesses** (`ynh/david`, `planner`, `tester`, `researcher`, `assistants-dev`)
 compose skills. `ynh/david` picks skills from `dev`, `tech`, `infra` and `pause`;
-`ynh/termq-dev` picks from `gitflow`, `dev` and `tech`, and adds profiles and focuses.
+`ynh/assistants-dev` adds a profile, a focus and sensors.
 
 **Composed harnesses** (`ynh/sweep`, `ynh/respond`) have no MCP server: they delegate to the
 platform harnesses and merge or draft from what comes back.
@@ -101,7 +101,7 @@ the real files.
 | a plugin with hooks and an MCP server | `plugins/media-management/hooks/hooks.json` and `plugins/media-management/.mcp.json` |
 | a plugin about the vendors' formats | `plugins/vendor-harness/skills/vendor-adapters/SKILL.md` |
 | a persona harness | `ynh/david/.agents/harness/plugin.json` |
-| profiles and focuses with no server | `ynh/termq-dev/.agents/harness/plugin.json` |
+| profiles and focuses with no server | `ynh/assistants-dev/.agents/harness/plugin.json` |
 | a harness that adds an MCP server | `ynh/github/.agents/harness/plugin.json` |
 | profiles that change a server | `ynh/imessage/.agents/harness/plugin.json` |
 | the marketplace indexes | `.claude-plugin/marketplace.json`, `.cursor-plugin/marketplace.json`, `.github/plugin/marketplace.json`, `.agents/harness/marketplace.json` |

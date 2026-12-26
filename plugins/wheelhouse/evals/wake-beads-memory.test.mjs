@@ -43,9 +43,9 @@ function wake(memory, { args = ["hynde", "--format", "json"], end = false, remot
       readFileSync(join(plugin, "skills", "work-graph", "scripts", "wheelhouse-lib.sh")),
     );
     writeFileSync(join(dir, "wheelhouse.json"), JSON.stringify({ tasks: "beads", memory }));
-    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
+    mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
     writeFileSync(
-      join(dir, "skills", "roster", "assets", "roster.json"),
+      join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
       JSON.stringify({
         seats: [
           { name: "Hynde", group: "workers", command: "hynde", harness: ".", mandate: "Build." },

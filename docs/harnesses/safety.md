@@ -133,4 +133,5 @@ environment with `env_passthrough`, never written into a manifest.
   the running server.
 - That a token was created with read scopes only.
 - That an agent obeys the instruction-handling rules. The evals sample this; they do not prove it.
-- Sensors: no harness declares any, so nothing observes the agent's output after it acts.
+- Sensors: only `assistants-dev` declares any, so for every other harness nothing observes the
+  agent's output after it acts.

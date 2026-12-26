@@ -4,6 +4,11 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  cross-spawn@<7.1.1: ^7.1.1
+  js-yaml@<3.15.2: ^3.15.2
+  js-yaml@>=4.0.0 <4.3.2: ^4.3.2
+
 importers:
 
   .:
@@ -51,6 +56,12 @@ importers:
       '@eyelock-assistants/triage-skills':
         specifier: workspace:*
         version: link:../../skills/triage
+
+  ynh/assistants-dev:
+    dependencies:
+      '@eyelock-assistants/dev-skills':
+        specifier: workspace:*
+        version: link:../../skills/dev
 
   ynh/david:
     dependencies:
@@ -151,38 +162,11 @@ importers:
         specifier: workspace:*
         version: link:../../skills/triage
 
-  ynh/termq-dev:
-    dependencies:
-      '@eyelock-assistants/dev-skills':
-        specifier: workspace:*
-        version: link:../../skills/dev
-      '@eyelock-assistants/gitflow':
-        specifier: workspace:*
-        version: link:../../plugins/gitflow
-      '@eyelock-assistants/tech-skills':
-        specifier: workspace:*
-        version: link:../../skills/tech
-
   ynh/tester:
     dependencies:
       '@eyelock-assistants/dev-skills':
         specifier: workspace:*
         version: link:../../skills/dev
-      '@eyelock-assistants/tech-skills':
-        specifier: workspace:*
-        version: link:../../skills/tech
-
-  ynh/ynh-dev:
-    dependencies:
-      '@eyelock-assistants/dev-skills':
-        specifier: workspace:*
-        version: link:../../skills/dev
-      '@eyelock-assistants/gitflow':
-        specifier: workspace:*
-        version: link:../../plugins/gitflow
-      '@eyelock-assistants/pause-skills':
-        specifier: workspace:*
-        version: link:../../skills/pause
       '@eyelock-assistants/tech-skills':
         specifier: workspace:*
         version: link:../../skills/tech
@@ -612,8 +596,8 @@ packages:
     resolution: {integrity: sha512-R2rze/hDX30uul4NZoIZ76ImSJLFxn/1/ZxtKC1L77y2X1k+yYu1joKbAtMA2Fg3hZrTOiw0I5mwVMo0cf250w==}
     engines: {node: '>= 6'}
 
-  cross-spawn@7.0.6:
-    resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
+  cross-spawn@7.1.2:
+    resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
     engines: {node: '>= 8'}
 
   cspell-config-lib@8.19.4:
@@ -801,12 +785,12 @@ packages:
   isexe@2.0.0:
     resolution: {integrity: sha512-RHxMLp9lnKHGHRng9QFhRCMbYAcVpn69smSGcq3f36xjgVVWThj4qqLbTLlq7Ssj8B+fIQ1EuCEGI2lKsyQeIw==}
 
-  js-yaml@3.14.2:
-    resolution: {integrity: sha512-PMSmkqxr106Xa156c2M265Z+FTrPl+oxd/rgOQy2tijQeK5TxQ43psO1ZCwhVOSdnn+RzkzlRz/eY4BgJBYVpg==}
+  js-yaml@3.15.3:
+    resolution: {integrity: sha512-QsPdBRWuIiRWy9ig+QjZEKaDTc89F1q8fvfiT2ZKPEm0iZbIxsL3zeivFQY0qyGNIartbFz2UEm8RGgMU5mVBQ==}
     hasBin: true
 
-  js-yaml@4.1.1:
-    resolution: {integrity: sha512-qQKT4zQxXl8lLwBtHMWwaTcGfFOZviOJet3Oy/xmGk2gZH677CJM9EvtfdSkgWcATZhj/55JZ0rmy3myCT5lsA==}
+  js-yaml@4.3.3:
+    resolution: {integrity: sha512-Ba8qCsNXxvfnGJyExbqwstn5IFwq8XC2HkzWmJasttDy0B+wDPhZ6CfwcSpSUcgjChic8VBPQG0yumFhofT0rQ==}
     hasBin: true
 
   json-buffer@3.0.1:
@@ -1182,7 +1166,7 @@ snapshots:
   '@changesets/parse@0.4.3':
     dependencies:
       '@changesets/types': 6.1.0
-      js-yaml: 4.1.1
+      js-yaml: 4.3.3
 
   '@changesets/pre@2.0.2':
     dependencies:
@@ -1507,7 +1491,7 @@ snapshots:
       array-timsort: 1.0.3
       esprima: 4.0.1
 
-  cross-spawn@7.0.6:
+  cross-spawn@7.1.2:
     dependencies:
       path-key: 3.1.1
       shebang-command: 2.0.0
@@ -1727,12 +1711,12 @@ snapshots:
 
   isexe@2.0.0: {}
 
-  js-yaml@3.14.2:
+  js-yaml@3.15.3:
     dependencies:
       argparse: 1.0.10
       esprima: 4.0.1
 
-  js-yaml@4.1.1:
+  js-yaml@4.3.3:
     dependencies:
       argparse: 2.0.1
 
@@ -1818,7 +1802,7 @@ snapshots:
   read-yaml-file@1.1.0:
     dependencies:
       graceful-fs: 4.2.11
-      js-yaml: 3.14.2
+      js-yaml: 3.15.3
       pify: 4.0.1
       strip-bom: 3.0.0
 
@@ -1848,7 +1832,7 @@ snapshots:
 
   spawndamnit@3.0.1:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       signal-exit: 4.1.0
 
   sprintf-js@1.0.3: {}
