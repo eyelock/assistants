@@ -45,6 +45,12 @@ test("a plain cursor session is told through additional_context, as valid JSON",
   assert.match(JSON.parse(r.stdout).additional_context, /not a seat started through ynh/);
 });
 
+test("a plain copilot session is told through additionalContext, the field Copilot CLI reads", () => {
+  const r = guard("copilot");
+  assert.equal(r.status, 0);
+  assert.match(JSON.parse(r.stdout).additionalContext, /not a seat started through ynh/);
+});
+
 test("a session ynh launched, carrying wheelhouse:<name>, is told nothing", () => {
   for (const labels of ["wheelhouse:hq", "team:x,wheelhouse:hq", "wheelhouse:hq,team:x"]) {
     const r = guard("claude", labels);
@@ -71,7 +77,13 @@ const hookFor = (vendor) => {
     claude: 'bash "$CLAUDE_PROJECT_DIR/scripts/bare-guard.sh" --vendor claude',
     codex: 'bash "$(git rev-parse --show-toplevel)/scripts/bare-guard.sh" --vendor codex',
     cursor: 'bash "$(git rev-parse --show-toplevel)/scripts/bare-guard.sh" --vendor cursor',
+    copilot: 'bash "$(git rev-parse --show-toplevel)/scripts/bare-guard.sh" --vendor copilot',
   }[vendor];
+  if (vendor === "copilot")
+    return {
+      version: 1,
+      hooks: { sessionStart: [{ type: "command", bash: cmd, timeoutSec: 10 }] },
+    };
   return vendor === "cursor"
     ? { version: 1, hooks: { sessionStart: [{ command: cmd }] } }
     : { hooks: { SessionStart: [{ hooks: [{ type: "command", command: cmd }] }] } };
@@ -80,6 +92,7 @@ const hookFile = {
   claude: ".claude/settings.json",
   codex: ".codex/hooks.json",
   cursor: ".cursor/hooks.json",
+  copilot: ".github/hooks/bare-guard.json",
 };
 
 function guardCheck({ vendor, guarded }) {
@@ -105,7 +118,7 @@ function guardCheck({ vendor, guarded }) {
 }
 
 test("the doctor warns about a vendor with no guard, naming it", () => {
-  for (const vendor of ["claude", "codex", "cursor"]) {
+  for (const vendor of ["claude", "codex", "cursor", "copilot"]) {
     const c = guardCheck({ vendor, guarded: false });
     assert.equal(c.ok, false);
     assert.equal(c.level, "warn");
@@ -115,7 +128,7 @@ test("the doctor warns about a vendor with no guard, naming it", () => {
 });
 
 test("the doctor passes a vendor whose guard script and hook are there", () => {
-  for (const vendor of ["claude", "codex", "cursor"]) {
+  for (const vendor of ["claude", "codex", "cursor", "copilot"]) {
     const c = guardCheck({ vendor, guarded: true });
     assert.equal(c.ok, true, c.detail);
   }
@@ -170,7 +183,7 @@ test("the merge keeps another SessionStart hook, a permissions block and other e
 });
 
 test("the merge creates a missing file for each vendor, in that vendor's shape, and a re-run adds nothing", () => {
-  for (const vendor of ["claude", "codex", "cursor"]) {
+  for (const vendor of ["claude", "codex", "cursor", "copilot"]) {
     withHookFile(vendor, undefined, ({ run, read }) => {
       assert.equal(run().status, 0);
       assert.deepEqual(JSON.parse(read()), hookFor(vendor));
