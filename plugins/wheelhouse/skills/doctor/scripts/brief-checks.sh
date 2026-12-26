@@ -87,6 +87,6 @@ if [ -z "$ynmver" ]; then
 elif wl_version_ge "$ynmver" "$ynm_min"; then
   add "brief ynm version" true info "$ynmver ($ynm_min or later)"
 else
-  add "brief ynm version" false error "ynm $ynmver is older than $ynm_min, the first that loads named namespaces and their briefs at session start" "brew upgrade ynm ($ynm_min or later)"
+  add "brief ynm version" false error "ynm $ynmver is older than $ynm_min, the first that prints briefs at session start and takes a since-start limit" "brew upgrade ynm ($ynm_min or later)"
 fi
 echo "$checks"
