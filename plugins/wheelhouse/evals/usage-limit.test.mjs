@@ -37,8 +37,11 @@ const roster = {
 function wheelhouse(t, liveSessions = []) {
   const dir = mkdtempSync(join(tmpdir(), "usage-limit-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
-  writeFileSync(join(dir, "skills", "roster", "assets", "roster.json"), JSON.stringify(roster));
+  mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
+  writeFileSync(
+    join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
+    JSON.stringify(roster),
+  );
   for (const [skill, files] of [
     ["wake", ["session.sh"]],
     ["work-graph", ["usage-limit.sh", "ask.sh", "memory.sh", "wheelhouse-lib.sh"]],
