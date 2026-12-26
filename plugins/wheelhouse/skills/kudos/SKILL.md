@@ -44,7 +44,9 @@ for others to give. Offer to note the work in its handoff notes instead.
 
 ## Reading your Kudos
 
-When a seat wakes, the `wake` block shows its recent Kudos. To read them yourself:
+When a seat wakes, the `wake` block shows its recent Kudos. With `wake: brief` (the wake skill, "The prepared
+brief") the wake block shows none: ynm's session-start hook prints the Kudos given since the last start.
+To read them yourself:
 
 ```bash
 bash <skills>/work-graph/scripts/memory.sh recall --seat <command> --kind kudos --limit 5

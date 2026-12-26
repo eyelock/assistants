@@ -130,6 +130,7 @@ test("on: the wake prints work and no memory section", () => {
     assert.doesNotMatch(out, MEMORY_SECTIONS);
     assert.doesNotMatch(out, /I am Hynde|finish b-1|shared fact|Well done/);
     assert.match(out, /ynm's session-start hook prints it/);
+    assert.match(out, /memory\.sh forget --id <id> --reason "picked up"` retires it/);
     assert.match(out, /## Waiting for you[\s\S]*A ready bead/);
     // Only whether there is an identity is read.
     assert.deepEqual(

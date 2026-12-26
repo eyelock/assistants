@@ -236,7 +236,8 @@ the configuration add-seat and create-wheelhouse write and the doctor checks:
 
 A seat with no identity is still told of its birth. A subagent runs no session-start hook, so it runs
 `ynm context --namespace seat/<command> --namespace common=15%` itself. To retire a handoff note you have picked
-up, `memory.sh recall --seat <command> --kind handoff --limit 1` gives its id. With Beads as the memory the
+up, `memory.sh recall --seat <command> --kind handoff --limit 1` gives its id, and
+`memory.sh forget --id <id> --reason "picked up"` retires it. With Beads as the memory the
 setting does nothing: the block prints memory as before. This needs ynm 0.6.7 or later.
 
 ## What the block holds
@@ -294,7 +295,8 @@ setting does nothing: the block prints memory as before. This needs ynm 0.6.7 or
    which replaces the old one). Nobody else changes it.
 3. **Where you left off:** pick up from the exact next step in your handoff notes; don't redo
    what they say is done. Once you have picked up, retire the notes so they aren't read twice:
-   `bash <skills>/work-graph/scripts/memory.sh forget --id <id> --reason "picked up"` (the `id` is in the block).
+   `bash <skills>/work-graph/scripts/memory.sh forget --id <id> --reason "picked up"` (the `id` is in the block;
+   with `wake: brief` it is not, so get it with `memory.sh recall --seat <command> --kind handoff --limit 1`).
    If the bead you are picking up is
    assigned to you but not yet claimed, claim it first (`claim.sh <id> --seat <command>` in the `work-graph` skill, which is `bd update <id> --claim` and warns when the bead is outside your charter): that is not a
    guess, and it keeps other seats off it.

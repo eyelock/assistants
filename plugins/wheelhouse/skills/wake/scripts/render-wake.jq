@@ -6,7 +6,7 @@
   "# Waking: \(.seat)\n",
   (.leftOut // empty),
   (if .wake != "brief" then empty
-   else "Your memory is not in this block: ynm's session-start hook prints it. With no ynm block above or below (a subagent runs no hook), run `ynm context --namespace seat/\(.seat) --namespace common=15%`. Once you have picked up from a handoff note, retire it: `bash \($memsh) recall --seat \(.seat) --kind handoff --limit 1` gives its id.\n" end),
+   else "Your memory is not in this block: ynm's session-start hook prints it. With no ynm block above or below (a subagent runs no hook), run `ynm context --namespace seat/\(.seat) --namespace common=15%`. Once you have picked up from a handoff note, retire it: `bash \($memsh) recall --seat \(.seat) --kind handoff --limit 1` gives its id, and `\(retire("<id>"; "picked up"))` retires it.\n" end),
   ([if .sync.memory == "failed" then (if .backend == "beads" then "memory and the work graph (bd sync)" else "memory (ynm sync)" end) else empty end,
     if .sync.work == "failed" and .backend != "beads" then "the work graph (bd sync)" else empty end] as $failed
    | if ($failed | length) > 0
