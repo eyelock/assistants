@@ -685,3 +685,193 @@ test("a directory that is not a Wheelhouse is refused", () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// --- acceptance: refresh accepts a content change itself, from a clean origin/main only ---
+
+const ACCEPTED = "sha256:old";
+const changedSrc = (source, accepted = ACCEPTED) => ({
+  source,
+  state: "changed",
+  digest: "sha256:new",
+  ...(accepted ? { accepted_digest: accepted } : {}),
+});
+
+// A wheelhouse whose origin/main is HEAD, and a trust listing with sources. `seats` maps a seat to
+// {state, sources}; the rest are accepted and unchanged.
+function acceptance(seats = {}, { manifests = {}, push = true, commands = [] } = {}) {
+  const w = wheelhouse();
+  w.change((put) => {
+    put("docs/notes.md", "words\n");
+    for (const [seat, m] of Object.entries(manifests))
+      put(
+        seat === "hq"
+          ? ".agents/harness/plugin.json"
+          : `harnesses/${seat}/.agents/harness/plugin.json`,
+        m,
+      );
+  });
+  if (push) git(w.wh, "update-ref", "refs/remotes/origin/main", "HEAD");
+  const listing = SEATS.map(([c]) => {
+    const { state = "accepted", sources } = seats[c] ?? {};
+    return {
+      harness: `local/${c}`,
+      state,
+      source: c === "hq" ? w.wh : join(w.wh, "harnesses", c),
+      content: {
+        state: sources ? "changed" : "accepted",
+        sources: sources ?? [{ source: "harness", state: "accepted", digest: "d" }],
+      },
+    };
+  });
+  writeFileSync(join(w.dir, "trust.json"), JSON.stringify(listing));
+  writeFileSync(
+    join(w.dir, "bin", "ynd"),
+    `#!/bin/sh\necho '{"artifacts":{"commands":${JSON.stringify(commands)}}}'\n`,
+  );
+  chmodSync(join(w.dir, "bin", "ynd"), 0o755);
+  return {
+    ...w,
+    refresh: (args = []) => w.run([...diff, ...args], { YNH_TRUST: join(w.dir, "trust.json") }),
+  };
+}
+
+const content = { sources: [changedSrc("harness")] };
+const local = (name, over = {}) =>
+  manifest(name, { includes: [{ git: "../..", path: ".agents" }], ...over });
+const pinnedWick = { manifests: { wick: local("wick") } };
+
+test("a seat whose content changed is accepted with install --trust from a clean origin/main, and listed", () => {
+  const w = acceptance({ wick: content }, pinnedWick);
+  try {
+    const r = w.refresh();
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(w.log(), /^ynh install harnesses\/wick --trust$/m);
+    assert.deepEqual(r.json.acceptance.accepted, [
+      {
+        seat: "wick",
+        state: "content changed",
+        changed: ["harness"],
+        command: "ynh install harnesses/wick --trust",
+        ok: true,
+      },
+    ]);
+    assert.deepEqual(r.json.trust, []);
+    assert.doesNotMatch(w.log(), /ynh trust (accept|show)/);
+  } finally {
+    w.done();
+  }
+});
+
+test("a dry run lists the acceptance and runs nothing", () => {
+  const w = acceptance({ wick: content }, pinnedWick);
+  try {
+    const r = w.refresh(["--dry-run"]);
+    assert.equal(r.json.acceptance.accepted[0].ok, null);
+    assert.doesNotMatch(w.log(), /--trust/);
+  } finally {
+    w.done();
+  }
+});
+
+test("nothing is accepted from a checkout that is dirty, not on origin/main, or has no origin/main", () => {
+  for (const [name, opts, spoil] of [
+    ["dirty", {}, (w) => write(w.wh, "harnesses/wick/extra.md", "x\n")],
+    ["ahead", {}, (w) => w.change((put) => put("docs/more.md", "x\n"))],
+    ["no origin", { push: false }, () => {}],
+  ]) {
+    const w = acceptance({ wick: content }, { ...pinnedWick, ...opts });
+    try {
+      spoil(w);
+      const r = w.refresh();
+      assert.equal(r.status, 0, r.stderr);
+      assert.doesNotMatch(w.log(), /--trust/, name);
+      assert.deepEqual(r.json.trust, ["ynh trust accept local/wick"], name);
+      assert.equal(r.json.acceptance.held[0].state, "content changed", name);
+      assert.match(r.json.acceptance.held[0].why, /origin\/main|uncommitted/, name);
+    } finally {
+      w.done();
+    }
+  }
+});
+
+test("new powers, a new include source, a floating include and slash commands each wait for a person", () => {
+  const floating = manifest("wick");
+  for (const [name, seats, opts, why] of [
+    ["powers", { wick: { state: "changed", ...content } }, {}, /commands, hooks/],
+    ["unreviewed", { wick: { state: "unreviewed" } }, {}, /never accepted/],
+    [
+      "new source",
+      { wick: { sources: [changedSrc("include x/y (skills/a)", null)] } },
+      {},
+      /new include source: include x\/y/,
+    ],
+    ["floating", { wick: content }, { manifests: { wick: floating } }, /not pinned/],
+    ["commands", { wick: content }, { commands: [{ name: "c" }] }, /slash commands/],
+  ]) {
+    const w = acceptance(seats, { ...pinnedWick, ...opts });
+    try {
+      const r = w.refresh();
+      assert.equal(r.status, 0, r.stderr);
+      assert.doesNotMatch(w.log(), /--trust/, name);
+      assert.deepEqual(r.json.trust, ["ynh trust accept local/wick"], name);
+      assert.match(r.json.acceptance.held[0].why, why, name);
+    } finally {
+      w.done();
+    }
+  }
+});
+
+test("a changed pick list is not a new include source", () => {
+  const w = acceptance(
+    {
+      wick: {
+        sources: [
+          changedSrc("include x/y (skills/a, skills/b)", null),
+          { source: "include x/y (skills/a)", state: "changed", digest: "", accepted_digest: "o" },
+        ],
+      },
+    },
+    { manifests: { wick: local("wick") } },
+  );
+  try {
+    const r = w.refresh();
+    assert.equal(r.json.acceptance.accepted.length, 1, JSON.stringify(r.json.acceptance));
+  } finally {
+    w.done();
+  }
+});
+
+test("a delegating seat waits while any seat needs a person, and is accepted once none does", () => {
+  const manifests = {
+    wick: local("wick"),
+    hq: local("hq", { delegates_to: [{ git: ".", path: "harnesses/eno" }] }),
+  };
+  for (const [eno, ok] of [
+    [{ state: "changed" }, false],
+    [{}, true],
+  ]) {
+    const w = acceptance({ hq: content, eno }, { manifests });
+    try {
+      const r = w.refresh();
+      assert.equal(/^ynh install \. --trust$/m.test(w.log()), ok, w.log());
+      if (!ok) assert.match(r.json.acceptance.held.find((h) => h.seat === "hq").why, /delegates/);
+    } finally {
+      w.done();
+    }
+  }
+});
+
+test('wheelhouse.json "refresh_accept": "all" accepts new powers, still only from a clean origin/main', () => {
+  for (const push of [true, false]) {
+    const w = acceptance({ wick: { state: "changed", ...content } }, { push: false });
+    try {
+      w.change((put) => put("wheelhouse.json", { refresh_accept: "all" }));
+      if (push) git(w.wh, "update-ref", "refs/remotes/origin/main", "HEAD");
+      const r = w.refresh();
+      assert.equal(r.json.acceptance.mode, "all");
+      assert.equal(/install harnesses\/wick --trust/.test(w.log()), push, w.log());
+    } finally {
+      w.done();
+    }
+  }
+});
