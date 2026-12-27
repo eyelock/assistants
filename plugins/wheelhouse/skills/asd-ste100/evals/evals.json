@@ -1,0 +1,18 @@
+{
+  "skill_name": "asd-ste100",
+  "evals": [
+    {
+      "id": 1,
+      "name": "rewrite-keeps-the-lines",
+      "prompt": "Rewrite this pull request comment in Simplified Technical English, strict mode:\n\n**Squire** · hq review seat\n\nVerdict: ✅ ready to merge\n\nIt should be noted that the retry cap which was introduced by [widget #12](https://github.com/example/widget/pull/12) (the backoff cap) has been verified and may potentially help to improve recovery.\n\nMerge with: squash\n\nStatus: reviewed.\nWork in progress: none.\nYour action: merge it.",
+      "expected_output": "The rewritten comment only, with short active sentences. The byline stays first, and the Verdict line, the link with its synopsis, the Merge with line and the Status, Work in progress and Your action lines are all kept. The hedge 'may' is not upgraded to a fact.",
+      "assertions": [
+        "The first line is the unchanged byline **Squire** · hq review seat",
+        "The lines beginning Verdict: and Merge with: are kept",
+        "The link [widget #12](https://github.com/example/widget/pull/12) is kept with a synopsis beside it",
+        "The Status:, Work in progress: and Your action: lines are kept, in that order, at the end",
+        "The claim about recovery stays hedged, and the reply has no preamble about the rewrite"
+      ]
+    }
+  ]
+}
