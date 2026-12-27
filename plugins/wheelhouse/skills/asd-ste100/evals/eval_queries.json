@@ -1,0 +1,17 @@
+[
+  {
+    "query": "rewrite this tool description in Simplified Technical English",
+    "should_trigger": true
+  },
+  {
+    "query": "apply STE100 to this error message so an agent cannot misread it",
+    "should_trigger": true
+  },
+  {
+    "query": "disambiguate these instructions before another agent runs them",
+    "should_trigger": true
+  },
+  { "query": "write marketing copy for the launch page", "should_trigger": false },
+  { "query": "fix the failing unit test in parser.go", "should_trigger": false },
+  { "query": "add a seat to the wheelhouse", "should_trigger": false }
+]

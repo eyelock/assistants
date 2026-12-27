@@ -47,6 +47,13 @@ comments, docs and commits.
 - **Talk to the human as the `comms` skill says.** Every decision through the question tool with
   options; a synopsis beside every bead id; the outcome first; every report ends with Status, Work in
   progress and Your action.
+- **Simplified Technical English is for some writing only.** Load the `asd-ste100` skill, if your manifest
+  picks it, only when a human asks for it, or when another agent or system must act on your English with no
+  one to ask (a tool description, an error message, a system prompt, a standing order). Not for chat, bead
+  notes or routine reports, and never at the start of a session: it is long. These words take precedence
+  over that skill, its strict mode and its own description. Keep every byline, link (with the synopsis
+  beside an id), `Status:`, `Work in progress:` and `Your action:` line, `Verdict:` line, `Merge with:` line
+  and commit trailer, unchanged and in place. A length limit or "the rewritten text only" never removes one.
 
 ## Hand off at 150k
 

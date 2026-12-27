@@ -240,10 +240,10 @@ start from the template's `pick` in section 3, then narrow a group's list and it
 ```json
 "skills": {
   "groups": {
-    "desk": ["add-seat", "birth", "comms", "create-wheelhouse", "diataxis", "doctor", "handoff", "kudos", "patrol", "roster", "seat-conduct", "vet-skill", "wake", "work-graph"],
-    "crew": ["add-seat", "birth", "comms", "create-wheelhouse", "diataxis", "doctor", "handoff", "kudos", "patrol", "roster", "seat-conduct", "vet-skill", "wake", "work-graph"],
-    "standing": ["add-seat", "birth", "comms", "create-wheelhouse", "diataxis", "doctor", "handoff", "kudos", "patrol", "roster", "seat-conduct", "vet-skill", "wake", "work-graph"],
-    "workers": ["add-seat", "birth", "comms", "create-wheelhouse", "diataxis", "doctor", "handoff", "kudos", "patrol", "roster", "seat-conduct", "vet-skill", "wake", "work-graph", "worker-conduct"]
+    "desk": ["add-seat", "asd-ste100", "birth", "comms", "create-wheelhouse", "diataxis", "doctor", "handoff", "kudos", "patrol", "roster", "seat-conduct", "vet-skill", "wake", "work-graph"],
+    "crew": ["add-seat", "asd-ste100", "birth", "comms", "create-wheelhouse", "diataxis", "doctor", "handoff", "kudos", "patrol", "roster", "seat-conduct", "vet-skill", "wake", "work-graph"],
+    "standing": ["add-seat", "asd-ste100", "birth", "comms", "create-wheelhouse", "diataxis", "doctor", "handoff", "kudos", "patrol", "roster", "seat-conduct", "vet-skill", "wake", "work-graph"],
+    "workers": ["add-seat", "asd-ste100", "birth", "comms", "create-wheelhouse", "diataxis", "doctor", "handoff", "kudos", "patrol", "roster", "seat-conduct", "vet-skill", "wake", "work-graph", "worker-conduct"]
   }
 }
 ```
@@ -315,7 +315,7 @@ rules. In short:
       "git": "https://github.com/eyelock/assistants",
       "path": "plugins/wheelhouse",
       "ref": "@eyelock-assistants/wheelhouse@<version>",
-      "pick": ["skills/add-seat", "skills/birth", "skills/comms", "skills/create-wheelhouse", "skills/diataxis", "skills/doctor", "skills/handoff", "skills/kudos", "skills/patrol", "skills/seat-conduct", "skills/vet-skill", "skills/wake", "skills/work-graph"]
+      "pick": ["skills/add-seat", "skills/asd-ste100", "skills/birth", "skills/comms", "skills/create-wheelhouse", "skills/diataxis", "skills/doctor", "skills/handoff", "skills/kudos", "skills/patrol", "skills/seat-conduct", "skills/vet-skill", "skills/wake", "skills/work-graph"]
     },
     { "git": "../..", "path": ".agents", "hooks": false, "pick": ["skills/roster"] }
   ],
@@ -341,6 +341,8 @@ rules. In short:
   "after_tool": [{ "command": "for d in \"$CLAUDE_PLUGIN_ROOT\" \"$PLUGIN_ROOT\" \"$CURSOR_PLUGIN_ROOT\" .codex .cursor .opencode; do [ -f \"$d/skills/seat-conduct/scripts/context-size.sh\" ] && { bash \"$d/skills/seat-conduct/scripts/context-size.sh\" || true; break; }; done; true" }]
   ```
 
+- `skills/asd-ste100` costs a seat only its description until it is loaded, and `seat-conduct` says when to
+  load it. A Wheelhouse that wants it for its writing seats only leaves it out of the other seats' picks.
 - `ref` pins the plugin to a release tag, so a seat runs the released plugin and a merge to
   `develop` doesn't reach it on the next `ynh update`. The tag is `@eyelock-assistants/wheelhouse@<version>`.
   Take the seat's `ref` from the desk's own include of the plugin, so every seat of a Wheelhouse
