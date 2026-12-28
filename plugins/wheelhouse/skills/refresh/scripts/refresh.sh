@@ -345,6 +345,78 @@ seat_dir() { if [ "$1" = "$desk" ]; then echo "$dir"; else echo "$dir/harnesses/
 manifest_of() { echo "$(seat_dir "$1")/.agents/harness/plugin.json"; }
 real() { (cd "$1" 2>/dev/null && pwd -P); }
 
+# The path with every symlink followed; empty when it leads nowhere.
+resolved() {
+  local p="$1" t d n=0
+  while [ -L "$p" ]; do
+    n=$((n + 1)); [ "$n" -le 40 ] || return 1
+    t=$(readlink "$p") || return 1
+    case "$t" in /*) p="$t" ;; *) p="$(dirname "$p")/$t" ;; esac
+  done
+  if [ -d "$p" ]; then real "$p"; else d=$(real "$(dirname "$p")") && echo "$d/${p##*/}"; fi
+}
+
+inside() { case "$1" in "$2" | "$2"/*) return 0 ;; esac; return 1; }
+
+# Whether git ignores anything at or under $2 (a path in the checkout $1), so it is not on origin/main.
+ignored_in() {
+  [ "$2" != "$1" ] || return 1 # the whole checkout: checkout_why looks at what its harness carries
+  local out
+  out=$(git -C "$1" status --porcelain --ignored --untracked-files=all -- "$2" 2>/dev/null | grep '^!!' | grep -v '\.DS_Store$')
+  [ -n "$out" ]
+}
+
+# Why what a seat is made of is not all from the checkout or a fixed commit, empty when it is. It reads
+# the seat's manifest and that of every folder it includes, at every depth and in every profile, and
+# follows the symlinks among their files: ynh reads all of these from disk.
+includes_why() {
+  local root queue seen d m trees tree link t list g l ref path at base target
+  root=$(real "$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)")
+  queue=$(real "$(seat_dir "$1")")
+  seen=""
+  while [ -n "$queue" ]; do
+    d=${queue%%$'\n'*}; queue=${queue#"$d"}; queue=${queue#$'\n'}
+    grep -qxF -- "$d" <<<"$seen" && continue
+    seen="$seen$d"$'\n'
+    # At the checkout's root only what a harness carries: the rest holds no part of it.
+    if [ "$d" = "$root" ]; then trees=$(printf "$root/%s\n" .agents skills agents rules commands instructions.md AGENTS.md); else trees="$d"; fi
+    while IFS= read -r tree; do
+      [ -e "$tree" ] || [ -L "$tree" ] || continue
+      while IFS= read -r link; do
+        [ -n "$link" ] || continue
+        t=$(resolved "$link")
+        { [ -n "$t" ] && inside "$t" "$root"; } || { echo "a symlink leads outside the checkout: $link"; return; }
+        ! ignored_in "$root" "$t" || { echo "a symlink leads to what git ignores: $link"; return; }
+        [ ! -d "$t" ] || queue="$queue${queue:+$'\n'}$t"
+      done < <(find "$tree" -type l 2>/dev/null)
+    done <<<"$trees"
+    m="$d/.agents/harness/plugin.json"
+    [ -f "$m" ] || continue
+    list=$(jq -r '[(.includes // [])[], ((.profiles // {})[] | (.includes // [])[])][]
+      | [.git, .local, .ref, .path] | map(. // "") | join("\u001f")' "$m" 2>/dev/null) || { echo "a manifest could not be read: $m"; return; }
+    while IFS=$'\037' read -r g l ref path; do
+      [ -n "$g$l$ref$path" ] || continue
+      if [ -n "$ref" ] && ! [[ "$ref" =~ ^[0-9a-fA-F]{40}$ ]]; then
+        echo "an include is not pinned to a full commit SHA: ${g:-$l} at $ref"; return
+      fi
+      case "$g" in
+        "") [ -n "$l" ] || { echo "an include names no source"; return; }
+          at="$l"; case "$l" in /*) base="$l" ;; *) base="$d/$l" ;; esac ;;
+        .*) [ -n "$ref" ] || [[ "$g" =~ ^[.][./]*$ ]] || { echo "an include is not pinned to a full commit SHA: $g"; return; }
+          at="$g"; base="$d/$g" ;;
+        *) [ -n "$ref" ] || { echo "an include is not pinned to a full commit SHA: $g"; return; }
+          continue ;;
+      esac
+      at="$at${path:+ (path $path)}"
+      target=$(resolved "$base${path:+/$path}")
+      { [ -n "$target" ] && [ -d "$target" ]; } || { echo "an include resolves to no folder: $at"; return; }
+      inside "$target" "$root" || { echo "an include resolves outside the checkout: $at"; return; }
+      ! ignored_in "$root" "$target" || { echo "an include is of a folder git ignores: $at"; return; }
+      queue="$queue${queue:+$'\n'}$target"
+    done <<<"$list"
+  done
+}
+
 # Whether the seat's composition, with no profile or any of its own, holds a slash command. ynh's
 # content digest is one per source, so it cannot say whether a command is what changed.
 commands_why() {
@@ -383,27 +455,26 @@ held() {
   if jq -e '[.content.sources[]? | select(.state == "changed" and (.source | startswith("delegate ")))] | length > 0' >/dev/null <<<"$entry"; then
     echo "a native delegate's content changed"; return
   fi
-  if ! why=$(jq -r '[(.includes // [])[], ((.profiles // {})[] | (.includes // [])[])]
-      | map(select((.git // "") | test("^[.][./]*$") | not) | select((.ref // "") | test("^[0-9a-fA-F]{40}$") | not) | .git) | join(", ")' \
-      "$(manifest_of "$s")" 2>/dev/null); then
-    echo "its manifest could not be read"; return
-  fi
-  [ -z "$why" ] || { echo "an include is not pinned to a full commit SHA: $why"; return; }
+  [ -f "$(manifest_of "$s")" ] || { echo "its manifest could not be read"; return; }
+  why=$(includes_why "$s")
+  [ -z "$why" ] || { echo "$why"; return; }
   commands_why "$s"
 }
 
 # Accepting a harness with delegates_to also accepts its whole a2a delegate tree, whatever state each is
 # in, so such a seat waits while any seat of the Wheelhouse needs a person.
 delegates_why() {
-  local m t
+  local m t g p
   m=$(manifest_of "$1")
   [ "$mode" != all ] && jq -e '(.delegates_to // []) | length > 0' "$m" >/dev/null 2>&1 || return 0
-  while IFS= read -r t; do
-    if [ -z "$t" ] || ! grep -qx -- "$t" <<<"$desk"$'\n'"$seats"; then
+  while IFS=$'\037' read -r g p; do
+    t=${p#harnesses/}
+    if ! [[ "$g" =~ ^[.][./]*$ && "$p" =~ ^harnesses/[^/]+$ ]] || ! grep -qx -- "$t" <<<"$desk"$'\n'"$seats" ||
+      [ "$(real "$(seat_dir "$1")/$g/$p")" != "$(real "$(seat_dir "$t")")" ]; then
       echo "it delegates outside this Wheelhouse's seats, which accepting it would accept too"; return
     fi
     jq -e --arg id "local/$t" 'any(.[]; .harness == $id)' >/dev/null <<<"$tl" || { echo "it delegates to $t, which is not installed"; return; }
-  done < <(jq -r '.delegates_to[] | if ((.git // "") | test("^[.][./]*$")) and ((.path // "") | test("^harnesses/[^/]+$")) then .path | sub("^harnesses/"; "") else "" end' "$m")
+  done < <(jq -r '.delegates_to[] | [.git, .path] | map(. // "") | join("\u001f")' "$m")
   [ -z "$blocking" ] || echo "it delegates, and accepting it would accept its delegates too, while these need a person: $blocking"
 }
 

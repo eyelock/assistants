@@ -67,10 +67,13 @@ itself, with `ynh install <folder> --trust`, when all of these hold:
   or the desk's own instructions and artifacts) and `HEAD` is `origin/main` (as last fetched: refresh does not fetch);
 - the seat is installed from this checkout;
 - no include source is new (a changed pick list or pin of the same source is not new), and no native delegate's content changed;
-- every remote include is pinned to a full commit SHA;
+- every remote include is pinned to a full commit SHA, and an include of this repository names no other ref;
+- every `local` or relative include resolves to a folder inside the checkout that git does not ignore, and
+  no symlink among the seat's or an included folder's files leads outside it or to an ignored file. This is
+  checked for the seat and for every folder it includes, at every depth and in every profile;
 - its composition holds no slash command: ynh keeps one content digest per source, so it cannot say whether a
   command or a skill changed (checked with `ynd compose`, so `ynd` must be on `PATH`);
-- for a seat with `delegates_to`: every delegate is a seat of this Wheelhouse, and no seat needs a person.
+- for a seat with `delegates_to`: every delegate is a seat of this Wheelhouse, in this checkout, and no seat needs a person.
   Accepting such a seat accepts its a2a delegates with it, whatever state they are in.
 
 Anything else waits for a person: it is listed under `acceptance.held` with why, and in `trust` as the

@@ -11,6 +11,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -821,6 +822,88 @@ test("new powers, a new include source, a floating include and slash commands ea
   }
 });
 
+test("an include that is not from the checkout or a fixed commit waits for a person", () => {
+  const self = { git: "../..", path: ".agents" };
+  const wick = (over) => manifest("wick", { includes: [self], ...over });
+  const inc = (i) => wick({ includes: [self, i] });
+  for (const [name, m, setup, why] of [
+    ["local outside", (out) => inc({ local: out }), () => {}, /outside the checkout/],
+    [
+      "local in a profile",
+      (out) => wick({ profiles: { p: { includes: [{ local: out }] } } }),
+      () => {},
+      /outside the checkout/,
+    ],
+    [
+      "relative above the checkout",
+      () => inc({ git: "../../.." }),
+      () => {},
+      /outside the checkout/,
+    ],
+    [
+      "local inside an included folder",
+      () => inc({ local: "lib" }),
+      (w, out) =>
+        w.change((put) =>
+          put("harnesses/wick/lib/.agents/harness/plugin.json", {
+            name: "lib",
+            includes: [{ local: out }],
+          }),
+        ),
+      /outside the checkout/,
+    ],
+    [
+      "symlink out",
+      () => wick(),
+      (w, out) =>
+        w.change(() => {
+          mkdirSync(join(w.wh, "harnesses/wick/skills"), { recursive: true });
+          symlinkSync(out, join(w.wh, "harnesses/wick/skills/x"));
+        }),
+      /symlink leads outside/,
+    ],
+    [
+      "ignored folder",
+      () => wick({ includes: [{ git: "../..", path: "vendor" }] }),
+      (w) => {
+        w.change((put) => put(".gitignore", "vendor/\n"));
+        write(w.wh, "vendor/a.md", "x\n");
+      },
+      /git ignores/,
+    ],
+    ["own ref", () => inc({ git: "../..", ref: "a-branch" }), () => {}, /not pinned/],
+  ]) {
+    const out = mkdtempSync(join(tmpdir(), "outside-"));
+    const w = acceptance({ wick: content }, { manifests: { wick: m(out) }, push: false });
+    try {
+      setup(w, out);
+      git(w.wh, "update-ref", "refs/remotes/origin/main", "HEAD");
+      const r = w.refresh();
+      assert.equal(r.status, 0, r.stderr);
+      assert.doesNotMatch(w.log(), /--trust/, name);
+      assert.match(r.json.acceptance.held[0].why, why, name);
+    } finally {
+      w.done();
+      rmSync(out, { recursive: true, force: true });
+    }
+  }
+});
+
+test("a local include inside the checkout is accepted", () => {
+  const w = acceptance(
+    { wick: content },
+    { manifests: { wick: manifest("wick", { includes: [{ local: "lib" }] }) }, push: false },
+  );
+  try {
+    w.change((put) => put("harnesses/wick/lib/a.md", "x\n"));
+    git(w.wh, "update-ref", "refs/remotes/origin/main", "HEAD");
+    const r = w.refresh();
+    assert.equal(r.json.acceptance.accepted.length, 1, JSON.stringify(r.json.acceptance));
+  } finally {
+    w.done();
+  }
+});
+
 test("a changed pick list is not a new include source", () => {
   const w = acceptance(
     {
@@ -844,7 +927,7 @@ test("a changed pick list is not a new include source", () => {
 test("a delegating seat waits while any seat needs a person, and is accepted once none does", () => {
   const manifests = {
     wick: local("wick"),
-    hq: local("hq", { delegates_to: [{ git: ".", path: "harnesses/eno" }] }),
+    hq: manifest("hq", { includes: [], delegates_to: [{ git: ".", path: "harnesses/eno" }] }),
   };
   for (const [eno, ok] of [
     [{ state: "changed" }, false],
@@ -858,6 +941,19 @@ test("a delegating seat waits while any seat needs a person, and is accepted onc
     } finally {
       w.done();
     }
+  }
+});
+
+test("a delegate entry that leads outside the checkout waits for a person", () => {
+  const delegates_to = [{ git: "../..", path: "harnesses/eno" }];
+  const manifests = { hq: manifest("hq", { includes: [], delegates_to }) };
+  const w = acceptance({ hq: content }, { manifests });
+  try {
+    const r = w.refresh();
+    assert.doesNotMatch(w.log(), /--trust/);
+    assert.match(r.json.acceptance.held[0].why, /delegates outside/);
+  } finally {
+    w.done();
   }
 });
 
