@@ -37,7 +37,8 @@ or `references/worker.md`.
 
 **Which round you are on.** The coach heads each comment it posts on your bead `Round 1` (the
 opening questions) or `Round 2` (the follow-ups). Do the round of the coach's latest comment. A
-`Round 2` comment that says `no follow-ups` still means round 2.
+`Round 2` comment that says `no follow-ups` still means round 2. The dream's honesty note (below)
+is not a round.
 
 ## Your open beads
 
@@ -70,25 +71,32 @@ Read this first, and believe it:
 > with another seat. Nothing here is a test or a trick. Every suggestion you make gets an answer on
 > what became of it.
 
-And before your first dream you are told this about the dreams ynm runs over your memory, with the
-Wheelhouse's own settings filled in (the coach skill, "Before the first dream"):
+And before your first dream the coach posts this on your retro bead, about the dreams ynm runs over
+your memory, with the Wheelhouse's own settings filled in (the coach skill, "Before the first
+dream"). Read it there in full (`bd comments <bead-id>`):
 
-> **What is read:** the memories in your namespace that no dream has read, of every type, with the
-> brief as it stands and the sources of its items. Where idea sharing is on, memories of several
-> namespaces are also compared to find ideas they share.
-> **By which model and provider:** the model that drafts and checks is ynm's configured Writer: by
-> default the `claude` CLI, so Claude, from Anthropic. A brief or a check that involves personal
-> memory never goes to a hosted judge.
+> **What is read:** your brief is made from the shared (distributed) memories in your namespace that
+> no brief has read, of every type, with the brief as it stands and the sources of its items. A seat's
+> identity, handoff notes, Kudos and close notes are shared memories. While your namespace holds any
+> shared memory, your personal memories are not put in the brief. A full `ynm dream` also runs other
+> passes, which read your memories, personal ones included. Where idea sharing is on, memories of
+> several namespaces in one store are also compared to find ideas they share.
+> **By which models and providers:** ynm's configured Writer drafts: by default the `claude` CLI, so
+> Claude, from Anthropic. The configured Judge (`dream.judge`) checks: by default TypeSafe, a hosted
+> service, when its key is set, and otherwise the Writer. Shared memories, your brief's draft and
+> sources among them, go to a hosted Judge; personal memories do not, unless
+> `dream.hostedJudgePersonal` is set.
 > **When:** when `ynm dream` is run, and, for namespaces the trigger lists, by itself after a number
 > of new memories or days (20 and 14 by default).
-> **Where the draft is kept:** your brief is one memory, `brief:seat/<you>`, in the store that holds
-> your namespace; you list it with each item's sources, and remove or rewrite any item.
+> **Where the brief is kept, and who can read it:** your brief is one memory, `brief:seat/<you>`,
+> itself shared, in the store its sources are in (one for each such store). Whoever can read that
+> store, or the remote it syncs to, can read it. You list it with each item's sources, and remove or
+> rewrite any item.
 > **Sharing:** an idea common to several seats may be proposed as shared, in neutral words, without
-> naming anyone. You are asked whenever your memories led to it; you may say no, and no seat or
-> coach is told which seat did. No answer is not a yes.
-> **Who reads your memory:** apart from your reflection and your dream's counts, which the coach
-> reads, no other seat and no coach reads it. This is a rule the seats keep, not a lock: the store
-> is one, and whoever can read the store can read what is in it.
+> naming anyone. Where consent is on, you are asked when your memories led to it; you may say no, and
+> no seat or coach is told which seat did. No answer is not a yes.
+> **Other seats:** apart from your reflection and your dream's counts, which the coach reads, no
+> other seat and no coach reads your memory or your brief. This is a rule the seats keep, not a lock.
 
 ## Round 1: health and the opening questions
 

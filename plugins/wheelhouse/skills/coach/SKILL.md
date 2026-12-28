@@ -45,18 +45,23 @@ bash <skills>/work-graph/scripts/inbox.sh assign --kind decision --from <coach> 
 Before a seat's first dream, that is before the brief trigger or the share pass is turned on for
 it, or anyone runs `ynm dream` over its namespace, tell it the dream's honesty note: the block in
 the retro skill, "Read the honesty note", starting **What is read**, with this Wheelhouse's own
-settings filled in. Read them, don't assume them: `dream.writer`, `dream.brief.trigger` and
-`dream.share` in ynm's configuration, and `dream.claude` or `dream.openai` for the model. Name the
-model and provider actually configured, the real trigger, and whether sharing and consent are on.
-Record it as a shared fact, so every seat has it at wake, and pin it:
+settings filled in. Read them, don't assume them: `dream.writer`, `dream.judge`,
+`dream.hostedJudgePersonal`, `dream.brief.trigger` and `dream.share` in ynm's configuration, and
+`dream.claude`, `dream.openai` or `dream.typesafe` for the model. Name the models and providers
+actually configured (the Writer's and the Judge's), the real trigger, and whether sharing and consent
+are on.
+
+Post the whole note as a comment on the seat's retro bead, one seat at a time, with `<you>` filled
+in, as a comment of its own before the `Round 1` comment. A shared fact will not do: the wake shows only a few facts, each cut short.
 
 ```bash
-bash <skills>/work-graph/scripts/memory.sh remember --actor <coach> --kind fact --slug dream-honesty-note --text "..."
-ynm pin <memory-id>
+bd comments add <retro-bead> "<the whole note>" --actor <coach>
 ```
 
-Then tell the desk, so the dreams can be turned on. If a setting changes (another model, a new
-trigger, sharing turned on), supersede the note before the next dream.
+A seat has the note once it has commented on that bead after it. Only then tell the desk that the
+seat's dreams can be turned on. If a setting changes (another model, a new trigger, sharing turned
+on), ask the desk to turn the triggered dreams and sharing off, and post the new note the same way
+before they are turned on again.
 
 ## Opening a seat's retro
 
