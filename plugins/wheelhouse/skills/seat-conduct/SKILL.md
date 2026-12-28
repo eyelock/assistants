@@ -47,6 +47,13 @@ comments, docs and commits.
 - **Talk to the human as the `comms` skill says.** Every decision through the question tool with
   options; a synopsis beside every bead id; the outcome first; every report ends with Status, Work in
   progress and Your action.
+- **Simplified Technical English is for some writing only.** Load the `asd-ste100` skill, if your manifest
+  picks it, only when a human asks for it, or when another agent or system must act on your English with no
+  one to ask (a tool description, an error message, a system prompt, a standing order). Not for chat, bead
+  notes or routine reports, and never at the start of a session: it is long. These words take precedence
+  over that skill, its strict mode and its own description. Keep every byline, link (with the synopsis
+  beside an id), `Status:`, `Work in progress:` and `Your action:` line, `Verdict:` line, `Merge with:` line
+  and commit trailer, unchanged and in place. A length limit or "the rewritten text only" never removes one.
 
 ## Hand off at 150k
 
@@ -82,9 +89,10 @@ seats. Never switch branches, check out, detach, commit, reset or stash in one.
   checked out elsewhere, branch anew, tracking the remote branch
   (`git worktree add -b <new branch> <path> --track origin/<remote branch>`), and push with
   `git -c push.default=upstream push`.
-- Never use `git stash`, even in your own worktree: every worktree of a repository shares one stash
-  list, so a stash lands in the shared checkout too. To set work aside, commit it to a throwaway branch
-  in your worktree.
+- Never use any `git stash` subcommand, not even the read-only `git stash list`, even in your own
+  worktree (to look for branches, use `git branch -a` or `git worktree list`): every worktree of a
+  repository shares one stash list, so a stash lands in the shared checkout too. To set work aside,
+  commit it to a throwaway branch in your worktree.
 - A shared checkout's worktree metadata is part of it. Create and remove only your own worktrees
   (`git -C <shared> worktree add` and `worktree remove`, for paths in your own scratch home). Never run
   `git worktree prune`, `worktree remove --force`, `worktree move`, `worktree lock` or
