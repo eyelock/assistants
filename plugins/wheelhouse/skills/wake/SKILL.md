@@ -242,6 +242,22 @@ up, `memory.sh recall --seat <command> --kind handoff --limit 1` gives its id, a
 `memory.sh forget --id <id> --reason "picked up"` retires it. With Beads as the memory the
 setting does nothing: the block prints memory as before. This needs ynm 0.6.7 or later.
 
+## What a seat would receive
+
+`wake.sh --seat <command> --set small|medium|large` prints, as JSON, what the seat would receive at a wake of that
+size. It only reads: it takes no hold (as a headless run), syncs nothing and changes no memory or bead (nor does it
+take the bd queue's lock), so it can be run while the seat is live. It takes no `--end`, `--force`, `--sync` or `--format`.
+
+| Key | What it holds |
+|---|---|
+| `block` | the text the session-start hook prints, built by the same code, without the lines about the session hold (there is none to report) or a failed sync (none runs); `blockCut` is true when it passed 10,000 characters and was cut, so a section listed below it may not be in the text |
+| `memories` | each memory received, as `{id, source, reason, kind}`: `source` `wake` for those the block shows (with `text`, in full where the block cuts it), and `ynm` for those in ynm's own block (`reason` is ynm's: `pinned`, `brief`, `tag`, `newest` or `rank`, with `tag` for a tag; `kind` null) |
+| `ynm` | null when the seat's harness has no `ynm hook session-start`; otherwise `{namespaces, markdown, leftOut, truncated, tokens}` from `ynm context --memory <size>` with the hook's `--namespace` flags, which ynm says is the block its hook prints, recording nothing; `{namespaces, error}` when that read failed |
+| `work` | the work fields of the `--format json` output: beads, the desk's inbox and asks and the rest |
+
+The size changes only ynm's block: the wake's own sections have fixed limits. A reason of ynm's needs a ynm that
+reports `reasons` with `context --json`; an older one lists the ids in the block with a null `reason`.
+
 ## What the block holds
 
 | Section | Where it comes from |
