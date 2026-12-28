@@ -526,7 +526,8 @@ When a bead closes depends on what kind it is:
    what surprised you; the second is where the sharp edges were. Do it when you close a bead and
    when you give one to another seat unfinished, releasing your claim. A session handoff that keeps
    your claim is neither: your handoff notes carry that, and you write the close note when the
-   bead closes. Your next wake shows the latest three.
+   bead closes. Your next wake shows the latest three, except with `wake: brief`, which prints none: read
+   them with `memory.sh recall --seat <command> --kind close-note --limit 3`.
 
    ```bash
    bash <skills>/work-graph/scripts/memory.sh remember --actor <command> --seat <command> --kind close-note \
