@@ -212,3 +212,4 @@ Nominalization
 nominalization
 defence
 lockdown
+typesafe

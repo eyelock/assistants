@@ -28,7 +28,7 @@ Wellbeing is reported as themes, never a ranking: never compare one seat with an
 | Your next session after the OK | The window opens, for 14 days. Open seats one at a time (below), never a whole role or sprint at once. |
 | Each seat | Two rounds on its retro bead, then its review bead (below). |
 | The window ends | Close what was not taken (below). |
-| Every retro and review bead closed | Gather and write the report (below). |
+| Every retro and review bead closed | Approve or reject the proposed shared ideas, then gather and write the report (below). |
 | The report reviewed | File what was agreed, close the cycle bead. |
 
 ```bash
@@ -39,6 +39,29 @@ bd defer <retro-bead> --actor <coach>        # no date: it waits until you open 
 bash <skills>/work-graph/scripts/inbox.sh assign --kind decision --from <coach> \
   --title "Go-ahead for retro cycle <N>" --description "..."
 ```
+
+## Before the first dream
+
+Before a seat's first dream, that is before the brief trigger or the share pass is turned on for
+it, or anyone runs `ynm dream` over its namespace, tell it the dream's honesty note: the block in
+the retro skill, "Read the honesty note", starting **What is read**, with this Wheelhouse's own
+settings filled in. Read them, don't assume them: `dream.writer`, `dream.judge`,
+`dream.hostedJudgePersonal`, `dream.brief.trigger` and `dream.share` in ynm's configuration, and
+`dream.claude`, `dream.openai` or `dream.typesafe` for the model. Name the models and providers
+actually configured (the Writer's and the Judge's), the real trigger, and whether sharing and consent
+are on.
+
+Post the whole note as a comment on the seat's retro bead, one seat at a time, with `<you>` filled
+in, as a comment of its own before the `Round 1` comment. A shared fact will not do: the wake shows only a few facts, each cut short.
+
+```bash
+bd comments add <retro-bead> "<the whole note>" --actor <coach>
+```
+
+A seat has the note once it has commented on that bead after it. Only then tell the desk that the
+seat's dreams can be turned on. If a setting changes (another model, a new trigger, sharing turned
+on), ask the desk to turn the triggered dreams and sharing off, and post the new note the same way
+before they are turned on again.
 
 ## Opening a seat's retro
 
@@ -116,7 +139,8 @@ that line.
 ## Reviewing a retro
 
 Each seat files `Review <Name>'s retro`, assigned to you. Read the seat's answers on its retro bead,
-its reflection and its review bead; of its dream, only the counts. Never the rest of its memory.
+its reflection and its review bead; of its dream, only the counts. Never the rest of its memory,
+its brief included.
 Check the review bead matches the conversation, and close it with what you found. A worry goes to
 the seat through the desk, or to the human.
 
@@ -131,6 +155,44 @@ Wheelhouse allows it: the constitution `create-wheelhouse` writes allows one for
 inbox close), so a Wheelhouse seating a coach must first name this reassignment as sanctioned, in its
 constitution and in `wheelhouse.json`'s `sanctioned_force`. Where it is not named, hand the bead to
 the desk (an `ask:request`) rather than forcing it. Never close a seat's retro bead any other way.
+
+## Proposed shared ideas
+
+Once every retro of the cycle is closed, so every seat has had its step to answer, work the queue
+of candidates. You approve last: with consent on, sharing needs both the seats' permission and yours.
+
+List the candidates **and nothing else**. `ynm review list` also shows other memories flagged for
+review, seats' own among them, which you never read, so always filter it:
+
+```bash
+ynm review list --json | jq '[.[] | select(.current.dataSchema == "ynm.share-candidate/v1")
+  | {id: .memoryId, idea: (.current.content // .current.summary), namespaces: .current.data.namespaces, answers}]'
+```
+
+You see the neutral wording, in how many namespaces it was found, and how many said yes, said no and
+have not answered. Never ask which seat answered what, and never read a source. Decide each one:
+
+- **Answers still outstanding** (`unanswered` above 0 and `open`): leave it for a later cycle. ynm
+  refuses to approve it.
+- **It would set a new rule for seats** (it says what a seat must or must not do, and no charter,
+  rule or skill says so yet): don't approve it yourself. Put it to a human as a decision, with the
+  wording and the counts, and do as they decide:
+
+  ```bash
+  bash <skills>/work-graph/scripts/inbox.sh assign --kind decision --from <coach> \
+    --title "Share as a rule for seats: <few words>" --description "..."
+  ```
+
+- **Otherwise** approve it if it is true, useful to every seat and hints at no one, else reject it
+  with a reason:
+
+  ```bash
+  ynm review approve <candidate-id>
+  ynm review reject <candidate-id> --reason "..."
+  ```
+
+Never use `ynm review clear`, `list`, `recall` or `export` on a candidate. Report only how many you
+approved, rejected and left.
 
 ## Gathering and the report
 
