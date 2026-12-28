@@ -83,6 +83,16 @@
 # session hold (session.sh), and the JSON gains session: released|not-held|not-yours|unknown|headless|none. With --no-sync it syncs
 # neither and reports both as skipped.
 #
+# --set small|medium|large prints, as JSON, what the seat would receive at a wake of that size, and is
+# read-only: it takes no hold (as a headless run), syncs nothing and changes no memory or bead (nor takes the
+# bd queue's lock).
+# {seat, size, backend, wake, memories [{id, source: wake|ynm, reason, kind, tag}], ynm, work, block, blockCut}.
+# block is the text the session-start hook would print, built by the same code; memories from "wake" are
+# those the block shows (after limit-wake.jq), by section. ynm is null for a seat whose harness has no
+# `ynm hook session-start`; otherwise {namespaces, markdown, leftOut, truncated, tokens} (or {error}) from
+# `ynm context --memory <size>` with the hook's --namespace flags, which ynm says is the hook's block,
+# recording nothing. work is the work fields of the JSON below. Only ynm's block varies with the size.
+#
 # Output: JSON on stdout by default, {seat, group, backend, wake (full or brief; brief: identity, handoff, facts,
 # kudos and closeNotes are empty), firstWake, identity, mandate,
 # handoff, handoffId, facts (the Wheelhouse's shared facts, at most 10), totals {facts, closeNotes, handoffs, kudos, closed, ownCapped} (how many there are of each), kudos, closeNotes [{bead, note}], record, inProgress, assigned,
@@ -105,6 +115,7 @@ Usage: wake.sh [--seat <name>] [--dir <wheelhouse repo>] [--format json|text]
                [--no-sync] [--sync] [--force]
        wake.sh <name> [--dir <wheelhouse repo>] [--format json|text]
                [--no-sync] [--sync] [--force]
+       wake.sh --set small|medium|large [--seat <name> | <name>] [--dir <wheelhouse repo>]
        wake.sh --end [--seat <name> | <name>] [--dir <wheelhouse repo>]
                [--no-sync]
 
@@ -118,6 +129,9 @@ graph's sync (bd sync) out, as the patrol pushes it; --sync puts it back. --end,
 session-end hook, only syncs memory and work (memory only when wheelhouse.json sets
 patrol_pushes_work, as the patrol pushes the work graph), and prints the result as JSON;
 --end --no-sync syncs neither and reports both as skipped.
+
+--set prints as JSON what the seat would receive at a wake of that size, with each memory's id and
+reason. It only reads: no hold, no sync, no memory or bead changed.
 
 A seat holds one live session: the wake takes the seat's hold (a file in .wheelhouse/sessions) and stops (exit 4) when another
 session holds it, naming the holder. --end lets go of it, and marks the session ended first, so a start by a different session takes the
@@ -153,11 +167,16 @@ nosync=""
 end=0
 force=0
 forcesync=0
+setsize=""
+formatflag=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --seat) [ $# -ge 2 ] || { usage >&2; exit 1; }; seat="$2"; seat_flag=1; shift 2 ;;
     --dir) [ $# -ge 2 ] || { usage >&2; exit 1; }; dir="$2"; shift 2 ;;
-    --format) [ $# -ge 2 ] || { usage >&2; exit 1; }; format="$2"; shift 2 ;;
+    --format) [ $# -ge 2 ] || { usage >&2; exit 1; }; format="$2"; formatflag=1; shift 2 ;;
+    --set) [ $# -ge 2 ] || { usage >&2; exit 1; }; setsize="$2"
+      case "$setsize" in small | medium | large) ;; *) echo "--set must be small, medium or large" >&2; exit 1 ;; esac
+      shift 2 ;;
     --no-sync) nosync=1; shift ;;
     --end) end=1; shift ;;
     --force) force=1; shift ;;
@@ -175,6 +194,11 @@ if [ -n "$positional" ]; then
   seat="$positional"
 fi
 case "$format" in json | text) ;; *) echo "--format must be json or text" >&2; exit 1 ;; esac
+if [ -n "$setsize" ]; then
+  [ "$end$force$forcesync$formatflag" = 0000 ] || { echo "--set only reads and prints JSON: it takes no --end, --force, --sync or --format" >&2; exit 1; }
+  headless=1; nosync=1
+  export WL_QUEUE=0
+fi
 for tool in jq bd; do need "$tool"; done
 roster="$dir/$WL_ROSTER_REL"
 [ -f "$roster" ] || { echo "not a Wheelhouse (no $roster)" >&2; exit 2; }
@@ -312,8 +336,9 @@ kudos=$(of kudos | jq -c '.[:5] | [.[] | .text]')
 # Close notes are about a bead, not the seat: the latest three, newest first.
 closenotes=$(of close-note | jq -c '.[:3] | map({bead: .bead, note: .text})')
 # What the whole Wheelhouse knows (shared facts), capped.
-allfacts='[]'
-[ "$wakemode" = brief ] || allfacts=$(recall --shared --limit 200 | jq -c '[.[] | .text]')
+shared='[]'
+[ "$wakemode" = brief ] || shared=$(recall --shared --limit 200)
+allfacts=$(jq -c '[.[] | .text]' <<<"$shared")
 facts=$(jq -c '.[:10]' <<<"$allfacts")
 # How many there are of what the block only shows some of, for its "How much you are seeing".
 totals=$(jq -nc --argjson f "$(jq length <<<"$allfacts")" --argjson c "$(of close-note | jq length)" --argjson h "$(of handoff | jq length)" --argjson k "$(of kudos | jq length)" --argjson o "$(jq 'length >= 200' <<<"$mine")" '{facts: $f, closeNotes: $c, handoffs: $h, kudos: $k, ownCapped: $o}')
@@ -495,7 +520,7 @@ json=$(jq -n --arg seat "$seat" --arg scratchhome "$scratchhome" --arg group "$g
     scratchHome: (if $scratchhome == "" then null else $scratchhome end)
   }')
 
-if [ "$format" = json ]; then
+if [ "$format" = json ] && [ -z "$setsize" ]; then
   echo "$json"
   exit 0
 fi
@@ -505,4 +530,53 @@ fi
 short=$(jq --arg memsh "$memorysh" -f "$here/limit-wake.jq" <<<"$json") || exit $?
 block=$(jq -r --arg memsh "$memorysh" -f "$here/render-wake.jq" <<<"$short") || exit $?
 # The last guard on size, should the sections' own limits not be enough.
-jq -Rrs --argjson max 10000 'if length > $max then .[0:$max] + "\n\n**Cut here: this wake block passed \($max) characters. Say so when you reply.**\n\nBefore you talk to the human, load the comms skill." else rtrimstr("\n") end' <<<"$block"
+printed=$(jq -Rrs --argjson max 10000 'if length > $max then .[0:$max] + "\n\n**Cut here: this wake block passed \($max) characters. Say so when you reply.**\n\nBefore you talk to the human, load the comms skill." else rtrimstr("\n") end' <<<"$block")
+if [ -z "$setsize" ]; then
+  printf '%s\n' "$printed"
+  exit 0
+fi
+
+# --set: the ynm block the seat's own session-start hook would add, from the namespaces its harness names.
+ynmblock='null'
+manifest="$(jq -r .harness <<<"$entry")/.agents/harness/plugin.json"
+hook=$(jq -r '[.hooks.on_session_start[]?.command | select(test("ynm hook session-start"))][0] // empty' "$manifest" 2>/dev/null)
+if [ -n "$hook" ]; then
+  # Only the ynm command's own words: up to the next shell operator.
+  hook=${hook#*ynm hook session-start}; hook=${hook%%[;&|<>]*}
+  namespaces=()
+  while IFS= read -r ns; do
+    ns=${ns#--namespace}; ns=${ns#[= ]}; ns=${ns//[\"\']/}
+    [ -z "$ns" ] || namespaces+=("$ns")
+  done < <(grep -oE -- '--namespace[= ]+[^ ]+' <<<"$hook" | sed -E 's/^--namespace[= ]+/--namespace=/')
+  args=(context --json --memory "$setsize")
+  for ns in ${namespaces[@]+"${namespaces[@]}"}; do args+=(--namespace "$ns"); done
+  nsjson=$(printf '%s\n' ${namespaces[@]+"${namespaces[@]}"} | jq -Rsc 'split("\n") | map(select(. != ""))')
+  if command -v ynm >/dev/null 2>&1 && ctx=$(limited "$ynm_secs" ynm "${args[@]}" 2>/dev/null) && jq -e 'type == "object" and has("markdown")' >/dev/null 2>&1 <<<"$ctx"; then
+    ynmblock=$(jq -c --argjson ns "$nsjson" '{namespaces: $ns} + .' <<<"$ctx")
+  else
+    ynmblock=$(jq -nc --argjson ns "$nsjson" '{namespaces: $ns, error: "ynm context failed: the seat'"'"'s ynm block could not be read"}')
+  fi
+fi
+
+# The memories the block shows: the newest of each section, as many as limit-wake.jq kept, and the
+# inbox's notes and the desk's reports.
+jq -n --arg seat "$seat" --arg size "$setsize" --arg backend "$backend" --arg wakemode "$wakemode" \
+  --arg block "$printed" --argjson json "$json" --argjson short "$short" --argjson mine "$mine" --argjson shared "$shared" --argjson ynm "$ynmblock" '
+  def of($k): [$mine[] | select(.kind == $k)];
+  def from($list; $n; $kind; $reason): $list[:$n] | map({id, source: "wake", kind: $kind, reason: $reason, text});
+  {
+    seat: $seat, size: $size, backend: $backend, wake: $wakemode,
+    memories: (
+      from(of("identity"); (if $short.identity then 1 else 0 end); "identity"; "identity")
+      + from(of("handoff"); (if $short.handoff then 1 else 0 end); "handoff"; "newest handoff")
+      + from($shared; ($short.facts | length); "fact"; "newest shared facts")
+      + from(of("kudos"); ($short.kudos | length); "kudos"; "newest kudos")
+      + from(of("close-note"); ($short.closeNotes | length); "close-note"; "newest close notes")
+      + [($short.inbox.humans? // [])[] | (.notes // [])[] | {id: .memoryId, source: "wake", kind: "note", reason: "note in the humans\u0027 inbox", text: .content}]
+      + [($short.asks.reports? // [])[] | {id: (.id // .memoryId), source: "wake", kind: "report", reason: "unread report to the desk", text: (.text // .title)}]
+      + [($ynm // {}) | (.reasons // (.included // [] | map({id: .}))) [] | {id, source: "ynm", reason: (.reason // null), kind: null} + (if .tag then {tag} else {} end)]
+    ),
+    ynm: (if $ynm == null then null else $ynm | del(.reasons, .included) end),
+    work: ($json | {group, mandate, record, inProgress, assigned, retro, unassignedReady, workRead, inbox, asks, retroDue, wakeFirst, recordSensors, scratchHome}),
+    block: $block, blockCut: ($block | contains("**Cut here: this wake block passed"))
+  }'
