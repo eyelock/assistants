@@ -755,5 +755,10 @@ if [ "$backend" = ynm ] && [ -f "$dir/.ynm/config.json" ] && git -C "$dir" remot
   fi
 fi
 
+# Seats that wake with ynm's prepared brief have the hook and the ynm config it needs (brief-checks.sh).
+if [ "$backend" = ynm ]; then
+  checks=$(jq -c --argjson b "$(bash "$here/brief-checks.sh" --dir "$dir" 2>/dev/null || echo '[]')" '. + $b' <<<"$checks")
+fi
+
 jq -n --arg dir "$dir" --argjson checks "$checks" \
   '{ok: ([$checks[] | select(.level == "error" and .ok == false)] | length == 0), dir: $dir, checks: $checks}'
