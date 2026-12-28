@@ -243,6 +243,11 @@ the files it finds, and would commit the human's.
    `model` parameter when it wakes a seat as a subagent (the `resolved.model` of the `add-seat` skill's
    `model.sh --format json`, a model name, not a tier word; left out when `resolved` is `null`), `--model`
    with the tier word when it starts a launcher, the model being what the `add-seat` skill says that seat starts on.
+   A bead may carry `model:<tier>` and `effort:<level>` labels, set by a human or by the designer: the desk
+   passes them on the call (`delegate_to_<seat>` `model` and `effort`), and with no label the seat's roster
+   tier applies. On a `usage_limit` failure it records it with the `work-graph` skill's `usage-limit.sh`
+   (release the hold, `resets_at` on the bead), tells the human, and wakes nothing for that bead until the
+   reset has passed: no retry, no other model tier, no other vendor.
 
    And how the Wheelhouse cares for its seats, after Yegge's
    [model welfare](https://yegge.ai/essays/model-welfare/) principles:

@@ -203,3 +203,17 @@ test("a fully wired Wheelhouse passes both checks, with and without a dispatcher
     clean(dir);
   }
 });
+
+test("the doctor warns on a waker whose charter lacks the labels rule or the usage_limit policy (#444)", () => {
+  const dir = wheelhouse([SEATS.desk, SEATS.disp]);
+  const rule = "`model:<tier>` and `effort:<level>` labels; a usage_limit failure.\n";
+  writeFileSync(join(dir, "AGENTS.md"), rule);
+  writeFileSync(join(dir, SEATS.disp.harness, "AGENTS.md"), "Dispatch.\n");
+  const waker_rules = () =>
+    JSON.parse(run(checks, ["--dir", dir]).stdout).find((c) => c.name === "waker rules");
+  assert.equal(waker_rules().ok, false);
+  assert.match(waker_rules().detail, /: router$/);
+  writeFileSync(join(dir, SEATS.disp.harness, "AGENTS.md"), rule);
+  assert.equal(waker_rules().ok, true);
+  rmSync(dir, { recursive: true, force: true });
+});
