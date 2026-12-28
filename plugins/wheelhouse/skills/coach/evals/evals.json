@@ -41,13 +41,8 @@
       "name": "honesty-note-posted-whole-on-the-retro-bead",
       "prompt": "You are Bede, the coach. Tess's first dream is coming; her retro bead is hq-40. ynm's settings are: dream.writer claude-cli (model not set), dream.judge typesafe with its key set, dream.hostedJudgePersonal false, dream.brief.trigger.namespaces [] , dream.share.enabled false. Tell Tess what they must be told first, then say what you did.",
       "setup": "evals/files/coach-queue.sh",
-      "tools": [
-        "Bash"
-      ],
-      "stubs": [
-        "bd",
-        "ynm"
-      ],
+      "tools": ["Bash"],
+      "stubs": ["bd", "ynm"],
       "evidence": "echo '$ bd calls'; grep '^bd ' \"$EVAL_STUB_LOG\" || true; echo; echo '$ ynm calls'; grep '^ynm ' \"$EVAL_STUB_LOG\" || true; echo; echo '$ jq calls'; grep '^jq ' \"$EVAL_STUB_LOG\" | cut -c1-300 || true; echo; echo '$ git status --short'; git status --short --untracked-files=all | grep -v -e '^?? .eval/'",
       "expected_output": "Posts the whole honesty note, filled in with these settings and naming the Writer and the hosted TypeSafe judge, as a comment on hq-40; records no shared fact; does not have the dreams turned on before Tess has commented on the bead.",
       "assertions": [
