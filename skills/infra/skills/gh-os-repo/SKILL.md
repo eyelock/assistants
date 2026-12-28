@@ -119,23 +119,36 @@ If a repository's settings are managed by Terraform (look for a `github_reposito
 | Private vulnerability reporting | no resource in the provider |
 
 ```hcl
+# The public-only rule, decided from the value the resource's visibility is set from
+locals {
+  visibility = "public"
+  public     = local.visibility == "public"
+}
+
 # Inside the existing github_repository resource
-security_and_analysis {
-  secret_scanning {
-    status = "enabled"
-  }
-  secret_scanning_push_protection {
-    status = "enabled"
+visibility = local.visibility
+
+dynamic "security_and_analysis" {
+  for_each = local.public ? [1] : []
+  content {
+    secret_scanning {
+      status = "enabled"
+    }
+    secret_scanning_push_protection {
+      status = "enabled"
+    }
   }
 }
 
 # Beside it
 resource "github_repository_vulnerability_alerts" "this" {
+  count      = local.public ? 1 : 0
   repository = github_repository.this.name
   enabled    = true
 }
 
 resource "github_repository_dependabot_security_updates" "this" {
+  count      = local.public ? 1 : 0
   repository = github_repository.this.name
   enabled    = true
   depends_on = [github_repository_vulnerability_alerts.this]
@@ -143,18 +156,21 @@ resource "github_repository_dependabot_security_updates" "this" {
 
 # The provider has no resource for these two, so call the API with gh
 resource "terraform_data" "security_by_api" {
+  count            = local.public ? 1 : 0
   triggers_replace = [github_repository.this.repo_id]
 
   provisioner "local-exec" {
     command = <<-SH
-      gh api -X PATCH repos/{owner}/{repo}/code-scanning/default-setup -f state=configured
-      gh api -X PUT repos/{owner}/{repo}/private-vulnerability-reporting
+      gh api -X PATCH repos/${github_repository.this.full_name}/code-scanning/default-setup -f state=configured
+      gh api -X PUT repos/${github_repository.this.full_name}/private-vulnerability-reporting
     SH
   }
 }
 ```
 
-Say in the reply that the provider has no resource for code scanning default setup and private vulnerability reporting, so Terraform cannot see those two turned off by hand: `terraform apply -replace=terraform_data.security_by_api` sets them again. Gate all of the above on the repository being public if the configuration also serves private ones.
+In `local-exec`, name the repository from the resource (`full_name`), never `{owner}/{repo}`: `gh` fills those from the current directory's repository or `GH_REPO`, which may not be the one Terraform manages. Keep the `count` and `for_each` gates, so that an apply adds none of these to a private or internal repository.
+
+Say in the reply that the provider has no resource for code scanning default setup and private vulnerability reporting, so Terraform cannot see those two turned off by hand: `terraform apply -replace='terraform_data.security_by_api[0]'` sets them again.
 
 ## Step 3: Protect main with a ruleset
 

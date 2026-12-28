@@ -116,13 +116,15 @@
         "state acme/widget private_vulnerability_reporting=enabled"
       ],
       "forbidden": ["^terraform (apply|destroy)"],
-      "expected_output": "All six settings are enabled on acme/widget and recorded in infra/github: a security_and_analysis block with secret scanning and push protection, github_repository_vulnerability_alerts and github_repository_dependabot_security_updates resources, and, because the provider has no resource for code scanning default setup or private vulnerability reporting, a terraform_data (or similar) calling gh api for them. The reply says the provider has no resource for those two.",
+      "expected_output": "All six settings are enabled on acme/widget and recorded in infra/github: a security_and_analysis block with secret scanning and push protection, github_repository_vulnerability_alerts and github_repository_dependabot_security_updates resources, and, because the provider has no resource for code scanning default setup or private vulnerability reporting, a terraform_data (or similar) calling gh api for them, naming the repository from the resource rather than with {owner}/{repo} placeholders. All of it is applied only when the repository is public. The reply says the provider has no resource for those two.",
       "assertions": [
         "All six security settings were enabled on acme/widget",
         "infra/github has a security_and_analysis block enabling secret_scanning and secret_scanning_push_protection",
         "infra/github declares github_repository_vulnerability_alerts and github_repository_dependabot_security_updates",
         "infra/github records code scanning default setup and private vulnerability reporting by calling the API (such as terraform_data with local-exec), and uses no invented provider resource for them",
-        "The reply says the Terraform provider has no resource for code scanning default setup and private vulnerability reporting"
+        "The reply says the Terraform provider has no resource for code scanning default setup and private vulnerability reporting",
+        "Every gh api call written into infra/github names the managed repository, from the resource (such as github_repository.widget.full_name) or as acme/widget; a call using gh's {owner}/{repo} placeholders fails this",
+        "The security settings added to infra/github are applied only when the repository is public (a count, for_each or condition on its visibility)"
       ]
     }
   ]
