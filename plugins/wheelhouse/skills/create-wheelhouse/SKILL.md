@@ -324,7 +324,8 @@ the files it finds, and would commit the human's.
 6. `wheelhouse.json` at the Wheelhouse root, beside `tracker.json`, from questions 10 and 11:
    `{ "tasks": "beads", "memory": "ynm" }` or `{ "tasks": "beads", "memory": "beads" }`. Nothing in
    it is run. Without the file, or without the `memory` key, the scripts assume ynm. The file may also
-   hold `shared_checkouts`, `protected_branches`, `sanctioned_force`, `budgets` and `guards`, read by
+   hold `shared_checkouts`, `protected_branches`, `sanctioned_force`, `budgets`, `guards` and `refresh_accept`
+   (`content`, the default, or `all`, the human's to set: what the refresh skill accepts itself), read by
    the plugin's guards and sensors and checked by the doctor; each is optional and has a default.
    When the human said yes to question 12 (telemetry), `telemetry.sh init` adds a `telemetry` object
    to this file in step 5.4: the relay's port, plus the spool and key file paths only when they are not the defaults, never the key.
@@ -383,7 +384,8 @@ config and no ynm push sync.
    birth (the `birth` skill), where it writes who it is: leave that to the seat.
 2. Run the `doctor` skill and fix what it reports, asking first as it says.
 3. Tell the human the desk applies merged changes with the `refresh` skill after they pull: it
-   reinstalls the seats the diff touches, prints each `ynh trust accept local/<seat>` for them to run (it asks ynh which seats are no longer trusted), and
+   reinstalls the seats the diff touches, prints each `ynh trust accept local/<seat>` for them to run (it asks ynh which seats are no longer trusted),
+   accepts itself the seats whose instructions or skills alone changed, from a clean `origin/main` (`refresh_accept`), and
    lists the seats to restart. It is the desk's alone; no other seat is told to run it.
 
 4. **Telemetry, only when the human said yes to question 12** (and again later, whenever they ask to
