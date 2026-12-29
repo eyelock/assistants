@@ -88,21 +88,42 @@ A finding that is a false positive may be excepted. An exception is rare, narrow
   own judgement. If no human is at hand, reject the skill for now and ask through the humans'
   inbox (`bash <skills>/work-graph/scripts/inbox.sh assign --kind decision`).
 
-Once a human has accepted a finding, add one rule to the Wheelhouse's SkillSpector baseline
-(`.skillspector-baseline.yaml` at its root, where CI reads it):
+Once a human has accepted a finding, add one rule to the baseline that the scan of that skill
+reads. Which file that is, and what its `path` is, depends on how the skill reaches the Wheelhouse.
+A Wheelhouse **runs the include gate** (section 6) when a harness manifest includes
+`skillspector-included` from `eyelock/actions` and its CI runs that sensor.
+
+| The skill is | Baseline, at the Wheelhouse's root | `path` |
+|---|---|---|
+| included by git ref, and the Wheelhouse runs the include gate | `.skillspector-included-baseline.yaml`, or the file `included_baseline` names in `included-skills-policy.json` | `<org>/<repo>/<sha12>/<skill>/<file>` |
+| included by git ref, with no include gate | `.skillspector-baseline.yaml` | `<file>`, relative to the skill folder you scan |
+| copied into the Wheelhouse's repository | `.skillspector-baseline.yaml` | the file's path from the repository root |
+
+The first form is the **staged path**, the one the gate scans an included skill at: `<org>/<repo>`
+are the last two parts of the include's URL (its `path` is not part of it), `<sha12>` is the first
+12 characters of the pinned SHA, and `<skill>` is the skill's folder as assembled. For example,
+`acme/agent-skills/0123456789ab/lint-skill/references/tips.md`. The commit is in the path, so the
+rule stops matching when the pin moves.
 
 ```yaml
 version: 2
 
 rules:
   - id: "<rule id of the finding>"
-    path: "<path of the file, relative to the repository root>"
+    path: "<as in the table>"
     message: "<a glob that matches this finding's message and no other>"
     reason: "<the line and why it is a false positive; accepted by the human on <date>, at <full SHA>>"
 ```
 
 A rule cannot name a line, so the `message` glob is what pins it to its one finding. Check that
-the scan passes with the rule and fails without it. Remove the rule when the pin moves.
+the scan passes with the rule and fails without it:
+
+- **With the include gate:** run `ynh check . --only skillspector-included`, as CI does.
+- **Without it:** no CI job scans an included skill, so the rule takes effect only in your own scan.
+  Run section 3's scan again, with the Wheelhouse's `.skillspector-baseline.yaml` also mounted
+  read-only, at `/baseline.yaml`, and `--baseline /baseline.yaml` added to `gate .`.
+
+Remove the rule when the pin moves.
 
 ## 5. Record it
 
@@ -120,7 +141,7 @@ what a vetted skill is (the four conditions above). Each section has:
 - **Vetted by:** the seat, the bead, and who reviews the pull request.
 - **Exception:** none, or for each excepted finding the rule id, file, line, message, why it is a
   false positive, which human accepted it, in which message and on what date, at which SHA,
-  and that it lapses if the pin moves.
+  which baseline file holds the rule, and that it lapses if the pin moves.
 
 Say what actually happened. A finding that was not clean, a file that could not be read, a
 check that was skipped, all go in the record.
@@ -154,8 +175,15 @@ jobs:
 
 Pull requests scan the skills they change; pushes scan every skill. Any finding not in
 `.skillspector-baseline.yaml` fails the job. Pin the checkout action to a full SHA, as skills are.
-Changes to the workflow or the baseline are reviewed like code, and a baseline rule is added only
+Changes to the workflow or a baseline are reviewed like code, and a baseline rule is added only
 for a finding a human has read and accepted.
+
+That job scans only the skills in the Wheelhouse's repository, so it never sees one included by
+git ref. The **include gate** does: the
+[`skillspector-included`](https://github.com/eyelock/actions/tree/develop/skillspector-included)
+sensor set checks that each git include is pinned and recorded, and scans what it brings in, with
+a baseline of its own (section 4). Its README says how to add it. Offer it, on the same terms, to a
+Wheelhouse that includes third-party skills.
 
 ## If nothing passes
 
