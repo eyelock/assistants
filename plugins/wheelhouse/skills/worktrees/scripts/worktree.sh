@@ -42,7 +42,7 @@ Common: --dir <Wheelhouse root> (default: the current directory),
         --repo-path <name>=<checkout> (repeatable; else the checkouts AGENTS.md names).
 
 add     --branch must exist, or start with "<seat>/" (then it is created from --base,
-        default origin/develop, else origin/main). Prints the absolute path of the worktree.
+        default origin/develop, else origin/main), with no upstream. Prints the absolute path of the worktree.
 list    Prints a JSON list of {seat, repo, branch, bead, path, stale, why}. --stale keeps those
         whose bead is closed or whose branch is merged (its upstream gone, or already in the
         default branch of a pushed branch).
@@ -183,7 +183,7 @@ do_add() {
       for base in origin/develop origin/main; do git -C "$co" rev-parse -q --verify "$base" >/dev/null 2>&1 && break; base=; done
       [ -n "$base" ] || die 1 "no --base given and neither origin/develop nor origin/main exists"
     fi
-    git -C "$co" worktree add -b "$branch" "$path" "$base" >&2 || die 3 "git worktree add failed"
+    git -C "$co" worktree add --no-track -b "$branch" "$path" "$base" >&2 || die 3 "git worktree add failed"
   fi
   bd_note "$bead" "$path" "$seat"
   printf '%s\n' "$path"

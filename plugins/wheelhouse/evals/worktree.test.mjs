@@ -205,6 +205,29 @@ test("list shows seat, repo, branch, bead and path, and flags a closed bead", ()
   }
 });
 
+test("add gives a new branch no upstream, whatever the base", () => {
+  const w = world();
+  try {
+    // autoSetupMerge=always would track a local base too.
+    git(w.widget, "config branch.autoSetupMerge always");
+    for (const [name, base] of [
+      ["albarn/default", []],
+      ["albarn/remote", ["--base", "origin/develop"]],
+      ["albarn/local", ["--base", "develop"]],
+    ]) {
+      const r = w.run(["add", "--seat", "albarn", "--repo", "widget", "--branch", name, ...base]);
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal(
+        git(w.widget, `for-each-ref --format='%(upstream)' refs/heads/${name}`),
+        "",
+        name,
+      );
+    }
+  } finally {
+    done(w);
+  }
+});
+
 test("list flags a branch whose upstream is gone as merged", () => {
   const w = world();
   try {
