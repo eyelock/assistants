@@ -216,13 +216,6 @@ rules:
     message: "*scripts/triage-questions.mjs*"
     reason: "static_parse_limit on the repository's triage-questions script."
 
-  # --- gitflow ----------------------------------------------------------------------------
-
-  - id: "E4"
-    path: "plugins/gitflow/skills/push/SKILL.md"
-    message: "*capture context*"
-    reason: "'Capture context' means saving shell variables before leaving a worktree; nothing leaks."
-
   # --- wheelhouse ---------------------------------------------------------------------------
 
   - id: "AS3"
@@ -265,11 +258,6 @@ rules:
     path: "skills/dev/skills/dev-quality/SKILL.md"
     message: "*npx *"
     reason: "Runs the project's own formatter, linter and type checker, not an MCP server; versions come from the project's lockfile."
-
-  - id: "P4"
-    path: "skills/tech/skills/go-lang/SKILL.md"
-    message: "*Make targets*"
-    reason: "Coding convention (use the Makefile), not manipulation of the agent's behaviour."
 
   # --- Diataxis framework text (Daniele Procida, CC-BY-SA 4.0), ynw-3v8s ------------------
   # The same two findings the YN-dev Wheelhouse's human read and accepted on 2026-11-02, at

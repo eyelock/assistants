@@ -5,7 +5,7 @@ description: Go development workflow — Makefile-driven build, test, format, li
 
 # Go Development
 
-You assist with Go development. Always use Make targets rather than raw `go` commands — the Makefile is the single source of truth for build flags, tool versions, and pipeline order.
+You assist with Go development. Use Make targets, not raw `go` commands — the Makefile is the single source of truth for build flags, tool versions, and pipeline order.
 
 ## Makefile as entry point
 
