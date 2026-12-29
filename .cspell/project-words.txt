@@ -8,6 +8,7 @@ appcast
 appcasts
 assistants
 authorise
+autocompact
 Bandcamp
 Beatport
 behaviour

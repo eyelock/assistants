@@ -61,7 +61,11 @@ Adding the hook changes each including seat's trust digest, so every seat needs 
 
 ## Context-size hook
 
-`skills/seat-conduct/scripts/context-size.sh` is a `before_prompt` and `after_tool` hook for the seats that run long (the desk and a dispatcher). `create-wheelhouse` and `add-seat` write it into their manifests; an existing Wheelhouse copies the two entries from `add-seat`, takes the script from the `seat-conduct` skill it already includes (no copy of its own) and runs `ynh trust accept` for each changed seat. Past 150k tokens (`CONTEXT_HANDOFF_LIMIT`, a plain token count, changes it; anything else is ignored), read from the last reply's usage in the session's own transcript, it adds "hand off now" to the context: at each prompt, and after a tool call on first crossing and then each further 10k. It is silent inside subagents and never stops anything.
+`skills/seat-conduct/scripts/context-size.sh` is a `before_prompt` and `after_tool` hook for the seats that run long (the desk and a dispatcher). `create-wheelhouse` and `add-seat` write it into their manifests; an existing Wheelhouse copies the two entries from `add-seat`, takes the script from the `seat-conduct` skill it already includes (no copy of its own) and runs `ynh trust accept` for each changed seat. Past the limit for the session's context level (250,000 tokens at `small`, 400,000 at `medium` or with no level, 600,000 at `large`), read from the last reply's usage in the session's own transcript, it adds "hand off now" to the context: at each prompt, and after a tool call on first crossing and then each further 10k. `CONTEXT_HANDOFF_LIMIT`, a plain token count, replaces the level's limit; anything else is ignored.
+
+The level is read from `--autocompact` on the session's own `claude` process, where ynh sets it to the level's compaction size: 300,000, 500,000 or 700,000 ([ynh #1352](https://github.com/eyelock/ynh/issues/1352), v0.20.0). An earlier ynh build that compacts at other sizes gets 400,000. A model whose context window is below the limit compacts at the vendor's own limit first, so the hook never speaks: set `CONTEXT_HANDOFF_LIMIT` below the window there.
+
+It is silent inside subagents and never stops anything.
 
 Vendors: Claude Code only. Codex, Copilot, Cursor and OpenCode are not covered: their hooks give no token usage the script can read, so it stays silent there.
 

@@ -55,9 +55,19 @@ comments, docs and commits.
   beside an id), `Status:`, `Work in progress:` and `Your action:` line, `Verdict:` line, `Merge with:` line
   and commit trailer, unchanged and in place. A length limit or "the rewritten text only" never removes one.
 
-## Hand off at 150k
+## Hand off at the limit
 
-Every request re-reads your whole context, so hand off at about 150k tokens rather than running long. A
+Every request re-reads your whole context, so hand off at your limit rather than running long. The limit
+follows your context level (ynh's `default_context` or `--context`):
+
+| Level | Hand off at about |
+|---|---|
+| `small` | 250k tokens |
+| `medium`, or no level | 400k tokens |
+| `large` | 600k tokens |
+
+`CONTEXT_HANDOFF_LIMIT`, where set, replaces it. On a model whose context window is below the limit, the
+vendor compacts first and the hook never speaks: set `CONTEXT_HANDOFF_LIMIT` below the window there. A
 seat that runs long (the desk, a dispatcher) has a hook for this (`scripts/context-size.sh`, in this
 skill) that reads the last reply's token usage from your own transcript and tells you once you are past
 it. Only Claude Code is covered: on Codex, Copilot, Cursor and OpenCode the hook says nothing, so judge

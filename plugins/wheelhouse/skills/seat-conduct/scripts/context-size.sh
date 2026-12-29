@@ -10,15 +10,45 @@
 # Only Claude Code's transcript carries usage this reads; on other vendors it stays silent.
 #
 # Usage: context-size.sh < hook-payload.json    (--help prints this header)
-# CONTEXT_HANDOFF_LIMIT (default 150000) changes the limit. It is a plain token count: anything else
-# (150k, say) is ignored and the default used.
+# The limit follows the session's context level: 250000 for small, 400000 for medium or no level,
+# 600000 for large. ynh tells a hook no level, so it is read from where ynh told Claude Code to compact:
+# --autocompact 300000 (small), 500000 (medium) or 700000 (large) on the nearest `claude` process above.
+# Any other value, or none, gives 400000. A model whose window is below the limit compacts first and the
+# hook never speaks: set CONTEXT_HANDOFF_LIMIT below the window there.
+# CONTEXT_HANDOFF_LIMIT overrides the level. It is a plain token count: anything else (400k, say) is
+# ignored.
 set -u
 umask 077
 
-LIMIT=${CONTEXT_HANDOFF_LIMIT:-150000}
-# A leading zero would be read as octal, so it does not count as a number either.
-[[ $LIMIT =~ ^[1-9][0-9]*$ ]] || LIMIT=150000
+SMALL=250000
+MEDIUM=400000
+LARGE=600000
 STEP=10000
+LIMIT=${CONTEXT_HANDOFF_LIMIT:-}
+# A leading zero would be read as octal, so it does not count as a number either.
+[[ $LIMIT =~ ^[1-9][0-9]*$ ]] || LIMIT=
+
+# The limit for the level the session was started at.
+level_limit() {
+  local pid=$PPID args name depth=0
+  while [ "${pid:-0}" -gt 1 ] && [ "$depth" -lt 10 ]; do
+    args=$(ps -ww -o command= -p "$pid" 2>/dev/null)
+    if [[ $args =~ [[:space:]]--autocompact[=[:space:]]([0-9]+) ]]; then
+      case ${BASH_REMATCH[1]} in
+        300000) echo "$SMALL" ;;
+        700000) echo "$LARGE" ;;
+        *) echo "$MEDIUM" ;;
+      esac
+      return
+    fi
+    # Stop at the session's own claude: a flag further up belongs to another session.
+    name=${args%% *}
+    [ "${name##*/}" != claude ] || break
+    pid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')
+    depth=$((depth + 1))
+  done
+  echo "$MEDIUM"
+}
 
 if [ "${1:-}" = --help ]; then
   sed -n '2,/^set -u$/p' "$0" | sed '$d; s/^# \{0,1\}//'
@@ -42,6 +72,9 @@ size=$(tail -n 200 "$transcript" | jq -rR '
   | select(. > 0)' 2>/dev/null | tail -n 1)
 [ -n "$size" ] || exit 0
 
+# Below the smallest limit no level matters, so the process walk is skipped.
+[ -n "$LIMIT" ] || { [ "$size" -ge "$SMALL" ] && LIMIT=$(level_limit) || LIMIT=$SMALL; }
+
 mark="${TMPDIR:-/tmp}/wheelhouse-context-$(printf '%s' "$transcript" | cksum | cut -d' ' -f1)"
 if [ "$size" -lt "$LIMIT" ]; then
   # Back under (after a compaction): the next crossing is new.
@@ -56,7 +89,7 @@ if [ "$event" = PostToolUse ] && [ -f "$mark" ]; then
 fi
 printf '%s\n' "$level" >"$mark" 2>/dev/null
 
-message="Your context is about $((size / 1000))k tokens, past the $((LIMIT / 1000))k hand-off limit. Finish the step in hand and hand off now, as seat-conduct's \"Hand off at 150k\" says."
+message="Your context is about $((size / 1000))k tokens, past the $((LIMIT / 1000))k hand-off limit. Finish the step in hand and hand off now, as seat-conduct's \"Hand off at the limit\" says."
 jq -cn --arg event "$event" --arg message "$message" \
   '{hookSpecificOutput: {hookEventName: $event, additionalContext: $message}}'
 exit 0
