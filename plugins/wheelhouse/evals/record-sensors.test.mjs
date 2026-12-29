@@ -478,8 +478,10 @@ test("the runner keeps each count, reports a count that rose, and keeps a sensor
   assert.equal(first.results.sensors["merged-not-closed"].count, 0);
   assert.deepEqual(Object.keys(first.results.sensors).sort(), [
     "ask-for-merged",
+    "bead-not-dispatchable",
     "finished-uncut",
     "guard-log",
+    "issue-without-bead",
     "merged-not-closed",
     "patrol-alive",
     "ready-without-ask",
