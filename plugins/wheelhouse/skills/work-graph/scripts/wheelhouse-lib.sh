@@ -343,7 +343,7 @@ wl_backend() {
 
 # wheelhouse.json: every key a Wheelhouse may set, with the default a script gets without it.
 # shellcheck disable=SC2016  # jq source, not shell
-WL_CONF_DEFAULTS='{"memory":"ynm","tasks":"beads","shared_checkouts":[],"protected_branches":[],"sanctioned_force":[],"conduct_skills":["seat-conduct","worker-conduct"],"budgets":{},"merge_labels":{"merge commit":"merge: merge commit","squash":"merge: squash"},"guards":{"mode":"block","overrides":{}},"patrol_pushes_work":false,"pin_exceptions":{},"wake":"full","seat_wake":{},"refresh_accept":"content"}'
+WL_CONF_DEFAULTS='{"memory":"ynm","tasks":"beads","shared_checkouts":[],"protected_branches":[],"sanctioned_force":[],"conduct_skills":["seat-conduct","worker-conduct"],"budgets":{},"merge_labels":{"merge commit":"merge: merge commit","squash":"merge: squash"},"guards":{"mode":"block","overrides":{}},"patrol_pushes_work":false,"pin_exceptions":{},"wake":"full","seat_wake":{},"refresh_accept":"content","limits":{"sessions":9,"reviewers":3}}'
 
 wl_conf() {
   local key="${1:?key}" file="${2:-.}/wheelhouse.json" cfg="{}"
@@ -352,14 +352,14 @@ wl_conf() {
     cfg=$(jq -c 'if type == "object" then . else error("not an object") end' "$file" 2>/dev/null) || return 1
   fi
   jq -nc --arg k "$key" --argjson d "$WL_CONF_DEFAULTS" --argjson c "$cfg" '
-    if $k == "guards" then $d.guards + ($c.guards // {}) else ($c[$k] // $d[$k]) end'
+    if $k == "guards" or $k == "limits" then $d[$k] + ($c[$k] // {}) else ($c[$k] // $d[$k]) end'
 }
 
 # shellcheck disable=SC2016  # jq source, not shell
 WL_JQ_CONF_PROBLEMS='
 def strs: type == "array" and all(.[]; type == "string" and length > 0);
 def obj($allowed): type == "object" and (keys - $allowed | length == 0);
-(["memory","tasks","shared_checkouts","protected_branches","sanctioned_force","conduct_skills","budgets","merge_labels","guards","telemetry","patrol_pushes_work","pin_exceptions","wake","seat_wake","refresh_accept"]) as $known
+(["memory","tasks","shared_checkouts","protected_branches","sanctioned_force","conduct_skills","budgets","merge_labels","guards","telemetry","patrol_pushes_work","pin_exceptions","wake","seat_wake","refresh_accept","limits"]) as $known
 | ($known | join(", ")) as $list
 | (keys[] | select(. as $k | $known | index($k) | not)
     | "\(.): unknown key. Fix: remove it, or spell it as one of: \($list)"),
@@ -417,6 +417,10 @@ def obj($allowed): type == "object" and (keys - $allowed | length == 0);
            or (.value.from | test("^[0-9]+\\.[0-9]+\\.[0-9]+$") | not)
            or (.value | has("prefix") and ((.prefix | type) != "string")))))
     then "pin_exceptions: must map each repository (owner/name) to {\"from\": \"X.Y.Z\"} and optionally \"prefix\" (the release tag family, such as \"v\" or \"@scope/name@\"; default \"v\"), and no other keys. Fix: write it as {\"owner/name\": {\"from\": \"0.6.0\"}}" else empty end),
+  (if has("limits") and (
+      (.limits | obj(["sessions","reviewers"]) | not)
+      or (.limits | to_entries | any(.[]; .value | (type != "number") or . < 1 or . != floor)))
+    then "limits: must be an object with sessions (the most live sessions of this Wheelhouse) and optionally reviewers (the most reviewer sessions), each a whole number above 0. Fix: write it as {\"sessions\": 9, \"reviewers\": 3}" else empty end),
   (if has("telemetry") and (
       (.telemetry | obj(["relay_port","spool","key_file"]) | not)
       or ((.telemetry.relay_port | type) != "number")

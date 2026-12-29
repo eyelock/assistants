@@ -30,6 +30,10 @@ a native subagent to get round it. A worker with no `delegate_to_<worker>` tool 
 entry states the worker's roster model, so a wake opens on it; to choose another for one wake, pass the
 optional `model` and `effort` arguments of the `delegate_to_<worker>` tool (needs ynh v0.18.1).
 
+**Counts free sessions before it wakes.** At the start of each round, and again before a later wake, run the
+`work-graph` skill's `slots.sh --dir <the Wheelhouse>`: hand out and wake no more workers than its `free`, and none
+when it is 0 or the script fails (report a failure to the desk).
+
 **Passes a bead's model and effort labels.** A bead may carry `model:<tier>` and `effort:<level>` labels:
 pass them as the `model` and `effort` arguments of `delegate_to_<worker>`; with no label the worker's roster
 tier applies. **On a `usage_limit` failure** it records it with the `work-graph` skill's `usage-limit.sh`
