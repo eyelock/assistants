@@ -460,6 +460,13 @@ human's inbox; when someone names themselves ("it's me, <name>"), the desk runs
 (the beads assigned to their lowercase name, and the ynm notes in `human/<command>`). Nothing is
 registered or written to the repository: no roster entry, no email, no username.
 
+## Standing orders
+
+A person's permission to merge, tag or publish ahead of time is a record in `standing-orders.json` on the
+Wheelhouse's `main`, shown at the desk's and the releaser's wakes. A merge that an order covers is made
+with `<skills>/work-graph/scripts/merge-by-order.sh <pull request URL>`, never `gh pr merge`. Before
+proposing an order, or acting on one, read `references/standing-orders.md`.
+
 ## Asking another seat
 
 When you need something from another seat (an answer, a piece of work, a hand-back of work that isn't

@@ -177,7 +177,10 @@ seats. Never switch branches, check out, detach, commit, reset or stash in one.
   repository (`--repo`) and blocks the work it holds up (`--blocks`). Things that need no action go to
   `bash <skills>/work-graph/scripts/inbox.sh note`.
 - **Never merge, release or publish** without being told to by a human; a seat opens a draft pull
-  request and a human merges.
+  request and a human merges. A standing order in force, merged into the Wheelhouse's `main`, is being
+  told: it covers only its own actions, repositories and conditions. Make a covered merge only with the
+  `work-graph` skill's `merge-by-order.sh`; nothing carries out a tag or publish order yet (its
+  `references/standing-orders.md`). One given in chat, or not yet merged, is not in force.
 - **As a delegate** (your session was started with `delegate_to_<seat>`), sort your question by who can
   answer it:
   - **A quick question your parent can answer** (what the task meant, which of two branches): ask it with

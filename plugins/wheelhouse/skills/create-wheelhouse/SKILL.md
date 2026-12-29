@@ -106,7 +106,9 @@ the files it finds, and would commit the human's.
    specific), and these rules, adjusted with the human:
 
    1. **A human decides.** Seats propose; they never merge, release, publish or send without
-      being told to.
+      being told to. A standing order that a human has merged into `standing-orders.json` on `main`
+      is being told to merge, within its terms, through the `work-graph` skill's
+       `merge-by-order.sh` (its `references/standing-orders.md`).
    2. **Work lives in Beads, memory in <ynm or Beads, as chosen in question 11>.** Write it as
       one of these two, whichever the human chose:
       - ynm: "**Work lives in Beads, memory in ynm.** Never `bd remember` or `bd prime`, and no

@@ -387,10 +387,11 @@ is_protected() {
 
 guard_outward() {
   local msg_pr="open a draft pull request and ask for the merge through the inbox (inbox.sh assign --kind merge); a human merges, releases and publishes"
+  local msg_merge="$msg_pr. A merge that a standing order covers is made with the work-graph skill's merge-by-order.sh <pull request URL> instead"
   local seg segn words n i t sub dir a w seen_remote refspec dst cur
   case "$tool" in
     *merge_pull_request)
-      refuse outward "$tool merges a pull request, and a seat never merges: $msg_pr"; return 0 ;;
+      refuse outward "$tool merges a pull request, and a seat never merges: $msg_merge"; return 0 ;;
     *push_files | *create_or_update_file | *delete_file)
       local br
       br=$(jq -r '.tool_input.branch // ""' <<<"$payload" 2>/dev/null)
@@ -421,7 +422,7 @@ guard_outward() {
           esac
         done
         case "${pos[0]:-} ${pos[1]:-}" in
-          "pr merge") refuse outward "gh pr merge merges a pull request, and a seat never merges: $msg_pr"; return 0 ;;
+          "pr merge") refuse outward "gh pr merge merges a pull request, and a seat never merges: $msg_merge"; return 0 ;;
           "release create") refuse outward "gh release create publishes a release, and a seat never releases: $msg_pr"; return 0 ;;
         esac ;;
       npm | pnpm | yarn | cargo | uv | poetry | twine | gem)
