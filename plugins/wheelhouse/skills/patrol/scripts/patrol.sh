@@ -2,9 +2,9 @@
 # Patrols a Wheelhouse's repositories on GitHub and prints only what changed
 # since the last patrol, so a seat on a timer is woken only when there's news.
 #
-# Each run reads, with gh, every repository's open and recently closed pull
-# requests (state, draft, base branch, merge state, CI on the head) and
-# issues, and the latest CI on its default branch. It compares them with the
+# Each run reads, with gh, every repository's open and recently updated closed
+# pull requests (state, draft, base branch, merge state, CI on the head) and
+# issues (every open one, however old), and the latest CI on its default branch. It compares them with the
 # snapshot the last run left, prints the changes as a JSON list, and saves the
 # new snapshot. Nothing changed: it prints [] and exits 0. The first run has
 # nothing to compare with: it saves the snapshot and prints [].
@@ -75,8 +75,8 @@ Usage: patrol.sh [--dir <wheelhouse repo>] [--repo <owner/name>]... [--snapshot 
 
 Prints a JSON list of what changed in the repositories' pull requests, issues
 and CI since the last run, and saves a new snapshot. [] means nothing changed.
---limit is how many of the most recent pull requests and issues it reads per
-repository (default 30). --dry-run prints the changes without saving the
+Every open pull request and issue is read. --limit is how many of the most
+recently updated closed ones are read per repository (default 30). --dry-run prints the changes without saving the
 snapshot.
 --stale-after is how many minutes a green draft pull request may sit with
 commits no review has seen before it is reported as stalled (default 30).
@@ -95,7 +95,7 @@ for lib in "$here/wheelhouse-lib.sh" "$here/../../work-graph/scripts/wheelhouse-
 done
 type wl_loaded >/dev/null 2>&1 || { echo "wheelhouse-lib.sh not found beside $0 or in the work-graph skill's scripts folder" >&2; exit 3; }
 
-dir="."; snapshot=""; limit=30; stale=30; interval=5; overdue="${WHEELHOUSE_ASK_OVERDUE_AFTER:-24h}"; repos=(); dry=false; sensors=true; close=true
+dir="."; snapshot=""; limit=30; every=100000; stale=30; interval=5; overdue="${WHEELHOUSE_ASK_OVERDUE_AFTER:-24h}"; repos=(); dry=false; sensors=true; close=true
 while [ $# -gt 0 ]; do
   case "$1" in
     --help | -h) usage; exit 0 ;;
@@ -161,26 +161,73 @@ if [ -f "$snapshot" ]; then
   old=$(jq -c . "$snapshot" 2>/dev/null) || die 3 "the snapshot $snapshot isn't JSON: move it aside to start again"
 fi
 
-# One repository's state now: {prs, issues, ci}, keyed by number.
-read_repo() {
-  local r="$1" prs issues branch runs
-  prs=$(limited "$WL_GH_SECS" gh pr list -R "$r" --state all --limit "$limit" \
-    --json number,title,url,state,isDraft,baseRefName,mergeStateStatus,mergeCommit,statusCheckRollup,commits,reviews 2>&1) || { echo "gh pr list: $prs" | head -1; return 1; }
-  issues=$(limited "$WL_GH_SECS" gh issue list -R "$r" --state all --limit "$limit" --json number,title,url,state,stateReason 2>&1) || { echo "gh issue list: $issues" | head -1; return 1; }
-  branch=$(limited "$WL_GH_SECS" gh repo view "$r" --json defaultBranchRef --jq .defaultBranchRef.name 2>&1) || { echo "gh repo view: $branch" | head -1; return 1; }
-  runs=$(limited "$WL_GH_SECS" gh run list -R "$r" --branch "$branch" --limit 20 --json workflowName,status,conclusion,url,headSha 2>&1) || { echo "gh run list: $runs" | head -1; return 1; }
-  jq -nc --argjson prs "$prs" --argjson issues "$issues" --arg branch "$branch" --argjson runs "$runs" \
-    --argjson stale "$stale" -f "$here/patrol-read.jq"
+# gh pr|issue view for each number in $3 (space-separated) that the lists did not return, as a JSON
+# list. One that no longer exists (deleted or transferred) is dropped; any other failure is printed
+# and fails the read.
+view_each() {
+  local what="$1" r="$2" numbers="$3" fields="$4" n one out='[]'
+  for n in $numbers; do
+    if one=$(limited "$WL_GH_SECS" gh "$what" view "$n" -R "$r" --json "$fields" 2>&1); then
+      out=$(printf '%s\n%s\n' "$out" "$one" | jq -sc '.[0] + [.[1]]') || return 1
+    else
+      case "$one" in *"Could not resolve"*) ;; *) echo "gh $what view $n: $one" | head -1; return 1 ;; esac
+    fi
+  done
+  printf '%s\n' "$out"
 }
 
+# The numbers the last snapshot had open ($old, kind prs or issues) that are not in the list read now.
+vanished() {
+  printf '%s\n%s\n' "$old" "$3" | jq -rs --arg r "$1" --arg k "$2" '
+    (.[1] | map(.number | tostring)) as $seen
+    | ((.[0] // {}).repos[$r][$k] // {}) | to_entries
+    | map(select(.value.state == "OPEN") | .key) - $seen | .[]'
+}
+
+# One repository's state now: {read, prs, issues, ci}, keyed by number. It reads every open pull
+# request and issue (gh pages through them), and the $limit most recently updated closed ones. One
+# that was open last time and is in neither is viewed by itself, so its merge or close is never lost.
+# The pull request fields leave out commits: its authors take the query past GitHub's node limit.
+read_repo() {
+  local r="$1" prs issues more branch runs n oid date started
+  local pr_fields=number,title,url,state,isDraft,baseRefName,mergeStateStatus,mergeCommit,statusCheckRollup,headRefOid,reviews,createdAt,closedAt
+  local issue_fields=number,title,url,state,stateReason,createdAt,closedAt
+  started=$(date +%s)
+  prs=$(limited "$WL_GH_SECS" gh pr list -R "$r" --state open --limit "$every" --json "$pr_fields" 2>&1) || { echo "gh pr list: $prs" | head -1; return 1; }
+  more=$(limited "$WL_GH_SECS" gh pr list -R "$r" --state closed --search sort:updated-desc --limit "$limit" --json "$pr_fields" 2>&1) || { echo "gh pr list: $more" | head -1; return 1; }
+  prs=$(printf '%s\n%s\n' "$prs" "$more" | jq -sc add) || return 1
+  more=$(view_each pr "$r" "$(vanished "$r" prs "$prs")" "$pr_fields") || { echo "$more"; return 1; }
+  prs=$(printf '%s\n%s\n' "$prs" "$more" | jq -sc add) || return 1
+  # An open draft's last commit date, which says whether it is stalled.
+  while IFS=$'\t' read -r n oid; do
+    [ -n "$oid" ] || continue
+    date=$(limited "$WL_GH_SECS" gh api "repos/$r/commits/$oid" --jq .commit.committer.date 2>&1) || { echo "gh api commits: $date" | head -1; return 1; }
+    prs=$(jq -c --argjson n "$n" --arg o "$oid" --arg d "$date" 'map(if .number == $n then .commits = [{oid: $o, committedDate: $d}] else . end)' <<<"$prs") || return 1
+  done < <(jq -r '.[] | select(.state == "OPEN" and .isDraft) | [.number, .headRefOid // ""] | @tsv' <<<"$prs")
+
+  issues=$(limited "$WL_GH_SECS" gh issue list -R "$r" --state open --limit "$every" --json "$issue_fields" 2>&1) || { echo "gh issue list: $issues" | head -1; return 1; }
+  more=$(limited "$WL_GH_SECS" gh issue list -R "$r" --state closed --search sort:updated-desc --limit "$limit" --json "$issue_fields" 2>&1) || { echo "gh issue list: $more" | head -1; return 1; }
+  issues=$(printf '%s\n%s\n' "$issues" "$more" | jq -sc add) || return 1
+  more=$(view_each issue "$r" "$(vanished "$r" issues "$issues")" "$issue_fields") || { echo "$more"; return 1; }
+  issues=$(printf '%s\n%s\n' "$issues" "$more" | jq -sc add) || return 1
+
+  branch=$(limited "$WL_GH_SECS" gh repo view "$r" --json defaultBranchRef --jq .defaultBranchRef.name 2>&1) || { echo "gh repo view: $branch" | head -1; return 1; }
+  runs=$(limited "$WL_GH_SECS" gh run list -R "$r" --branch "$branch" --limit 20 --json workflowName,status,conclusion,url,headSha 2>&1) || { echo "gh run list: $runs" | head -1; return 1; }
+  # On stdin, not as arguments: every open item of a busy repository is past the argument limit.
+  printf '%s\n%s\n%s\n' "$prs" "$issues" "$runs" |
+    jq -nc --arg branch "$branch" --argjson stale "$stale" --argjson read "$started" -f "$here/patrol-read.jq"
+}
+
+# The snapshot and what is read now grow with every open item, so jq takes them from stdin, not as
+# arguments.
 now='{}'; errors='[]'; status=0
 for r in "${repos[@]}"; do
   if state=$(read_repo "$r"); then
-    now=$(jq -c --arg r "$r" --argjson s "$state" '. + {($r): $s}' <<<"$now")
+    now=$(printf '%s\n%s\n' "$now" "$state" | jq -sc --arg r "$r" '.[0] + {($r): .[1]}')
   else
     errors=$(jq -c --arg r "$r" --arg d "$state" '. + [{kind: "error", repo: $r, detail: $d}]' <<<"$errors")
     # Keep what the last run saw, so the next run compares with it.
-    now=$(jq -c --arg r "$r" --argjson old "$old" '. + {($r): (($old // {}).repos[$r] // null)} | with_entries(select(.value != null))' <<<"$now")
+    now=$(printf '%s\n%s\n' "$now" "$old" | jq -sc --arg r "$r" '.[0] + {($r): ((.[1] // {}).repos[$r] // null)} | with_entries(select(.value != null))')
     status=3
   fi
 done
@@ -220,7 +267,7 @@ asksave="$asknow"; [ "$asknow" != null ] || asksave="$askold"
 
 changes='[]'
 if [ "$old" != null ]; then
-  changes=$(jq -c --argjson old "$old" --argjson now "$now" --argjson askold "$askold" --argjson asknow "$asknow" -n -f "$here/patrol-diff.jq") || die 3 "could not compare with the snapshot"
+  changes=$(printf '%s\n%s\n%s\n%s\n' "$old" "$now" "$askold" "$asknow" | jq -nc -f "$here/patrol-diff.jq") || die 3 "could not compare with the snapshot"
 fi
 
 # How each newly merged pull request was merged: two parents is a merge
@@ -310,7 +357,7 @@ keys=$(jq -c --argjson p "$pin_news" --argjson e "$pin_errors" --argjson rep "$r
   | unique' <<<'null')
 
 if [ "$dry" = false ]; then
-  jq -nc --argjson repos "$now" --argjson at "$(date +%s)" --argjson i "$interval" --argjson pins "$keys" --argjson asks "$asksave" '{at: $at, interval_minutes: $i, repos: $repos, pins_reported: $pins} + (if $asks == null then {} else {asks: $asks} end)' > "$snapshot.new" && mv "$snapshot.new" "$snapshot" ||
+  printf '%s\n' "$now" | jq -c --argjson at "$(date +%s)" --argjson i "$interval" --argjson pins "$keys" --argjson asks "$asksave" '{at: $at, interval_minutes: $i, repos: ., pins_reported: $pins} + (if $asks == null then {} else {asks: $asks} end)' > "$snapshot.new" && mv "$snapshot.new" "$snapshot" ||
     die 3 "could not write the snapshot $snapshot"
 fi
 
