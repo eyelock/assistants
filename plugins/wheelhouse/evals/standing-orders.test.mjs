@@ -98,11 +98,16 @@ function hook(w, command, view, call) {
 }
 
 const green = { __typename: "CheckRun", status: "COMPLETED", conclusion: "SUCCESS" };
+const ready = "**Verdict: ✅ ready to merge**";
+const review = (body, over = {}) => ({
+  commit: { oid: "abc" },
+  authorAssociation: "OWNER",
+  body: `**Hannett** · review\n\n${body}`,
+  ...over,
+});
 const view = (over = {}) => ({
   headRefOid: "abc",
-  reviews: [
-    { commit: { oid: "abc" }, body: "**Hannett** · review\n\n**Verdict: ✅ ready to merge**" },
-  ],
+  reviews: [review(ready)],
   statusCheckRollup: [green],
   ...over,
 });
@@ -194,7 +199,7 @@ test("an order's conditions must hold", () => {
     "no answer from gh": undefined,
     "review of an older head": view({ headRefOid: "def" }),
     "changes asked at the head": view({
-      reviews: [...view().reviews, { commit: { oid: "abc" }, body: "**Verdict: ❌ fixes**" }],
+      reviews: [review(ready), review("**Verdict: ❌ changes needed** — hq-1")],
     }),
     "a failed check": view({ statusCheckRollup: [{ ...green, conclusion: "FAILURE" }] }),
     "a running check": view({ statusCheckRollup: [{ ...green, status: "IN_PROGRESS" }] }),
@@ -205,6 +210,30 @@ test("an order's conditions must hold", () => {
     assert.equal(r.code, 2, name);
     assert.match(r.err, /conditions/, name);
   }
+});
+
+test("review-at-head counts only a collaborator's verdict line", () => {
+  const w = world([order({ conditions: ["review-at-head"] })]);
+  const code = (...reviews) => hook(w, merge, view({ reviews })).code;
+  for (const authorAssociation of ["OWNER", "MEMBER", "COLLABORATOR"])
+    assert.equal(code(review(ready, { authorAssociation })), 0, authorAssociation);
+  // as GitHub returns a body typed in the browser
+  assert.equal(code(review(`${ready}\r\n\r\nTests pass.`)), 0, "CRLF");
+  for (const authorAssociation of ["NONE", "CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR", undefined])
+    assert.equal(code(review(ready, { authorAssociation })), 2, `${authorAssociation}`);
+  for (const body of [
+    "Not ✅ ready to merge: tests fail",
+    "**Verdict: not ✅ ready to merge**",
+    `${ready} once the tests pass`,
+    `Not yet. ${ready}`,
+    `> ${ready}`,
+    "✅ ready to merge",
+    `**Verdict: ❌ changes needed**\n\n${ready}`,
+  ])
+    assert.equal(code(review(body)), 2, body);
+  // an outsider's later review takes nothing away
+  const outsider = review("**Verdict: ❌ no**", { authorAssociation: "NONE" });
+  assert.equal(code(review(ready), outsider), 0);
 });
 
 test("the wake block shows the orders in force, or that they could not be read", () => {

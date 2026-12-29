@@ -439,8 +439,10 @@ covered() {
       [ -n "${view:-}" ] || view=$(limited gh pr view "$pr" -R "$repo" --json headRefOid,reviews,statusCheckRollup </dev/null 2>/dev/null) || view=""
       unmet=$(jq -r --arg c "$conds" '
         .headRefOid as $head
-        | {"review-at-head": ([.reviews[]? | select(.commit.oid == $head and (.body | test("✅|❌|❓")))] | last
-             | . != null and (.body | match("✅|❌|❓").string == "✅") and (.body | test("✅ ready to merge"))),
+        | {"review-at-head": ([.reviews[]? | select(.commit.oid == $head
+               and (.authorAssociation | IN("OWNER", "MEMBER", "COLLABORATOR")) and (.body | test("✅|❌|❓")))] | last
+             | [(.body // "") | split("\n")[] | sub("\\s+$"; "") | select(test("^\\*\\*Verdict: (✅|❌|❓)"))]
+             | length > 0 and all(. == "**Verdict: ✅ ready to merge**")),
            "green-checks": ((.statusCheckRollup // []) | length > 0 and all(.[];
              if .__typename == "StatusContext" then .state == "SUCCESS"
              else .status == "COMPLETED" and (.conclusion | IN("SUCCESS", "SKIPPED", "NEUTRAL")) end))} as $met

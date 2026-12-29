@@ -25,10 +25,26 @@ not a bead and not a note.
 | `words` | their own words, quoted |
 | `actions` | any of `merge`, `tag`, `publish` |
 | `repos` | the repositories it covers, each `owner/name` |
-| `conditions` | what must hold, from `review-at-head` (the latest verdict on the pull request's current head is `✅ ready to merge`) and `green-checks` (there are checks, and each passed or was skipped); `[]` for none |
+| `conditions` | what must hold, from `review-at-head` (see [The review condition](#the-review-condition)) and `green-checks` (there are checks, and each passed or was skipped); `[]` for none |
 | `ends` | when it stops, in UTC: `2027-01-01T18:00:00Z` |
 
 Every field is required. An order with one missing or not understood is ignored, and says so.
+
+## The review condition
+
+`review-at-head` reads the reviews of the pull request's current head by an `OWNER`, `MEMBER` or
+`COLLABORATOR` of its repository; anyone else's are ignored. The latest of those that holds `✅`, `❌`
+or `❓` must give its verdict as this line, on its own:
+
+```text
+**Verdict: ✅ ready to merge**
+```
+
+A verdict quoted, negated or followed by more words on its line does not count.
+
+Seats share one GitHub account, so the condition cannot tell a reviewer's `✅` from the author's: a
+seat that wrote the pull request can post that line itself. It shows that the line was posted at this
+head, not who reviewed it.
 
 ## Proposing one
 
