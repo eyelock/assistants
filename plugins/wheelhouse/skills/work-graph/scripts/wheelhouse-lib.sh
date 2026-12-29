@@ -36,12 +36,13 @@
 #   wl_backend [DIR]         print the memory backend (ynm or beads) from DIR/wheelhouse.json,
 #                            ynm when there is no file or no key; return 2 on any other value
 #   wl_conf KEY [DIR]        print the value of KEY (memory, tasks, shared_checkouts,
-#                            protected_branches, sanctioned_force, budgets, merge_labels, guards, wake or seat_wake) from
-#                            DIR/wheelhouse.json as compact JSON (not telemetry: telemetry.sh and
+#                            protected_branches, sanctioned_force, budgets, merge_labels, guards, wake, seat_wake
+#                            or limits) from DIR/wheelhouse.json as compact JSON (not telemetry: telemetry.sh and
 #                            check.sh read that key with jq, and wl_conf_problems still checks it), its default when the file or
 #                            key is missing (memory "ynm", tasks "beads", lists [], budgets {},
-#                            guards {"mode":"block","overrides":{}}); guards is merged over its
-#                            default, so a file with only overrides still has a mode. Returns
+#                            guards {"mode":"block","overrides":{}}, limits {"sessions":9,"reviewers":3});
+#                            guards and limits are each merged over their default, so a file with only overrides
+#                            still has a mode, and one with only sessions still has reviewers. Returns
 #                            2 on an unknown KEY, 1 when the file is not a JSON object.
 #   wl_conf_problems [DIR]   print one line per problem in DIR/wheelhouse.json, each saying the
 #                            key, what is wrong and how to fix it; return 1 when there is any.
