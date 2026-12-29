@@ -2,7 +2,7 @@
 # The doctor's checks of a Wheelhouse repository's own files, which need no ynm, no bd, no git remote and no
 # network: no copy of a plugin script left in scripts/, every seat started by its own name, exactly one default
 # human, no Beads agent setup, and each plugin included once per harness. check.sh adds them to its report; the
-# rule sensors (sensors/rules/) run the first five under `ynh check` in CI, so one definition serves both. No
+# rule sensors (sensors/rules/) run the first four under `ynh check` in CI, so one definition serves both. No
 # rule sensor runs the include-once check yet: only the doctor reports it.
 #
 # Output: a JSON array of {name, ok, level, detail, fix}, the shape of check.sh's "checks". Read-only.
