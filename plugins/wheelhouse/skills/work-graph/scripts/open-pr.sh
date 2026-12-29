@@ -62,7 +62,6 @@ need gh
 shown=$(cd "$dir" && limited "$WL_BD_SECS" bd show "$bead" --json 2>/dev/null) || die 2 "no bead $bead"
 shown=$(bd_first <<<"$shown")
 ref=$(jq -r '.external_ref // ""' <<<"$shown")
-housekeeping=$(jq -r '[(.labels // [])[] | select(. == "housekeeping")] | length' <<<"$shown")
 
 # A review fix: its external_ref is its pull request, which it pushes to; it opens none.
 if grep -Eq '^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+$' <<< "$ref"; then
@@ -73,44 +72,17 @@ if grep -Eq '^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+$' 
   refuse "bead $bead is a review fix: its external_ref is the pull request $ref, which it pushes to; open no new one"
 fi
 
-# The tracker config.
-kind=none
-if [ -f "$dir/tracker.json" ]; then
-  kind=$(jq -er '.kind' "$dir/tracker.json" 2>/dev/null) || die 3 "$dir/tracker.json is not valid, or has no kind"
-  # kind names an adapter file, so it must be a plain word, never a path.
-  grep -Eq '^[a-z0-9_-]+$' <<< "$kind" || die 3 "tracker.json kind must be lower-case letters, digits, - or _"
-fi
+# The item and release, or why the bead is refused (open-pr-item.sh, which the bead-not-dispatchable sensor runs too).
+got=$(bash "$here/open-pr-item.sh" "$dir" "$bead" <<<"$shown"); rc=$?
+[ "$rc" -ne 1 ] || refuse "$got"
+[ "$rc" -eq 0 ] || exit "$rc"
+kind=$(jq -r '.kind' <<<"$got"); exempt=$(jq -r '.exempt' <<<"$got")
+item=$(jq -r '.item' <<<"$got"); release=$(jq -r '.release' <<<"$got")
+name=$(jq -r '.item_name' <<<"$got"); rname=$(jq -r '.release_name' <<<"$got")
 
-# Exempt by repository: the bead's repo: label is in the config's exempt_repos. A list that is not
-# an array of strings is a fault, never "nothing exempt".
-exempt=false
-if [ "$kind" != none ]; then
-  jq -e '(.exempt_repos // []) | type == "array" and all(type == "string")' "$dir/tracker.json" >/dev/null 2>&1 ||
-    die 3 "tracker.json exempt_repos must be a list of repository names"
-  hit=$(jq -r --argjson b "$shown" '
-    (.exempt_repos // []) as $ex
-    | ($b | [(.labels // [])[] | select(startswith("repo:")) | ltrimstr("repo:")]) as $repos
-    | [$repos[] | select(. as $r | $ex | index($r))] | length' "$dir/tracker.json") ||
-    die 3 "could not read exempt_repos"
-  [ "$hit" -gt 0 ] && exempt=true
-fi
-
-item=""; release=""; closing=""; flags=(); name=""; rname=""; relation=""
-if [ "$kind" != none ] && ! $exempt && { [ -n "$ref" ] || [ "$housekeeping" -eq 0 ]; }; then
-  name=$(jq -r '.item.name // "item"' "$dir/tracker.json")
-  rname=$(jq -r '.release.name // "release"' "$dir/tracker.json")
-  [ -n "$ref" ] || refuse "bead $bead has no external_ref: a build bead links its tracker $name (file the $name, then set the bead's external_ref), or carries the housekeeping label if it has none"
-  # The pattern is required, and checked before the adapter is called. The adapter checks the
-  # reference again against its own strict form, and passes it to the tracker's CLI as one argument.
-  pattern=$(jq -r '.item.pattern // empty' "$dir/tracker.json")
-  [ -n "$pattern" ] || die 3 "tracker.json has no item.pattern; refusing to run its commands"
-  grep -Eq -- "$pattern" <<< "$ref" ||
-    refuse "bead $bead's external_ref does not look like a tracker $name (expected to match $pattern)"
-  case "$ref" in *$'\n'*) refuse "bead $bead's external_ref spans several lines" ;; esac
-  item="$ref"
+closing=""; flags=(); relation=""
+if [ -n "$item" ]; then
   adapter="$here/tracker-$kind.sh"; [ -f "$adapter" ] || adapter="$here/tracker-generic.sh"
-  release=$(bash "$adapter" release "$item") || die 3 "the $kind adapter could not read the release of $item"
-  [ -n "$release" ] || refuse "the tracker $name $item has no $rname: set it in the tracker, then open the PR"
 
   # Is this the last open bead on the item? (open-pr-siblings.sh counts the others, by canonical id.)
   mine=$(bash "$adapter" canon "$item") || die 3 "the $kind adapter failed to canonicalise $item"

@@ -81,6 +81,26 @@
         "format": "text"
       }
     },
+    "issue-without-bead": {
+      "category": "maintainability",
+      "tolerance": "advisory",
+      "source": {
+        "command": "\"$YNH_HARNESS_DIR/sensors/record/issue-without-bead.sh\""
+      },
+      "output": {
+        "format": "text"
+      }
+    },
+    "bead-not-dispatchable": {
+      "category": "maintainability",
+      "tolerance": "advisory",
+      "source": {
+        "command": "\"$YNH_HARNESS_DIR/sensors/record/bead-not-dispatchable.sh\""
+      },
+      "output": {
+        "format": "text"
+      }
+    },
     "patrol-alive": {
       "category": "maintainability",
       "tolerance": "advisory",
