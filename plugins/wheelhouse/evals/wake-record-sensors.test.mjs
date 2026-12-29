@@ -26,9 +26,9 @@ const minutesAgo = (m) => Math.floor(Date.now() / 1000) - m * 60;
 function wake(results, seat, format = "text") {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-wake-record-"));
   try {
-    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
+    mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
     writeFileSync(
-      join(dir, "skills", "roster", "assets", "roster.json"),
+      join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
       JSON.stringify({
         seats: [desk, worker],
         humans: [{ name: "Rook", command: "rook", pronouns: "they/them", default: true }],
@@ -37,7 +37,7 @@ function wake(results, seat, format = "text") {
     mkdirSync(join(dir, "harnesses", "hynde"), { recursive: true });
     writeFileSync(join(dir, "harnesses", "hynde", "AGENTS.md"), "**Mandate:** Build.\n");
     for (const [skill, files] of [
-      ["wake", ["wake.sh", "sync.sh", "render-wake.jq"]],
+      ["wake", ["wake.sh", "sync.sh", "render-wake.jq", "limit-wake.jq"]],
       ["work-graph", ["memory.sh", "wheelhouse-lib.sh", "inbox.sh"]],
     ]) {
       mkdirSync(join(dir, "plugin", "skills", skill, "scripts"), { recursive: true });

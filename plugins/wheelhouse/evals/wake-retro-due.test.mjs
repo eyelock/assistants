@@ -39,9 +39,9 @@ const other = {
 function wake(beads, seat, today, format) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-wake-retro-"));
   try {
-    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
+    mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
     writeFileSync(
-      join(dir, "skills", "roster", "assets", "roster.json"),
+      join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
       JSON.stringify({
         seats,
         humans: [{ name: "Rook", command: "rook", pronouns: "they/them", default: true }],
@@ -50,7 +50,7 @@ function wake(beads, seat, today, format) {
     mkdirSync(join(dir, "harnesses", "hynde"), { recursive: true });
     writeFileSync(join(dir, "harnesses", "hynde", "AGENTS.md"), "**Mandate:** Build.\n");
     for (const [skill, files] of [
-      ["wake", ["wake.sh", "sync.sh", "render-wake.jq"]],
+      ["wake", ["wake.sh", "sync.sh", "render-wake.jq", "limit-wake.jq"]],
       ["work-graph", ["memory.sh", "wheelhouse-lib.sh"]],
     ]) {
       mkdirSync(join(dir, "plugin", "skills", skill, "scripts"), { recursive: true });

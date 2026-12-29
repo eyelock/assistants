@@ -49,9 +49,13 @@ prompts. **Marketplaces** are index files that tell a vendor where the plugins a
 | Media | `plugins/media-management` | music processing, with hooks and an MCP server |
 | Wheelhouse | `plugins/wheelhouse` | building and running a team of named agent seats |
 
-**Persona harnesses** (`harnesses/david`, `planner`, `tester`, `researcher`, `ynh-dev`, `termq-dev`)
+**Persona harnesses** (`harnesses/david`, `planner`, `tester`, `researcher`, `assistants-dev`)
 compose skills. `harnesses/david` picks skills from `dev`, `tech`, `infra` and `pause`;
-`harnesses/termq-dev` picks from `gitflow`, `dev` and `tech`, and adds profiles and focuses.
+`harnesses/assistants-dev` adds a profile, a focus and sensors.
+
+**Composed harnesses** (`harnesses/sweep`, `harnesses/respond`) have no MCP server: they delegate to the
+platform harnesses and merge or draft from what comes back.
+See [Run sweep and respond](../triage/run-sweep-and-respond.md).
 
 **Platform harnesses** (`harnesses/github`, `gmail`, `google-calendar`, `google-drive`, `imessage`,
 `apple-calendar`, `slack`) add one MCP server to a set of skills and are read only.
@@ -97,7 +101,7 @@ the real files.
 | a plugin with hooks and an MCP server | `plugins/media-management/hooks/hooks.json` and `plugins/media-management/.mcp.json` |
 | a plugin about the vendors' formats | `plugins/vendor-harness/skills/vendor-adapters/SKILL.md` |
 | a persona harness | `harnesses/david/.agents/harness/plugin.json` |
-| profiles and focuses with no server | `harnesses/termq-dev/.agents/harness/plugin.json` |
+| profiles and focuses with no server | `harnesses/assistants-dev/.agents/harness/plugin.json` |
 | a harness that adds an MCP server | `harnesses/github/.agents/harness/plugin.json` |
 | profiles that change a server | `harnesses/imessage/.agents/harness/plugin.json` |
 | the marketplace indexes | `.claude-plugin/marketplace.json`, `.cursor-plugin/marketplace.json`, `.github/plugin/marketplace.json`, `.agents/harness/marketplace.json` |

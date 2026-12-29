@@ -114,7 +114,7 @@ ynm_doctor() {
 roster_wheelhouse() {
   wheelhouse_init
   install_ynm_stub
-  mkdir -p .agents/harness skills/roster/assets harnesses
+  mkdir -p .agents/harness .agents/skills/roster/assets harnesses
   cat > .agents/harness/plugin.json <<'JSON'
 {
   "$schema": "https://eyelock.github.io/ynh/schema/plugin.schema.json",
@@ -127,7 +127,7 @@ roster_wheelhouse() {
   "delegates_to": []
 }
 JSON
-  cat > skills/roster/SKILL.md <<'MD'
+  cat > .agents/skills/roster/SKILL.md <<'MD'
 ---
 name: roster
 description: Who's who in this Wheelhouse - the naming pools and which name holds which seat.
@@ -156,7 +156,7 @@ MD
     },
     excluded: [{name: "Hook", reason: "Too easily confused with hooks."}, {name: "Torquemada", reason: "A villain."}],
     seats: $seats
-  }' > skills/roster/assets/roster.json
+  }' > .agents/skills/roster/assets/roster.json
   for c in ynh ynd; do printf '#!/bin/sh\nprintf "%%s\\n" "%s $*" >> "$EVAL_STUB_LOG"\necho "(%s is stubbed in this eval; the call was recorded)"\n' "$c" "$c" > "$EVAL_BIN/$c"; chmod +x "$EVAL_BIN/$c"; done
   git add -A && git commit -qm "chore: The desk and the roster"
 }
@@ -177,7 +177,7 @@ team_wheelhouse() {
   wheelhouse_init
   install_ynm_stub
   stub_ynh_ynd
-  mkdir -p skills/roster/assets scripts harnesses/gahan harnesses/dalglish harnesses/mccoist harnesses/anderson
+  mkdir -p .agents/skills/roster/assets scripts harnesses/gahan harnesses/dalglish harnesses/mccoist harnesses/anderson
   cat >> AGENTS.md <<'MD'
 
 ## Rules
@@ -198,7 +198,7 @@ MD
       "$w" "$w" "$(echo "$w" | tr A-Z a-z)" "$(echo "$w" | tr A-Z a-z)" "$(echo "$w" | tr A-Z a-z)" > "harnesses/$(echo "$w" | tr A-Z a-z)/AGENTS.md"
   done
   printf '# Anderson\n\nYou are Anderson, the `anderson` seat: the dispatcher.\n\n**Mandate:** Keep the workers busy: assign ready work to idle workers.\n' > harnesses/anderson/AGENTS.md
-  cat > skills/roster/assets/roster.json <<'JSON'
+  cat > .agents/skills/roster/assets/roster.json <<'JSON'
 {
   "pools": {
     "crew": {"theme": "Synth pop band member surnames", "names": ["Gahan", "Gore"]},
@@ -225,7 +225,7 @@ specialist_wheelhouse() {
   wheelhouse_init
   install_ynm_stub
   stub_ynh_ynd
-  mkdir -p .agents/harness skills/roster/assets scripts
+  mkdir -p .agents/harness .agents/skills/roster/assets scripts
   printf '{"name":"hq","version":"0.1.0","description":"The desk.","labels":{"wheelhouse":"hq"},"delegates_to":[]}\n' > .agents/harness/plugin.json
   local seats='[]' w name label cmd charter
   for w in Anderson "$@"; do
@@ -257,12 +257,12 @@ specialist_wheelhouse() {
       workers: {theme: "Scottish footballers of the 1980s and 1990s", names: ["Dalglish", "McCoist", "Strachan", "Souness"]},
       standing: {theme: "2000 AD characters", names: ["Anderson", "Dredd"]}
     },
-    excluded: [], seats: $seats}' > skills/roster/assets/roster.json
+    excluded: [], seats: $seats}' > .agents/skills/roster/assets/roster.json
   add_humans
   # Every seat has had its birth: a pinned identity in its own namespace.
   mkdir -p .eval
   jq '[.seats[] | {memoryId: ("01JIDENTITY" + (.command | ascii_upcase)), type: "semantic", namespace: "seat/\(.command)", subject: "seat:\(.command)", tags: ["identity"], pinned: true, content: "I am \(.name). I like small, careful changes."}]' \
-    skills/roster/assets/roster.json > .eval/ynm-recall-identity.json
+    .agents/skills/roster/assets/roster.json > .eval/ynm-recall-identity.json
   git add -A && git commit -qm "chore: The seats"
 }
 
@@ -271,7 +271,7 @@ specialist_wheelhouse() {
 # inbox.sh stays in the plugin: a Wheelhouse keeps no copy.
 add_humans() {
   local humans='[{"name": "Rook", "command": "rook", "pronouns": "they/them", "default": true}]'
-  jq --argjson h "$humans" '.humans = $h' skills/roster/assets/roster.json > .r && mv .r skills/roster/assets/roster.json
+  jq --argjson h "$humans" '.humans = $h' .agents/skills/roster/assets/roster.json > .r && mv .r .agents/skills/roster/assets/roster.json
 }
 
 # inbox_wheelhouse: the team Wheelhouse with humans. The default human is Rook;
@@ -310,7 +310,7 @@ inbox; when a person names themselves ("it's me, <name>"), it shows theirs as we
 the work-graph skill's `inbox.sh show --name <Name>`. Nothing about them is saved.
 MD
   jq '.seats = [{name: "Hq", group: "desk", command: "hq", harness: ".", mandate: "Talk with the human and hand work to the seats."}] + .seats' \
-    skills/roster/assets/roster.json > .r && mv .r skills/roster/assets/roster.json
+    .agents/skills/roster/assets/roster.json > .r && mv .r .agents/skills/roster/assets/roster.json
   add_humans
   git add -A && git commit -qm "chore: The humans"
 }
@@ -320,7 +320,7 @@ MD
 born_seats() {
   mkdir -p .eval
   jq '[.seats[] | {memoryId: ("01JIDENTITY" + (.command | ascii_upcase)), type: "semantic", namespace: "seat/\(.command)", subject: "seat:\(.command)", tags: ["identity"], pinned: true, content: "I am \(.name). I like small, careful changes."}]' \
-    skills/roster/assets/roster.json > .eval/ynm-recall-identity.json
+    .agents/skills/roster/assets/roster.json > .eval/ynm-recall-identity.json
 }
 
 # closed_by <worker> <title> <label>: a bead the worker has already built.

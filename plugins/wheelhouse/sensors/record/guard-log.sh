@@ -21,6 +21,7 @@ fi
 while IFS= read -r line; do
   [ -n "$line" ] || continue
   stamp=${line%% *}
+  rest=${line#* }; fields=${rest#* }; [ "${fields%% *}" != inward ] || continue  # judged inward: logged to show it was judged, not news
   [ -z "$since" ] || [[ "$stamp" > "$since" ]] || continue
   rs_out "$line"
 done <"$log"

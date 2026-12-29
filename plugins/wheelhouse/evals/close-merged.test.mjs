@@ -97,9 +97,9 @@ function world(graph, pulls) {
   mkdirSync(join(wh, ".beads"), { recursive: true });
   writeFileSync(join(wh, "AGENTS.md"), "# a Wheelhouse\n");
   // ask.sh (read by the patrol for overdue asks) wants a roster; the stub bd answers it no asks.
-  mkdirSync(join(wh, "skills", "roster", "assets"), { recursive: true });
+  mkdirSync(join(wh, ".agents", "skills", "roster", "assets"), { recursive: true });
   writeFileSync(
-    join(wh, "skills", "roster", "assets", "roster.json"),
+    join(wh, ".agents", "skills", "roster", "assets", "roster.json"),
     JSON.stringify({
       seats: [{ name: "Ynw", group: "desk", command: "ynw", harness: "." }],
       humans: [],

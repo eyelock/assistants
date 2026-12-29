@@ -16,6 +16,7 @@ For a first platform harness built by hand, do
 - [Connect a platform](connect-a-platform.md): credentials and one-off setup for each platform
   harness.
 - [Ask a triage question](ask-a-triage-question.md)
+- [Run sweep and respond](run-sweep-and-respond.md): ask every platform at once, or draft replies.
 - [Add a platform](add-a-platform.md): a read-only harness and platform skill for one tool.
 - [Add a triage question](add-a-triage-question.md)
 

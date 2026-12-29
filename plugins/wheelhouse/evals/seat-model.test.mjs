@@ -27,8 +27,11 @@ const seat = (command, group, extra = {}) => ({
 function withRoster(roster, fn) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-seat-model-"));
   try {
-    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
-    writeFileSync(join(dir, "skills", "roster", "assets", "roster.json"), JSON.stringify(roster));
+    mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
+    writeFileSync(
+      join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
+      JSON.stringify(roster),
+    );
     fn(dir);
   } finally {
     rmSync(dir, { recursive: true, force: true });

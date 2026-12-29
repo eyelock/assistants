@@ -17,6 +17,8 @@ or `references/worker.md`.
 
 - The retro needs ynm memory: round 2 and `scripts/health.sh` use `ynm` commands, and `health.sh`
   refuses (exit 3) on a Wheelhouse whose `wheelhouse.json` says `memory: beads`. Tell the desk and stop.
+- The dream's brief and shared-idea steps need a ynm that has `ynm brief` and `ynm consent`. If yours
+  does not, skip them, say so on your retro bead, and do the rest.
 
 - A retro never comes before the bead you were woken or asked for. Finish that bead's step first.
 - Your retro is opened for you: the coach wakes you for it, or a human opens your session with
@@ -35,7 +37,27 @@ or `references/worker.md`.
 
 **Which round you are on.** The coach heads each comment it posts on your bead `Round 1` (the
 opening questions) or `Round 2` (the follow-ups). Do the round of the coach's latest comment. A
-`Round 2` comment that says `no follow-ups` still means round 2.
+`Round 2` comment that says `no follow-ups` still means round 2. The dream's honesty note (below)
+is not a round.
+
+## Your open beads
+
+Do this in round 1, before you hand your bead to the coach; a quiet cycle does it too. A bead that
+stays open after it stopped mattering fills every wake and misleads whoever picks work.
+
+List what you hold and what waits for you: `bd list --status open,in_progress,blocked --assignee
+<you> --limit 0`. For each one but your retro bead, check it against the record (its comments, its
+pull request, the code) and do one of these:
+
+- **Still relevant and you are working on it:** leave it, with a comment saying where it stands if
+  the last one no longer does.
+- **Done** (merged, or delivered another way): close it with what actually happened.
+- **No longer relevant** (superseded, or the problem is gone): close it, saying why and naming what
+  replaced it. If you aren't sure, hand it back instead.
+- **Still relevant but you won't get to it:** hand it back to the desk (`ask.sh return`, as
+  seat-conduct says), so it is not left claimed.
+
+Say in your round 1 answer how many you kept, closed and handed back.
 
 ## Read the honesty note
 
@@ -48,6 +70,33 @@ Read this first, and believe it:
 > memory. What you say reaches the humans' report only as themes, never compared
 > with another seat. Nothing here is a test or a trick. Every suggestion you make gets an answer on
 > what became of it.
+
+And before your first dream the coach posts this on your retro bead, about the dreams ynm runs over
+your memory, with the Wheelhouse's own settings filled in (the coach skill, "Before the first
+dream"). Read it there in full (`bd comments <bead-id>`):
+
+> **What is read:** your brief is made from the shared (distributed) memories in your namespace that
+> no brief has read, of every type, with the brief as it stands and the sources of its items. A seat's
+> identity, handoff notes, Kudos and close notes are shared memories. While your namespace holds any
+> shared memory, your personal memories are not put in the brief. A full `ynm dream` also runs other
+> passes, which read your memories, personal ones included. Where idea sharing is on, memories of
+> several namespaces in one store are also compared to find ideas they share.
+> **By which models and providers:** ynm's configured Writer drafts: by default the `claude` CLI, so
+> Claude, from Anthropic. The configured Judge (`dream.judge`) checks: by default TypeSafe, a hosted
+> service, when its key is set, and otherwise the Writer. Shared memories, your brief's draft and
+> sources among them, go to a hosted Judge; personal memories do not, unless
+> `dream.hostedJudgePersonal` is set.
+> **When:** when `ynm dream` is run, and, for namespaces the trigger lists, by itself after a number
+> of new memories or days (20 and 14 by default).
+> **Where the brief is kept, and who can read it:** your brief is one memory, `brief:seat/<you>`,
+> itself shared, in the store its sources are in (one for each such store). Whoever can read that
+> store, or the remote it syncs to, can read it. You list it with each item's sources, and remove or
+> rewrite any item.
+> **Sharing:** an idea common to several seats may be proposed as shared, in neutral words, without
+> naming anyone. Where consent is on, you are asked when your memories led to it; you may say no, and
+> no seat or coach is told which seat did. No answer is not a yes.
+> **Other seats:** apart from your reflection and your dream's counts, which the coach reads, no
+> other seat and no coach reads your memory or your brief. This is a rule the seats keep, not a lock.
 
 ## Round 1: health and the opening questions
 
@@ -136,7 +185,27 @@ session is opened for it). Claim it again
    Note the printed memory id, and check it is not empty or null before the next steps (read ids
    from the text output, or check).
 
-3. **Dream, alone.** Tidy your own `seat/<you>` memory, and nobody else's:
+3. **Dream, alone.** Tidy your own `seat/<you>` memory, and nobody else's.
+
+   **Check your brief first.** List it with each item's sources:
+
+   ```bash
+   ynm brief list seat/<you> --json
+   ```
+
+   Check every item against the sources printed with it, not against what you remember: does each
+   claim, name and date stand in them, and is it still true? Correct what does not, with the reason:
+
+   ```bash
+   ynm brief rewrite seat/<you> <item-id> --text "..." --reason "..."
+   ynm brief remove seat/<you> <item-id> --reason "..."
+   ```
+
+   A correction is kept against the item's sources, so the next dream does not write the old words
+   back. Where a source itself is wrong, supersede or forget the source too. No brief yet (`no brief
+   of seat/<you>`) means there is nothing to check.
+
+   **Then tidy the rest**, forgetting what no longer matters:
 
    - consolidate overlapping memories: `ynm supersede` one with the merged content, then forget
      the rest;
@@ -158,7 +227,37 @@ session is opened for it). Claim it again
    Count as you go: how many you consolidated, superseded and forgot, and how many lessons you
    wrote.
 
-4. **Record the counts** in the reflection's data. Its text stays exactly as you wrote it. Use
+   **Answer the shared-idea proposals.** Every seat does this in every retro, and most often there
+   is nothing to answer:
+
+   ```bash
+   ynm consent list seat/<you>
+   ```
+
+   It shows each proposed shared idea your memories led to, beside your own memories only. Answer
+   each in your own session, from your memories and what you know:
+
+   ```bash
+   ynm consent yes seat/<you> <candidate-id>
+   ynm consent no seat/<you> <candidate-id>
+   ```
+
+   A no is final. `nothing to answer` and `no namespace is asked` need nothing from you. Never write
+   your answer, the idea, or whether you were shown one, on your retro bead, review bead, close
+   note or reflection, or in your report or a message: the work graph is shared, and it would tell
+   others which seat said what.
+
+4. **Record the counts** in the reflection's data. Its text stays exactly as you wrote it. The
+   brief's counts come from the dream's own record, never from your tally: read them with
+
+   ```bash
+   ynm list --namespace seat/<you> --type reflective --json \
+     | jq '.[] | select(.current.subject == "brief:seat/<you>") | .current.data.counts'
+   ```
+
+   and copy them as `"brief"` (`added`, `dropped`, `corrected`: what the last dream that wrote the
+   brief recorded, so your corrections of today are counted by the next one). No brief or no counts:
+   leave `brief` out. Use
    `ynm supersede` on the same memory id with the same content and the full data: it replaces the
    data (so repeat `cycle`) and keeps the id, and it is what `ynm recall` shows (`ynm annotate
    --data` writes only to the log):
@@ -166,7 +265,7 @@ session is opened for it). Claim it again
    ```bash
    ynm supersede --memory-id <reflection-id> --content "$(cat <file>)" \
      --tags retro --tags cycle-<N> \
-     --data '{"cycle":<N>,"dream":{"consolidated":N,"superseded":N,"forgot":N,"lessons":N}}'
+     --data '{"cycle":<N>,"dream":{"consolidated":N,"superseded":N,"forgot":N,"lessons":N,"brief":{"added":N,"dropped":N,"corrected":N}}}'
    ```
 
 5. **Close your retro bead** with what actually happened, including anything skipped, then write
@@ -184,8 +283,9 @@ session is opened for it). Claim it again
 ## A quiet cycle
 
 If you had no work this cycle, round 1 is all: run the health check, answer `quiet cycle` on the
-bead, write one reflection whose whole content is `quiet cycle` (same tags and data, zero counts),
-close the bead and file the review bead. No round 2, no dream.
+bead, answer the shared-idea proposals (round 2, step 3), write one reflection whose whole content
+is `quiet cycle` (same tags and data, zero counts),
+close the bead and file the review bead. No round 2, no other part of the dream.
 
 ## Asking for a 1:1
 

@@ -12,6 +12,10 @@
     "query": "we need issue templates, a PR template, CODEOWNERS and discussions for the project",
     "should_trigger": true
   },
+  {
+    "query": "audit which of my public repos have code scanning and private vulnerability reporting turned off",
+    "should_trigger": true
+  },
   { "query": "how do I undo my last commit before pushing", "should_trigger": false },
   { "query": "what's waiting on me on GitHub?", "should_trigger": false },
   { "query": "review this pull request", "should_trigger": false },

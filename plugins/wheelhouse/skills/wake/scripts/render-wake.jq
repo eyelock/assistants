@@ -2,7 +2,11 @@
 # The JSON is what wake.sh prints by default; this only lays it out, and reads nothing else.
   def retire(id; why): "bash \($memsh) forget --id \(id) --reason \"\(why)\"";
   def list(xs; empty_text): if (xs | length) == 0 then empty_text else (xs | map("- " + .) | join("\n")) end;
+
   "# Waking: \(.seat)\n",
+  (.leftOut // empty),
+  (if .wake != "brief" then empty
+   else "Your memory is not in this block: ynm's session-start hook prints it. With no ynm block above or below (a subagent runs no hook), run `ynm context --namespace seat/\(.seat) --namespace common=15%`. Once you have picked up from a handoff note, retire it: `bash \($memsh) recall --seat \(.seat) --kind handoff --limit 1` gives its id, and `\(retire("<id>"; "picked up"))` retires it.\n" end),
   ([if .sync.memory == "failed" then (if .backend == "beads" then "memory and the work graph (bd sync)" else "memory (ynm sync)" end) else empty end,
     if .sync.work == "failed" and .backend != "beads" then "the work graph (bd sync)" else empty end] as $failed
    | if ($failed | length) > 0
@@ -47,7 +51,7 @@
              (if ((.held // []) | length) > 0 then "Held (not the human's to do yet; say so, and why):\n" + (.held | map(item(.why)) | join("\n")) + "\n" else empty end),
              (if (.notes // [] | length) > 0 then "Notes:\n" + (.notes | map(note) | join("\n")) + "\n" else empty end)
            end)),
-        "Open your reply with this, before anything else (even who you are), naming each pull request or page by its short form as a Markdown link. Retire each note you relay, in the same turn, so it is not shown twice: `bash \($memsh) forget --id <its memoryId> --reason relayed`.\n"
+        "Open your reply with this, before anything else (even who you are), naming each pull request or page by its short form as a Markdown link. Retire each note you relay, in the same turn, so it is not shown twice: `bash \($memsh) forget --id <its memoryId> --reason relayed`. A note ending in … is cut: read it in full with `inbox.sh show` first.\n"
       end),
      (if .inbox.you == null then "This is the default human's inbox, and the desk treats the human at the desk as them. After the inbox, tell the human so in your reply, and that they can name themselves for this session (\"it's me, <name>\") to see their own inbox instead; nothing is saved. Always say it: do not leave it out because the inbox is empty or you have much else to report.\n" else empty end)
    end),
@@ -70,7 +74,7 @@
       else "Oldest first. An answered ask waits for its asker to close it; a return (kind return) waits for you to route it.\n\n" + (.asks.asks | map(ask) | join("\n")) + "\n" end),
      ((.asks.reports // []) as $reports
       | if ($reports | length) == 0 then empty
-        else "### Reports to read\n\nSeats left these for you; none needs an answer. Relay each to the human with the inbox, then retire it in the same turn, so it is not shown twice: `bash \($memsh) forget --id <its id> --reason relayed`.\n\n"
+        else "### Reports to read\n\nSeats left these for you; none needs an answer. Each shows its headline only: read its full text with `ask.sh show` before you relay or retire it. Relay each to the human with the inbox, then retire it in the same turn, so it is not shown twice: `bash \($memsh) forget --id <its id> --reason relayed`.\n\n"
           + ($reports | map("- \(.title)" + (if .bead then " (\(.bead))" else "" end) + ", from \(.askedBy // "a seat") (report \(.id))" + (if (.text | contains("\n")) then ":\n" + (.text | split("\n")[1:] | map(select(. != "")) | map("  " + .) | join("\n")) else "" end)) | join("\n")) + "\n" end)
    end),
   (if .recordSensors == null then empty
@@ -82,27 +86,27 @@
        + (.recordSensors.errors | map("- \(.sensor): could not be counted (\(.error))")) | join("\n")) + "\n",
      "Each count is the patrol's last read; the items are in .wheelhouse/record-sensors.json. Relay these to the human at the desk.\n"
    else empty end),
-  "## Who you are\n",
+  (if .wake == "brief" and .memoryRead != false and (.firstWake | not) then empty else "## Who you are\n",
   (if .memoryRead == false
     then "**Memory couldn't be read** (ynm or Beads was slow or failed): your identity, handoff notes and Kudos are missing, not empty. Do not use the birth skill and do not write a new identity: you may be an established seat. Say so when you reply, and run `\($memsh) recall --seat \(.seat) --kind identity --limit 1` yourself, or ask the desk to check memory with the doctor skill, before relying on what follows.\n"
   elif .firstWake and .sync.memory == "failed"
     then "**Memory sync failed, showing local state:** nothing about you is in the local copy, which may only mean it has not synced yet. This may not be your first session: do not use the birth skill and do not write a new identity. Say so when you reply, and run `\($memsh) recall --seat \(.seat) --kind identity --limit 1` after a sync by hand, or ask the desk to check memory with the doctor skill, before relying on what follows.\n"
   elif .firstWake
     then "This is your first session as \(.seat): your birth. Before anything else, use the birth skill: read your charter, meet the team, and write who you are, in your own words, pinned in your own namespace, seat/\(.seat).\n"
-    else "\(.identity)\n" end),
+    else "\(.identity)\n" end) end),
   "## Your purpose\n", "\(.mandate) (\(.group))\n",
   (if .scratchHome then "Your scratch home: `\(.scratchHome)` (outside every checkout: make your worktrees and scratch files here).\n" else empty end),
-  "## Where you left off\n",
+  (if .wake == "brief" then empty else "## Where you left off\n",
   (if .handoff
-    then "\(.handoff)\n\nSay where you are picking up when you reply. Once you have, retire this note so it is not read twice: `\(retire(.handoffId; "picked up"))`.\n"
+    then "\(.handoff)\n\nSay where you are picking up when you reply. \(if (.handoff | endswith("…")) then "This note is cut: read it in full first, with `bash \($memsh) recall --seat \(.seat) --kind handoff --limit 1`. " else "" end)Once you have, retire this note so it is not read twice: `\(retire(.handoffId; "picked up"))`.\n"
     elif .memoryRead == false then "Not read: memory couldn't be read (see Who you are), so there may be notes you can't see.\n"
-    else "No handoff notes: start fresh.\n" end),
+    else "No handoff notes: start fresh.\n" end) end),
   (if (.facts | length) == 0 then empty
     else "## What the Wheelhouse knows\n", (.facts | map("- " + (. | gsub("\n"; " / "))) | join("\n")) + "\n"
     end),
-  "## What you have been thanked for\n",
+  (if .wake == "brief" then empty else "## What you have been thanked for\n",
   (if (.kudos | length) == 0 then "Nothing yet.\n"
-    else list(.kudos; "") + "\n\nMention them in a line when you reply.\n" end),
+    else list(.kudos; "") + "\n\nMention them in a line when you reply.\n" end) end),
   (if .workRead == false
    then "**The work graph couldn't be read (bd busy):** your record, your work in progress, your retro bead (if you have one) and what is ready are missing, not empty. Say so when you reply, and run `bd list --status in_progress --assignee \(.seat)`, `bd ready --assignee \(.seat)` and `bd ready --unassigned` yourself.\n"
    else empty end),

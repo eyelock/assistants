@@ -1,5 +1,6 @@
 ---
 "@eyelock-assistants/apple-calendar": patch
+"@eyelock-assistants/assistants-dev": patch
 "@eyelock-assistants/david": patch
 "@eyelock-assistants/github": patch
 "@eyelock-assistants/gmail": patch
@@ -8,10 +9,10 @@
 "@eyelock-assistants/imessage": patch
 "@eyelock-assistants/planner": patch
 "@eyelock-assistants/researcher": patch
+"@eyelock-assistants/respond": patch
 "@eyelock-assistants/slack": patch
-"@eyelock-assistants/termq-dev": patch
+"@eyelock-assistants/sweep": patch
 "@eyelock-assistants/tester": patch
-"@eyelock-assistants/ynh-dev": patch
 "@eyelock-assistants/triage-skills": patch
 ---
 

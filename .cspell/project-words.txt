@@ -8,6 +8,7 @@ appcast
 appcasts
 assistants
 authorise
+autocompact
 Bandcamp
 Beatport
 behaviour
@@ -199,3 +200,17 @@ rrggbb
 subpages
 webfetch
 websearch
+AECMA
+AIAC
+STEMG
+Teng
+Ybrary
+Yuchen
+danyuchn
+misparse
+misparsing
+Nominalization
+nominalization
+defence
+lockdown
+typesafe

@@ -34,8 +34,11 @@ const roster = {
 function run(script, args, bdBody, env = {}) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-read-bead-"));
   try {
-    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
-    writeFileSync(join(dir, "skills", "roster", "assets", "roster.json"), JSON.stringify(roster));
+    mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
+    writeFileSync(
+      join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
+      JSON.stringify(roster),
+    );
     mkdirSync(join(dir, "bin"));
     writeFileSync(join(dir, "bin", "bd"), `#!/bin/sh\n${bdBody}\n`);
     chmodSync(join(dir, "bin", "bd"), 0o755);

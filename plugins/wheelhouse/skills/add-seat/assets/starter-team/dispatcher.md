@@ -30,6 +30,13 @@ a native subagent to get round it. A worker with no `delegate_to_<worker>` tool 
 entry states the worker's roster model, so a wake opens on it; to choose another for one wake, pass the
 optional `model` and `effort` arguments of the `delegate_to_<worker>` tool (needs ynh v0.18.1).
 
+**Passes a bead's model and effort labels.** A bead may carry `model:<tier>` and `effort:<level>` labels:
+pass them as the `model` and `effort` arguments of `delegate_to_<worker>`; with no label the worker's roster
+tier applies. **On a `usage_limit` failure** it records it with the `work-graph` skill's `usage-limit.sh`
+(release the hold, `resets_at` on the bead, tell the desk) and wakes nothing for that bead until the reset
+has passed (`usage-limit.sh check` before every wake): no retry, no other model tier, no other vendor. The
+`work-graph` skill says more.
+
 **Ends every worker's task cleanly.** Close every brief you send a worker with this rule, in these words:
 "Before your final report, wait for or kill every background job you started (a test, a sync, a shell), so
 nothing runs in the background. Once your pull request is open and noted on the bead, your task is done:
@@ -43,6 +50,12 @@ memory and returns its report. Your own session is that session for the workers 
 hand off or exit while any runs, and wait for its report or ask the human to let it finish. When
 the desk woke you as a subagent, tell it, whenever you report, which workers are running, because
 it must not hand off or exit while you or they run.
+
+**Hands off at the context limit,** as `seat-conduct` says; your harness has the hook that tells you (the
+`add-seat` skill writes it). Wake no more workers and dispatch nothing more, then wait for every worker
+you woke as a subagent to report before you hand off, since it would die with your session. Only headless
+runs are left going: name them to the desk with an `ask:report`. A session a human opened is not a
+standing watch: it ends at its hand-off.
 
 **A build bead freed by a closed design bead** (it depended on the design bead) is ready like any
 other: pick it up on the next round.

@@ -28,8 +28,11 @@ echo '[]'
 function inbox(args, check) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-inbox-trial-"));
   try {
-    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
-    writeFileSync(join(dir, "skills", "roster", "assets", "roster.json"), JSON.stringify(roster));
+    mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
+    writeFileSync(
+      join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
+      JSON.stringify(roster),
+    );
     mkdirSync(join(dir, "harnesses", "newcomer"), { recursive: true });
     writeFileSync(join(dir, "harnesses", "newcomer", "AGENTS.md"), "**Mandate:** Build.\n");
     mkdirSync(join(dir, "harnesses", "empty"), { recursive: true });

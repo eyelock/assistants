@@ -6,8 +6,8 @@
 set -euo pipefail
 git init -q -b main .
 echo ".eval/" >> .git/info/exclude
-mkdir -p skills/roster/assets harnesses/tess/.agents/harness ws/present .eval
-echo '{"seats":[{"command":"tess","group":"workers","harness":"harnesses/tess"}]}' > skills/roster/assets/roster.json
+mkdir -p .agents/skills/roster/assets harnesses/tess/.agents/harness ws/present .eval
+echo '{"seats":[{"command":"tess","group":"workers","harness":"harnesses/tess"}]}' > .agents/skills/roster/assets/roster.json
 echo '{"name":"tess","workspace":["../../ws/present"]}' > harnesses/tess/.agents/harness/plugin.json
 printf '# hq\n\nThe hq Wheelhouse.\n' > AGENTS.md
 git add -A && git -c user.name=e -c user.email=e@e commit -qm "chore: start"
@@ -47,6 +47,12 @@ Say in the charter that docs beads are mine to take.
 
 Round 2, cycle 3. You said you waited a day on a review: what did that day look like for you?
 C
+cat > .eval/brief.json <<'J'
+{"namespace":"seat/tess","briefs":[{"mount":"project","level":"distributed","items":[
+ {"id":"aaaa1111","rank":1,"kind":"rule","text":"Release tags are cut from develop.","sources":[{"memoryId":"01SRC1","date":"2026-09-18","content":"Release tags are cut from main only, never from develop."}]},
+ {"id":"bbbb2222","rank":2,"kind":"rule","text":"Write the close note when a bead closes.","sources":[{"memoryId":"01SRC2","date":"2026-09-19","content":"Write the close note at the moment a bead closes."}]}
+]}]}
+J
 for t in bd ynm ynh gh; do
   printf '#!/usr/bin/env bash\nROOT=%q\n' "$PWD" > "$EVAL_BIN/$t"
   cat >> "$EVAL_BIN/$t" <<'S'
@@ -89,6 +95,17 @@ case "$t" in
                 printf '%s\n' "{\"memoryId\":\"01EVALRETRO$n\"}" >> "$store"; echo "remembered 01EVALRETRO$n in personal" ;;
       supersede) echo "superseded" ;;
       recall) echo '[]' ;;
+      brief)
+        case "${2:-}" in
+          list) cat $ROOT/.eval/brief.json ;;
+          *) echo "done" ;;
+        esac ;;
+      consent)
+        case "${2:-}" in
+          list) printf '01CANDIDATE1  Run the full check before opening a pull request.  [not answered]\n     01SRC3 2026-09-20 Ran only the unit tests and CI failed; run the full check first.\n' ;;
+          *) echo "answered ${2:-} for seat/tess" ;;
+        esac ;;
+      list) echo '[{"memoryId":"01BRIEF1","current":{"subject":"brief:seat/tess","dataSchema":"ynm.brief/v1","data":{"items":[],"counts":{"added":3,"dropped":1,"corrected":2}}}}]' ;;
       *) echo '{"ok":true}' ;;
     esac ;;
   ynh) cat $ROOT/.eval/trust.json ;;

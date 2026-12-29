@@ -54,9 +54,9 @@ const entry = (s, git = ".") => ({ git, path: s.harness });
 // A Wheelhouse in a scratch folder: its roster seats, and each seat's delegates_to by command.
 function wheelhouse(seats, delegates = {}) {
   const dir = mkdtempSync(join(tmpdir(), "wakers-"));
-  mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
+  mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
   writeFileSync(
-    join(dir, "skills", "roster", "assets", "roster.json"),
+    join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
     JSON.stringify({ seats, humans: [{ name: "H", command: "h", default: true }] }),
   );
   for (const s of seats) {
@@ -122,6 +122,25 @@ test("write is once only, and a non-worker's entry carries no auto_approve", () 
   clean(dir);
 });
 
+test("write makes a delegate's question come back to the waker, and keeps a value already set", () => {
+  const dir = wheelhouse([SEATS.desk, SEATS.crew, SEATS.disp, SEATS.w1]);
+  const write = (seat) =>
+    run(waker, ["write", "--dir", dir, "--seat", seat, "--harness", `harnesses/${seat}`]);
+  write("wanda");
+  assert.equal(manifest(dir, SEATS.disp).delegate_questions, "model");
+  // An entry that is already there still gains the setting: an existing Wheelhouse adopts it.
+  write("crewe");
+  const m = join(dir, SEATS.desk.harness, ".agents", "harness", "plugin.json");
+  const { delegate_questions: _, ...before } = manifest(dir, SEATS.desk);
+  writeFileSync(m, JSON.stringify(before));
+  write("crewe");
+  assert.equal(manifest(dir, SEATS.desk).delegate_questions, "model");
+  writeFileSync(m, JSON.stringify({ ...before, delegate_questions: "client" }));
+  write("crewe");
+  assert.equal(manifest(dir, SEATS.desk).delegate_questions, "client");
+  clean(dir);
+});
+
 test("a trial seat is not in the roster: find needs its group, and nothing is written until it is", () => {
   const dir = wheelhouse([SEATS.desk, SEATS.disp], { deskly: [entry(SEATS.disp)] });
   assert.equal(run(waker, ["find", "--dir", dir, "--seat", "trialist"]).status, 4);
@@ -183,4 +202,18 @@ test("a fully wired Wheelhouse passes both checks, with and without a dispatcher
     assert.equal(v["delegates_to entries"].ok, true, JSON.stringify(v));
     clean(dir);
   }
+});
+
+test("the doctor warns on a waker whose charter lacks the labels rule or the usage_limit policy (#444)", () => {
+  const dir = wheelhouse([SEATS.desk, SEATS.disp]);
+  const rule = "`model:<tier>` and `effort:<level>` labels; a usage_limit failure.\n";
+  writeFileSync(join(dir, "AGENTS.md"), rule);
+  writeFileSync(join(dir, SEATS.disp.harness, "AGENTS.md"), "Dispatch.\n");
+  const waker_rules = () =>
+    JSON.parse(run(checks, ["--dir", dir]).stdout).find((c) => c.name === "waker rules");
+  assert.equal(waker_rules().ok, false);
+  assert.match(waker_rules().detail, /: router$/);
+  writeFileSync(join(dir, SEATS.disp.harness, "AGENTS.md"), rule);
+  assert.equal(waker_rules().ok, true);
+  rmSync(dir, { recursive: true, force: true });
 });

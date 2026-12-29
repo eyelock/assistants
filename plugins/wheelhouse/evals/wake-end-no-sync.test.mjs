@@ -26,16 +26,16 @@ function run(args, conf = null) {
   try {
     mkdirSync(join(dir, "scripts"));
     writeFileSync(join(dir, "scripts", "wake.sh"), readFileSync(wakeSrc));
-    for (const f of ["sync.sh", "render-wake.jq"])
+    for (const f of ["sync.sh", "render-wake.jq", "limit-wake.jq"])
       writeFileSync(join(dir, "scripts", f), readFileSync(wakeSrc.replace(/wake\.sh$/, f)));
     writeFileSync(join(dir, "scripts", "memory.sh"), readFileSync(memorySrc));
     writeFileSync(
       join(dir, "scripts", "wheelhouse-lib.sh"),
       readFileSync(join(plugin, "skills", "work-graph", "scripts", "wheelhouse-lib.sh")),
     );
-    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
+    mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
     writeFileSync(
-      join(dir, "skills", "roster", "assets", "roster.json"),
+      join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
       JSON.stringify({
         seats: [
           { name: "Hynde", group: "workers", command: "hynde", harness: ".", mandate: "Build." },
@@ -133,16 +133,16 @@ test("--end with patrol_pushes_work still releases the session hold, with no bd 
     const realBd = spawnSync("sh", ["-c", "command -v bd"], { encoding: "utf8" }).stdout.trim();
     const wakeDir = join(dir, "scripts");
     mkdirSync(wakeDir);
-    for (const f of ["wake.sh", "session.sh", "sync.sh", "render-wake.jq"])
+    for (const f of ["wake.sh", "session.sh", "sync.sh", "render-wake.jq", "limit-wake.jq"])
       writeFileSync(join(wakeDir, f), readFileSync(wakeSrc.replace(/wake\.sh$/, f)));
     writeFileSync(join(wakeDir, "memory.sh"), readFileSync(memorySrc));
     writeFileSync(
       join(wakeDir, "wheelhouse-lib.sh"),
       readFileSync(join(plugin, "skills", "work-graph", "scripts", "wheelhouse-lib.sh")),
     );
-    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
+    mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
     writeFileSync(
-      join(dir, "skills", "roster", "assets", "roster.json"),
+      join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
       JSON.stringify({
         seats: [
           { name: "Hynde", group: "workers", command: "hynde", harness: ".", mandate: "Build." },
@@ -216,16 +216,16 @@ function runStub(ynmBody, env = {}, bdBody = "exit 0", limitLog = "") {
   try {
     mkdirSync(join(dir, "scripts"));
     writeFileSync(join(dir, "scripts", "wake.sh"), readFileSync(wakeSrc));
-    for (const f of ["sync.sh", "render-wake.jq"])
+    for (const f of ["sync.sh", "render-wake.jq", "limit-wake.jq"])
       writeFileSync(join(dir, "scripts", f), readFileSync(wakeSrc.replace(/wake\.sh$/, f)));
     writeFileSync(join(dir, "scripts", "memory.sh"), readFileSync(memorySrc));
     writeFileSync(
       join(dir, "scripts", "wheelhouse-lib.sh"),
       readFileSync(join(plugin, "skills", "work-graph", "scripts", "wheelhouse-lib.sh")),
     );
-    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
+    mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
     writeFileSync(
-      join(dir, "skills", "roster", "assets", "roster.json"),
+      join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
       JSON.stringify({
         seats: [
           { name: "Hynde", group: "workers", command: "hynde", harness: ".", mandate: "Build." },

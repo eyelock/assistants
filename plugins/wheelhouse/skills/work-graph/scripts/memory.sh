@@ -16,6 +16,10 @@
 #        note (an FYI for a human: --human), fact (shared by the Wheelhouse),
 #        event (what happened to a bead, shared; --bead; recall --shared leaves it
 #        out unless asked for with --kind event, so it never tops a wake).
+# Limits (characters, both backends): an identity over 700 is refused. A handoff over
+# 1900 is refused once, saying by how much; the next one within the hour is saved
+# whatever its length, so a headless run never ends without one. The refusal is
+# noted in .wheelhouse/memory-limits/<seat>.
 #
 # Beads keys (a memory's id is its key):
 #   seat/<c>/identity | birth | handoff      one key each, rewritten in place
@@ -64,6 +68,7 @@ case "$cmd" in
   *) usage >&2; die 1 "unknown command: $cmd" ;;
 esac
 
+IDENTITY_MAX=700 HANDOFF_MAX=1900
 dir="" actor="" kind="" seat="" human="" shared=0 text="" id="" reason="" bead="" slug="" limit=20 end=0 havetext=0
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -193,6 +198,23 @@ if [ "$cmd" = remember ]; then
   scope_args
   [ "$kind" != close-note ] || [ -n "$bead" ] || die 1 "close-note needs --bead <id>"
   [ "$kind" != event ] || [ -n "$bead" ] || die 1 "event needs --bead <id>"
+  marker=""
+  if [ "$kind" = identity ] || [ "$kind" = handoff ]; then
+    # jq counts characters; ${#text} counts bytes in a C locale.
+    len=$(jq -n --arg t "$text" '$t | length') || die 3 "jq could not count the text"
+    if [ "$kind" = identity ]; then
+      [ "$len" -le "$IDENTITY_MAX" ] ||
+        die 1 "identity is $len characters, $((len - IDENTITY_MAX)) over the limit of $IDENTITY_MAX: not saved. Cut it and send it again."
+    else
+      marker=".wheelhouse/memory-limits/$seat"
+      if [ "$len" -gt "$HANDOFF_MAX" ] && [ -z "$(find "$marker" -mmin -60 2>/dev/null)" ]; then
+        # If the refusal cannot be noted, the resend would be refused too: save it instead.
+        if mkdir -p "${marker%/*}" 2>/dev/null && { echo '*' >"${marker%/*}/.gitignore"; } 2>/dev/null && { echo "$len" >"$marker"; } 2>/dev/null; then
+          die 1 "handoff is $len characters, $((len - HANDOFF_MAX)) over the limit of $HANDOFF_MAX: not saved yet. Cut it and send it again; the next one is saved whatever its length."
+        fi
+      fi
+    fi
+  fi
   if [ "$kind" = fact ]; then
     [ -n "$slug" ] || slug=$(printf '%s' "$text" | head -1 | tr 'A-Z' 'a-z' | tr -c 'a-z0-9' '-' | sed 's/--*/-/g; s/^-//; s/-$//' | cut -c1-40 | sed 's/-$//')
     [ -n "$slug" ] || die 1 "fact needs --slug"
@@ -205,7 +227,7 @@ if [ "$cmd" = remember ]; then
     case "$kind" in
       identity) ns="seat/$seat" subj="seat:$seat" type=semantic ;;
       birth | handoff | kudos | report) ns="seat/$seat" subj="seat:$seat" ;;
-      close-note) ns="seat/$seat" subj="$bead" type=reflective ;;
+      close-note) ns="seat/$seat" subj="$bead" ;;
       note) ns="human/$human" subj="human:$human" tag=inbox; text="From $actor: $text" ;;
       fact) type=semantic; subj="${slug}" ;;
       event) subj="$bead" ;;
@@ -246,6 +268,7 @@ if [ "$cmd" = remember ]; then
       die 3 "bd remember failed: $WL_ERR"
     memid="$key"
   fi
+  [ -z "$marker" ] || rm -f "$marker"
   jq -nc --arg id "$memid" --arg kind "$kind" --arg b "$backend" '{id: $id, kind: $kind, backend: $b}'
   exit 0
 fi

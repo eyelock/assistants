@@ -47,6 +47,40 @@ comments, docs and commits.
 - **Talk to the human as the `comms` skill says.** Every decision through the question tool with
   options; a synopsis beside every bead id; the outcome first; every report ends with Status, Work in
   progress and Your action.
+- **Simplified Technical English is for some writing only.** Load the `asd-ste100` skill, if your manifest
+  picks it, only when a human asks for it, or when another agent or system must act on your English with no
+  one to ask (a tool description, an error message, a system prompt, a standing order). Not for chat, bead
+  notes or routine reports, and never at the start of a session: it is long. These words take precedence
+  over that skill, its strict mode and its own description. Keep every byline, link (with the synopsis
+  beside an id), `Status:`, `Work in progress:` and `Your action:` line, `Verdict:` line, `Merge with:` line
+  and commit trailer, unchanged and in place. A length limit or "the rewritten text only" never removes one.
+
+## Hand off at the limit
+
+Every request re-reads your whole context, so hand off at your limit rather than running long. The limit
+follows your context level (ynh's `default_context` or `--context`):
+
+| Level | Hand off at about |
+|---|---|
+| `small` | 250k tokens |
+| `medium`, or no level | 400k tokens |
+| `large` | 600k tokens |
+
+`CONTEXT_HANDOFF_LIMIT`, where set, replaces it. On a model whose context window is below the limit, the
+vendor compacts first and the hook never speaks: set `CONTEXT_HANDOFF_LIMIT` below the window there. A
+seat that runs long (the desk, a dispatcher) has a hook for this (`scripts/context-size.sh`, in this
+skill) that reads the last reply's token usage from your own transcript and tells you once you are past
+it. Only Claude Code is covered: on Codex, Copilot, Cursor and OpenCode the hook says nothing, so judge
+your size yourself. When it tells you, or you know you are past it:
+
+1. Finish the step in hand. Start nothing new and wake no new seat.
+2. Wait for the seats you run as subagents to report (the `handoff` skill says why).
+3. Save your handoff notes with the `handoff` skill, naming any headless runs you started that are still
+   going, and say you need a restart. In a delegate or subagent run, report and finish instead.
+4. Then stop the background jobs and watches you started, and act on no later notification. A session a
+   human opened ends here.
+
+This is something you do yourself. Never stop another seat unasked.
 
 ## Never change a shared checkout
 
@@ -65,9 +99,10 @@ seats. Never switch branches, check out, detach, commit, reset or stash in one.
   checked out elsewhere, branch anew, tracking the remote branch
   (`git worktree add -b <new branch> <path> --track origin/<remote branch>`), and push with
   `git -c push.default=upstream push`.
-- Never use `git stash`, even in your own worktree: every worktree of a repository shares one stash
-  list, so a stash lands in the shared checkout too. To set work aside, commit it to a throwaway branch
-  in your worktree.
+- Never use any `git stash` subcommand, not even the read-only `git stash list`, even in your own
+  worktree (to look for branches, use `git branch -a` or `git worktree list`): every worktree of a
+  repository shares one stash list, so a stash lands in the shared checkout too. To set work aside,
+  commit it to a throwaway branch in your worktree.
 - A shared checkout's worktree metadata is part of it. Create and remove only your own worktrees
   (`git -C <shared> worktree add` and `worktree remove`, for paths in your own scratch home). Never run
   `git worktree prune`, `worktree remove --force`, `worktree move`, `worktree lock` or
@@ -113,6 +148,12 @@ seats. Never switch branches, check out, detach, commit, reset or stash in one.
     (`ask.sh open --kind report --to <desk> --from <command>`), as the charter says.
   - **Say you handed it back and stop.** Don't offer to do the work later, or after someone's go-ahead:
     it is outside your mandate, so the offer is one you can't keep. Name the desk as who has it now.
+- **Send a report only if the human or the desk has to decide something, act on something or
+  know about a risk.** Everything else goes on the bead as a comment, where it is already on the record: a pull
+  request opened, a fix pushed, a review verdict, a dispatch or progress update. A review that passes
+  and waits for the human to merge already shows in the humans' inbox, so it needs no report.
+  The one exception is worker-conduct's, for a finished pull request in a Wheelhouse with no
+  finished-work sensor.
 - **Another seat's answer or work:** use `ask.sh`, not a message alone, so the ask is recorded and shown
   at wake. `ask.sh` is in the plugin's `work-graph` skill, never a Wheelhouse's own `scripts/`: run it
   as `bash <skills>/work-graph/scripts/ask.sh`. Address the seat that answers; only when you don't
@@ -123,12 +164,12 @@ seats. Never switch branches, check out, detach, commit, reset or stash in one.
   | `ask:question` | something you need to know | the seat that answers | your bead | you close it |
   | `ask:request` | something you need done | the seat that answers | your bead | you close it |
   | `ask:return` | a bead you hand back | the desk | nothing new | the desk re-routes it |
-  | `ask:report` | something to read, no answer | the desk | nothing | the desk relays it, then retires it (it is a ynm note, not a bead) |
+  | `ask:report` | something the human or the desk must decide, act on or know as a risk; no answer to you | the desk | nothing | the desk relays it, then retires it (it is a ynm note, not a bead) |
 
   The answering seat comments and re-assigns the ask to the asker (`ask.sh answer`); the asker sees it
   under "Waiting for you" at its next wake and closes it. Run `ask.sh show` at each natural break: after
-  closing or handing back a bead, and before picking up the next. Where you can message a live session
-  (`SendMessage`), send a one-line nudge to the address `ask.sh open` prints, and comment on the ask if
+  closing or handing back a bead, and before picking up the next. Where you can message a live
+  interactive session (`SendMessage`; never a headless run), send a one-line nudge to the address `ask.sh open` prints, and comment on the ask if
   you couldn't. Never ask the human which session is which.
 - **A human's merge, decision or credential** goes through the humans' inbox, never by waiting silently
   and never by doing it yourself: `bash <skills>/work-graph/scripts/inbox.sh assign`, to the default human
@@ -137,6 +178,15 @@ seats. Never switch branches, check out, detach, commit, reset or stash in one.
   `bash <skills>/work-graph/scripts/inbox.sh note`.
 - **Never merge, release or publish** without being told to by a human; a seat opens a draft pull
   request and a human merges.
+- **As a delegate** (your session was started with `delegate_to_<seat>`), sort your question by who can
+  answer it:
+  - **A quick question your parent can answer** (what the task meant, which of two branches): ask it with
+    `ask_parent`.
+  - **A question that needs a person** (their decision, merge or credential): don't call `ask_parent`
+    and don't wait. File a humans' inbox item that blocks your own bead
+    (`inbox.sh assign --kind decision|merge|credential --blocks <your bead>`, as above), carry on with
+    the work that doesn't depend on the answer, name the item in your final report, and end. The bead
+    stays blocked on the item, and you are free for other work.
 
 ## A review fix on your pull request
 

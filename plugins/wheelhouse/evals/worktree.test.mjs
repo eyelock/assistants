@@ -44,9 +44,9 @@ function world({
   const widget = join(root, "widget");
   mkdirSync(wh);
   writeFileSync(join(wh, "AGENTS.md"), "# ynw\n\nRepositories: `widget`: `../widget`.\n");
-  mkdirSync(join(wh, "skills", "roster", "assets"), { recursive: true });
+  mkdirSync(join(wh, ".agents", "skills", "roster", "assets"), { recursive: true });
   writeFileSync(
-    join(wh, "skills", "roster", "assets", "roster.json"),
+    join(wh, ".agents", "skills", "roster", "assets", "roster.json"),
     JSON.stringify({ seats: [{ command: dispatcher, role: "dispatcher" }, { command: "albarn" }] }),
   );
   if (policy) writeFileSync(join(wh, "worktrees.json"), JSON.stringify(policy));

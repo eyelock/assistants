@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The humans' inbox: work and notes for the people who work with a Wheelhouse.
-# The roster (skills/roster/assets/roster.json) holds one human: the default
+# The roster (.agents/skills/roster/assets/roster.json) holds one human: the default
 # human (`"default": true` in `humans`), the name for work that needs a human
 # but no particular one. Any other human is per session and is never written
 # down: a person names themselves at the desk, and their command is their name

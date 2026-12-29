@@ -33,9 +33,9 @@ function run(args, { backend = "ynm", mode = "proxied-server" } = {}) {
       join(dir, "scripts", "wheelhouse-lib.sh"),
       readFileSync(join(plugin, "skills", "work-graph", "scripts", "wheelhouse-lib.sh")),
     );
-    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
+    mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
     writeFileSync(
-      join(dir, "skills", "roster", "assets", "roster.json"),
+      join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
       JSON.stringify({ seats: [], humans: [] }),
     );
     writeFileSync(join(dir, "wheelhouse.json"), JSON.stringify({ memory: backend }));

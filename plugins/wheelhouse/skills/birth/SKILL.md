@@ -41,14 +41,15 @@ If anything in them is unclear or seems wrong, say so now. It is easier to fix b
 
 ## 2. Meet the team
 
-Read the roster (`skills/roster/assets/roster.json`): who holds which seat, and what each does.
+Read the roster (`.agents/skills/roster/assets/roster.json`): who holds which seat, and what each does.
 Work out who you get work from and who you hand it to. For a worker, that is the dispatcher and
 the crew; for the crew, the workers and each other.
 A seat on trial is not in the roster yet; read your own harness and charter on your branch instead.
 
 ## 3. Write who you are
 
-In your own words, write who you are: how you like to work, what you care about, what you would
+In your own words, in 700 characters at most (`memory.sh` refuses a longer identity and says how much
+to cut), write who you are: how you like to work, what you care about, what you would
 like the others to know about you, and how you would like to be known. Pronouns too, if you want
 any, and only ones you choose. Keep it short: a few sentences you would be glad to wake up to.
 

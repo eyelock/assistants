@@ -17,7 +17,7 @@ bash <skills>/wake/scripts/wake.sh --seat <command> --format text
 ## Where the scripts are
 
 A Wheelhouse keeps no copy of the plugin's scripts: they run where ynh installed them, in the `scripts/`
-folder of the skill that owns each (here `wake.sh`, with `sync.sh` and `render-wake.jq` beside it, which `wake.sh` runs and exits 3 without; `memory.sh`, `inbox.sh` and `wheelhouse-lib.sh` in `work-graph`). The three wake files travel together. In this
+folder of the skill that owns each (here `wake.sh`, with `sync.sh`, `limit-wake.jq` and `render-wake.jq` beside it, which `wake.sh` runs and exits 3 without; `memory.sh`, `inbox.sh` and `wheelhouse-lib.sh` in `work-graph`). The four wake scripts travel together. In this
 skill and every other, `<skills>` is the folder that holds the skill folders: the parent of this skill's
 base directory (the path the skill was loaded from). Run them from the Wheelhouse's root, or give
 the Wheelhouse with `--dir`. Fixes go to the plugin only, so a script of the Wheelhouse's own never
@@ -206,6 +206,8 @@ other is refused, naming it. Nothing heartbeats the hold, no lease expires on it
   the same way as a dead one, so two starts at once cannot both take it: the second is refused,
   naming the first. A live holder's token is never in the file, so it is refused as before; a vendor with no session token writes no mark, so its hold
   still needs `--force`, and so does a crash, where no end ran to write one.
+- **A seat stopped on a usage limit is released by its waker** (the work-graph skill's `usage-limit.sh`, through
+  `session.sh release --stopped`): only a hold carrying the waker's own token, or one whose ynh session is gone.
 - **`wake.sh --force` takes the hold over**: it moves the old hold aside and writes its own. It appends one line to
   `.wheelhouse/sessions/forced.log` (when, the seat, who forced, whom it replaced) and, with ynm, writes a report note
   to the desk (namespace `seat/<desk>`, tag `report`), so a takeover stays on the record; the block says **Forced start**. Only two parties may force: a human,
@@ -219,6 +221,43 @@ other is refused, naming it. Nothing heartbeats the hold, no lease expires on it
   after the switch; the `session:` label filters in the wake, the report and the sensors stay for one release, as
   dead code.
 
+## The prepared brief
+
+A Wheelhouse whose memory is ynm can have ynm print the memory instead. `wheelhouse.json`'s `wake` chooses:
+`full` (the default: the block above, memory included) or `brief`. `seat_wake`, a map of seat command to
+`full` or `brief`, overrides it for one seat. With `brief`, `wake.sh` prints work only (beads, asks and, for
+the desk, the inbox and its reports): no **Who you are**, **Where you left off**, **What the Wheelhouse knows**,
+Kudos or close notes, and one line that says where the memory is. ynm's `session-start` hook prints it, from
+the configuration add-seat and create-wheelhouse write and the doctor checks:
+
+- the seat's namespace and the shared one, `common`, on the hook:
+  `ynm hook session-start --namespace seat/<command> --namespace common=15%` (15% is 1,500 characters at
+  large, the default size; 900 at medium and 450 at small);
+- in `.ynm/config.json`, the latest handoff and the Kudos since the last start (`context.tags`), and lessons
+  and human feedback qualifying alone (`dream.brief.qualifyTags`).
+
+A seat with no identity is still told of its birth. A subagent runs no session-start hook, so it runs
+`ynm context --namespace seat/<command> --namespace common=15%` itself. To retire a handoff note you have picked
+up, `memory.sh recall --seat <command> --kind handoff --limit 1` gives its id, and
+`memory.sh forget --id <id> --reason "picked up"` retires it. With Beads as the memory the
+setting does nothing: the block prints memory as before. This needs ynm 0.6.7 or later.
+
+## What a seat would receive
+
+`wake.sh --seat <command> --set small|medium|large` prints, as JSON, what the seat would receive at a wake of that
+size. It only reads: it takes no hold (as a headless run), syncs nothing and changes no memory or bead (nor does it
+take the bd queue's lock), so it can be run while the seat is live. It takes no `--end`, `--force`, `--sync` or `--format`.
+
+| Key | What it holds |
+|---|---|
+| `block` | the text the session-start hook prints, built by the same code, without the lines about the session hold (there is none to report) or a failed sync (none runs); `blockCut` is true when it passed 10,000 characters and was cut, so a section listed below it may not be in the text |
+| `memories` | each memory received, as `{id, source, reason, kind}`: `source` `wake` for those the block shows (with `text`, in full where the block cuts it), and `ynm` for those in ynm's own block (`reason` is ynm's: `pinned`, `brief`, `tag`, `newest` or `rank`, with `tag` for a tag; `kind` null) |
+| `ynm` | null when the seat's harness has no `ynm hook session-start`; otherwise `{namespaces, markdown, leftOut, truncated, tokens}` from `ynm context --memory <size>` with the hook's `--namespace` flags, which ynm says is the block its hook prints, recording nothing; `{namespaces, error}` when that read failed |
+| `work` | the work fields of the `--format json` output: beads, the desk's inbox and asks and the rest |
+
+The size changes only ynm's block: the wake's own sections have fixed limits. A reason of ynm's needs a ynm that
+reports `reasons` with `context --json`; an older one lists the ids in the block with a null `reason`.
+
 ## What the block holds
 
 | Section | Where it comes from |
@@ -228,7 +267,7 @@ other is refused, naming it. Nothing heartbeats the hold, no lease expires on it
 | Wake first (the desk only) | the roster's seats with the role `ci-watcher` and `releaser`, right after the inbox: "Wake first: <CI watcher> (open PRs and CI), <releaser> (release in hand: next on the route)". Absent when the roster has neither role. In the JSON it is `wakeFirst` |
 | Record sensors (the desk only) | the patrol's last record-sensor counts, from `.wheelhouse/record-sensors.json`: one line per sensor above zero (with "rose from N" when it rose), one for a sensor that could not be counted, and a warning when the counts are older than twice the patrol's interval. Absent when every count is zero and fresh, or when no patrol has run. In the JSON it is `recordSensors`. Relay it to the human at the desk |
 | Asks between seats (the desk only) | every open ask, from `<skills>/work-graph/scripts/ask.sh show --all`: kind, asker, answering seat, age and what it blocks, oldest first. Say so in your reply when they couldn't be read (never "no open asks"); route a return and chase an old one. Beside them, **Reports to read**: the desk's unread `ask:report` notes (ynm memories, not beads), which the desk relays and then retires with `memory.sh forget`. Bounded by `WAKE_ASK_SECS` (90) |
-| What the Wheelhouse knows | the shared facts (`memory.sh recall --shared`), at most ten; shown when there are any |
+| What the Wheelhouse knows | the shared facts (`memory.sh recall --shared`): five at most; shown when there are any. Every section is kept short the same way: "How much you are seeing" gives `X of Y` for what was left out (`200+` where ynm's own limit of 200 was reached), and `wake.sh` cuts a block over 10,000 characters |
 | Who you are | your identity, pinned in your namespace `seat/<command>`; or, when your memory couldn't be read, **Memory couldn't be read** in its place; or, when the memory sync failed and the local copy holds no identity, **Memory sync failed, showing local state** in place of the birth line (the identity may exist on the remote) |
 | Your purpose | the mandate in your charter |
 | Your scratch home | `Your scratch home: <path>`, right after your purpose: `<scratch_root>/<command>`, where the Wheelhouse's `worktrees.json` names a `scratch_root` (`~` and `$HOME` expand), so a headless seat with no Claude scratchpad knows where to put its worktrees and scratch files. Absent when `worktrees.json` has no `scratch_root`; the folder is only named, never made. In the JSON it is `scratchHome` (null without one) |
@@ -274,7 +313,8 @@ other is refused, naming it. Nothing heartbeats the hold, no lease expires on it
    which replaces the old one). Nobody else changes it.
 3. **Where you left off:** pick up from the exact next step in your handoff notes; don't redo
    what they say is done. Once you have picked up, retire the notes so they aren't read twice:
-   `bash <skills>/work-graph/scripts/memory.sh forget --id <id> --reason "picked up"` (the `id` is in the block).
+   `bash <skills>/work-graph/scripts/memory.sh forget --id <id> --reason "picked up"` (the `id` is in the block;
+   with `wake: brief` it is not, so get it with `memory.sh recall --seat <command> --kind handoff --limit 1`).
    If the bead you are picking up is
    assigned to you but not yet claimed, claim it first (`claim.sh <id> --seat <command>` in the `work-graph` skill, which is `bd update <id> --claim` and warns when the bead is outside your charter): that is not a
    guess, and it keeps other seats off it.

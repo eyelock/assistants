@@ -20,7 +20,7 @@ push and PR workflow.
 
 - Skills: `branching`, `ci`, `commits`, `push`, `quality-gate`, `release`.
 - Agent: `reviewer` (runs the quality gate and reports correctness issues).
-- Used by the `termq-dev` and `ynh-dev` personas.
+- Used by the `ynh-dev` and `termq-dev` harnesses, in [their own repositories](#plugins-kept-in-their-own-repositories).
 
 ### media-management
 
@@ -71,8 +71,29 @@ graph and ynm memory.
 | `skills/platforms` | `platform-skills` | 6 | platform reading |
 | `skills/voice` | `voice-skills` | 5 | writing voice |
 
-The marketplace also lists `ynh`, which is not part of this repository: it points at
-`eyelock/ynh`.
+## Plugins kept in their own repositories
+
+The marketplace also lists the plugins of each eyelock tool. They live in the tool's repository,
+under `.agents/`, so each one changes with the tool. The entries have no version: you get what
+the tool's default branch has.
+
+| Tool | For people using it | For people working on it |
+|---|---|---|
+| [ynh](https://github.com/eyelock/ynh) | `ynh-guide` | `ynh-dev` |
+| [ynm](https://github.com/eyelock/ynm) | `ynm-guide` | `ynm-dev` |
+| [ynf](https://github.com/eyelock/ynf) | `ynf-guide` | `ynf-dev` |
+| [ynr](https://github.com/eyelock/ynr) | `ynr-guide` | `ynr-dev` |
+| [TermQ](https://github.com/eyelock/TermQ) | `termq-guide` | `termq-dev` |
+| [Collective](https://github.com/eyelock/collective) | `collective-guide` | `collective-dev` |
+
+Each `-guide` plugin is one skill, except `collective-guide`, which is Collective's whole user
+plugin, with several skills and agents. The Cursor index lists only the guides, because Cursor documents
+no way to name a folder in another repository. The ynh index lists the `-dev` harnesses, and
+`ynm-agent`, which gives an agent ynm's memory. To put a guide in a ynh harness of yours:
+
+```bash
+ynh include add <harness> github.com/eyelock/<tool> --path .agents --pick skills/<tool>-guide
+```
 
 ## Which vendors each supports
 

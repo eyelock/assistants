@@ -9,7 +9,7 @@
 # uses it ("--actor weller", "seat/weller", "scratch/weller", "`weller`", "weller/pr-"), and each paragraph is cut
 # into sentences. A sentence of at least 60 characters that two or more charters hold, or that a charter shares with
 # a skill, is a violation. Two skills sharing a sentence are not counted. The skills compared are the plugin's own
-# (beside these sensors) and the Wheelhouse's own skills/ (SKILL.md and references/*.md).
+# (beside these sensors) and the Wheelhouse's own .agents/skills/ (SKILL.md and references/*.md).
 #
 # Not counted: a paragraph that starts **Mandate:**, **You may:** or **You may not:**, the "# Name" title and the
 # "You are ..." line, which each charter words for itself and roles may share; and, in a paragraph naming a conduct
@@ -106,7 +106,7 @@ extract_skill() {
 extract() {
   local f root name
   for f in "${charters[@]}"; do extract_charter "$f"; done
-  for root in "$here/../../skills" skills; do
+  for root in "$here/../../skills" .agents/skills; do
     for f in "$root"/*/SKILL.md "$root"/*/references/*.md; do
       [ -f "$f" ] || continue
       case "$f" in */references/*) name=$(basename "$(dirname "$(dirname "$f")")") ;; *) name=$(basename "$(dirname "$f")") ;; esac

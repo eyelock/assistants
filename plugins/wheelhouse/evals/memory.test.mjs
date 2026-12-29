@@ -10,6 +10,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -379,6 +380,82 @@ for (const memory of ["ynm", "beads"]) {
     }
   });
 }
+
+for (const memory of ["ynm", "beads"]) {
+  const write = (w, kind, text) =>
+    w.run(["remember", "--actor", "gahan", "--kind", kind, "--seat", "gahan", "--text", text]);
+  const texts = (w, kind) =>
+    w.json(["recall", "--seat", "gahan", "--kind", kind]).map((m) => m.text);
+
+  test(`${memory}: an identity over 700 characters is refused, every time`, () => {
+    const w = wheelhouse(memory);
+    try {
+      for (let i = 0; i < 2; i++) {
+        const r = write(w, "identity", "x".repeat(712));
+        assert.equal(r.status, 1);
+        assert.match(r.stderr, /712 characters, 12 over the limit of 700/);
+      }
+      assert.deepEqual(texts(w, "identity"), []);
+      // Characters, not bytes: 700 two-byte characters fit, in a C locale too.
+      const fits = "é".repeat(700);
+      const r = w.run(
+        ["remember", "--actor", "gahan", "--kind", "identity", "--seat", "gahan", "--text", fits],
+        { LC_ALL: "C" },
+      );
+      assert.equal(r.status, 0, r.stderr);
+    } finally {
+      w.done();
+    }
+  });
+
+  test(`${memory}: a handoff over 1,900 characters is refused once, then saved`, () => {
+    const w = wheelhouse(memory);
+    try {
+      const r = write(w, "handoff", "a".repeat(2000));
+      assert.equal(r.status, 1);
+      assert.match(r.stderr, /2000 characters, 100 over the limit of 1900/);
+      assert.deepEqual(texts(w, "handoff"), []);
+      // Another seat's first refusal is its own.
+      const other = ["--actor", "tess", "--kind", "handoff", "--seat", "tess"];
+      assert.equal(w.run(["remember", ...other, "--text", "a".repeat(2000)]).status, 1);
+      const again = write(w, "handoff", "b".repeat(1950));
+      assert.equal(again.status, 0, again.stderr);
+      assert.deepEqual(texts(w, "handoff"), ["b".repeat(1950)]);
+      // Saved: the next long one is refused again.
+      assert.equal(write(w, "handoff", "c".repeat(2000)).status, 1);
+      // A short one clears the refusal, and an old refusal does not count.
+      assert.equal(write(w, "handoff", "d".repeat(1900)).status, 0);
+      assert.equal(write(w, "handoff", "e".repeat(2000)).status, 1);
+      const old = new Date(Date.now() - 2 * 3600_000);
+      utimesSync(join(w.dir, ".wheelhouse", "memory-limits", "gahan"), old, old);
+      assert.equal(write(w, "handoff", "f".repeat(2000)).status, 1);
+    } finally {
+      w.done();
+    }
+  });
+
+  test(`${memory}: a long handoff is saved when the refusal cannot be noted`, () => {
+    const w = wheelhouse(memory);
+    try {
+      writeFileSync(join(w.dir, ".wheelhouse"), "a file, not a folder");
+      const r = write(w, "handoff", "a".repeat(2000));
+      assert.equal(r.status, 0, r.stderr);
+    } finally {
+      w.done();
+    }
+  });
+}
+
+test("ynm: a close note is written as an episode", () => {
+  const w = wheelhouse("ynm");
+  try {
+    story(w);
+    assert.match(w.calls(), /ynm remember --type episodic .*--tags close-note /);
+    assert.doesNotMatch(w.calls(), /--type reflective/);
+  } finally {
+    w.done();
+  }
+});
 
 test("ynm: runs today's ynm commands (namespace, subject, tags, pin on identity)", () => {
   const w = wheelhouse(null);

@@ -97,8 +97,11 @@ function harness({
   mkdirSync(join(wh, ".beads"), { recursive: true });
   if (tracker) writeFileSync(join(wh, "tracker.json"), JSON.stringify(tracker));
   if (roster) {
-    mkdirSync(join(wh, "skills", "roster", "assets"), { recursive: true });
-    writeFileSync(join(wh, "skills", "roster", "assets", "roster.json"), JSON.stringify(roster));
+    mkdirSync(join(wh, ".agents", "skills", "roster", "assets"), { recursive: true });
+    writeFileSync(
+      join(wh, ".agents", "skills", "roster", "assets", "roster.json"),
+      JSON.stringify(roster),
+    );
   }
   writeFileSync(join(dir, "beads.json"), JSON.stringify(beads));
   writeFileSync(join(dir, "body.md"), "**Albarn** · ynw build seat\n\nDoes the thing.\n");
@@ -819,7 +822,7 @@ test("open-pr-signer.sh names the first source that is a roster seat, and its ro
       [
         join(h.scripts, "open-pr-signer.sh"),
         actor,
-        join(h.dir, "wh", "skills", "roster", "assets", "roster.json"),
+        join(h.dir, "wh", ".agents", "skills", "roster", "assets", "roster.json"),
       ],
       {
         encoding: "utf8",

@@ -6,12 +6,12 @@
 #
 #   harnesses/<seat>/...                 ynh install harnesses/<seat>
 #   AGENTS.md, .agents/harness/plugin.json   ynh install . and every seat
-#   skills/roster/...                    ynh install . and every seat
-#   skills/<other>/...                   ynh install ., and each seat whose
+#   .agents/skills/roster/...            ynh install . and every seat
+#   .agents/skills/<other>/...           ynh install ., and each seat whose
 #                                        `../..` include picks that skill
 #   scripts/...                          restarts (the Wheelhouse's own scripts, run from disk)
-#   a change to what ynh's trust covers   print `ynh trust accept local/<seat>`;
-#                                        never run: accepting is the human's
+#   a change to what ynh's trust covers   print `ynh trust accept local/<seat>`,
+#                                        unless wheelhouse.json's refresh_accept is "all"
 #   anything else (docs, pinned-skills.md, .beads, ...)   nothing
 #
 # With no diff (nothing to compare, or --upstream) it also compares each
@@ -29,6 +29,15 @@
 # `ynh trust accept local/<seat>` for each roster seat that is `changed` or
 # `unreviewed`. A change to any of those fields in the diff is also reported
 # (the only evidence a --dry-run has, since it installs nothing).
+#
+# Acceptance: ynh also keeps content digests (instructions, skills, agents, rules,
+# commands). A seat whose content changed stays `accepted` in `state` but its
+# unattended runs open at permission none. Refresh accepts such a seat itself with
+# `ynh install <folder> --trust`, only when the checkout is clean and HEAD is
+# origin/main, and only when nothing needs a person (see held() below). With
+# wheelhouse.json "refresh_accept": "all" it accepts every change, new powers
+# included, still only from a clean origin/main. The report lists each acceptance
+# and each seat held, with why. It never runs `ynh trust accept`.
 #
 # Every run also checks that each roster seat is installed (ynh ls) and born (a
 # pinned identity in seat/<command>, in ynm or Beads by wheelhouse.json's memory key), and reports any that is not with the
@@ -172,11 +181,11 @@ while IFS= read -r path; do
       if [ "$path" = ".agents/harness/plugin.json" ]; then
         trust_changed "$path" && trust="$trust$desk"$'\n'
       fi ;;
-    skills/roster/*)
+    .agents/skills/roster/*)
       desk_install=1; seat_install="$seat_install$(all_seats)"$'\n' ;;
-    skills/*/*)
+    .agents/skills/*/*)
       desk_install=1
-      sk=${path#skills/}; sk="skills/${sk%%/*}"
+      sk=${path#.agents/skills/}; sk="skills/${sk%%/*}"
       for s in $(all_seats); do seat_picks "$s" "$sk" && seat_install="$seat_install$s"$'\n'; done ;;
     scripts/*)
       scripts_changed="$scripts_changed$path"$'\n'; restart_all=1 ;;
@@ -282,10 +291,12 @@ done
 # --- trust: what ynh says is not accepted ---------------------------------------------------
 # Read after the installs and updates, so it sees what they changed. A dry run installs nothing,
 # so it can only say what the diff suggests.
+listing_ok=0
 if [ "$ynh_ok" = 1 ]; then
   tl_rc=0
   tl=$(limited "$WL_TRUST_SECS" ynh trust ls --format json 2>/dev/null) || tl_rc=$?
   if [ "$tl_rc" = 0 ] && jq -e 'type == "array"' >/dev/null 2>&1 <<<"$tl"; then
+    listing_ok=1
     for s in $desk $seats; do
       [ -n "$s" ] || continue
       st=$(jq -r --arg id "local/$s" '[.[] | select(.harness == $id) | .state][0] // empty' <<<"$tl")
@@ -307,6 +318,216 @@ if [ "$ynh_ok" = 1 ]; then
     fi
     failed=1
   fi
+fi
+
+# --- acceptance ----------------------------------------------------------------------------
+# Which seats refresh accepts itself. The human's override is wheelhouse.json's refresh_accept: "all".
+mode=content
+[ "$(wl_conf refresh_accept "$dir" 2>/dev/null | jq -r . 2>/dev/null)" = all ] && mode=all
+accepted="[]"
+held="[]"
+
+# Why this checkout may not be accepted from, empty when it may: only what is on origin/main.
+checkout_why() {
+  local main head out
+  main=$(git -C "$dir" rev-parse -q --verify "refs/remotes/origin/main^{commit}" 2>/dev/null) || { echo "there is no origin/main to compare the checkout with"; return; }
+  head=$(git -C "$dir" rev-parse HEAD 2>/dev/null)
+  [ "$head" = "$main" ] || { echo "the checkout's HEAD is not origin/main"; return; }
+  out=$(git -C "$dir" status --porcelain --untracked-files=all 2>/dev/null) || { echo "git status failed"; return; }
+  [ -z "$out" ] || { echo "the checkout has uncommitted or untracked changes"; return; }
+  # A git-ignored file among what a harness carries is installed too, and is not on main.
+  out=$(git -C "$dir" status --porcelain --ignored --untracked-files=all -- .agents harnesses AGENTS.md instructions.md skills agents rules commands 2>/dev/null |
+    grep '^!!' | grep -v '\.DS_Store$')
+  [ -z "$out" ] || echo "git ignores files among the harnesses' own (${out#'!! '}), which are not on origin/main"
+}
+
+seat_dir() { if [ "$1" = "$desk" ]; then echo "$dir"; else echo "$dir/harnesses/$1"; fi; }
+manifest_of() { echo "$(seat_dir "$1")/.agents/harness/plugin.json"; }
+real() { (cd "$1" 2>/dev/null && pwd -P); }
+
+# The path with every symlink followed; empty when it leads nowhere.
+resolved() {
+  local p="$1" t d n=0
+  while [ -L "$p" ]; do
+    n=$((n + 1)); [ "$n" -le 40 ] || return 1
+    t=$(readlink "$p") || return 1
+    case "$t" in /*) p="$t" ;; *) p="$(dirname "$p")/$t" ;; esac
+  done
+  if [ -d "$p" ]; then real "$p"; else d=$(real "$(dirname "$p")") && echo "$d/${p##*/}"; fi
+}
+
+inside() { case "$1" in "$2" | "$2"/*) return 0 ;; esac; return 1; }
+
+# Whether git ignores anything at or under $2 (a path in the checkout $1), so it is not on origin/main.
+ignored_in() {
+  [ "$2" != "$1" ] || return 1 # the whole checkout: checkout_why looks at what its harness carries
+  local out
+  out=$(git -C "$1" status --porcelain --ignored --untracked-files=all -- "$2" 2>/dev/null | grep '^!!' | grep -v '\.DS_Store$')
+  [ -n "$out" ]
+}
+
+# Why what a seat is made of is not all from the checkout or a fixed commit, empty when it is. It reads
+# the seat's manifest and that of every folder it includes, at every depth and in every profile, and
+# follows the symlinks among their files: ynh reads all of these from disk.
+includes_why() {
+  local root queue seen d m trees tree link t list g l ref path at base target
+  root=$(real "$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)")
+  queue=$(real "$(seat_dir "$1")")
+  seen=""
+  while [ -n "$queue" ]; do
+    d=${queue%%$'\n'*}; queue=${queue#"$d"}; queue=${queue#$'\n'}
+    grep -qxF -- "$d" <<<"$seen" && continue
+    seen="$seen$d"$'\n'
+    # At the checkout's root only what a harness carries: the rest holds no part of it.
+    if [ "$d" = "$root" ]; then trees=$(printf "$root/%s\n" .agents skills agents rules commands instructions.md AGENTS.md); else trees="$d"; fi
+    while IFS= read -r tree; do
+      [ -e "$tree" ] || [ -L "$tree" ] || continue
+      while IFS= read -r link; do
+        [ -n "$link" ] || continue
+        t=$(resolved "$link")
+        { [ -n "$t" ] && inside "$t" "$root"; } || { echo "a symlink leads outside the checkout: $link"; return; }
+        ! ignored_in "$root" "$t" || { echo "a symlink leads to what git ignores: $link"; return; }
+        [ ! -d "$t" ] || queue="$queue${queue:+$'\n'}$t"
+      done < <(find "$tree" -type l 2>/dev/null)
+    done <<<"$trees"
+    m="$d/.agents/harness/plugin.json"
+    [ -f "$m" ] || continue
+    list=$(jq -r '[(.includes // [])[], ((.profiles // {})[] | (.includes // [])[])][]
+      | [.git, .local, .ref, .path] | map(. // "") | join("\u001f")' "$m" 2>/dev/null) || { echo "a manifest could not be read: $m"; return; }
+    while IFS=$'\037' read -r g l ref path; do
+      [ -n "$g$l$ref$path" ] || continue
+      if [ -n "$ref" ] && ! [[ "$ref" =~ ^[0-9a-fA-F]{40}$ ]]; then
+        echo "an include is not pinned to a full commit SHA: ${g:-$l} at $ref"; return
+      fi
+      case "$g" in
+        "") [ -n "$l" ] || { echo "an include names no source"; return; }
+          at="$l"; case "$l" in /*) base="$l" ;; *) base="$d/$l" ;; esac ;;
+        .*) [ -n "$ref" ] || [[ "$g" =~ ^[.][./]*$ ]] || { echo "an include is not pinned to a full commit SHA: $g"; return; }
+          at="$g"; base="$d/$g" ;;
+        *) [ -n "$ref" ] || { echo "an include is not pinned to a full commit SHA: $g"; return; }
+          continue ;;
+      esac
+      at="$at${path:+ (path $path)}"
+      target=$(resolved "$base${path:+/$path}")
+      { [ -n "$target" ] && [ -d "$target" ]; } || { echo "an include resolves to no folder: $at"; return; }
+      inside "$target" "$root" || { echo "an include resolves outside the checkout: $at"; return; }
+      ! ignored_in "$root" "$target" || { echo "an include is of a folder git ignores: $at"; return; }
+      queue="$queue${queue:+$'\n'}$target"
+    done <<<"$list"
+  done
+}
+
+# Whether the seat's composition, with no profile or any of its own, holds a slash command. ynh's
+# content digest is one per source, so it cannot say whether a command is what changed.
+commands_why() {
+  local d p out
+  d=$(seat_dir "$1")
+  command -v ynd >/dev/null 2>&1 || { echo "ynd is not on PATH, so slash commands could not be ruled out"; return; }
+  while IFS= read -r p; do
+    out=$(limited "$WL_YNH_SECS" ynd compose "$d" --format json ${p:+--profile "$p"} 2>/dev/null) &&
+      jq -e '.artifacts' >/dev/null 2>&1 <<<"$out" || { echo "ynd compose failed, so slash commands could not be ruled out"; return; }
+    [ "$(jq '.artifacts.commands // [] | length' <<<"$out")" = 0 ] || { echo "it carries slash commands, and content digests cannot say whether one changed"; return; }
+  done < <(echo; jq -r '.profiles // {} | keys[]' "$(manifest_of "$1")" 2>/dev/null)
+}
+
+# Why a person must look at this seat, empty when refresh may accept it. $2 is ynh's state, $3 its
+# trust listing entry.
+held() {
+  local s="$1" st="$2" entry="$3" src why new
+  src=$(jq -r '.source // empty' <<<"$entry")
+  if [ -z "$src" ] || [ "$(real "$src")" != "$(real "$(seat_dir "$s")")" ]; then
+    echo "it is not installed from this checkout (${src:-no source})"; return
+  fi
+  [ "$mode" = all ] && return
+  case "$st" in
+    changed) echo "what it runs or may reach changed (commands, hooks, sensors, MCP servers, workspace or settings)"; return ;;
+    unreviewed) echo "it was never accepted"; return ;;
+  esac
+  if [ "$dry" = 1 ] && grep -qx -- "$s" <<<"$trust"; then
+    echo "the diff changes what it runs or may reach"; return
+  fi
+  # A source is new when no accepted one has its name; the picked paths after the name are not part of it.
+  new=$(jq -r 'def n: sub(" \\(.*\\)$"; "");
+    ([.content.sources[]? | select(.state == "accepted" or (.accepted_digest // "") != "") | .source | n]) as $old
+    | [.content.sources[]? | select(.state == "changed" and (.digest // "") != "" and (.accepted_digest // "") == "")
+       | .source | n | select(. as $x | $old | index($x) | not)] | join("; ")' <<<"$entry")
+  [ -z "$new" ] || { echo "new include source: $new"; return; }
+  if jq -e '[.content.sources[]? | select(.state == "changed" and (.source | startswith("delegate ")))] | length > 0' >/dev/null <<<"$entry"; then
+    echo "a native delegate's content changed"; return
+  fi
+  [ -f "$(manifest_of "$s")" ] || { echo "its manifest could not be read"; return; }
+  why=$(includes_why "$s")
+  [ -z "$why" ] || { echo "$why"; return; }
+  commands_why "$s"
+}
+
+# Accepting a harness with delegates_to also accepts its whole a2a delegate tree, whatever state each is
+# in, so such a seat waits while any seat of the Wheelhouse needs a person.
+delegates_why() {
+  local m t g p
+  m=$(manifest_of "$1")
+  [ "$mode" != all ] && jq -e '(.delegates_to // []) | length > 0' "$m" >/dev/null 2>&1 || return 0
+  while IFS=$'\037' read -r g p; do
+    t=${p#harnesses/}
+    if ! [[ "$g" =~ ^[.][./]*$ && "$p" =~ ^harnesses/[^/]+$ ]] || ! grep -qx -- "$t" <<<"$desk"$'\n'"$seats" ||
+      [ "$(real "$(seat_dir "$1")/$g/$p")" != "$(real "$(seat_dir "$t")")" ]; then
+      echo "it delegates outside this Wheelhouse's seats, which accepting it would accept too"; return
+    fi
+    jq -e --arg id "local/$t" 'any(.[]; .harness == $id)' >/dev/null <<<"$tl" || { echo "it delegates to $t, which is not installed"; return; }
+  done < <(jq -r '.delegates_to[] | [.git, .path] | map(. // "") | join("\u001f")' "$m")
+  [ -z "$blocking" ] || echo "it delegates, and accepting it would accept its delegates too, while these need a person: $blocking"
+}
+
+if [ "$listing_ok" = 1 ]; then
+  gate=""
+  gate_read=0
+  candidates=""
+  blocking=""
+  for s in $desk $seats; do
+    [ -n "$s" ] || continue
+    entry=$(jq -c --arg id "local/$s" '[.[] | select(.harness == $id)][0] // {}' <<<"$tl")
+    st=$(jq -r '.state // empty' <<<"$entry")
+    cst=$(jq -r '.content.state // empty' <<<"$entry")
+    case "$st:$cst" in
+      changed:* | unreviewed:*) ;;
+      accepted:changed) ;;
+      accepted:unreadable) note "local/$s: ynh could not read its content, so it was neither compared nor accepted (ynh trust show local/$s says why)"; continue ;;
+      unavailable:*) blocking="$blocking $s"; continue ;;
+      *) continue ;;
+    esac
+    [ "$gate_read" = 1 ] || { gate=$(checkout_why); gate_read=1; }
+    why="$gate"
+    [ -n "$why" ] || why=$(held "$s" "$st" "$entry")
+    [ -z "$why" ] || blocking="$blocking $s"
+    [ "$st" = accepted ] && st="content changed"
+    candidates="$candidates$(jq -c --arg s "$s" --arg st "$st" --arg w "$why" \
+      '{seat: $s, state: $st, changed: [.content.sources[]? | select(.state == "changed") | .source], why: $w}' <<<"$entry")"$'\n'
+  done
+  blocking="${blocking# }"
+  while IFS= read -r c; do
+    [ -n "$c" ] || continue
+    s=$(jq -r .seat <<<"$c")
+    why=$(jq -r .why <<<"$c")
+    [ -n "$why" ] || why=$(delegates_why "$s")
+    if [ -z "$why" ]; then
+      target="harnesses/$s"; [ "$s" = "$desk" ] && target="."
+      cmd="ynh install $target --trust"
+      ok=null
+      if [ "$dry" = 0 ]; then
+        run_step "$cmd" ynh install "$target" --trust
+        ok=$(jq '.[-1].ok' <<<"$ran")
+      fi
+      accepted=$(jq -c --argjson c "$c" --arg cmd "$cmd" --argjson ok "$ok" '. + [($c | del(.why)) + {command: $cmd, ok: $ok}]' <<<"$accepted")
+      if [ "$ok" = false ]; then
+        trust="$trust$s"$'\n'
+      else
+        trust=$(grep -vx -- "$s" <<<"$trust")$'\n'
+      fi
+    else
+      held=$(jq -c --argjson c "$c" --arg w "$why" '. + [$c + {why: $w}]' <<<"$held")
+      trust="$trust$s"$'\n'
+    fi
+  done <<<"$candidates"
 fi
 
 # --- the doctor ---------------------------------------------------------------------------
@@ -340,9 +561,11 @@ jq -n --arg range "$range" --argjson dry "$([ "$dry" = 1 ] && echo true || echo 
   --argjson trust "$(lines_json "$trust_cmds")" --argjson restart "$(lines_json "$restart")" \
   --argjson scripts "$(lines_json "$scripts_changed")" --argjson ignored "$(lines_json "$ignored")" \
   --argjson updates "$updates" --argjson pinned "$pinned" \
+  --arg mode "$mode" --argjson accepted "$accepted" --argjson held "$held" \
   --argjson missing "$missing" --argjson doctor "$doctor_json" --argjson notes "$notes" \
   '{range: (if $range == "" then null else $range end), dryRun: $dry, failed: $failed,
     install: $install, ran: $ran,
+    acceptance: {mode: $mode, accepted: $accepted, held: $held},
     trust: $trust, restart: $restart, scriptsChanged: $scripts, ignored: $ignored,
     upstream: {updates: $updates, pinned: $pinned},
     seatsNotReady: $missing, doctor: $doctor, notes: $notes}'
