@@ -35,7 +35,8 @@
 #   shared-checkout  a shared checkout is never switched, committed in, reset, stashed in, pulled into,
 #                    merged into, rebased, cherry-picked into, reverted in or cleaned, and no local branch
 #                    without the seat's prefix is created in its repository (branch, worktree add -b, fetch).
-#   outward          a seat never merges, releases or publishes: gh pr merge, gh release create, a git push of
+#   outward          a seat never merges, releases or publishes (except a merge that a standing order in
+#                    force covers, assistants #565: standing-orders.json on origin/main; the order is named): gh pr merge, gh release create, a git push of
 #                    a tag, of a branch in wheelhouse.json "protected_branches" (also --all and --mirror, and a
 #                    bare push from such a branch), npm/pnpm/yarn/cargo/uv/poetry publish, twine upload and
 #                    gem push; and the GitHub MCP tools merge_pull_request, and push_files, create_or_update_file
@@ -385,12 +386,118 @@ is_protected() {
   return 1
 }
 
+# orders-filter:begin (the same text in orders.sh and hooks/guard.sh, which is installed alone; a test compares them)
+# shellcheck disable=SC2016  # a jq program
+ORDERS_FILTER='
+  def text: type == "string" and test("\\S");
+  def listof(f): type == "array" and length > 0 and all(.[]; f);
+  def faults:
+    if type != "object" then ["not an object"] else
+      [ (if (.date | text) then empty else "date" end),
+        (if (.words | text) then empty else "words" end),
+        (if (.actions | listof(IN("merge", "tag", "publish"))) then empty else "actions" end),
+        (if (.repos | listof(type == "string" and test("^[^/ ]+/[^/ ]+$"))) then empty else "repos" end),
+        (if (.conditions | type == "array" and all(.[]; IN("review-at-head", "green-checks"))) then empty else "conditions" end),
+        (if (.ends | type == "string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")) then empty else "ends" end) ]
+    end;
+  if type != "object" or (.orders | type) != "array" then error("no orders list") else
+    (now | todateiso8601) as $now
+    | [.orders | to_entries[] | .key as $i | .value | {n: ($i + 1), order: ., faults: faults}] as $all
+    | {orders: [$all[] | select(.faults == [] and .order.ends > $now) | .order],
+       problems: [$all[] | select(.faults != []) | "order \(.n) is ignored: missing or not understood: \(.faults | join(", "))"],
+       error: null}
+  end'
+# orders-filter:end
+
+# slug URL: a remote's owner/name, lower-cased.
+slug() { local u=${1%/}; u=${u%.git}; u=${u//://}; local name=${u##*/}; u=${u%/*}; printf '%s/%s' "${u##*/}" "$name" | tr '[:upper:]' '[:lower:]'; }
+
+# covered REPO PR: a standing order in force covers merging pull request PR (a number or a URL) of REPO
+# (owner/name). Sets COVER to the order that does, or WHY to why none does. The orders are read from
+# origin/main after a fetch (never a working tree), and a merge in the Wheelhouse's own repository is never
+# covered, since that is where an order is put in force.
+COVER="" WHY="" COVERED=()
+covered() {
+  local repo pr=$2 own listed text read date words conds view unmet
+  repo=$(tr '[:upper:]' '[:lower:]' <<<"$1")
+  COVER="" WHY="no standing order covers it"
+  [ -n "$root" ] && own=$(git -C "$root" remote get-url origin 2>/dev/null) || return 1
+  if [ "$repo" = "$(slug "$own")" ]; then WHY="no standing order covers a merge in the Wheelhouse's own repository, where orders are put in force"; return 1; fi
+  if ! GIT_TERMINAL_PROMPT=0 limited git -C "$root" fetch -q origin +refs/heads/main:refs/remotes/origin/main >/dev/null 2>&1; then
+    WHY="the standing orders could not be read: origin's main could not be fetched"; return 1
+  fi
+  listed=$(git -C "$root" ls-tree refs/remotes/origin/main -- standing-orders.json 2>/dev/null) || return 1
+  [ -n "$listed" ] || return 1
+  if ! text=$(git -C "$root" show refs/remotes/origin/main:./standing-orders.json 2>/dev/null) ||
+    ! read=$(jq -ce "$ORDERS_FILTER" <<<"$text" 2>/dev/null); then
+    WHY="the standing orders could not be read"; return 1
+  fi
+  while IFS=$'\037' read -r date conds words; do
+    [ -n "$date" ] || continue
+    unmet=""
+    if [ -n "$conds" ]; then
+      [ -n "${view:-}" ] || view=$(limited gh pr view "$pr" -R "$repo" --json headRefOid,reviews,statusCheckRollup </dev/null 2>/dev/null) || view=""
+      unmet=$(jq -r --arg c "$conds" '
+        .headRefOid as $head
+        | {"review-at-head": ([.reviews[]? | select(.commit.oid == $head and (.body | test("✅|❌|❓")))] | last
+             | . != null and (.body | match("✅|❌|❓").string == "✅") and (.body | test("✅ ready to merge"))),
+           "green-checks": ((.statusCheckRollup // []) | length > 0 and all(.[];
+             if .__typename == "StatusContext" then .state == "SUCCESS"
+             else .status == "COMPLETED" and (.conclusion | IN("SUCCESS", "SKIPPED", "NEUTRAL")) end))} as $met
+        | [$c | split(",")[] | select($met[.] != true)] | join(", ")' <<<"${view:-null}" 2>/dev/null) || unmet=$conds
+    fi
+    if [ -z "$unmet" ]; then COVER="the standing order of $date (\"$words\")"; return 0; fi
+    WHY="the standing order of $date (\"$words\") covers it only when its conditions hold, and these do not: $unmet"
+  done < <(jq -r --arg repo "$repo" '.orders[]
+      | select((.actions | index("merge")) and any(.repos[]; ascii_downcase == $repo))
+      | [.date, (.conditions | join(",")), (.words | gsub("[\\s]+"; " "))] | join("\u001f")' <<<"$read")
+  return 1
+}
+
+# merge_covered: a standing order covers this `gh pr merge` sub-command (seg). The repository must be named
+# (-R or a pull request URL), so it is never guessed from the directory.
+merge_covered() {
+  local i w repo="" pr="" n=0 url_repo started=0
+  tokenize "$seg"
+  for ((i = 0; i < ${#W[@]}; i++)); do
+    w=${W[$i]}
+    case "$w" in
+      -R | --repo) repo=${W[$((i + 1))]:-}; i=$((i + 1)) ;;
+      --repo=*) repo=${w#--repo=} ;;
+      -R?*) repo=${w#-R}; repo=${repo#=} ;;
+      -[!-]*R*) WHY="give -R on its own, not bundled with other flags"; return 1 ;;
+      -b | --body | -F | --body-file | -t | --subject | -A | --author-email | --match-head-commit) i=$((i + 1)) ;;
+      --admin | --auto) WHY="no standing order covers $w: it bypasses a check or merges later"; return 1 ;;
+      --*) ;;
+      -*) ;;
+      [\<\>]* | [0-9][\<\>]*) case "$w" in *[\<\>]) i=$((i + 1)) ;; esac ;;
+      merge) if [ "$started" = 0 ]; then started=1; else pr=$w; n=$((n + 1)); fi ;;
+      *) [ "$started" = 0 ] || { pr=$w; n=$((n + 1)); } ;;
+    esac
+  done
+  # A redirect such as 2>&1 is cut at its &, which leaves "2>" (skipped above).
+  if [[ $pr =~ ^https://github\.com/([^/]+/[^/]+)/pull/[0-9]+$ ]]; then
+    url_repo=${BASH_REMATCH[1]}
+    if [ -n "$repo" ] && [ "$repo" != "$url_repo" ]; then WHY="the URL and -R name different repositories"; return 1; fi
+    repo=$url_repo
+  elif ! [[ $pr =~ ^[0-9]+$ ]]; then n=0
+  fi
+  if [ "$n" != 1 ] || [ -z "$repo" ]; then
+    WHY="to be covered, name one pull request and its repository: gh pr merge <number> -R <owner>/<repo>"; return 1
+  fi
+  covered "${repo#github.com/}" "$pr"
+}
+
 guard_outward() {
   local msg_pr="open a draft pull request and ask for the merge through the inbox (inbox.sh assign --kind merge); a human merges, releases and publishes"
   local seg segn words n i t sub dir a w seen_remote refspec dst cur
   case "$tool" in
     *merge_pull_request)
-      refuse outward "$tool merges a pull request, and a seat never merges: $msg_pr"; return 0 ;;
+      local mrepo mnum
+      mrepo=$(jq -r '"\(.tool_input.owner // "")/\(.tool_input.repo // "")"' <<<"$payload" 2>/dev/null)
+      mnum=$(jq -r '.tool_input.pullNumber // .tool_input.pull_number // ""' <<<"$payload" 2>/dev/null)
+      if [ -n "$mnum" ] && covered "$mrepo" "$mnum"; then COVERED+=("$COVER"); return 0; fi
+      refuse outward "$tool merges a pull request, and a seat never merges: $msg_pr (no standing order covers it: ${WHY:-no pull request number})"; return 0 ;;
     *push_files | *create_or_update_file | *delete_file)
       local br
       br=$(jq -r '.tool_input.branch // ""' <<<"$payload" 2>/dev/null)
@@ -421,7 +528,9 @@ guard_outward() {
           esac
         done
         case "${pos[0]:-} ${pos[1]:-}" in
-          "pr merge") refuse outward "gh pr merge merges a pull request, and a seat never merges: $msg_pr"; return 0 ;;
+          "pr merge")
+            if merge_covered; then COVERED+=("$COVER")
+            else refuse outward "gh pr merge merges a pull request, and a seat never merges: $msg_pr (standing orders: $WHY)"; return 0; fi ;;
           "release create") refuse outward "gh release create publishes a release, and a seat never releases: $msg_pr"; return 0 ;;
         esac ;;
       npm | pnpm | yarn | cargo | uv | poetry | twine | gem)
@@ -948,8 +1057,14 @@ if [ -n "$blocked_guard" ]; then
   exit 2
 fi
 
+# A merge a standing order covers is named to the seat and always logged (as an inward line: not news).
+for c in ${COVERED[@]+"${COVERED[@]}"}; do
+  echo "guard outward: this merge is covered by $c" >&2
+  log_line "inward covered by $c: $(tr -s ' \t\n' ' ' <<<"${cmd:-$tool}")"
+done
+
 # Nothing objected: in log mode (the file's, or one guard's override) the call is logged as judged inward.
-if [ "${#HITS[@]}" = 0 ]; then
+if [ "${#HITS[@]}" = 0 ] && [ "${#COVERED[@]}" = 0 ]; then
   inlog=0; [ "$mode" != log ] || inlog=1
   if [ "$conf_ok" = 1 ] && [ "$(jq -r '[.[] | select(. == "log")] | length' <<<"$overrides")" != 0 ]; then inlog=1; fi
   if [ "$inlog" = 1 ]; then

@@ -77,6 +77,15 @@
         else "### Reports to read\n\nSeats left these for you; none needs an answer. Each shows its headline only: read its full text with `ask.sh show` before you relay or retire it. Relay each to the human with the inbox, then retire it in the same turn, so it is not shown twice: `bash \($memsh) forget --id <its id> --reason relayed`.\n\n"
           + ($reports | map("- \(.title)" + (if .bead then " (\(.bead))" else "" end) + ", from \(.askedBy // "a seat") (report \(.id))" + (if (.text | contains("\n")) then ":\n" + (.text | split("\n")[1:] | map(select(. != "")) | map("  " + .) | join("\n")) else "" end)) | join("\n")) + "\n" end)
    end),
+  (if .standingOrders == null then empty
+   elif .standingOrders.error then "## Standing orders\n\nThey could not be read: \(.standingOrders.error). That gives no permission: merge, tag and publish nothing on the strength of an order, and say so when you reply.\n"
+   elif (.standingOrders.orders | length) == 0 and (.standingOrders.problems | length) == 0 then empty
+   else "## Standing orders\n",
+     (if (.standingOrders.orders | length) == 0 then "None in force.\n"
+      else "In force, from standing-orders.json on origin/main. Each covers only its own actions and repositories, while its conditions hold:\n\n"
+        + (.standingOrders.orders | map("- \(.date): \"\(.words | gsub("\\s+"; " "))\": \(.actions | join(", ")) in \(.repos | join(", ")); \(if .conditions == [] then "no conditions" else "when \(.conditions | join(" and "))" end); ends \(.ends)") | join("\n")) + "\n" end),
+     (if (.standingOrders.problems | length) > 0 then (.standingOrders.problems | map("- " + .) | join("\n")) + "\n" else empty end)
+   end),
   (if .recordSensors == null then empty
    elif .recordSensors.error then "## Record sensors\n\n\(.recordSensors.error): say so when you reply; don't say nothing was counted.\n"
    elif .recordSensors.stale or (.recordSensors.lines | length) > 0 or (.recordSensors.errors | length) > 0

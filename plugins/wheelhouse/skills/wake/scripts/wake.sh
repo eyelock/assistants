@@ -50,9 +50,9 @@
 # WAKE_QUEUE_BUDGET_SECS (default 45, WL_QUEUE_UNTIL for the calls), and each call's own limit comes on
 # top: the remote check (45), bd sync (45), the session hold (25) and the three reads (3 x 20), 175
 # seconds of bd, plus the recalls (20) and the ynm sync (45), and for the desk the inbox (30, or 60)
-# and the asks (90, or 180): 525 seconds of limits for the desk. A call that reaches its limit is given
-# WL_KILL_GRACE (2) more before SIGKILL; at most 11 can (the remote check, bd sync, the 3 session calls (two of bd, one `ynh ps`),
-# the first read to give up, the 2 recalls, the ynm sync, the inbox and the asks), 22 seconds: 547
+# and the asks (90, or 180), and the standing orders (12): 537 seconds of limits for the desk. A call that reaches its limit is given
+# WL_KILL_GRACE (2) more before SIGKILL; at most 12 can (the remote check, bd sync, the 3 session calls (two of bd, one `ynh ps`),
+# the first read to give up, the 2 recalls, the ynm sync, the inbox, the asks and the orders), 24 seconds: 561
 # seconds for the desk with the grace counted, under the 600 the session-start hook is given
 # (Claude Code's default; a hook killed at its timeout has its output discarded, so the block would
 # vanish). A call that finds the budget spent goes without the queue, as one whose own wait ran out does.
@@ -100,7 +100,7 @@
 # unassignedReady (titles, most urgent first, retro beads skipped), workRead (false when bd was too slow to read), memoryRead (false when the seat's own memory could not be read; firstWake is then false too), sync {memory, work: synced|skipped|failed}, session {state: held|forced|unknown|unchecked, hold, ...; held may carry resumed, recovered or tookEnded; see session.sh}, scratchHome (the seat's scratch folder, <worktrees.json scratch_root>/<seat>; null without a scratch_root), inbox (the desk's
 # only: inbox.sh show's JSON, with errors when bd or ynm failed, or {error};
 # null for other seats), asks (the desk's only: ask.sh show --all's JSON, with errors when a bd
-# read failed, or {error}; null for other seats), retroDue (the desk's only: [{id, title, dueSince, waitingDays}], each open "Go-ahead for retro cycle" bead from the first Tuesday after it was filed, WAKE_TODAY=YYYY-MM-DD overriding today; null for other seats), wakeFirst (the desk's only: the roster's ci-watcher and releaser seats as [{name, command, role, for}],
+# read failed, or {error}; null for other seats), standingOrders (the desk's and the releaser's: orders.sh's {orders, problems, error}; null for other seats), retroDue (the desk's only: [{id, title, dueSince, waitingDays}], each open "Go-ahead for retro cycle" bead from the first Tuesday after it was filed, WAKE_TODAY=YYYY-MM-DD overriding today; null for other seats), wakeFirst (the desk's only: the roster's ci-watcher and releaser seats as [{name, command, role, for}],
 # [] when it has neither; null for other seats)}, or a Markdown
 # block with --format text; with --end, the push above. Diagnostics on stderr.
 # Exit codes: 0 printed, 1 bad args or no seat named, 2 not a Wheelhouse,
@@ -462,6 +462,25 @@ if [ "$group" = desk ]; then
   fi
 fi
 
+# The desk's and the releaser's wakes show the standing orders in force (assistants #565), which orders.sh reads
+# from origin/main. A read that changes nothing (--set, --no-sync) does not fetch.
+orders='null'
+if [ "$group" = desk ] || [ "$(jq -r '.role // ""' <<<"$entry")" = releaser ]; then
+  orderssh=""
+  for f in "$here/orders.sh" "$here/../../work-graph/scripts/orders.sh"; do
+    [ -f "$f" ] && { orderssh="$f"; break; }
+  done
+  nofetch=""
+  if [ "${nosync:-0}" = 1 ] || [ -n "$setsize" ]; then nofetch=--no-fetch; fi
+  if [ -n "$orderssh" ]; then
+    orders=$(limited "$((${WL_ORDERS_SECS:-10} + 2))" bash "$orderssh" --dir . $nofetch 2>/dev/null)
+    jq -e 'type == "object" and has("orders")' >/dev/null 2>&1 <<<"$orders" ||
+      orders='{"orders": [], "problems": [], "error": "orders.sh failed or gave up"}'
+  else
+    orders='{"orders": [], "problems": [], "error": "no orders.sh in the work-graph skill beside the wake skill"}'
+  fi
+fi
+
 # The desk's wake shows what the record sensors counted at the patrol's last run: one line per sensor above zero, and a line
 # for a sensor that could not run or when the results are older than twice the patrol's interval (the patrol may be down).
 # The results are the patrol's record-sensors.json, beside its snapshot; no file means no patrol has run, and the wake says nothing.
@@ -513,6 +532,7 @@ json=$(jq -n \
   \
   --arg memsync "$memsync" --arg worksync "$worksync" --arg syncwhy "$syncwhy" --argjson workread "$workread" --argjson memoryread "$memoryread" --arg wakemode "$wakemode" --argjson born "$born" \
   --arg today "${WAKE_TODAY:-$(date -u +%F)}" \
+  --slurpfile _orders <(printf '%s' "$orders") \
   --argjson session "$sessionjson" --argjson wakefirst "$wakefirst" --argjson recordsensors "$recordsensors" '
   # The go-ahead for a retro cycle is due once it is open and a Tuesday has come since it was filed
   # (the first Tuesday after its creation day, or any day after that): the every-other-Tuesday reminder.
@@ -532,7 +552,7 @@ json=$(jq -n \
     mandate: $mandate, handoff: $handoff, handoffId: $handoffid, facts: $facts, totals: $totals, kudos: $kudos, closeNotes: $closenotes, record: $record,
     inProgress: $inprogress, assigned: $assigned, retro: $retro, unassignedReady: $unassigned, workRead: $workread,
     sync: ({memory: $memsync, work: $worksync} + (if $syncwhy != "" then {why: $syncwhy} else {} end)), session: $session, inbox: $inbox,
-    retroDue: (if $inbox == null then null else retro_due($inbox; $today) end), asks: $asks, wakeFirst: $wakefirst, recordSensors: $recordsensors,
+    retroDue: (if $inbox == null then null else retro_due($inbox; $today) end), asks: $asks, wakeFirst: $wakefirst, recordSensors: $recordsensors, standingOrders: $_orders[0],
     scratchHome: (if $scratchhome == "" then null else $scratchhome end)
   }')
 
@@ -595,6 +615,6 @@ jq -n --arg seat "$seat" --arg size "$setsize" --arg backend "$backend" --arg wa
       + [($ynm // {}) | (.reasons // (.included // [] | map({id: .}))) [] | {id, source: "ynm", reason: (.reason // null), kind: null} + (if .tag then {tag} else {} end)]
     ),
     ynm: (if $ynm == null then null else $ynm | del(.reasons, .included) end),
-    work: ($json | {group, mandate, record, inProgress, assigned, retro, unassignedReady, workRead, inbox, asks, retroDue, wakeFirst, recordSensors, scratchHome}),
+    work: ($json | {group, mandate, record, inProgress, assigned, retro, unassignedReady, workRead, inbox, asks, retroDue, wakeFirst, recordSensors, standingOrders, scratchHome}),
     block: $block, blockCut: ($block | contains("**Cut here: this wake block passed"))
   }'
