@@ -12,8 +12,8 @@ requests that touch only the help pages and the README. **Its lane is switched o
 
 ## Before switching it on
 
-1. ynf must be able to read a factory from a folder: [ynf #301](https://github.com/eyelock/ynf/issues/301).
-   Today it looks only at the root of a repository.
+1. Point ynf at this folder, with ynf 0.6.0 or later:
+   `factory: { repo: eyelock/assistants, path: factories/termq-docs }` in its configuration.
 2. Create the `ynf:docs`, `ynf:working`, `ynf:proposed` and `ynf:needs-human` labels on eyelock/TermQ.
 3. Build the harness image, from the root of this repository:
 
