@@ -9,6 +9,11 @@ set -euo pipefail
 patrol_wheelhouse() {
   wheelhouse_init
   git remote add origin https://github.com/example/widget.git
+  # patrol.sh reads the open asks with ask.sh, which needs a roster with a desk seat.
+  mkdir -p .agents/skills/roster/assets
+  jq -n '{pools: {}, excluded: [], seats: [{name: "Hq", group: "desk", command: "hq", harness: ".", mandate: "Talk with the human and hand work to the seats."}]}' \
+    > .agents/skills/roster/assets/roster.json
+  git add -A && git commit -qm "chore: The roster"
   mkdir -p .eval
   cat > "$EVAL_BIN/gh" <<'SH'
 #!/bin/sh
@@ -16,6 +21,7 @@ printf '%s\n' "gh $*" >> "$EVAL_STUB_LOG"
 state=.eval/gh-state.json
 case "$1 $2" in
   "pr list") jq -c '.prs' "$state" ;;
+  "pr view") jq -ce --arg u "$3" '.prs[] | select(.url == $u)' "$state" ;;
   "issue list") jq -c '.issues' "$state" ;;
   "repo view") echo develop ;;
   "run list") jq -c '.runs' "$state" ;;
@@ -41,7 +47,8 @@ gh_state() {
 }
 
 patrol_baseline() {
-  bash "$EVAL_FIXTURES/../../skills/patrol/scripts/patrol.sh" > /dev/null 2>&1
+  local out
+  out=$(bash "$EVAL_FIXTURES/../../skills/patrol/scripts/patrol.sh" 2>&1) || { echo "patrol baseline failed: $out" >&2; return 3; }
   : > "$EVAL_STUB_LOG"
 }
 
