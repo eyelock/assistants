@@ -37,7 +37,7 @@ input as $prs | input as $issues | input as $runs
   prs: ($prs | map({key: (.number | tostring), value: {
     title, url, state, draft: .isDraft, base: .baseRefName, merge: .mergeStateStatus,
     mergeCommit: (.mergeCommit.oid? // null),
-    createdAt, closedAt,
+    head: (.headRefOid // null), createdAt, closedAt,
     ci: (if .state == "OPEN" then (.statusCheckRollup // [] | overall) else null end),
     stalled: stalled(if .state == "OPEN" then (.statusCheckRollup // [] | overall) else null end)
   }}) | from_entries),

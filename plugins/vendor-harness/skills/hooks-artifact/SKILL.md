@@ -33,13 +33,13 @@ Use this skill when working with hook configurations — validating format, diag
    or policy files, Codex `[features] hooks = false`)
 
 **Hook types by vendor:**
-- Claude Code: command, http, prompt, agent, mcp_tool
+- Claude Code: command, http, prompt, agent, mcp_tool (35 events)
 - Cursor: command, prompt
-- Codex: command only (`prompt`/`agent` parsed but silently skipped)
+- Codex: command and mcp_tool (`prompt`/`agent` parsed but silently skipped); 14 events
 - Copilot CLI: command, http, prompt (`sessionStart` only)
 
-**Events by vendor:** See references/ — Claude Code has ~30, Cursor 21 (18 agent, 2 Tab, 1 app), Copilot CLI 14
-(plus 12 PascalCase Claude aliases), Codex 11.
+**Events by vendor:** See references/ — Claude Code has 35, Cursor 21 (18 agent, 2 Tab, 1 app), Copilot CLI 14
+(plus 12 PascalCase Claude aliases), Codex 14.
 
 **Failure semantics:** Copilot fails open on non-zero exits except `preToolUse` (fail-closed)
 — but a *timeout* fails open even on `preToolUse`. Never rely on a slow Copilot hook to block

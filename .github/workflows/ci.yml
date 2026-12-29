@@ -136,6 +136,45 @@ jobs:
       - name: Plugin script tests
         run: node --test plugins/wheelhouse/evals/*.test.mjs
 
+      # macOS ships jq 1.7.1 at /usr/bin/jq, older than the Homebrew jq above; its parser
+      # refuses filters 1.8 accepts (assistants #496), so run the filter tests under it too.
+      - name: Plugin script tests under the system jq (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          /usr/bin/jq --version
+          mkdir -p "$RUNNER_TEMP/sysjq"
+          ln -s /usr/bin/jq "$RUNNER_TEMP/sysjq/jq"
+          PATH="$RUNNER_TEMP/sysjq:$PATH" node --test plugins/wheelhouse/evals/*.test.mjs
+
+  # Every output eval's setup script, run as the eval runner runs it: one that fails leaves its eval
+  # grading nothing. The setups build real Beads graphs, so this job installs bd.
+  eval-setups:
+    name: Eval setups
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "20"
+
+      - name: Install bd (Beads)
+        env:
+          BD_VERSION: "1.3.4"
+          BD_SHA256: "175c26904bde3ff9168d2282ff6b56f17b17f60c22fa5acb3dacc9fb3465303a"
+        run: |
+          tar_file="beads_${BD_VERSION}_linux_amd64.tar.gz"
+          curl -fsSLo "$RUNNER_TEMP/$tar_file" "https://github.com/gastownhall/beads/releases/download/v${BD_VERSION}/$tar_file"
+          echo "$BD_SHA256  $RUNNER_TEMP/$tar_file" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bd"
+          tar -xzf "$RUNNER_TEMP/$tar_file" -C "$RUNNER_TEMP/bd"
+          bin=$(find "$RUNNER_TEMP/bd" -type f -name bd)
+          dirname "$bin" >> "$GITHUB_PATH"
+          "$bin" --version
+
+      - name: Eval setup scripts
+        run: node --test plugins/wheelhouse/evals/eval-setups.mjs
+
   # media-management's own test suite (its Makefile `test`: script and hook tests). It is a macOS
   # plugin (Apple Music, BSD tools), so it runs on macOS. The matrix lists plugins that carry a
   # Makefile `test` target; add one to the list to put its tests in CI.
@@ -163,7 +202,7 @@ jobs:
   all-clear:
     name: All Clear
     if: always()
-    needs: [check, skillspector, scripts, plugin-tests]
+    needs: [check, skillspector, scripts, eval-setups, plugin-tests]
     runs-on: ubuntu-latest
     steps:
       - name: Every gate passed

@@ -51,6 +51,12 @@ skill's base directory (the wake skill says more). Run them from the Wheelhouse'
    are kept in your own namespace in the Wheelhouse's memory, shared with the team: write nothing there
    you would not want a teammate to read.
 
+   Keep them to 1,900 characters. `memory.sh` refuses a longer handoff the first time, saying how many
+   characters to cut. Cut and send it again: the next one is saved whatever its length, so you never end
+   without notes. A long note may not be shown whole when you wake: the full wake shows its start, and with
+   `wake: brief` ynm's session-start block, not the wake, shows your notes and may shorten one or leave it
+   out. `memory.sh recall --seat <name> --kind handoff --limit 1` reads it in full.
+
    The notes are for you, tomorrow, and are short and concrete, and hold only what you can act on next:
 
    - **Done:** what is finished this session, with bead ids.
@@ -66,7 +72,7 @@ skill's base directory (the wake skill says more). Run them from the Wheelhouse'
    Closing step has you write that, two lines, when a bead closes or when you give one to another
    seat unfinished. If you closed a bead this session, make sure its close note is written too.
 
-5. **Your session hold goes with the session.** You hold your seat's session bead from your wake (the wake
+5. **Your session hold goes with the session.** You hold your seat's session hold (a local file) from your wake (the wake
    skill's "One live session per seat"), and the session-end hook releases it (`wake.sh --end`) once
    you stop, so the next session of you is not refused. If you handed off and no hook will run (a seat run by hand
    with no hook), release it yourself: `bash <skills>/wake/scripts/wake.sh --seat <command> --end`. A crash leaves it held,
@@ -87,8 +93,8 @@ off and nobody is left to restart it.
   or exit while a seat you woke as a subagent is still running. Wait for its report first, or ask
   the human to let it finish. If the human insists, say plainly which seats would be lost.
 - **A subagent seat:** you don't hand off and you don't ask to be restarted, because there is no
-  session of your own to restart. You end by running `bash <skills>/wake/scripts/wake.sh --seat <command> --end` (it releases the session hold you took at your
-  wake, and syncs), then returning your report to the seat that woke you (with a close note, if a bead closed). Anything the next run needs goes in the
+  session of your own to restart. You end by running `bash <skills>/wake/scripts/wake.sh --seat <command> --end` (for a native Agent-tool subagent it releases the session hold you took at your
+  wake and syncs; a ynh delegate run took no hold, so its `--end` reports `session: headless` and only syncs), then returning your report to the seat that woke you (with a close note, if a bead closed). Anything the next run needs goes in the
   report or on the bead.
 
 A seat in a session of its own (started by the human, with `ynh run`) hands off as above.

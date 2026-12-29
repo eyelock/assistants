@@ -37,7 +37,7 @@ Push committed work, open a PR targeting the correct base branch, monitor CI, an
 
 8. Merge and clean up — order is critical when working from a worktree:
 
-   **Step A** — capture context and merge while CWD is still valid:
+   **Step A** — save the shell variables and merge while CWD is still valid:
    ```bash
    MAIN_REPO=$(git worktree list --porcelain | head -1 | sed 's/^worktree //')
    WORKTREE_PATH=$(git rev-parse --show-toplevel)

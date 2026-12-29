@@ -1,0 +1,5 @@
+---
+"@eyelock-assistants/wheelhouse": patch
+---
+
+A seat's session hold no longer needs forcing when its run ended without a handoff or died on a usage limit: the hold records the holder's own ynh session id (the session `ynh ps` lists whose process is the nearest ancestor of the wake; the inherited `YNH_SESSION_ID` is never read, so a delegate records its own id, not its parent's, and a run ynh did not start records none), and a later start that finds that session absent from `ynh ps` takes the hold back itself (`session.recovered`, a comment on the session bead, "Dead hold taken back" in the wake). Two starts that find the same dead hold cannot both take it: the second is refused. A holder still listed by `ynh ps` is still refused, and when liveness cannot be told (no ynh, `ynh ps` failing, a hold with no ynh id) the start is refused as before and `wake.sh --force` stays. A session-end hook does not run when a run is killed (a usage limit, a crash, the session closed), so nothing released the hold; recovery at the next start covers every such exit (assistants #440).

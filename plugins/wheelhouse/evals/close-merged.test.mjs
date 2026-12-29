@@ -32,7 +32,7 @@ case "$cmd" in
     upd --arg i "$id" '.log += ["unclaim " + $i] | .in_progress |= map(if .id == $i then .assignee = "" else . end)' ;;
   close)
     id="$1"; shift; r="$(flag --reason "$@")"; a="$(flag --actor "$@")"
-    holder=$(jq -r --arg i "$id" '[.in_progress[] | select(.id == $i) | .assignee][0] // ""' "$S")
+    holder=$(jq -r --arg i "$id" '[(.open + .in_progress)[] | select(.id == $i) | .assignee][0] // ""' "$S")
     [ -z "$holder" ] || [ "$holder" = "$a" ] || { echo "cannot close $id: assignee is \\"$holder\\", actor is \\"$a\\"; reclaim or use --force to override" >&2; exit 1; }
     jq -e --arg i "$id" '.refuse | index($i)' "$S" >/dev/null && { echo "cannot close $id: refused" >&2; exit 1; }
     upd --arg i "$id" --arg r "$r" --arg a "$a" '.log += ["close " + $i + " as " + $a]
@@ -97,9 +97,9 @@ function world(graph, pulls) {
   mkdirSync(join(wh, ".beads"), { recursive: true });
   writeFileSync(join(wh, "AGENTS.md"), "# a Wheelhouse\n");
   // ask.sh (read by the patrol for overdue asks) wants a roster; the stub bd answers it no asks.
-  mkdirSync(join(wh, "skills", "roster", "assets"), { recursive: true });
+  mkdirSync(join(wh, ".agents", "skills", "roster", "assets"), { recursive: true });
   writeFileSync(
-    join(wh, "skills", "roster", "assets", "roster.json"),
+    join(wh, ".agents", "skills", "roster", "assets", "roster.json"),
     JSON.stringify({
       seats: [{ name: "Ynw", group: "desk", command: "ynw", harness: "." }],
       humans: [],
@@ -160,6 +160,7 @@ test("a merged pull request's bead closes with the merge commit in its reason, r
     g.closed[0].close_reason,
     `pull request merged at ${SHA} (${pr(1)}, 2026-12-11T09:00:00Z); the claim of ryder released by the merge`,
   );
+  // The whole record of a merge is these two writes: the reason carries the sha, link and time, and no comment follows.
   assert.deepEqual(g.log, ["unclaim a-1", "close a-1 as patrol"]);
 });
 
@@ -209,6 +210,26 @@ test("a review fix, a blocked bead, an inbox bead and a session bead are named a
   );
   assert.deepEqual(w.graph().log, []);
   assert.equal(w.graph().in_progress.length, 4);
+});
+
+test("an open bead assigned but not claimed is named and left alone, with no error, so the patrol stays quiet", () => {
+  const w = world(
+    {
+      open: [
+        bead("acc", 1, { status: "open", assignee: "may" }),
+        bead("free", 2, { status: "open", assignee: "" }),
+      ],
+    },
+    { [pr(1)]: MERGED, [pr(2)]: MERGED },
+  );
+  const r = closeMerged(w);
+  assert.equal(r.code, 0, r.err);
+  assert.equal(r.out[0].bead, "acc");
+  assert.equal(r.out[0].result, "skipped");
+  assert.match(r.out[0].why, /assigned to may but not claimed/);
+  assert.deepEqual(r.out[1], { bead: "free", pr: pr(2), result: "closed", sha: SHA });
+  assert.deepEqual(w.graph().log, ["close free as patrol"]);
+  assert.equal(w.graph().open.length, 1);
 });
 
 test("a close bd refuses is an error, the claim is put back, and the other beads still close", () => {

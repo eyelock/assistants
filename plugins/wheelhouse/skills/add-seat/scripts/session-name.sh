@@ -36,7 +36,7 @@ done
 [ -n "$seat" ] || { usage >&2; exit 1; }
 case "$format" in value | flag) ;; *) usage >&2; exit 1 ;; esac
 command -v jq >/dev/null 2>&1 || { echo "jq is required" >&2; exit 3; }
-roster="$dir/skills/roster/assets/roster.json"
+roster="$dir/.agents/skills/roster/assets/roster.json"
 [ -f "$roster" ] || { echo "no roster at $roster" >&2; exit 2; }
 
 name=$(jq -r --arg seat "$seat" '

@@ -36,8 +36,8 @@ just moved. After anything else that moved `ORIG_HEAD` since the pull, give the 
 | Path | Needs |
 |---|---|
 | `harnesses/<seat>/...` | `ynh install harnesses/<seat>` |
-| the root `AGENTS.md`, the root `.agents/harness/plugin.json`, `skills/roster/...` | `ynh install .` and every seat (they include `../..`) |
-| another `skills/<name>/...` | `ynh install .`, and each seat whose `../..` include picks that skill |
+| the root `AGENTS.md`, the root `.agents/harness/plugin.json`, `.agents/skills/roster/...` | `ynh install .` and every seat (they include `../..`) |
+| another `.agents/skills/<name>/...` | `ynh install .`, and each seat whose `../..` include picks that skill |
 | a change to a harness's workspace, sensors, hooks or MCP servers (top level or in any profile, and a profile's `includes`), launch focus (its name, and the profile and prompt of that entry in `focuses`) or `delegates_to` entries in its `plugin.json`, or a seat ynh lists as `changed` or `unreviewed` after the installs | **printed** `ynh trust accept local/<seat>`, never run (see "Acceptance" for the override) |
 | `scripts/...` (the Wheelhouse's own) | a restart of every seat: hooks run them from disk, and a running session keeps the old ones |
 | anything else, such as `docs/` or a `pinned-skills.md` | nothing |
@@ -45,7 +45,7 @@ just moved. After anything else that moved `ORIG_HEAD` since the pull, give the 
 A seat folder that is gone is reported with `ynh uninstall local/<seat>` and not run.
 
 Trust is asked of ynh, not inferred: after the installs (and any `--update`) it reads
-`ynh trust ls --format json` and lists every roster seat whose state is `changed` or `unreviewed`,
+`ynh trust ls --format json` (a full listing takes about 40s, so it has its own limit, `WL_TRUST_SECS`, 120; a listing that times out or does not parse is a failure: `failed` is true and the exit is 3, never a quiet note) and lists every roster seat whose state is `changed` or `unreviewed`,
 whatever the cause, including a wheelhouse plugin update that changed a hook. The diff's changes to
 those fields are listed too, because a `--dry-run` installs nothing and so can't see the state
 afterwards; it says so in `notes`. What the diff cannot see, only `ynh trust ls` does: the prompt of a delegate's focus (it lives in the
@@ -110,7 +110,9 @@ One JSON object. `--dry-run` fills `install`, `trust`, `restart` and the rest, a
   content sources that differ; `ok` is null on a dry run), and `held`, each `{seat, state, changed, why}`. A failed
   `ynh install --trust` also lists the seat in `trust`.
 - `trust`: `ynh trust accept local/<seat>` commands for the human to run themselves. `ynh trust accept` records that they read what
-  the harness executes; a seat doing it for them defeats it.
+  the harness executes; a seat doing it for them defeats it. When `ynh trust ls` times out (limit `WL_TRUST_SECS`, 120) or
+  its output does not parse, `failed` is also true and the exit code is 3, and `trust` is empty because trust was not
+  checked, not because nothing changed: `notes` says which, and only a timeout is helped by raising `WL_TRUST_SECS`.
 - `restart`: the seats to restart, so the new install and scripts take effect.
 - `seatsNotReady`: any roster seat not installed (with the exact `install` command) or not born
   (a pinned identity in `seat/<command>`, read from ynm or, when `wheelhouse.json`

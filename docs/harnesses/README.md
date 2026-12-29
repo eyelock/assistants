@@ -23,8 +23,8 @@ run around it. ynh turns it into each vendor's native files.
 
 ## Explanation
 
-- [Vendors](vendors.md): how Claude Code, Cursor, Codex and Copilot CLI differ, and what could
-  not be confirmed.
+- [Vendors](vendors.md): how Claude Code, Codex and Copilot CLI differ (Cursor is deprecated, OpenCode a
+  supported run target), and what could not be confirmed.
 - [Safety](safety.md): how this repo handles risk, from risk tiers to hooks.
 
 ## Related

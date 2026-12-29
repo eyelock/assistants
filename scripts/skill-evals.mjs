@@ -69,7 +69,12 @@
 //               YNH_WORKSPACE_ROOTS set to that directory, so the harness's
 //               workspace folders are granted with no `ynh trust accept` and
 //               nothing touches the real ~/.ynh. The seat is what is under test,
-//               not a skill, so a seat case has one arm (no without_skill).
+//               not a skill, so a seat case has one arm (no without_skill). A seat
+//               run that gives no answer fails, whatever its "forbidden" patterns say.
+//   "delegates": true for a seat that hands work to other harnesses over ynh's
+//               delegate tools (grant "mcp__ynh-delegates" in "tools"). The setup
+//               installs and accepts the delegates in <run>/.eval/ynh-home, and the
+//               seat runs with --isolated-mcp.
 //               --vendor (or VENDOR=) picks the vendor, default claude. Only
 //               Claude's stream-json output is parsed today: on another vendor
 //               the judge sees the reply as plain text and no tool-call view,
@@ -125,6 +130,8 @@ options:
   --no-baseline          skip the without_skill runs
   --triggers             run evals/eval_queries.json instead: does the skill
                          fire for should_trigger queries, and only those?
+  --plugin <dir>         plugin to load the skill with (default: the nearest
+                         folder above it with a .claude-plugin/plugin.json)
   --help                 show this help`;
 
 function fail(message, code = 1) {
@@ -185,6 +192,9 @@ function parseArgs(argv) {
       case "--vendor":
         opts.vendor = value();
         break;
+      case "--plugin":
+        opts.plugin = resolve(value());
+        break;
       case "--no-baseline":
         opts.baseline = false;
         break;
@@ -206,11 +216,18 @@ function parseArgs(argv) {
 
 // The package is the nearest ancestor carrying a Claude plugin manifest: it is
 // what --plugin-dir loads, so the skill runs beside its sibling skills, as
-// installed.
-function findPackage(skillDir) {
+// installed. The skill may be in another checkout: each eyelock tool keeps its
+// skills in its own repository. A skill two plugins ship (a guide is in its
+// repository's -guide and -dev plugins) is tested in either with --plugin.
+export function findPackage(skillDir, plugin) {
+  const isPlugin = (dir) => existsSync(join(dir, ".claude-plugin", "plugin.json"));
+  if (plugin) {
+    if (isPlugin(plugin)) return plugin;
+    fail(`no .claude-plugin/plugin.json in ${plugin}`, 2);
+  }
   let dir = dirname(skillDir);
-  while (dir.startsWith(ROOT) && dir !== ROOT) {
-    if (existsSync(join(dir, ".claude-plugin", "plugin.json"))) return dir;
+  while (dir !== ROOT && dir !== dirname(dir)) {
+    if (isPlugin(dir)) return dir;
     dir = dirname(dir);
   }
   fail(`no .claude-plugin/plugin.json above ${relative(ROOT, skillDir)}`, 2);
@@ -267,14 +284,17 @@ export function findOnPath(name, path = process.env.PATH ?? "") {
 // step (a harness run from a path has no trust record anyway). The directory is
 // resolved with realpath because ynh compares resolved paths and a macOS temp
 // directory sits behind a symlink. Claude gets the run's own flags after --; any
-// other vendor gets only the prompt, as its flags are not mapped yet.
+// other vendor gets only the prompt, as its flags are not mapped yet. A case with
+// "delegates": true runs with --isolated-mcp: the run's own --strict-mcp-config
+// would otherwise drop ynh's delegate server, and with it the seat's delegate tools,
+// while no server from the user's settings gets in.
 export function seatLaunch(c, vendor, work, env, claudeArgs) {
   const root = realpathSync(work);
   const seat = resolve(root, c.seat);
   const passed = vendor === "claude" ? claudeArgs : ["-p", c.prompt];
   return {
     cmd: findOnPath("ynh") ?? "ynh",
-    args: ["run", seat, "-v", vendor, "--", ...passed],
+    args: ["run", seat, "-v", vendor, ...(c.delegates ? ["--isolated-mcp"] : []), "--", ...passed],
     env: {
       ...env,
       YNH_HOME: join(root, ".eval", "ynh-home"),
@@ -695,6 +715,15 @@ export async function grade(c, arm, runNo, answer, evidence, ctx, calls = "", re
   const armDir = runDir(c, arm, runNo, ctx);
   const assertions = c.assertions ?? [];
   const plain = plainChecks(c, calls, refused);
+  // A seat that never answered (ynh refused to start it, say) made no calls, so
+  // every "forbidden" pattern would pass on it.
+  if (c.seat && !answer.trim()) {
+    plain.push({
+      text: "the seat gave an answer",
+      passed: false,
+      evidence: "the run's answer is empty",
+    });
+  }
   const plainFailed = plain.some((r) => !r.passed);
   let results = [];
   if (assertions.length && !plainFailed) {
@@ -818,7 +847,7 @@ async function runTriggers(opts) {
     "evals/eval_queries.json",
   );
   const skillName = basename(opts.skillDir);
-  const packageDir = findPackage(opts.skillDir);
+  const packageDir = findPackage(opts.skillDir, opts.plugin);
   const workspace = join(ROOT, ".evals", `${skillName}-workspace`);
   const iteration = opts.iteration ?? nextIteration(workspace);
   const iterationDir = join(workspace, `iteration-${iteration}`);
@@ -919,7 +948,7 @@ async function main() {
   const iteration = opts.iteration ?? nextIteration(workspace);
   const ctx = {
     ...opts,
-    packageDir: findPackage(opts.skillDir),
+    packageDir: findPackage(opts.skillDir, opts.plugin),
     iterationDir: join(workspace, `iteration-${iteration}`),
   };
   mkdirSync(ctx.iterationDir, { recursive: true });

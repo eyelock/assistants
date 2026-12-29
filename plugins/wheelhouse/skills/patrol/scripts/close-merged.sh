@@ -8,6 +8,9 @@
 #
 # Left alone, and said so (never closed, never an error):
 #   - a review fix bead (its external_ref is a pull request URL): the reviewer closes it when satisfied;
+#   - an open bead assigned to someone but not claimed (bd refuses the close to anyone but the assignee, and
+#     the assignee has not started it, so a merge may not finish it: an acceptance bead, say): it is
+#     named, and its assignee closes it;
 #   - a bead blocked by an open bead (bd refuses that close, and nothing is released first);
 #   - a human's inbox bead, an ask, a retro and a session bead: not work a merge finishes;
 #   - a bead whose pull request is open or closed unmerged.
@@ -82,6 +85,7 @@ for s in open in_progress; do
     # Skips come after the merge is known, so a report names only what a merge would have closed.
     case "$kind" in
       review-fix) skip "a review fix: its reviewer closes it"; continue ;;
+      assigned) skip "assigned to $holder but not claimed: its assignee closes it"; continue ;;
       not-work) skip "not work a merge finishes (inbox, ask, retro or session bead)"; continue ;;
     esac
     if jq -e --arg i "$id" 'index($i)' <<<"$blocked" >/dev/null; then skip "blocked by an open bead: bd refuses the close"; continue; fi
@@ -106,9 +110,10 @@ for s in open in_progress; do
   done < <(jq -r '.[] | (.labels // []) as $l | select($l | any(startswith("session:")) | not)
     | [.id,
        ((.notes // "") | [scan("PR: (https?://[^ \n]+)") | .[0]] | last // "-"),
-       (if .status == "in_progress" and ((.assignee // "") != "") then .assignee else "-" end),
+       (if ((.assignee // "") != "") then .assignee else "-" end),
        (if ((.external_ref // "") | test("/pull/[0-9]+")) then "review-fix"
         elif ($l | any(. == "inbox" or . == "ask" or . == "retro" or startswith("retro:"))) then "not-work"
+        elif .status == "open" and ((.assignee // "") != "") then "assigned"
         else "work" end)] | @tsv' <<<"$list")
 done
 

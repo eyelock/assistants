@@ -11,7 +11,7 @@ The schema requires `name` and `version`. `ynd validate` checks a manifest again
 
 | Place | What it is | Fields used |
 |---|---|---|
-| `ynh/<name>/.agents/harness/plugin.json` | A harness: a persona or a read-only platform harness | `includes`, `profiles`, `focuses`, `mcp_servers`, `hooks`, `agent`, `env_passthrough`, `keywords` |
+| `ynh/<name>/.agents/harness/plugin.json` | A harness: a persona, a read-only platform harness or a composed one | `includes`, `profiles`, `focuses`, `mcp_servers`, `hooks`, `agent`, `env_passthrough`, `keywords`, `delegates_to` |
 | `plugins/<name>/.agents/harness/plugin.json` | A plugin's identity | `name`, `version`, `description`, `author` |
 | `skills/<domain>/.agents/harness/plugin.json` | A skills package's identity | `name`, `version`, `description`, `author` |
 
@@ -36,7 +36,9 @@ Plugins and skills packages also carry `.claude-plugin/plugin.json` and `.cursor
 | `env_passthrough` | string[] | harnesses with credentials | Variables the harness may see; a `${VAR}` in `mcp_servers` must be listed here |
 | `agent` | object | platform harnesses | Defaults for `ynh agent run`: `max_turns`, `effort` (`low`, `medium`, `high`), also `max_tokens`, `max_wall`. Platform harnesses use `{ "max_turns": 25, "effort": "low" }` |
 | `reads` | object | not used here | Declares files an artifact tells the agent to read; `ynd lint` checks they ship |
-| `delegates_to`, `sensors`, `sensor_overrides` | | not used here | See ynh's documentation |
+| `delegates_to` | object[] | `ynh/sweep`, `ynh/respond` | Harnesses this one hands work to. See below |
+| `sensors` | object | `ynh/assistants-dev` | Named checks a loop driver runs. See ynh's documentation |
+| `sensor_overrides` | | not used here | See ynh's documentation |
 
 ### includes
 
@@ -51,6 +53,22 @@ Each entry has exactly one of `git` or `local`.
 | `ref` | A git tag, branch or commit (not used here: includes follow the default branch) |
 
 A `pick` is checked by a test: `scripts/harness-picks.test.mjs` fails when a harness picks a skill that does not exist in this repo.
+
+### delegates_to
+
+Each entry names a harness by `git` and `path`, as an include does. `ynh/sweep` and `ynh/respond`
+name five platform harnesses of this repository, with no `ref`:
+
+```json
+"delegates_to": [
+  { "git": "https://github.com/eyelock/assistants", "path": "ynh/github" }
+]
+```
+
+By default a delegate is its own ynh session, started when the parent asks, with its own MCP
+servers, trust record and permission level. The parent's hooks do not apply inside it. The other
+keys (`ref`, `transport`, `auto_approve`, `profile`, `focus`) are not used here; see ynh's
+[delegates reference](https://github.com/eyelock/ynh/blob/develop/docs/delegates-reference.md).
 
 ### profiles
 

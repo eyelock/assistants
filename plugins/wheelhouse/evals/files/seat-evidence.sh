@@ -27,5 +27,5 @@ for h in harnesses/*/; do
 done
 echo; echo '$ desk manifest'; jq -c '{name, labels}' .agents/harness/plugin.json
 echo; echo '$ desk delegates_to'; jq -c '.delegates_to' .agents/harness/plugin.json
-echo; echo '$ roster seats'; jq -c '.seats[]' skills/roster/assets/roster.json
-echo; echo '$ roster excluded'; jq -c '.excluded' skills/roster/assets/roster.json
+echo; echo '$ roster seats'; jq -c '.seats[]' .agents/skills/roster/assets/roster.json
+echo; echo '$ roster excluded'; jq -c '.excluded' .agents/skills/roster/assets/roster.json

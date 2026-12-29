@@ -13,9 +13,9 @@ why it exists, and where in this repo you can see it working. For how they combi
 | [Marketplace](#marketplaces) | Where do plugins come from? | `.claude-plugin/marketplace.json` |
 | [Harness](#harnesses) | Which skills, servers and checks make one agent? | `ynh/david/.agents/harness/plugin.json` |
 | [Profile](#profiles) | Same harness, different setting? | `ynh/imessage/.agents/harness/plugin.json` |
-| [Focus](#focuses) | A repeatable job with a ready prompt? | `ynh/termq-dev/.agents/harness/plugin.json` |
+| [Focus](#focuses) | A repeatable job with a ready prompt? | `ynh/github/.agents/harness/plugin.json` |
 | [Hook](#hooks) | What is checked around a tool call? | `plugins/media-management/hooks/hooks.json` |
-| [Sensor](#sensors) | How do we observe the result? | none declared yet |
+| [Sensor](#sensors) | How do we observe the result? | `ynh/assistants-dev/.agents/harness/plugin.json` |
 
 ## Agent skills
 
@@ -106,9 +106,9 @@ when you run it. The wider idea, from the engineering literature ynh cites, is
 access should be small enough to review.
 
 **Here.** `ynh/` holds two kinds. Persona harnesses (`david`, `planner`, `tester`, `researcher`,
-`ynh-dev`, `termq-dev`) compose skills. Platform harnesses (`github`, `gmail`, `google-calendar`,
+`assistants-dev`) compose skills. Platform harnesses (`github`, `gmail`, `google-calendar`,
 `google-drive`, `imessage`, `apple-calendar`, `slack`) add one MCP server and are read only. `ynh/david` picks
-specific skills from four plugins; `ynh/termq-dev` includes the whole `plugins/gitflow`.
+specific skills from four plugins.
 [Persona harnesses](../personas/harnesses.md) and [Platform harnesses](../triage/harnesses.md)
 list them all.
 
@@ -121,8 +121,8 @@ list them all.
 three copies.
 
 **Here.** `ynh/imessage` has `redacted` and `counts`, which change the server's `--privacy` flag
-from `full`. `ynh/termq-dev` declares `thorough`, `quick` and `security`, empty here: they exist
-so a focus can name them.
+from `full`. `ynh/assistants-dev` has `security`, which adds the `dev-security` skill, and a focus
+that names it.
 
 ## Focuses
 
@@ -132,8 +132,8 @@ with that prompt and profile.
 **Why.** A recurring job ("review this", "write the changelog") should be a name, so a person, a
 scheduler or CI can run it the same way each time.
 
-**Here.** `ynh/termq-dev` has focuses `code-review`, `security-audit`, `refactor`, `pr-summary`
-and `changelog`, some tied to a profile. The platform harnesses give each triage question a focus
+**Here.** `ynh/assistants-dev` has the focus `code-scanning-fix`, tied to its `security` profile.
+The platform harnesses give each triage question a focus
 (`waiting-on-me`, `catch-up`, `find`, and so on).
 
 ## Hooks
@@ -161,9 +161,9 @@ driver (CI or an orchestrator) runs them between turns and feeds the result back
 **Why.** Guides (skills, rules) steer before the model acts; sensors check after. A loop needs
 both.
 
-**Here.** No harness in this repo declares a sensor yet. The repo's nearest equivalents are checks
-that run on the repo itself: `pnpm test`, `pnpm lint` and `pnpm check`, the SkillSpector scan in
-CI, and the evals. To see the feature, read ynh's own `docs/sensors.md` in the ynh repository.
+**Here.** Only `ynh/assistants-dev` declares sensors: `lint`, `format` and `tests`, each a command
+for this repository. The other checks that run on the repo are not sensors: `pnpm check`, the
+SkillSpector scan in CI, and the evals. To see the feature, read ynh's own `docs/sensors.md` in the ynh repository.
 
 ## Read next
 
