@@ -71,9 +71,10 @@ See [Run sweep and respond](../triage/run-sweep-and-respond.md).
 - **A harness is the unit you review.** It is a small file that says which skills, which servers
   and which checks a session gets. The risky part (a server, a credential, a hook) sits in
   one file a person can read, while the judgement sits in skills any harness can reuse.
-- **Marketplaces are indexes, not copies.** Four index files point at the same directories. They
-  are kept in step by `pnpm sync-manifests`, and `pnpm sync-manifests:check` gates CI. The Copilot
-  index is separate because Copilot rejects the whole file over one source type Claude allows.
+- **Marketplaces are indexes, not copies.** Four index files point at the same directories. The
+  three vendor files are generated from the registry index, `.agents/harness/marketplace.json`, and
+  `pnpm marketplace:check` gates CI. Copilot has its own file because it rejects the whole index
+  over one source type Claude allows.
 - **Skills carry evals.** A new skill must ship `evals/` or `pnpm test` fails, so a change can be
   measured, not guessed at. See [Agentic features](agentic-features.md#evals).
 

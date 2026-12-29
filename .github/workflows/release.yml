@@ -38,6 +38,16 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # `pnpm changeset:version` rebuilds the marketplace indexes with ynd.
+      # Installed outside the checkout: changesets/action commits with `git add .`.
+      - name: Install ynd
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BIN_DIR: ${{ runner.temp }}/ynd-bin
+        run: |
+          scripts/install-ynd.sh
+          echo "$BIN_DIR" >> "$GITHUB_PATH"
+
       # If pending changesets exist, open/update the "Version Packages" PR.
       # When that PR merges, this job re-runs with no pending changesets and
       # falls through to the tagging + release step below.

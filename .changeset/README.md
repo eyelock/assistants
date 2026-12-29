@@ -15,12 +15,12 @@ directions:
 
 | Command | What it does |
 | --- | --- |
-| `pnpm sync-manifests` | `plugin.json` / `.harness.json` → `package.json` |
+| `pnpm sync-manifests` | `plugin.json` / `.harness.json` → `package.json` and the registry index, then rebuilds the marketplace indexes (needs `ynd`) |
 | `pnpm sync-manifests:writeback` | `package.json.version` → source manifest (post `changeset version`) |
 | `pnpm sync-manifests:check` | CI gate: fail if mirrors drift |
 
 The `preinstall` hook regenerates mirrors automatically; `changeset:version`
-writes bumps back to the source manifest and re-projects.
+writes bumps back to the source manifest, re-projects and rebuilds the marketplace indexes.
 
 ## Adding a changeset
 

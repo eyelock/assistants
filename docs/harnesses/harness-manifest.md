@@ -15,7 +15,7 @@ The schema requires `name` and `version`. `ynd validate` checks a manifest again
 | `plugins/<name>/.agents/harness/plugin.json` | A plugin's identity | `name`, `version`, `description`, `author` |
 | `skills/<domain>/.agents/harness/plugin.json` | A skills package's identity | `name`, `version`, `description`, `author` |
 
-Plugins and skills packages also carry `.claude-plugin/plugin.json` and `.cursor-plugin/plugin.json`. Keep the three in sync; `pnpm sync-manifests:check` gates CI. A `ynh/*` harness has only `.agents/harness/plugin.json`, which is its source: `pnpm sync-manifests` indexes it, and the check and writeback cover it.
+Plugins and skills packages also carry `.claude-plugin/plugin.json` and `.cursor-plugin/plugin.json`. Keep the three in sync; `pnpm sync-manifests:check` gates CI. A `ynh/*` harness has only `.agents/harness/plugin.json`, which is its source: `pnpm sync-manifests` mirrors its version into the registry index, and the check and writeback cover it.
 
 ## Fields
 

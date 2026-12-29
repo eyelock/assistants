@@ -23,31 +23,21 @@ const SCOPE = "@eyelock-assistants";
 // Workspace roots — every direct subdirectory is a candidate package.
 const WORKSPACE_ROOTS = ["plugins", "skills", "ynh"];
 
-// Marketplace indexes whose plugin `version` fields mirror the source manifests.
-// `.github/plugin/marketplace.json` is the Copilot CLI-safe index: Copilot resolves it
-// before falling back to `.claude-plugin/marketplace.json`, and it must avoid the
-// `git-subdir` / `archive` / `command` source types Claude allows but Copilot rejects —
-// one unsupported entry fails the whole index for Copilot. See
-// plugins/vendor-harness/skills/vendor-adapters/references/copilot.md.
-const MARKETPLACES = [
-  ".claude-plugin/marketplace.json",
-  ".cursor-plugin/marketplace.json",
-  ".github/plugin/marketplace.json",
-];
-
-// The ynh marketplace index. It lists harnesses, not plugins, and names each by
-// `source.path` (a workspace directory), so it is synced and checked apart from MARKETPLACES.
+// The registry index. Its `plugins` list is the source of the vendor marketplace indexes
+// (scripts/marketplace-indexes.mjs builds them with ynd), and names each local plugin by its
+// relative `source`. Its `harnesses` list is what ynh reads, and names each workspace directory
+// by `source.path`. Versions in both mirror the source manifests.
 const HARNESS_INDEX = ".agents/harness/marketplace.json";
 
-// Workspace directories deliberately left out of the vendor indexes in MARKETPLACES. Those
-// indexes list plugins and skills packages (`plugins/*`, `skills/*`), never ynh harnesses, so
-// `ynh/*` needs no entry here. Empty today: every plugin and skills package is listed. Add a
-// directory here, with the reason, rather than leave it unlisted, or `check` fails.
-const MARKETPLACES_EXCLUDED = [];
+// Workspace directories deliberately left out of the `plugins` list. It holds plugins and
+// skills packages (`plugins/*`, `skills/*`), never ynh harnesses, so `ynh/*` needs no entry
+// here. Empty today: every plugin and skills package is listed. Add a directory here, with
+// the reason, rather than leave it unlisted, or `check` fails.
+const PLUGINS_EXCLUDED = [];
 
-// Workspace directories deliberately left out of the ynh marketplace index. Empty today:
-// every package is listed. Add a directory here, with the reason, rather than leave it
-// unlisted, or `check` fails.
+// Workspace directories deliberately left out of the `harnesses` list. Empty today: every
+// package is listed. Add a directory here, with the reason, rather than leave it unlisted,
+// or `check` fails.
 const HARNESS_INDEX_EXCLUDED = [];
 
 // The source manifest of a package directory, and what kind of package it is. A ynh
@@ -201,7 +191,6 @@ function cmdGenerate(pkgs) {
     syncVendorPluginManifests(p);
   }
   syncRegistry(pkgs);
-  syncMarketplaces(pkgs);
   syncHarnessIndex(pkgs);
 }
 
@@ -253,33 +242,14 @@ function syncRegistry(pkgs) {
   }
 }
 
-function syncMarketplaces(pkgs) {
-  const vmap = versionMap(pkgs);
-  for (const rel of MARKETPLACES) {
-    const path = join(ROOT, rel);
-    if (!existsSync(path)) continue;
-    const mp = readJson(path);
-    let changed = false;
-    for (const entry of mp.plugins ?? []) {
-      // source can be "./plugins/foo" (string) or { source: "github", ... } (external)
-      if (typeof entry.source !== "string") continue;
-      const entryPath = entry.source.replace(/^\.\//, "");
-      const v = vmap.get(entryPath);
-      if (v && entry.version !== v.version) {
-        entry.version = v.version;
-        changed = true;
-      }
-    }
-    if (changed) {
-      writeJson(path, mp);
-      process.stdout.write(`  sync      ${rel}\n`);
-    }
-  }
-}
-
 // The index's entries that name a workspace directory in this repository.
 function harnessIndexEntries(path) {
   return (readJson(path).harnesses ?? []).filter((entry) => typeof entry.source?.path === "string");
+}
+
+// The workspace directory an entry of the `plugins` list names; a remote source names none.
+function pluginDir(entry) {
+  return typeof entry.source === "string" ? entry.source.replace(/^\.\//, "") : undefined;
 }
 
 function syncHarnessIndex(pkgs) {
@@ -288,8 +258,12 @@ function syncHarnessIndex(pkgs) {
   const vmap = versionMap(pkgs);
   const mp = readJson(path);
   let changed = false;
-  for (const entry of mp.harnesses ?? []) {
-    const v = vmap.get(entry.source?.path);
+  const entries = [
+    ...(mp.harnesses ?? []).map((entry) => [entry, entry.source?.path]),
+    ...(mp.plugins ?? []).map((entry) => [entry, pluginDir(entry)]),
+  ];
+  for (const [entry, dir] of entries) {
+    const v = vmap.get(dir);
     if (v && entry.version !== v.version) {
       entry.version = v.version;
       changed = true;
@@ -356,27 +330,6 @@ function cmdCheck(pkgs) {
       }
     }
   }
-  for (const rel of MARKETPLACES) {
-    const path = join(ROOT, rel);
-    if (!existsSync(path)) continue;
-    const mp = readJson(path);
-    const listed = new Set();
-    for (const entry of mp.plugins ?? []) {
-      if (typeof entry.source !== "string") continue;
-      const entryPath = entry.source.replace(/^\.\//, "");
-      listed.add(entryPath);
-      const v = vmap.get(entryPath);
-      if (v && entry.version !== v.version) {
-        drift.push(`${rel}:${entry.name} version ${entry.version} != ${v.version}`);
-      }
-    }
-    for (const dir of vmap.keys()) {
-      const indexed = dir.startsWith("plugins/") || dir.startsWith("skills/");
-      if (indexed && !listed.has(dir) && !MARKETPLACES_EXCLUDED.includes(dir)) {
-        drift.push(`${rel}: ${dir} is not listed (add it, or exclude it in the script)`);
-      }
-    }
-  }
   const indexPath = join(ROOT, HARNESS_INDEX);
   if (existsSync(indexPath)) {
     const entries = harnessIndexEntries(indexPath);
@@ -390,6 +343,30 @@ function cmdCheck(pkgs) {
     for (const dir of vmap.keys()) {
       if (!listed.has(dir) && !HARNESS_INDEX_EXCLUDED.includes(dir)) {
         drift.push(`${HARNESS_INDEX}: ${dir} is not listed (add it, or exclude it in the script)`);
+      }
+    }
+  }
+  // The vendor indexes' own drift is checked by scripts/marketplace-indexes.mjs.
+  const plugins = existsSync(indexPath) ? readJson(indexPath).plugins : undefined;
+  if (plugins) {
+    const listed = new Set();
+    for (const entry of plugins) {
+      const dir = pluginDir(entry);
+      if (dir === undefined) continue;
+      listed.add(dir);
+      const v = vmap.get(dir);
+      if (v && entry.version !== v.version) {
+        drift.push(
+          `${HARNESS_INDEX}:plugins:${entry.name} version ${entry.version} != ${v.version}`,
+        );
+      }
+    }
+    for (const dir of vmap.keys()) {
+      const indexed = dir.startsWith("plugins/") || dir.startsWith("skills/");
+      if (indexed && !listed.has(dir) && !PLUGINS_EXCLUDED.includes(dir)) {
+        drift.push(
+          `${HARNESS_INDEX}: ${dir} is not listed under plugins (add it, or exclude it in the script)`,
+        );
       }
     }
   }
