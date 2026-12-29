@@ -60,13 +60,23 @@ in chat is not in force until then. Withdrawing one is another merge that remove
 - The desk's and the releaser's wakes show the orders in force.
 - The guard's `outward` rule lets `gh pr merge <number> -R <owner>/<repo>` (or with the pull request's
   URL) and GitHub's `merge_pull_request` run when an order covers it, and names the order; otherwise it
-  objects. It does not cover `--admin` or `--auto`, or a merge in the Wheelhouse's own repository,
-  where orders are put in force. It does not yet let a tag or a publish run: it objects to both,
+  objects. It does not cover a merge in the Wheelhouse's own repository, where orders are put in force.
+  It covers only what it knows: `gh` with nothing before it (no variable or wrapper), one pull
+  request, the repository named once, and `--squash`, `--merge`, `--rebase`, `--delete-branch` (or
+  `-s`, `-m`, `-r`, `-d`), `--body`, `--body-file`, `--subject`, `--author-email` and
+  `--match-head-commit` with a value the shell does not expand. Anything else, `--admin` and `--auto`
+  in any form and a command substitution included, is refused. It does not yet let a tag or a publish run: it objects to both,
   whatever an order says.
-- The guard's `outward` rule also refuses the commands that change where the Wheelhouse's `origin` leads:
-  `git remote set-url`, `add`, `remove` or `rename` of `origin`, and a `git config` write of
-  `remote.origin.*`, `url.*`, `include.*`, `includeIf.*` or `core.sshCommand`, in the Wheelhouse's
-  repository, or anywhere with `--global`, `--system` or `--file`.
+- The guard's `outward` rule also refuses the commands that change where, or how, the Wheelhouse's
+  `origin` is fetched: `git remote set-url`, `add`, `remove` or `rename` of `origin`, and a `git config`
+  write of `remote.origin.*`, `url.*`, `include.*`, `includeIf.*`, `http.*` (a proxy, or certificate
+  checking), `core.sshCommand` or `core.gitProxy`, or `git config --edit`, in the Wheelhouse's
+  repository (found from `cd`, `-C`, `--git-dir` or `GIT_DIR` on the command), or anywhere with
+  `--global`, `--system` or `--file`. A `git config` option, git option or directory it cannot read
+  counts against the command.
+
+Every guard rule reads a command after the same clean-up: continued lines are joined, and redirects
+are set apart from the arguments.
 
 ## What an order depends on
 
@@ -76,6 +86,7 @@ The orders are only as safe as these. None of them is something the reader can c
   push or by a `gh api` write of `standing-orders.json`, and the guard does not object to the latter.
 - **Nobody rewrites the checkout's git files.** The reader trusts the Wheelhouse's git configuration and
   objects. The guard reads command lines, so it does not catch an edit of `.git/config` or of the user's
-  git configuration by a shell redirect, an editor or a script, a `GIT_*` setting in the environment, or a
+  git configuration by a shell redirect, an editor or a script, a command inside a script, `bash -c` or a git
+  alias already configured, a `GIT_*` or proxy variable set in the environment by an earlier command, or a
   forged object file.
 - **The guard is in `block` mode.** In `log` mode it records what it objects to and the command runs.

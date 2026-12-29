@@ -1152,3 +1152,109 @@ test("the actor is the seat whose harness ran the call, not the one that delegat
   assert.match(lines[0], /^\S+ hynde outward gh pr merge 6 /);
   assert.match(lines[1], /^\S+ gaffer outward gh pr merge 7 /);
 });
+
+// Every rule reads the same normalised command (assistants #570).
+const NL = " \\\n ";
+const all = (w, commands, guardName) => {
+  for (const c of commands) {
+    const r = hook(w, bash(c));
+    assert.equal(r.code, 2, `${c}: ${r.err}`);
+    assert.match(r.err, new RegExp(`guard ${guardName} refused`), c);
+  }
+};
+
+test("shared-checkout: continuations, global options, redirects and keywords hide nothing", () => {
+  const w = world();
+  all(
+    w,
+    [
+      `git -C ${w.shared}${NL}commit -m x`,
+      `git -C ${w.shared} com\\\nmit -m x`,
+      `git --git-dir=${w.shared}/.git commit -m x`,
+      `git --git-dir ${w.shared}/.git --work-tree ${w.shared} reset --hard`,
+      `git --work-tree=${w.shared} checkout .`,
+      `GIT_DIR=${w.shared}/.git git commit -m x`,
+      `git -C ${w.shared} 2>&1 commit -m x`,
+      `if true; then git -C ${w.shared} commit -m x; fi`,
+      `cd -P ${w.shared} && git commit -m x`,
+    ],
+    "shared-checkout",
+  );
+  // /bin/bash is 3.2 on macOS, where an empty array is unbound under set -u
+  for (const c of [
+    `git -C ${w.shared} status 2>&1`,
+    `git -C ${w.shared} branch`,
+    `git -C ${w.shared} branch 2>/dev/null`,
+    `git -C ${w.shared} fetch`,
+  ])
+    for (const shell of ["bash", "/bin/bash"]) {
+      const r = hook(w, bash(c), { shell });
+      assert.equal(r.code, 0, `${shell} ${c}: ${r.err}`);
+    }
+});
+
+test("outward: continuations, global options, abbreviations and unreadable words are refused", () => {
+  const w = outwardWorld();
+  all(
+    w,
+    [
+      `git push origin${NL}main`,
+      `git pu\\\nsh origin main`,
+      `gh release${NL}create v1`,
+      "gh release new v1",
+      "git --git-dir /tmp/x/.git push origin main",
+      "git --git-dir=/tmp/x/.git push origin main",
+      "git --no-pager push origin main",
+      "git --unheard-of push origin gahan/x",
+      "git push origin 2>&1 main",
+      "git push origin main>log",
+      "git push origin heads/main",
+      "git push --mirr origin",
+      "git push --al",
+      "git push --branches origin",
+      "git push origin $BRANCH",
+      "git push origin refs/heads/*:refs/heads/*",
+      "git push origin ma{in,}",
+      "if true; then git push origin main; fi",
+      "npm --registry https://example.com publish",
+    ],
+    "outward",
+  );
+  for (const c of [
+    `git push -u origin${NL}gahan/x 2>&1`,
+    "git push --force-with-lease --set-upstream origin gahan/x",
+    "git push -q -o ci.skip origin gahan/x",
+    "npm --silent run publish-docs",
+  ])
+    assert.equal(hook(w, bash(c)).code, 0, c);
+});
+
+test("pr: aliases, attached values and continuations are read", () => {
+  const w = world();
+  all(
+    w,
+    [
+      `gh pr${NL}create --fill`,
+      "gh pr new --fill",
+      "gh pr comment 1 -bhello",
+      `gh pr comment 1${NL}--body hello`,
+      `gh pr comment 1 --body "**Someone** \\\n· x"`,
+    ],
+    "pr",
+  );
+});
+
+test("force and work-graph: continuations and keywords hide nothing", () => {
+  const w = world();
+  all(w, [`bd close x${NL}--force --actor gahan`, "bd close x --fo\\\nrce --actor gahan"], "force");
+  all(
+    w,
+    [
+      `bd${NL}remember x`,
+      `bd close x --actor gahan${NL}--actor hynde`,
+      "if true; then bd close x; fi",
+      "bd 2>&1 close x",
+    ],
+    "work-graph",
+  );
+});

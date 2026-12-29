@@ -390,3 +390,94 @@ test("the guard and orders.sh hold the same filter", () => {
     readFileSync(f, "utf8").match(/# orders-filter:begin[\s\S]*?# orders-filter:end/)[0];
   assert.equal(filter(guard), filter(reader));
 });
+
+// A backslash-newline, which the shell removes.
+const NL = " \\\n ";
+
+test("a merge is covered only when every argument is recognised", () => {
+  const w = world([order()]);
+  for (const c of [
+    `${merge} --admin=true`,
+    `${merge} --auto=true`,
+    `${merge}${NL}--admin`,
+    `${merge}${NL}-R acme/wh`,
+    "gh pr merge 12 -R acme/tool -R acme/wh",
+    "gh pr merge 12 --repo=acme/tool --repo=acme/wh",
+    "gh -R acme/tool pr merge 12 -R acme/wh",
+    "gh pr merge 12 -R acme/tool 2>&1 --admin",
+    "gh pr merge 12 -R acme/tool &>/dev/null --admin",
+    "gh pr merge 12 -R acme/tool >log --admin",
+    "gh pr merge 12 -R acme/tool <(true) --admin",
+    "gh pr merge 12 -R acme/tool $(echo --admin)",
+    "gh pr merge 12 -R acme/tool `echo --admin`",
+    "gh pr merge 12 -R acme/tool $FLAGS",
+    "gh pr merge 12 -R acme/tool -t $SUBJECT",
+    "gh pr merge 12 -R acme/tool --adm{in,}",
+    "gh pr merge 12 -R acme/tool \\# --admin",
+    "gh pr merge 12 -R acme/tool a#b --admin",
+    "gh pr merge 12 -R acme/tool --new-flag",
+    "GH_HOST=example.com gh pr merge 12 -R acme/tool",
+  ]) {
+    const r = hook(w, c);
+    assert.equal(r.code, 2, `${c}: ${r.err}`);
+    assert.match(r.err, /guard outward refused/, c);
+  }
+  for (const c of [
+    `gh pr merge 12${NL}-R acme/tool${NL}--squash`,
+    "gh pr merge 12 --repo=acme/tool -sd",
+    "gh pr merge 12 -Racme/tool --rebase --delete-branch >log 2>&1",
+    'gh pr merge 12 -R acme/tool --squash --subject "$SUBJECT" # --admin',
+  ]) {
+    const r = hook(w, c);
+    assert.equal(r.code, 0, `${c}: ${r.err}`);
+  }
+});
+
+test("the guard finds the repository however the command names it", () => {
+  const w = world([order()]);
+  const gitdir = join(w.wh, ".git");
+  const elsewhere = join(w.base, "elsewhere");
+  mkdirSync(elsewhere);
+  git(elsewhere, "init", "-q");
+  for (const c of [
+    `git --git-dir=${gitdir} remote set-url origin /x`,
+    `git --git-dir ${gitdir} config remote.origin.url /x`,
+    `git -C ${w.base} --git-dir=wh/.git remote set-url origin /x`,
+    `GIT_DIR=${gitdir} git remote set-url origin /x`,
+    `git -C ${w.wh} remote${NL}set-url origin /x`,
+    `git -C ${w.wh} re\\\nmote set-url origin /x`,
+    `git -C ${w.wh} config${NL}remote.origin.url${NL}/x`,
+    `git -C ${w.wh} --no-pager -c a.b=c remote set-url origin /x`,
+    `git -C ${w.wh} remote 2>&1 set-url origin /x`,
+    `cd -- ${w.wh} && git remote set-url origin /x`,
+    "cd $WH && git remote set-url origin /x",
+    `git -C ${w.wh} config http.proxy http://127.0.0.1:1`,
+    `git -C ${w.wh} config http.sslVerify false`,
+    `git -C ${w.wh} config set http.https://github.com/.proxy x`,
+    "git config --global http.sslVerify false",
+    `git -C ${w.wh} config core.gitProxy x`,
+    `git -C ${w.wh} config $KEY /x`,
+    `git -C ${w.wh} config --remove-sec remote.origin`,
+    `git config --glob url./x.insteadOf https://github.com/`,
+    `git config --file=${gitdir}/config remote.origin.url /x`,
+    `GIT_CONFIG=${gitdir}/config git config remote.origin.url /x`,
+    `git -C ${w.wh} -c alias.r=remote r set-url origin /x`,
+    `git -C ${w.wh} --unheard-of remote set-url origin /x`,
+    `git -C ${w.wh} $SUB set-url origin /x`,
+    `git -C ${w.wh} config -e`,
+  ]) {
+    const r = hook(w, c);
+    assert.equal(r.code, 2, `${c}: ${r.err}`);
+    assert.match(r.err, /guard outward refused/, c);
+  }
+  for (const c of [
+    `git --git-dir=${join(elsewhere, ".git")} remote set-url origin /x`,
+    `git -C ${elsewhere} config --edit`,
+    `git -C ${elsewhere} config http.proxy x`,
+    `git -C ${w.wh} config --get http.proxy`,
+    `git -C ${w.wh} config --type=bool http.sslVerify`,
+  ]) {
+    const r = hook(w, c);
+    assert.equal(r.code, 0, `${c}: ${r.err}`);
+  }
+});
