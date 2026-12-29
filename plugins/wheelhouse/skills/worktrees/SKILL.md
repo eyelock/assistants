@@ -37,7 +37,8 @@ cd "$path"
 - It prints the absolute path and nothing else, so capture it. Work in that path only.
 - An existing branch is checked out. A new branch must start with `<you>/` (a seat creates only its
   own prefixed branches) and is cut from `--base`, default `origin/develop`, else `origin/main`:
-  fetch first.
+  fetch first. It gets no upstream, so a plain push cannot go to the base: push it the first time with
+  `git push -u origin <branch>`.
 - `--bead` appends the line `Worktree: <path>` to the bead's notes as you, which is how `list` finds the bead
   and how the dispatcher knows the worktree is finished when the bead closes. Always give it.
 
