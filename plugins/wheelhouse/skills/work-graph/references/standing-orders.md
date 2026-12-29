@@ -4,6 +4,8 @@ A standing order is a person's permission, given ahead of time, for seats to mer
 (assistants #565). It is a record in the Wheelhouse's repository, `standing-orders.json` at its root,
 not a bead and not a note.
 
+> A standing order records a person's permission. `merge-by-order.sh` merges only what an order in force covers, at the commit it checked. The guard refuses a direct merge that it recognizes, to catch a mistake. Neither one stops a seat that sets out to go around them: seats hold a credential that can merge. In log mode the guard only records.
+
 ```json
 {
   "orders": [
@@ -58,35 +60,44 @@ in chat is not in force until then. Withdrawing one is another merge that remove
   from a working tree or a local branch. No file gives no orders. A file that can't be fetched or read,
   or an order past its end time, gives no permission. Replace refs (`git replace`) are ignored.
 - The desk's and the releaser's wakes show the orders in force.
-- The guard's `outward` rule lets `gh pr merge <number> -R <owner>/<repo>` (or with the pull request's
-  URL) and GitHub's `merge_pull_request` run when an order covers it, and names the order; otherwise it
-  objects. It does not cover a merge in the Wheelhouse's own repository, where orders are put in force.
-  It covers only what it knows: `gh` with nothing before it (no variable or wrapper), one pull
-  request, the repository named once, and `--squash`, `--merge`, `--rebase`, `--delete-branch` (or
-  `-s`, `-m`, `-r`, `-d`), `--body`, `--body-file`, `--subject`, `--author-email` and
-  `--match-head-commit` with a value the shell does not expand. Anything else, `--admin` and `--auto`
-  in any form and a command substitution included, is refused. It does not yet let a tag or a publish run: it objects to both,
-  whatever an order says.
-- The guard's `outward` rule also refuses the commands that change where, or how, the Wheelhouse's
-  `origin` is fetched: `git remote set-url`, `add`, `remove` or `rename` of `origin`, and a `git config`
-  write of `remote.origin.*`, `url.*`, `include.*`, `includeIf.*`, `http.*` (a proxy, or certificate
-  checking), `core.sshCommand` or `core.gitProxy`, or `git config --edit`, in the Wheelhouse's
-  repository (found from `cd`, `-C`, `--git-dir` or `GIT_DIR` on the command), or anywhere with
-  `--global`, `--system` or `--file`. A `git config` option, git option or directory it cannot read
-  counts against the command.
+- `merge-by-order.sh` (below) makes the merges an order covers.
 
-Every guard rule reads a command after the same clean-up: continued lines are joined, and redirects
-are set apart from the arguments.
+## Merging under an order
+
+```bash
+bash <skills>/work-graph/scripts/merge-by-order.sh https://github.com/<owner>/<repo>/pull/<number>
+```
+
+Run it from the Wheelhouse, or give `--dir <wheelhouse>`. `--dry-run` does every check and merges
+nothing. It takes the one URL and nothing else to pass on to `gh`. It:
+
+1. refuses the Wheelhouse's own repository, where orders are put in force, and a pull request that is a
+   draft or not open;
+2. reads the orders through `orders.sh`, and takes one that lists `merge`, the repository, and whose
+   conditions hold at the head commit;
+3. takes the merge method from the pull request's merge label (`merge_labels` in `wheelhouse.json`), and
+   refuses with none or more than one;
+4. runs `gh pr merge <URL>` with that method and `--match-head-commit <the commit it checked>`, so a
+   push after the check makes the merge fail. It never passes `--admin` or `--auto`. On a branch that
+   requires a merge queue, `gh` queues the pull request, or turns on auto-merge, instead of merging;
+5. prints the order it used, and records the order, pull request, commit and seat in
+   `.wheelhouse/merge-by-order.log`. If it cannot write the log, it does not merge.
+
+The guard covers no merge: it refuses a `gh pr merge` or `merge_pull_request` that it sees, whatever an
+order says, and does not read inside this script. Nothing carries out a `tag` or `publish` order yet:
+orders may list them and the wakes show them, and the guard objects to a tag push or a publish that it
+recognizes, whatever an order says.
 
 ## What an order depends on
 
-The orders are only as safe as these. None of them is something the reader can check.
+An order is a record that the script obeys. It is not a lock. A seat that sets out to go around it can,
+for example by:
 
-- **`main` requires a pull request.** Without that rule a seat can put an order on `main` itself, by a
-  push or by a `gh api` write of `standing-orders.json`, and the guard does not object to the latter.
-- **Nobody rewrites the checkout's git files.** The reader trusts the Wheelhouse's git configuration and
-  objects. The guard reads command lines, so it does not catch an edit of `.git/config` or of the user's
-  git configuration by a shell redirect, an editor or a script, a command inside a script, `bash -c` or a git
-  alias already configured, a `GIT_*` or proxy variable set in the environment by an earlier command, or a
-  forged object file.
-- **The guard is in `block` mode.** In `log` mode it records what it objects to and the command runs.
+- calling `gh` or GitHub's API in a way the guard does not recognize, such as from inside a script or
+  `gh api`;
+- changing what the reader trusts: the checkout's git configuration (where `origin` leads) or objects,
+  or `--dir` pointing at another repository;
+- putting an order on `main` without a person: by a push or a `gh api` write where `main` does not
+  require a pull request, or by merging its own pull request there.
+
+In `log` mode the guard records what it objects to and the command runs.

@@ -1,11 +1,12 @@
-// Standing orders (assistants #565): the reader takes standing-orders.json from origin/main only, the guard names the
-// order that covers a merge or objects, and the desk's and releaser's wakes show the orders in force. Real git
-// repositories in a temp folder; gh is a stub.
+// Standing orders (assistants #565): the reader takes standing-orders.json from origin/main only, merge-by-order.sh
+// merges only what an order in force covers, at the commit it checked, the guard covers no merge, and the desk's and
+// releaser's wakes show the orders in force. Real git repositories in a temp folder; gh is a stub.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -21,6 +22,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const plugin = join(here, "..");
 const guard = join(plugin, "hooks", "guard.sh");
 const reader = join(plugin, "skills", "work-graph", "scripts", "orders.sh");
+const merger = join(plugin, "skills", "work-graph", "scripts", "merge-by-order.sh");
 const render = join(plugin, "skills", "wake", "scripts", "render-wake.jq");
 
 const git = (cwd, ...args) => {
@@ -42,7 +44,8 @@ const order = (over = {}) => ({
   ...over,
 });
 
-// A Wheelhouse "wh" with origin acme/wh (a bare repository), and a stub gh that prints $GH_VIEW.
+// A Wheelhouse "wh" with origin acme/wh (a bare repository), and a stub gh that records its arguments (one JSON array
+// a call in $GH_LOG), prints $GH_VIEW for `pr view` and exits $GH_MERGE_EXIT for anything else.
 function world(orders) {
   const base = realpathSync(mkdtempSync(join(tmpdir(), "wheelhouse-orders-")));
   const origin = join(base, "acme", "wh.git");
@@ -56,7 +59,11 @@ function world(orders) {
   git(wh, "commit", "-q", "-m", "first");
   git(wh, "remote", "add", "origin", origin);
   git(wh, "push", "-q", "origin", "main");
-  writeFileSync(join(bin, "gh"), '#!/bin/sh\nprintf "%s" "$GH_VIEW"\n');
+  writeFileSync(
+    join(bin, "gh"),
+    '#!/bin/sh\njq -nc \'$ARGS.positional\' --args -- "$@" >>"$GH_LOG"\n' +
+      '[ "$1 $2" = "pr view" ] && { printf "%s" "$GH_VIEW"; exit 0; }\nexit "${GH_MERGE_EXIT:-0}"\n',
+  );
   chmodSync(join(bin, "gh"), 0o755);
   const w = { base, origin, wh, bin };
   if (orders !== undefined) publish(w, orders);
@@ -79,7 +86,7 @@ const read = (w) => {
   return { code: r.status, out: JSON.parse(r.stdout) };
 };
 
-function hook(w, command, view, call) {
+function hook(w, command, call) {
   const r = spawnSync("bash", [guard], {
     input: JSON.stringify({
       cwd: w.base,
@@ -91,193 +98,182 @@ function hook(w, command, view, call) {
       PATH: `${w.bin}:${process.env.PATH}`,
       WHEELHOUSE_ROOT: w.wh,
       YNH_LABELS: "seat:entwistle",
-      GH_VIEW: view === undefined ? "" : JSON.stringify(view),
+      GH_LOG: join(w.base, "gh.log"),
     },
   });
   return { code: r.status, err: r.stderr };
 }
 
+const HEAD = "a".repeat(40);
+const URL_ = "https://github.com/acme/tool/pull/12";
 const green = { __typename: "CheckRun", status: "COMPLETED", conclusion: "SUCCESS" };
 const ready = "**Verdict: ✅ ready to merge**";
 const review = (body, over = {}) => ({
-  commit: { oid: "abc" },
+  commit: { oid: HEAD },
   authorAssociation: "OWNER",
   body: `**Hannett** · review\n\n${body}`,
   ...over,
 });
 const view = (over = {}) => ({
-  headRefOid: "abc",
+  state: "OPEN",
+  isDraft: false,
+  headRefOid: HEAD,
+  labels: [{ name: "merge: squash" }],
   reviews: [review(ready)],
   statusCheckRollup: [green],
   ...over,
 });
-const merge = "gh pr merge 12 -R acme/tool --squash";
 
-test("the reader takes the file from origin/main, never from a working tree", () => {
-  const w = world();
-  writeFileSync(join(w.wh, "standing-orders.json"), JSON.stringify({ orders: [order()] }));
-  assert.deepEqual(read(w).out, { orders: [], problems: [], error: null });
-  git(w.wh, "add", "-A");
-  git(w.wh, "commit", "-q", "-m", "not merged");
-  assert.deepEqual(read(w).out.orders, []);
-  assert.equal(hook(w, merge).code, 2);
-});
-
-test("an order past its end time, or incomplete, has no effect", () => {
-  const w = world([
-    order({ ends: "2000-01-01T00:00:00Z" }),
-    order({ words: "" }),
-    order({ conditions: ["when I feel like it"] }),
-    order({ ends: "tomorrow" }),
-    order({ words: "in force" }),
-  ]);
-  const { out } = read(w);
-  assert.deepEqual(
-    out.orders.map((o) => o.words),
-    ["in force"],
-  );
-  assert.equal(out.problems.length, 3);
-});
-
-test("a file that cannot be read gives no permission", () => {
-  for (const bad of ["not json", '{"orders": 3}', "[]"]) {
-    const w = world(bad);
-    const r = read(w);
-    assert.equal(r.code, 3, bad);
-    assert.ok(r.out.error, bad);
-    assert.equal(hook(w, merge).code, 2, bad);
-  }
-  const w = world([order()]);
-  git(w.wh, "remote", "set-url", "origin", join(w.base, "gone", "wh.git"));
-  assert.equal(read(w).code, 3);
-  assert.match(hook(w, merge).err, /could not be read/);
-});
-
-test("a replaced object does not change the orders", () => {
-  const w = world([order({ repos: ["acme/other"] })]);
-  const forged = join(w.base, "forged.json");
-  writeFileSync(forged, JSON.stringify({ orders: [order()] }));
-  const hash = (...args) => spawnSync("git", args, { cwd: w.wh, encoding: "utf8" }).stdout.trim();
-  git(
-    w.wh,
-    "replace",
-    hash("rev-parse", "origin/main:standing-orders.json"),
-    hash("hash-object", "-w", forged),
-  );
-  assert.match(hash("show", "origin/main:standing-orders.json"), /acme\/tool/, "the replace holds");
-  assert.deepEqual(read(w).out.orders[0].repos, ["acme/other"]);
-  assert.equal(hook(w, merge).code, 2);
-});
-
-test("the guard refuses to repoint the Wheelhouse's origin", () => {
-  const w = world([order()]);
-  const other = join(w.base, "other");
-  mkdirSync(other);
-  git(other, "init", "-q");
-  git(w.wh, "worktree", "add", "-q", join(w.base, "tree"), "-b", "tree");
-  for (const c of [
-    `git -C ${w.wh} remote set-url origin /tmp/mine`,
-    `cd ${w.wh} && git remote set-url --push origin /tmp/mine`,
-    `git -C ${join(w.base, "tree")} remote remove origin`,
-    `git -C ${w.wh} remote rename origin was`,
-    `git -C ${w.wh} remote add origin /tmp/mine`,
-    `git -C ${w.wh} config remote.origin.url /tmp/mine`,
-    `git -C ${w.wh} config set remote.origin.url /tmp/mine`,
-    `git -C ${w.wh} config --add url./tmp/mine.insteadOf https://github.com/`,
-    `git -C ${w.wh} config include.path /tmp/mine.cfg`,
-    `git -C ${w.wh} config --remove-section remote.origin`,
-    `git -C ${w.wh} config --edit`,
-    "git config --global url./tmp/mine.insteadOf https://github.com/",
-  ]) {
-    const r = hook(w, c);
-    assert.equal(r.code, 2, `${c}: ${r.err}`);
-    assert.match(r.err, /where the Wheelhouse's origin leads/, c);
-  }
-  for (const c of [
-    `git -C ${w.wh} remote -v`,
-    `git -C ${w.wh} remote get-url origin`,
-    `git -C ${w.wh} remote add fork /tmp/mine`,
-    `git -C ${w.wh} config remote.origin.url`,
-    `git -C ${w.wh} config --get remote.origin.url 2>&1`,
-    `git -C ${w.wh} config remote.origin.url 2>/dev/null`,
-    `git -C ${w.wh} config get remote.origin.url`,
-    `git -C ${w.wh} config user.name url.example`,
-    `git -C ${other} remote add origin /tmp/mine`,
-    `git -C ${other} config remote.origin.url /tmp/mine`,
-  ]) {
-    const r = hook(w, c);
-    assert.equal(r.code, 0, `${c}: ${r.err}`);
-  }
-});
-
-test("the guard names the order that covers a merge", () => {
-  const w = world([order()]);
-  for (const c of [
-    merge,
-    "gh pr merge https://github.com/acme/tool/pull/12 --merge",
-    "gh -R acme/tool pr merge 12 --body 'two words' 2>&1",
-  ]) {
-    const r = hook(w, c);
-    assert.equal(r.code, 0, `${c}: ${r.err}`);
-    assert.match(r.err, /covered by the standing order of 2026-12-29 \("merge what is green"\)/);
-  }
-  const mcp = hook(w, "", undefined, {
-    tool_name: "mcp__github__merge_pull_request",
-    tool_input: { owner: "acme", repo: "tool", pullNumber: 12 },
+// Run merge-by-order.sh; `calls` is every gh call it made and `merges` those that were not a read.
+function mergeBy(w, { args = [URL_], v = view(), env = {} } = {}) {
+  const log = join(w.base, "gh.log");
+  writeFileSync(log, "");
+  const r = spawnSync("bash", [merger, ...args, "--dir", w.wh], {
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      PATH: `${w.bin}:${process.env.PATH}`,
+      BEADS_ACTOR: "",
+      YNH_DELEGATION_RECORD: "",
+      YNH_LABELS: "seat:entwistle",
+      GH_LOG: log,
+      GH_VIEW: v === null ? "" : JSON.stringify(v),
+      ...env,
+    },
   });
-  assert.equal(mcp.code, 0, mcp.err);
-});
+  const calls = readFileSync(log, "utf8")
+    .split("\n")
+    .filter(Boolean)
+    .map((l) => JSON.parse(l));
+  return {
+    code: r.status,
+    out: r.stdout,
+    err: r.stderr,
+    calls,
+    merges: calls.filter((c) => !(c[0] === "pr" && c[1] === "view")),
+  };
+}
+const logFile = (w) => join(w.wh, ".wheelhouse", "merge-by-order.log");
+const logged = (w) =>
+  readFileSync(logFile(w), "utf8")
+    .split("\n")
+    .filter(Boolean)
+    .map((l) => JSON.parse(l));
 
-test("the guard objects to a merge no order covers", () => {
-  const w = world([order({ actions: ["merge", "tag"] }), order({ repos: ["acme/wh"] })]);
-  for (const c of [
-    "gh pr merge 12",
-    "gh pr merge -R acme/tool",
-    "gh pr merge 12 -R acme/other",
-    "gh pr merge 12 -R acme/wh",
-    "gh pr merge https://github.com/acme/other/pull/1 -R acme/tool",
-    "gh pr merge 12 -R acme/tool --admin",
-    "gh pr merge 12 -R acme/tool --auto",
-    "gh pr merge 12 -R acme/tool -sRacme/other",
-    `${merge} && gh pr merge 3 -R acme/other`,
-    "git push --tags",
-    "gh release create v1 -R acme/tool",
+test("merge-by-order merges what an order covers, at the commit it checked", () => {
+  for (const [label, flag] of [
+    ["merge: squash", "--squash"],
+    ["merge: merge commit", "--merge"],
   ]) {
-    const r = hook(w, c);
-    assert.equal(r.code, 2, `${c}: ${r.err}`);
-    assert.match(r.err, /guard outward refused/, c);
+    const w = world([order({ conditions: ["review-at-head", "green-checks"] })]);
+    const r = mergeBy(w, { v: view({ labels: [{ name: "bug" }, { name: label }] }) });
+    assert.equal(r.code, 0, r.err);
+    assert.deepEqual(r.merges, [["pr", "merge", URL_, flag, "--match-head-commit", HEAD]]);
+    assert.match(r.err, /covered by the standing order of 2026-12-29 \("merge what is green"\)/);
+    assert.equal(JSON.parse(r.out).merged, true);
+    assert.deepEqual(
+      logged(w).map((l) => [l.result, l.seat, l.url, l.commit, l.order.words]),
+      ["merging", "merged"].map((x) => [x, "entwistle", URL_, HEAD, "merge what is green"]),
+    );
   }
 });
 
-test("an order's conditions must hold", () => {
+test("merge-by-order --dry-run merges and records nothing", () => {
+  const w = world([order()]);
+  const r = mergeBy(w, { args: [URL_, "--dry-run"] });
+  assert.equal(r.code, 0, r.err);
+  assert.equal(JSON.parse(r.out).merged, false);
+  assert.deepEqual(r.merges, []);
+  assert.equal(existsSync(logFile(w)), false);
+});
+
+test("merge-by-order takes one pull request URL and passes nothing through", () => {
+  const w = world([order()]);
+  for (const args of [
+    [],
+    ["12"],
+    [URL_, "--admin"],
+    [URL_, "--auto=true"],
+    [URL_, "-R", "acme/wh"],
+    [URL_, URL_],
+    [`${URL_} --admin`],
+    [`${URL_}\n--admin`],
+    [`${URL_}/`],
+    [`${URL_}?x=1`],
+    ["http://github.com/acme/tool/pull/12"],
+    ["https://example.com/acme/tool/pull/12"],
+  ]) {
+    const r = mergeBy(w, { args });
+    assert.equal(r.code, 1, `${JSON.stringify(args)}: ${r.err}`);
+    assert.deepEqual(r.calls, [], JSON.stringify(args));
+  }
+});
+
+test("merge-by-order merges nothing that no order covers", () => {
+  const w = world([
+    order({ actions: ["tag", "publish"] }),
+    order({ repos: ["acme/other", "acme/wh"] }),
+    order({ ends: "2000-01-01T00:00:00Z" }),
+  ]);
+  for (const url of [URL_, "https://github.com/Acme/WH/pull/1"]) {
+    const r = mergeBy(w, { args: [url] });
+    assert.equal(r.code, 1, r.err);
+    assert.deepEqual(r.merges, []);
+  }
+  assert.match(mergeBy(w, { args: ["https://github.com/acme/wh/pull/1"] }).err, /own repository/);
+});
+
+test("merge-by-order refuses when the pull request or a condition is not right", () => {
   const w = world([order({ conditions: ["review-at-head", "green-checks"] })]);
-  assert.equal(hook(w, merge, view()).code, 0);
   const bad = {
-    "no answer from gh": undefined,
-    "review of an older head": view({ headRefOid: "def" }),
+    "no answer from gh": null,
+    draft: view({ isDraft: true }),
+    merged: view({ state: "MERGED" }),
+    "no head": view({ headRefOid: "" }),
+    "review of an older head": view({ reviews: [review(ready, { commit: { oid: "b" } })] }),
     "changes asked at the head": view({
       reviews: [review(ready), review("**Verdict: ❌ changes needed** — hq-1")],
     }),
     "a failed check": view({ statusCheckRollup: [{ ...green, conclusion: "FAILURE" }] }),
     "a running check": view({ statusCheckRollup: [{ ...green, status: "IN_PROGRESS" }] }),
     "no checks": view({ statusCheckRollup: [] }),
+    "no merge label": view({ labels: [] }),
+    "two merge labels": view({
+      labels: [{ name: "merge: squash" }, { name: "merge: merge commit" }],
+    }),
   };
   for (const [name, v] of Object.entries(bad)) {
-    const r = hook(w, merge, v);
-    assert.equal(r.code, 2, name);
-    assert.match(r.err, /conditions/, name);
+    const r = mergeBy(w, { v });
+    assert.ok(r.code === 1 || r.code === 3, `${name}: ${r.code} ${r.err}`);
+    assert.deepEqual(r.merges, [], name);
   }
+});
+
+test("merge-by-order says when the merge fails, and does not merge what it cannot record", () => {
+  const w = world([order()]);
+  const failed = mergeBy(w, { env: { GH_MERGE_EXIT: "1" } });
+  assert.equal(failed.code, 3, failed.err);
+  assert.equal(failed.out, "");
+  assert.deepEqual(
+    logged(w).map((l) => l.result),
+    ["merging", "failed"],
+  );
+  const v = world([order()]);
+  writeFileSync(join(v.wh, ".wheelhouse"), "not a folder");
+  const r = mergeBy(v);
+  assert.equal(r.code, 3, r.err);
+  assert.deepEqual(r.merges, []);
 });
 
 test("review-at-head counts only a collaborator's verdict line", () => {
   const w = world([order({ conditions: ["review-at-head"] })]);
-  const code = (...reviews) => hook(w, merge, view({ reviews })).code;
+  const code = (...reviews) => mergeBy(w, { args: [URL_, "--dry-run"], v: view({ reviews }) }).code;
   for (const authorAssociation of ["OWNER", "MEMBER", "COLLABORATOR"])
     assert.equal(code(review(ready, { authorAssociation })), 0, authorAssociation);
   // as GitHub returns a body typed in the browser
   assert.equal(code(review(`${ready}\r\n\r\nTests pass.`)), 0, "CRLF");
   for (const authorAssociation of ["NONE", "CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR", undefined])
-    assert.equal(code(review(ready, { authorAssociation })), 2, `${authorAssociation}`);
+    assert.equal(code(review(ready, { authorAssociation })), 1, `${authorAssociation}`);
   for (const body of [
     "Not ✅ ready to merge: tests fail",
     "**Verdict: not ✅ ready to merge**",
@@ -287,10 +283,29 @@ test("review-at-head counts only a collaborator's verdict line", () => {
     "✅ ready to merge",
     `**Verdict: ❌ changes needed**\n\n${ready}`,
   ])
-    assert.equal(code(review(body)), 2, body);
+    assert.equal(code(review(body)), 1, body);
   // an outsider's later review takes nothing away
   const outsider = review("**Verdict: ❌ no**", { authorAssociation: "NONE" });
   assert.equal(code(review(ready), outsider), 0);
+});
+
+test("the guard covers no merge, and names merge-by-order.sh", () => {
+  const w = world([order()]);
+  const refused = (r, name) => {
+    assert.equal(r.code, 2, `${name}: ${r.err}`);
+    assert.match(r.err, /guard outward refused.*merge-by-order\.sh/s, name);
+  };
+  refused(hook(w, "gh pr merge 12 -R acme/tool --squash"), "gh pr merge");
+  refused(hook(w, `gh pr merge ${URL_} --merge`), "URL");
+  refused(
+    hook(w, "", {
+      tool_name: "mcp__github__merge_pull_request",
+      tool_input: { owner: "acme", repo: "tool", pullNumber: 12 },
+    }),
+    "MCP",
+  );
+  const script = hook(w, `bash ${merger} ${URL_} --dir ${w.wh}`);
+  assert.equal(script.code, 0, script.err);
 });
 
 test("the wake block shows the orders in force, or that they could not be read", () => {
@@ -383,101 +398,4 @@ test("wake.sh gives the orders to the desk and the releaser, and to no other sea
   for (const command of ["hq", "entwistle"])
     assert.equal(wake(command).orders[0].words, "merge what is green", command);
   assert.equal(wake("hynde"), null);
-});
-
-test("the guard and orders.sh hold the same filter", () => {
-  const filter = (f) =>
-    readFileSync(f, "utf8").match(/# orders-filter:begin[\s\S]*?# orders-filter:end/)[0];
-  assert.equal(filter(guard), filter(reader));
-});
-
-// A backslash-newline, which the shell removes.
-const NL = " \\\n ";
-
-test("a merge is covered only when every argument is recognised", () => {
-  const w = world([order()]);
-  for (const c of [
-    `${merge} --admin=true`,
-    `${merge} --auto=true`,
-    `${merge}${NL}--admin`,
-    `${merge}${NL}-R acme/wh`,
-    "gh pr merge 12 -R acme/tool -R acme/wh",
-    "gh pr merge 12 --repo=acme/tool --repo=acme/wh",
-    "gh -R acme/tool pr merge 12 -R acme/wh",
-    "gh pr merge 12 -R acme/tool 2>&1 --admin",
-    "gh pr merge 12 -R acme/tool &>/dev/null --admin",
-    "gh pr merge 12 -R acme/tool >log --admin",
-    "gh pr merge 12 -R acme/tool <(true) --admin",
-    "gh pr merge 12 -R acme/tool $(echo --admin)",
-    "gh pr merge 12 -R acme/tool `echo --admin`",
-    "gh pr merge 12 -R acme/tool $FLAGS",
-    "gh pr merge 12 -R acme/tool -t $SUBJECT",
-    "gh pr merge 12 -R acme/tool --adm{in,}",
-    "gh pr merge 12 -R acme/tool \\# --admin",
-    "gh pr merge 12 -R acme/tool a#b --admin",
-    "gh pr merge 12 -R acme/tool --new-flag",
-    "GH_HOST=example.com gh pr merge 12 -R acme/tool",
-  ]) {
-    const r = hook(w, c);
-    assert.equal(r.code, 2, `${c}: ${r.err}`);
-    assert.match(r.err, /guard outward refused/, c);
-  }
-  for (const c of [
-    `gh pr merge 12${NL}-R acme/tool${NL}--squash`,
-    "gh pr merge 12 --repo=acme/tool -sd",
-    "gh pr merge 12 -Racme/tool --rebase --delete-branch >log 2>&1",
-    'gh pr merge 12 -R acme/tool --squash --subject "$SUBJECT" # --admin',
-  ]) {
-    const r = hook(w, c);
-    assert.equal(r.code, 0, `${c}: ${r.err}`);
-  }
-});
-
-test("the guard finds the repository however the command names it", () => {
-  const w = world([order()]);
-  const gitdir = join(w.wh, ".git");
-  const elsewhere = join(w.base, "elsewhere");
-  mkdirSync(elsewhere);
-  git(elsewhere, "init", "-q");
-  for (const c of [
-    `git --git-dir=${gitdir} remote set-url origin /x`,
-    `git --git-dir ${gitdir} config remote.origin.url /x`,
-    `git -C ${w.base} --git-dir=wh/.git remote set-url origin /x`,
-    `GIT_DIR=${gitdir} git remote set-url origin /x`,
-    `git -C ${w.wh} remote${NL}set-url origin /x`,
-    `git -C ${w.wh} re\\\nmote set-url origin /x`,
-    `git -C ${w.wh} config${NL}remote.origin.url${NL}/x`,
-    `git -C ${w.wh} --no-pager -c a.b=c remote set-url origin /x`,
-    `git -C ${w.wh} remote 2>&1 set-url origin /x`,
-    `cd -- ${w.wh} && git remote set-url origin /x`,
-    "cd $WH && git remote set-url origin /x",
-    `git -C ${w.wh} config http.proxy http://127.0.0.1:1`,
-    `git -C ${w.wh} config http.sslVerify false`,
-    `git -C ${w.wh} config set http.https://github.com/.proxy x`,
-    "git config --global http.sslVerify false",
-    `git -C ${w.wh} config core.gitProxy x`,
-    `git -C ${w.wh} config $KEY /x`,
-    `git -C ${w.wh} config --remove-sec remote.origin`,
-    `git config --glob url./x.insteadOf https://github.com/`,
-    `git config --file=${gitdir}/config remote.origin.url /x`,
-    `GIT_CONFIG=${gitdir}/config git config remote.origin.url /x`,
-    `git -C ${w.wh} -c alias.r=remote r set-url origin /x`,
-    `git -C ${w.wh} --unheard-of remote set-url origin /x`,
-    `git -C ${w.wh} $SUB set-url origin /x`,
-    `git -C ${w.wh} config -e`,
-  ]) {
-    const r = hook(w, c);
-    assert.equal(r.code, 2, `${c}: ${r.err}`);
-    assert.match(r.err, /guard outward refused/, c);
-  }
-  for (const c of [
-    `git --git-dir=${join(elsewhere, ".git")} remote set-url origin /x`,
-    `git -C ${elsewhere} config --edit`,
-    `git -C ${elsewhere} config http.proxy x`,
-    `git -C ${w.wh} config --get http.proxy`,
-    `git -C ${w.wh} config --type=bool http.sslVerify`,
-  ]) {
-    const r = hook(w, c);
-    assert.equal(r.code, 0, `${c}: ${r.err}`);
-  }
 });

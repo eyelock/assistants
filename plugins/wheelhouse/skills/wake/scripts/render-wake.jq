@@ -82,7 +82,7 @@
    elif (.standingOrders.orders | length) == 0 and (.standingOrders.problems | length) == 0 then empty
    else "## Standing orders\n",
      (if (.standingOrders.orders | length) == 0 then "None in force.\n"
-      else "In force, from standing-orders.json on origin/main. Each covers only its own actions and repositories, while its conditions hold:\n\n"
+      else "In force, from standing-orders.json on origin/main. Each covers only its own actions and repositories, while its conditions hold. Make a covered merge with the work-graph skill's merge-by-order.sh <pull request URL>; nothing carries out a tag or publish order yet:\n\n"
         + (.standingOrders.orders | map("- \(.date): \"\(.words | gsub("\\s+"; " "))\": \(.actions | join(", ")) in \(.repos | join(", ")); \(if .conditions == [] then "no conditions" else "when \(.conditions | join(" and "))" end); ends \(.ends)") | join("\n")) + "\n" end),
      (if (.standingOrders.problems | length) > 0 then (.standingOrders.problems | map("- " + .) | join("\n")) + "\n" else empty end)
    end),

@@ -49,7 +49,6 @@ listed=$(git -C "$dir" ls-tree "$ref" -- standing-orders.json 2>/dev/null) || fa
 [ -n "$listed" ] || none
 text=$(git -C "$dir" show "$ref:./standing-orders.json" 2>/dev/null) || fail "standing-orders.json on origin/main could not be read"
 
-# orders-filter:begin (the same text in orders.sh and hooks/guard.sh, which is installed alone; a test compares them)
 # shellcheck disable=SC2016  # a jq program
 ORDERS_FILTER='
   def text: type == "string" and test("\\S");
@@ -70,6 +69,5 @@ ORDERS_FILTER='
        problems: [$all[] | select(.faults != []) | "order \(.n) is ignored: missing or not understood: \(.faults | join(", "))"],
        error: null}
   end'
-# orders-filter:end
 
 jq -ce "$ORDERS_FILTER" <<<"$text" 2>/dev/null || fail "standing-orders.json on origin/main is not a JSON object with an orders list"

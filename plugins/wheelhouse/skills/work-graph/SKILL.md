@@ -463,8 +463,9 @@ registered or written to the repository: no roster entry, no email, no username.
 ## Standing orders
 
 A person's permission to merge, tag or publish ahead of time is a record in `standing-orders.json` on the
-Wheelhouse's `main`, shown at the desk's and the releaser's wakes. Before proposing one, or acting on
-one, read `references/standing-orders.md`.
+Wheelhouse's `main`, shown at the desk's and the releaser's wakes. A merge that an order covers is made
+with `<skills>/work-graph/scripts/merge-by-order.sh <pull request URL>`, never `gh pr merge`. Before
+proposing an order, or acting on one, read `references/standing-orders.md`.
 
 ## Asking another seat
 
