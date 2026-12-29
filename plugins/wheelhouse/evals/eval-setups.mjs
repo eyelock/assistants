@@ -71,7 +71,11 @@ function runSetup({ path, fixtures, stubs }) {
     GH_HOST: "stub.invalid",
   };
   return new Promise((done) => {
-    const child = spawn("bash", ["-x", path], { cwd: work, env, stdio: ["ignore", "ignore", "pipe"] });
+    const child = spawn("bash", ["-x", path], {
+      cwd: work,
+      env,
+      stdio: ["ignore", "ignore", "pipe"],
+    });
     let stderr = "";
     child.stderr.on("data", (d) => {
       stderr = (stderr + d).slice(-2000);
