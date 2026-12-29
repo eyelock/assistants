@@ -31,6 +31,7 @@ Scripts in this repo print JSON to stdout, diagnostics to stderr, accept `--help
 | `name` | required | 1 to 64 characters: lowercase letters, digits and hyphens. Must equal the directory name |
 | `description` | required | 1 to 1024 characters. The only text the assistant sees until it opens the skill, so say what it does and when to use it |
 | `allowed-tools` | optional | Space-delimited tools the skill may use without prompting (experimental in the spec) |
+| `permissions` | optional, not in the spec | A list of the capabilities the skill uses, such as `[network]`. SkillSpector's `LP1` reports a capability that is used but not declared |
 | Claude Code fields | optional | `disable-model-invocation`, `user-invocable`, `model`, `context`, `agent`, `argument-hint` |
 | `compatibility` | rejected by `ynd lint` | In the spec. In a plugin it makes Claude Code demote the skill |
 | `metadata` | rejected by `ynd lint` | Same |

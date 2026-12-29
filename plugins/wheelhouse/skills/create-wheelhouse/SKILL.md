@@ -264,7 +264,7 @@ the files it finds, and would commit the human's.
      `seat/<name>/`; everyone who syncs the work graph can read it."
    - **Seen work.** Kudos reach the seat that earned them, with nothing asked in return.
 
-3. `.agents/skills/roster/SKILL.md`, the naming rules (pools by group: crew are the seats the human works
+3. The roster skill in `.agents/skills/roster`, the naming rules (pools by group: crew are the seats the human works
    with directly, standing roles run on the desk's or a timer's say-so; never reuse a name in `seats`,
    even a retired one; never use one in `excluded`; the command is the name in lowercase ASCII;
    ask for more names when a pool runs out; humans are people, never seats, and their names are

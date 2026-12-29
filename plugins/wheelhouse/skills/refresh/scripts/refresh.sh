@@ -194,9 +194,9 @@ while IFS= read -r path; do
 done <<<"$files"
 
 lines_json() { printf '%s' "$1" | jq -Rn '[inputs | select(length > 0)] | unique'; }
-seat_install=$(printf '%s' "$seat_install" | sort -u | sed '/^$/d')
-[ -z "$(printf '%s' "$removed" | sed '/^$/d')" ] || \
-  for r in $(printf '%s' "$removed" | sort -u); do note "harnesses/$r is gone from the repository: ynh uninstall local/$r removes the installed seat (not run)"; done
+seat_install=$(sort -u <<<"$seat_install" | sed '/^$/d')
+[ -z "$(sed '/^$/d' <<<"$removed")" ] || \
+  for r in $(sort -u <<<"$removed"); do note "harnesses/$r is gone from the repository: ynh uninstall local/$r removes the installed seat (not run)"; done
 
 # --- run the installs ------------------------------------------------------------------
 ynh_ok=1
@@ -206,8 +206,8 @@ ran="[]"
 record() { ran=$(jq -c --arg c "$1" --argjson ok "$2" --arg o "$3" '. + [{command: $c, ok: $ok, output: $o}]' <<<"$ran"); }
 run_step() { # run_step <display command> <args...>, from the Wheelhouse root
   local disp="$1" out; shift
-  if out=$(cd "$dir" && limited "$install_secs" "$@" 2>&1); then record "$disp" true "$(printf '%s' "$out" | tail -3)"
-  else record "$disp" false "$(printf '%s' "$out" | tail -3)"; failed=1; fi
+  if out=$(cd "$dir" && limited "$install_secs" "$@" 2>&1); then record "$disp" true "$(tail -3 <<<"$out")"
+  else record "$disp" false "$(tail -3 <<<"$out")"; failed=1; fi
 }
 planned="[]"
 plan() { planned=$(jq -c --arg c "$1" '. + [$c]' <<<"$planned"); }
@@ -230,12 +230,12 @@ if [ "$upstream" = 1 ]; then
   if [ "$ynh_ok" = 0 ]; then
     note "ynh is not on PATH: upstream not checked"
   elif listing=$(limited "$WL_YNH_SECS" ynh ls --check-updates --format json 2>/dev/null) && jq -e '.harnesses' >/dev/null 2>&1 <<<"$listing"; then
-    updates=$(jq -c --arg d "$desk" --arg seats "$desk $(printf '%s' "$seats" | tr '\n' ' ')" '
+    updates=$(jq -c --arg d "$desk" --arg seats "$desk ${seats//$'\n'/ }" '
       [ .harnesses[] | select(.id | startswith("local/")) | select(.name as $n | ($seats | split(" ") | index($n)) != null)
         | . as $h | .includes[]? | select((.path // "") | endswith("plugins/wheelhouse"))
         | select((.is_pinned | not) and (.ref_available // "") != "" and .ref_installed != .ref_available)
         | {seat: $h.name, installed: .ref_installed, available: .ref_available, command: ("ynh update " + $h.id)} ]' <<<"$listing")
-    pinned=$(jq -c --arg seats "$desk $(printf '%s' "$seats" | tr '\n' ' ')" '
+    pinned=$(jq -c --arg seats "$desk ${seats//$'\n'/ }" '
       [ .harnesses[] | select(.id | startswith("local/")) | select(.name as $n | ($seats | split(" ") | index($n)) != null)
         | . as $h | .includes[]? | select((.path // "") | endswith("plugins/wheelhouse"))
         | select(.is_pinned)
@@ -379,7 +379,7 @@ includes_why() {
     grep -qxF -- "$d" <<<"$seen" && continue
     seen="$seen$d"$'\n'
     # At the checkout's root only what a harness carries: the rest holds no part of it.
-    if [ "$d" = "$root" ]; then trees=$(printf "$root/%s\n" .agents skills agents rules commands instructions.md AGENTS.md); else trees="$d"; fi
+    if [ "$d" = "$root" ]; then trees=$(for t in .agents skills agents rules commands instructions.md AGENTS.md; do echo "$root/$t"; done); else trees="$d"; fi
     while IFS= read -r tree; do
       [ -e "$tree" ] || [ -L "$tree" ] || continue
       while IFS= read -r link; do
@@ -500,8 +500,9 @@ if [ "$listing_ok" = 1 ]; then
     [ -n "$why" ] || why=$(held "$s" "$st" "$entry")
     [ -z "$why" ] || blocking="$blocking $s"
     [ "$st" = accepted ] && st="content changed"
-    candidates="$candidates$(jq -c --arg s "$s" --arg st "$st" --arg w "$why" \
-      '{seat: $s, state: $st, changed: [.content.sources[]? | select(.state == "changed") | .source], why: $w}' <<<"$entry")"$'\n'
+    row=$(jq -c --arg s "$s" --arg st "$st" --arg w "$why" \
+      '{seat: $s, state: $st, changed: [.content.sources[]? | select(.state == "changed") | .source], why: $w}' <<<"$entry")
+    candidates="$candidates$row"$'\n'
   done
   blocking="${blocking# }"
   while IFS= read -r c; do

@@ -2,6 +2,8 @@
 name: report
 description: The standard Wheelhouse report and initiative map - what needs a human, what is blocked, what has stalled, each open pull request in play and what is done since the last report, built from the record only; and each open epic (an initiative) with its goal, stage and beads done of total, with `resolve` to name a bead with its initiative. Use at the desk's wake after the inbox, when asked what is going on, what is waiting or why work stopped, to lead a report with initiatives, and for the hourly stall check that wakes the dispatcher.
 allowed-tools: Bash Read
+permissions:
+  - network
 ---
 
 # Report

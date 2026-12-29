@@ -42,7 +42,7 @@ rows=""
 while IFS= read -r url; do
   repo="${url#https://github.com/}"; repo="${repo%.git}"
   tags=$(limited "$WL_GH_SECS" git ls-remote --tags "$url" 2>&1) || {
-    jq -nc --arg r "$repo" --arg d "git ls-remote: $(printf '%s\n' "$tags" | head -1)" '{kind: "error", repo: $r, detail: $d}'
+    jq -nc --arg r "$repo" --arg d "git ls-remote: $(head -1 <<<"$tags")" '{kind: "error", repo: $r, detail: $d}'
     continue
   }
   while IFS=$'\t' read -r pin; do

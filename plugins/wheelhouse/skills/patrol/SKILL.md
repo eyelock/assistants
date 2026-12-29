@@ -2,6 +2,8 @@
 name: patrol
 description: Patrol a Wheelhouse's repositories - pull requests, issues and CI - with its patrol script, which compares them with the last patrol and prints only what changed (merged, closed, draft or ready, retargeted, conflicting, new, CI red or green again), so a CI-watcher seat on a 5-minute timer is woken only when there's news. Use when asked to patrol, to watch pull requests or CI, to report what changed since last time, or to set up a patrol timer.
 allowed-tools: Bash Read
+permissions:
+  - network
 ---
 
 # Patrol
