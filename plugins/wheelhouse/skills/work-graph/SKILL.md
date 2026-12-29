@@ -131,7 +131,8 @@ reaching for the same bead. Other seats skip this section.
 5. **Who goes first:** when more workers could take a bead than there are beads, give it to the
    one who has closed the fewest beads (`bd list --status closed --assignee <worker> --json`), in
    roster order on a tie, so the work is shared out.
-6. **Assign, one bead per idle worker:**
+6. **Assign, one bead per idle worker,** and no more than you may wake: [count the free
+   sessions](#counting-free-sessions) first.
    `bd update <id> --assignee <worker> --if-assignee '' --json`. The guard makes it atomic: if the
    bead was taken meanwhile, nothing changes and `bd` exits 13. Move on to the next bead.
 7. Never reassign a bead that is in progress, and never assign to a worker who already has work of
@@ -160,6 +161,27 @@ reaching for the same bead. Other seats skip this section.
     by asking to be restarted. Whichever seat woke it (the desk, or a dispatcher in a session of
     its own) checks for workers still running before it hands off or exits, and waits for them or
     tells the human which would be lost.
+
+## Counting free sessions
+
+Whoever starts a session (the dispatcher, the desk, a seat runner) asks first, and takes the number from here, never
+from a charter:
+
+```bash
+bash <skills>/work-graph/scripts/slots.sh --dir <the Wheelhouse>
+# {"wheelhouse":{"live":7,"limit":9},"machine":{"live":9,"limit":16},"free":2}
+```
+
+Start no more sessions than `free`; at 0, start none, and leave the work for a later round. It reads one `ynh ps`
+and counts the live and orphaned sessions (an orphaned run's process is still running). `wheelhouse` counts those of
+this Wheelhouse's seats, the desk included, against `limits.sessions` in `wheelhouse.json` (9 if unset); `machine`
+counts them all against `YNH_DELEGATION_MAX_LIVE` (16 if unset); `free` is the smaller remainder. ynh refuses only a
+delegation past its own limit, never a plain `ynh run`, so this count is what holds a launcher back. A subagent is
+no `ynh` session and is not counted. A read that fails prints `free: 0`, says why on stderr and exits 2 or 3: start
+nothing, and report the fault to the desk (the desk tells the human).
+
+`limits.reviewers` in `wheelhouse.json` (3 if unset) is the most reviewer sessions to run at once; `slots.sh` does
+not count it.
 
 ## Model and effort labels
 

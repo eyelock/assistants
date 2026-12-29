@@ -244,6 +244,8 @@ the files it finds, and would commit the human's.
    `model` parameter when it wakes a seat as a subagent (the `resolved.model` of the `add-seat` skill's
    `model.sh --format json`, a model name, not a tier word; left out when `resolved` is `null`), `--model`
    with the tier word when it starts a launcher, the model being what the `add-seat` skill says that seat starts on.
+   Before it starts any seat it counts the free sessions with the `work-graph` skill's `slots.sh`: it starts no
+   more than `free`, and none when that is 0 or the script fails (it tells the human why).
    A bead may carry `model:<tier>` and `effort:<level>` labels, set by a human or by the designer: the desk
    passes them on the call (`delegate_to_<seat>` `model` and `effort`), and with no label the seat's roster
    tier applies. On a `usage_limit` failure it records it with the `work-graph` skill's `usage-limit.sh`
@@ -405,7 +407,7 @@ the files it finds, and would commit the human's.
    declared by hand: the rule sensors are blocking, and `guards-not-relaxed` is advisory, so a guard left in `log` is
    reported and never fails the check. Nothing in
    it is run. Without the file, or without the `memory` key, the scripts assume ynm. The file may also
-   hold `shared_checkouts`, `protected_branches`, `sanctioned_force`, `conduct_skills`, `budgets`, `merge_labels`, `guards`, `wake` and `seat_wake` (`full`, the default, or `brief`: the wake skill's "The prepared brief"), `pin_exceptions` (repository -> `{from, prefix}`: when a pin on a branch head on purpose ends, read by the patrol; see the patrol skill), `patrol_pushes_work` (true when the patrol keeps the work graph's remote current, so `wake.sh --end` skips the work-graph sync and still releases the session hold, which travels with the patrol's next push; default false) and `refresh_accept`
+   hold `shared_checkouts`, `protected_branches`, `sanctioned_force`, `conduct_skills`, `budgets`, `merge_labels`, `guards`, `wake` and `seat_wake` (`full`, the default, or `brief`: the wake skill's "The prepared brief"), `pin_exceptions` (repository -> `{from, prefix}`: when a pin on a branch head on purpose ends, read by the patrol; see the patrol skill), `patrol_pushes_work` (true when the patrol keeps the work graph's remote current, so `wake.sh --end` skips the work-graph sync and still releases the session hold, which travels with the patrol's next push; default false), `limits` (`{sessions, reviewers}`: the most live sessions of this Wheelhouse, read by `slots.sh`, and the most reviewer sessions; default 9 and 3) and `refresh_accept`
    (`content` or `all`, the human's to set: what the refresh skill accepts itself; default `content`), read by
    the plugin's scripts and checked by the doctor; each is optional and has a default. `merge_labels` maps a merge
    method to the label that names it on a pull request, `{ "merge commit": "merge: merge commit", "squash": "merge: squash" }`
