@@ -74,7 +74,7 @@ closed in one; a build bead with no tracker item in its `external_ref` (only bea
 its work is still open (a bead in progress, or a pull request unmerged); an item with no release; a milestone at risk,
 with open issues blocked, held or with no one on them.
 
-**Places each open bug by its priority, without asking.** A bug's priority is its bead's, P0 to
+**Places each open bug by its priority, on its own judgment.** A bug's priority is its bead's, P0 to
 P4; for a bug with an item but no bead, it judges the priority on that scale and files the bead at it
 first; a bug that first needs design goes to the designer through the desk with that priority. A bug
 can take any milestone, as long as it is fixed in the order its priority sets. A P0 or P1 bug goes to the tool's next patch milestone (the latest release with its patch

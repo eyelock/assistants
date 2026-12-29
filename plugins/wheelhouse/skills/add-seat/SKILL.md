@@ -288,7 +288,7 @@ Where a vendor can't be named or messaged, nothing breaks: `session-name.sh --fo
 
 ## 2. Name it
 
-Read `.agents/skills/roster/SKILL.md` and `.agents/skills/roster/assets/roster.json`, and follow the roster's
+Read the roster skill in `.agents/skills/roster` and its `assets/roster.json`, and follow the roster's
 rules. In short:
 
 - Take the name from the group's pool: the one the human asked for, or else the first unused one.
