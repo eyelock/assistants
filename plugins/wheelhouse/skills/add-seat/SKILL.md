@@ -333,8 +333,8 @@ rules. In short:
 ```
 
 - A seat that runs long, such as a dispatcher (the desk's own harness has them from `create-wheelhouse`), also
-  gets these two entries in `hooks`, so it is told to hand off past 150k of context (`seat-conduct`, "Hand off at
-  150k"; Claude Code only). Other seats don't:
+  gets these two entries in `hooks`, so it is told to hand off past the limit for its context level, 400k by default (`seat-conduct`,
+  "Hand off at the limit"; Claude Code only). Other seats don't:
 
   ```json
   "before_prompt": [{ "command": "for d in \"$CLAUDE_PLUGIN_ROOT\" \"$PLUGIN_ROOT\" \"$CURSOR_PLUGIN_ROOT\" .codex .cursor .opencode; do [ -f \"$d/skills/seat-conduct/scripts/context-size.sh\" ] && { bash \"$d/skills/seat-conduct/scripts/context-size.sh\" || true; break; }; done; true" }],

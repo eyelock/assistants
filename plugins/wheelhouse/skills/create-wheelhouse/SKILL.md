@@ -354,7 +354,8 @@ the files it finds, and would commit the human's.
    ```
 
    The `before_prompt` and `after_tool` hooks run the `seat-conduct` skill's `context-size.sh`: the desk
-   runs long, so past 150k of context it is told to hand off (Claude Code only).
+   runs long, so past the limit for its context level (400k by default) it is told to hand off
+   (Claude Code only).
 
    `labels` is an object of key to value, and stamps every run record of the desk with
    `wheelhouse:<name>`, the value being the Wheelhouse's own name, and `add-seat` writes the same
