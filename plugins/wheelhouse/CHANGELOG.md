@@ -1,5 +1,13 @@
 # @eyelock-assistants/wheelhouse
 
+## 0.5.2
+
+### Patch Changes
+
+- [#556](https://github.com/eyelock/assistants/pull/556) [`15f1910`](https://github.com/eyelock/assistants/commit/15f1910994ca27429d6fc31be5c05fe8f5ba0fb8) Thanks [@eyelock](https://github.com/eyelock)! - patrol: read every open pull request and issue, not only the newest 30, plus the recently updated closed ones (`--limit` now counts those)
+
+- [#556](https://github.com/eyelock/assistants/pull/556) [`769d96f`](https://github.com/eyelock/assistants/commit/769d96f39c60ef268f2e4ebf54b1b3d4f09be311) Thanks [@eyelock](https://github.com/eyelock)! - `worktree.sh add` makes a new branch with no upstream (`git worktree add --no-track`), so it no longer tracks its base and a plain push cannot go to `develop` (assistants [#550](https://github.com/eyelock/assistants/issues/550)). Push the branch the first time with `git push -u origin <branch>`.
+
 ## 0.5.1
 
 ### Patch Changes
