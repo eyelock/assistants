@@ -290,6 +290,7 @@ the files it finds, and would commit the human's.
      "focuses": {
        "wake": { "prompt": "Begin: act on your wake block. If there is none, gather it with the wake skill." }
      },
+     "delegate_questions": "model",
      "delegates_to": []
    }
    ```
@@ -299,6 +300,10 @@ the files it finds, and would commit the human's.
    label into every seat's harness. When several Wheelhouses share the laptop spool,
    `ynr query runs --label wheelhouse:<name>` picks out this one's records. It needs ynh 0.17.0 or
    later: an older ynh refuses the field, so a desk written with it won't start there.
+
+   `delegate_questions: "model"` returns a delegate's question to the desk in the delegate tool's result,
+   never in a dialog, which a remote app may not show (the `comms` skill says what the desk does with it).
+   It needs ynh 0.18.0 or later.
 
    ynh's own `ynh-compose` and `ynh-troubleshoot` skills let the desk add skills, includes,
    profiles and focuses to any seat, and diagnose a seat that won't start. Its hooks are every
@@ -319,7 +324,8 @@ the files it finds, and would commit the human's.
 6. `wheelhouse.json` at the Wheelhouse root, beside `tracker.json`, from questions 10 and 11:
    `{ "tasks": "beads", "memory": "ynm" }` or `{ "tasks": "beads", "memory": "beads" }`. Nothing in
    it is run. Without the file, or without the `memory` key, the scripts assume ynm. The file may also
-   hold `shared_checkouts`, `protected_branches`, `sanctioned_force`, `budgets` and `guards`, read by
+   hold `shared_checkouts`, `protected_branches`, `sanctioned_force`, `budgets`, `guards` and `refresh_accept`
+   (`content`, the default, or `all`, the human's to set: what the refresh skill accepts itself), read by
    the plugin's guards and sensors and checked by the doctor; each is optional and has a default.
    When the human said yes to question 12 (telemetry), `telemetry.sh init` adds a `telemetry` object
    to this file in step 5.4: the relay's port, plus the spool and key file paths only when they are not the defaults, never the key.
@@ -378,7 +384,8 @@ config and no ynm push sync.
    birth (the `birth` skill), where it writes who it is: leave that to the seat.
 2. Run the `doctor` skill and fix what it reports, asking first as it says.
 3. Tell the human the desk applies merged changes with the `refresh` skill after they pull: it
-   reinstalls the seats the diff touches, prints each `ynh trust accept local/<seat>` for them to run (it asks ynh which seats are no longer trusted), and
+   reinstalls the seats the diff touches, prints each `ynh trust accept local/<seat>` for them to run (it asks ynh which seats are no longer trusted),
+   accepts itself the seats whose instructions or skills alone changed, from a clean `origin/main` (`refresh_accept`), and
    lists the seats to restart. It is the desk's alone; no other seat is told to run it.
 
 4. **Telemetry, only when the human said yes to question 12** (and again later, whenever they ask to

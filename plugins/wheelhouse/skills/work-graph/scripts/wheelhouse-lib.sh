@@ -75,7 +75,7 @@
 #                            use as: jq "$WL_JQ_MODELS"' ... ' roster.json
 #
 # Time limits, in seconds, each overridable by the environment: WL_BD_SECS (20), WL_YNM_SECS
-# (30), WL_GH_SECS (30), WL_YNH_SECS (30), WL_YNR_SECS (30), WL_SYNC_SECS (45), WL_ASK_SECS (90). Every outside
+# (30), WL_GH_SECS (30), WL_YNH_SECS (30), WL_TRUST_SECS (120), WL_YNR_SECS (30), WL_SYNC_SECS (45), WL_ASK_SECS (90). Every outside
 # call (bd, gh, ynh, ynr, ynm) in a wheelhouse script goes through limited with one of them. WL_ASK_SECS
 # bounds a whole `ask.sh show`, whose reads each wait their turn in the queue (WL_QUEUE_SECS, 60)
 # before their WL_BD_SECS (20): the wake (WAKE_ASK_SECS) and the patrol both default to it.
@@ -97,6 +97,7 @@ WL_GH_SECS="${WL_GH_SECS:-30}"
 # The one gh call that reads every merge item's pull request for inbox.sh show: well inside WAKE_INBOX_SECS.
 WL_INBOX_GH_SECS="${WL_INBOX_GH_SECS:-10}"
 WL_YNH_SECS="${WL_YNH_SECS:-30}"
+WL_TRUST_SECS="${WL_TRUST_SECS:-120}"
 WL_YNR_SECS="${WL_YNR_SECS:-30}"
 WL_SYNC_SECS="${WL_SYNC_SECS:-45}"
 WL_ASK_SECS="${WL_ASK_SECS:-90}"
@@ -283,7 +284,7 @@ wl_backend() {
 
 # wheelhouse.json: every key a Wheelhouse may set, with the default a script gets without it.
 # shellcheck disable=SC2016  # jq source, not shell
-WL_CONF_DEFAULTS='{"memory":"ynm","tasks":"beads","shared_checkouts":[],"protected_branches":[],"sanctioned_force":[],"budgets":{},"guards":{"mode":"block","overrides":{}}}'
+WL_CONF_DEFAULTS='{"memory":"ynm","tasks":"beads","shared_checkouts":[],"protected_branches":[],"sanctioned_force":[],"budgets":{},"guards":{"mode":"block","overrides":{}},"refresh_accept":"content"}'
 
 wl_conf() {
   local key="${1:?key}" file="${2:-.}/wheelhouse.json" cfg="{}"
@@ -299,7 +300,7 @@ wl_conf() {
 WL_JQ_CONF_PROBLEMS='
 def strs: type == "array" and all(.[]; type == "string" and length > 0);
 def obj($allowed): type == "object" and (keys - $allowed | length == 0);
-(["memory","tasks","shared_checkouts","protected_branches","sanctioned_force","budgets","guards","telemetry"]) as $known
+(["memory","tasks","shared_checkouts","protected_branches","sanctioned_force","budgets","guards","telemetry","refresh_accept"]) as $known
 | ($known | join(", ")) as $list
 | (keys[] | select(. as $k | $known | index($k) | not)
     | "\(.): unknown key. Fix: remove it, or spell it as one of: \($list)"),
@@ -334,6 +335,8 @@ def obj($allowed): type == "object" and (keys - $allowed | length == 0);
       then "guards.overrides: must map a guard name to \"log\". Fix: write it as {\"guard-name\": \"log\"}"
       else empty end)
    else empty end),
+  (if has("refresh_accept") and (.refresh_accept | IN("content","all") | not)
+    then "refresh_accept: must be \"content\" or \"all\". Fix: set it to one of them, or remove it" else empty end),
   (if has("telemetry") and (
       (.telemetry | obj(["relay_port","spool","key_file"]) | not)
       or ((.telemetry.relay_port | type) != "number")

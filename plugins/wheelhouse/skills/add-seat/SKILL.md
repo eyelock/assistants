@@ -340,9 +340,16 @@ rules. In short:
 - `"git": "../.."` is the Wheelhouse repository itself, resolved from the seat's folder, and
   `pick` takes the roster skill from it. Use `pick`, not `"path": "skills/roster"`: a `path`
   names a folder that holds `skills/`, so pointing it at the skill itself includes nothing.
-  Keep `"hooks": false` on it, and on every other include of `../..` (such as a retro profile's).
+  Keep `"hooks": false` on it. Include `../..` once for the whole harness: a retro profile does not include it again (see the next rule).
   The desk's own hooks start the desk's wake, which a seat must not run; without the field, ynh
   prints "included harness ../.. declares hooks ... that are not active" at every launch of the seat.
+- **Include each plugin once for the whole harness, profiles included.** A profile's `includes` add to the
+  harness's, and an include brings the whole plugin's sensors whatever it `pick`s, so a second include of one
+  plugin (even inside a profile such as `retro`) can declare every sensor twice. ynh before 0.19.0 then refuses
+  the harness, even at the same `ref`: the seat is unavailable. ynh 0.19.0 or later merges a repeat at the same
+  `git`, `path` and `ref`, and still refuses one at a different `ref`. A profile that needs a skill the harness already includes
+  relies on that include; one that needs another skill of the same plugin adds it to the harness's `pick`.
+  The doctor's "plugin included once" check flags a duplicate (assistants #492).
 - A seat other than the desk picks the wheelhouse skills one by one: every skill in
   `plugins/wheelhouse/skills/` except `refresh`, as above (list the folder for the current set).
   `refresh` is the desk's alone: it reinstalls seats, so it belongs to the seat the human talks to,
@@ -442,6 +449,8 @@ with; a standing role or a worker hands it back to the desk.
 2. Add the seat to the desk's `delegates_to` in `.agents/harness/plugin.json`:
    `{ "git": ".", "path": "harnesses/<command>" }`. On a trial, leave it out until the human ends
    the trial.
+   Set `delegate_questions: "model"` in that manifest too when the key is unset (ynh 0.18.0 or later), so
+   a delegate's question returns to the desk and never opens a dialog.
 3. Add the seat to `seats` in `skills/roster/assets/roster.json`: name, group, command, harness
    path and mandate; `model` (and `models`, for a per-vendor override); `seated-by`, which a starter-team template names as a role, not a command: `human` is recorded as it stands (the reviewer template says `human`, so the human births that seat); `desk` or `dispatcher` is recorded as the command of the seat holding that role (the desk's own command, such as `hq`, or the dispatcher's, such as `anderson`). The template wins over the command of the seat doing the seating. With no template, it is
    the command of the seat seating it (or `human` when you aren't in a seat, or the human wrote
