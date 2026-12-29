@@ -382,7 +382,7 @@ case "$cmd" in
         if wb=$(limited "$WL_BD_SECS" bd list --status in_progress --limit 0 --json 2>/dev/null) && wbj=$(bd_data <<<"$wb" | jq -c 'if type == "array" then . else null end' 2>/dev/null) && [ "$wbj" != null ] && [ -n "$wbj" ]; then
           local rmore
           if rmore=$(limited "$WL_BD_SECS" bd list --status open --limit 0 --json 2>/dev/null) && rmore=$(bd_data <<<"$rmore" | jq -c 'if type == "array" then . else null end' 2>/dev/null) && [ "$rmore" != null ] && [ -n "$rmore" ]; then
-            wbj=$(jq -c --argjson m "$rmore" '. + $m' <<<"$wbj")
+            wbj=$(jq -c --slurpfile _m <(printf '%s' "$rmore") '. + $_m[0]' <<<"$wbj")
           fi
           ready=$(jq -c "$short"'
             def prurl: ([(.notes // "") | scan("PR: ([^ \\n]+/pull/[0-9]+)") | .[0]] | first) // (if (.external_ref // "") | test("/pull/[0-9]+$") then .external_ref else null end);
@@ -394,7 +394,7 @@ case "$cmd" in
                  sha: ($v | capture("^review (?<s>[0-9a-f]{7})").s),
                  method: ($v | capture("merge:(?<m>.*)$") // {m: null} | .m)}]' <<<"$wbj" 2>/dev/null) || { failed "inbox.sh show could not read the verdict notes on the work beads"; ready='[]'; }
           # An open old-style merge bead for the same pull request already lists it.
-          ready=$(jq -c --argjson b "$beads" --argjson h "$held" '($b + $h | map(.ref.url // empty)) as $seen | map(select(.url as $u | $seen | index($u) | not))' <<<"$ready")
+          ready=$(jq -c --slurpfile _b <(printf '%s' "$beads") --slurpfile _h <(printf '%s' "$held") '$_b[0] as $b | $_h[0] as $h | ($b + $h | map(.ref.url // empty)) as $seen | map(select(.url as $u | $seen | index($u) | not))' <<<"$ready")
           rurls=$(jq -r '.[].url' <<<"$ready" | sort -u)
           if [ -n "$rurls" ]; then
             rstates=$(pr_states "$rurls"); [ -n "$rstates" ] || rstates='{}'
@@ -406,7 +406,7 @@ case "$cmd" in
                   elif $f[2] == "CONFLICTING" then . + {state: "held", why: "its pull request conflicts with its base"}
                   elif ($f[3] // "") != "" and $f[3] != $r.sha then . + {state: "held", why: "its head moved to \($f[3]) after the ✅ review at \($r.sha): it needs a new verdict"}
                   else . + {state: "ready"} end)' <<<"$ready")
-            held=$(jq -c --argjson r "$ready" '. + [$r[] | select(.state == "held") | del(.state)]' <<<"$held")
+            held=$(jq -c --slurpfile _r <(printf '%s' "$ready") '. + [$_r[0][] | select(.state == "held") | del(.state)]' <<<"$held")
             ready=$(jq -c 'map(select(.state == "ready") | del(.state))' <<<"$ready")
           fi
         else
@@ -421,8 +421,10 @@ case "$cmd" in
         failed "${msg:-memory recall failed: no readable output}"
         notes=null
       fi
-      humans=$(jq -nc --arg n "$n" --arg c "$c" --arg role "$role" --argjson beads "$beads" --argjson held "$held" --argjson merged "$merged" --argjson closed "$closed" --argjson ready "$ready" --argjson notes "$notes" --argjson hs "$humans" \
-        '$hs + [{name: $n, command: $c, role: $role, beads: $beads, held: $held, merged: $merged, closed: $closed, ready: $ready, notes: $notes}]')
+      humans=$(jq -nc --arg n "$n" --arg c "$c" --arg role "$role" \
+        --slurpfile _beads <(printf '%s' "$beads") --slurpfile _held <(printf '%s' "$held") --slurpfile _merged <(printf '%s' "$merged") --slurpfile _closed <(printf '%s' "$closed") --slurpfile _ready <(printf '%s' "$ready") --slurpfile _notes <(printf '%s' "$notes") --slurpfile _hs <(printf '%s' "$humans") \
+        '$_beads[0] as $beads | $_held[0] as $held | $_merged[0] as $merged | $_closed[0] as $closed | $_ready[0] as $ready | $_notes[0] as $notes | $_hs[0] as $hs |
+        $hs + [{name: $n, command: $c, role: $role, beads: $beads, held: $held, merged: $merged, closed: $closed, ready: $ready, notes: $notes}]')
     }
     # One retire command for both backends: memory.sh knows which one holds the note.
     retire="bash $memory forget --id <its memoryId> --reason relayed"
@@ -434,8 +436,9 @@ case "$cmd" in
     # One line, so a reader that keeps only the head of the output keeps it all.
     # empty is true only when everything was read and nothing waits; with
     # errors it is null, never "nothing waiting".
-    jq -nc --argjson you "$yours" --argjson humans "$humans" --argjson errors "$errors" --arg retire "$retire" \
-      '{you: $you, humans: $humans,
+    jq -nc --argjson you "$yours" --slurpfile _humans <(printf '%s' "$humans") --argjson errors "$errors" --arg retire "$retire" \
+      '$_humans[0] as $humans |
+      {you: $you, humans: $humans,
         errors: $errors,
         empty: (if ($errors | length) > 0 then null
                 else ($humans | all((.beads | length) == 0 and (.held | length) == 0 and (.merged | length) == 0 and (.closed | length) == 0 and (.ready | length) == 0 and (.notes | length) == 0)) end),

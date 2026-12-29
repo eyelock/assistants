@@ -396,8 +396,10 @@ case "$cmd" in
         reports='[]'; failed "the desk's reports (memory.sh recall) could not be read"
       fi
     fi
-    jq -n --arg seat "$seat" --argjson all "$all" --arg secs "$secs" --argjson asks "$withblocks" --argjson reports "$reports" --argjson errors "$errors" \
-      '{seat: (if $all == 1 then null else $seat end), all: ($all == 1),
+    jq -n --arg seat "$seat" --argjson all "$all" --arg secs "$secs" --argjson errors "$errors" \
+      --slurpfile _asks <(printf '%s' "$withblocks") --slurpfile _reports <(printf '%s' "$reports") \
+      '$_asks[0] as $asks | $_reports[0] as $reports |
+      {seat: (if $all == 1 then null else $seat end), all: ($all == 1),
         olderThanSeconds: (if $secs == "" then null else ($secs | tonumber) end),
         count: ($asks | length), asks: $asks, reports: $reports, errors: $errors}'
     if [ "$errors" != '[]' ]; then

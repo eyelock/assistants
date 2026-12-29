@@ -493,12 +493,27 @@ if [ -f worktrees.json ]; then
   [ -z "$sroot" ] || scratchhome="${sroot%/}/$seat"
 fi
 
-json=$(jq -n --arg seat "$seat" --arg scratchhome "$scratchhome" --arg group "$group" --arg mandate "$mandate" \
-  --argjson identity "$identity" --argjson handoff "$handoff" --argjson handoffid "$handoffid" --argjson kudos "$kudos" --argjson closenotes "$closenotes" --argjson facts "$facts" --argjson totals "$totals" --arg backend "$backend" \
-  --argjson record "$record" --argjson inprogress "$inprogress" --argjson assigned "$assigned" --argjson retro "$retro" \
-  --argjson unassigned "$unassigned" --arg memsync "$memsync" --arg worksync "$worksync" --arg syncwhy "$syncwhy" --argjson workread "$workread" --argjson memoryread "$memoryread" --arg wakemode "$wakemode" --argjson born "$born" \
+# Linux refuses one argument over 131072 bytes (assistants #544), and these grow with the Wheelhouse:
+# they reach jq as files read from pipes (printf is a builtin, so no limit; no temp file).
+json=$(jq -n \
+  --slurpfile _identity <(printf '%s' "$identity") \
+  --slurpfile _handoff <(printf '%s' "$handoff") \
+  --slurpfile _kudos <(printf '%s' "$kudos") \
+  --slurpfile _closenotes <(printf '%s' "$closenotes") \
+  --slurpfile _facts <(printf '%s' "$facts") \
+  --slurpfile _record <(printf '%s' "$record") \
+  --slurpfile _inprogress <(printf '%s' "$inprogress") \
+  --slurpfile _assigned <(printf '%s' "$assigned") \
+  --slurpfile _retro <(printf '%s' "$retro") \
+  --slurpfile _unassigned <(printf '%s' "$unassigned") \
+  --slurpfile _inbox <(printf '%s' "$inbox") \
+  --slurpfile _asks <(printf '%s' "$asks") \
+  --arg seat "$seat" --arg scratchhome "$scratchhome" --arg group "$group" --arg mandate "$mandate" \
+  --argjson handoffid "$handoffid" --argjson totals "$totals" --arg backend "$backend" \
+  \
+  --arg memsync "$memsync" --arg worksync "$worksync" --arg syncwhy "$syncwhy" --argjson workread "$workread" --argjson memoryread "$memoryread" --arg wakemode "$wakemode" --argjson born "$born" \
   --arg today "${WAKE_TODAY:-$(date -u +%F)}" \
-  --argjson inbox "$inbox" --argjson session "$sessionjson" --argjson asks "$asks" --argjson wakefirst "$wakefirst" --argjson recordsensors "$recordsensors" '
+  --argjson session "$sessionjson" --argjson wakefirst "$wakefirst" --argjson recordsensors "$recordsensors" '
   # The go-ahead for a retro cycle is due once it is open and a Tuesday has come since it was filed
   # (the first Tuesday after its creation day, or any day after that): the every-other-Tuesday reminder.
   def retro_due($inbox; $today):
@@ -511,6 +526,7 @@ json=$(jq -n --arg seat "$seat" --arg scratchhome "$scratchhome" --arg group "$g
        | ($c + $add * 86400) as $due
        | select($now >= $due)
        | {id, title, dueSince: ($due | strftime("%Y-%m-%d")), waitingDays: (($now - $c) / 86400 | floor)}];
+  $_identity[0] as $identity | $_handoff[0] as $handoff | $_kudos[0] as $kudos | $_closenotes[0] as $closenotes | $_facts[0] as $facts | $_record[0] as $record | $_inprogress[0] as $inprogress | $_assigned[0] as $assigned | $_retro[0] as $retro | $_unassigned[0] as $unassigned | $_inbox[0] as $inbox | $_asks[0] as $asks |
   {
     seat: $seat, group: $group, backend: $backend, wake: $wakemode, firstWake: ($memoryread and $identity == null and ($born | not)), memoryRead: $memoryread, identity: $identity,
     mandate: $mandate, handoff: $handoff, handoffId: $handoffid, facts: $facts, totals: $totals, kudos: $kudos, closeNotes: $closenotes, record: $record,
@@ -561,7 +577,9 @@ fi
 # The memories the block shows: the newest of each section, as many as limit-wake.jq kept, and the
 # inbox's notes and the desk's reports.
 jq -n --arg seat "$seat" --arg size "$setsize" --arg backend "$backend" --arg wakemode "$wakemode" \
-  --arg block "$printed" --argjson json "$json" --argjson short "$short" --argjson mine "$mine" --argjson shared "$shared" --argjson ynm "$ynmblock" '
+  --arg block "$printed" \
+  --slurpfile _json <(printf '%s' "$json") --slurpfile _short <(printf '%s' "$short") --slurpfile _mine <(printf '%s' "$mine") --slurpfile _shared <(printf '%s' "$shared") --slurpfile _ynm <(printf '%s' "$ynmblock") '
+  $_json[0] as $json | $_short[0] as $short | $_mine[0] as $mine | $_shared[0] as $shared | $_ynm[0] as $ynm |
   def of($k): [$mine[] | select(.kind == $k)];
   def from($list; $n; $kind; $reason): $list[:$n] | map({id, source: "wake", kind: $kind, reason: $reason, text});
   {
