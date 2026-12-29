@@ -55,6 +55,9 @@ jobs:
       - name: Manifest sync check
         run: pnpm sync-manifests:check
 
+      - name: Marketplace indexes match the registry index
+        run: pnpm marketplace:check
+
       - name: Biome (format + lint)
         run: pnpm exec biome check
 

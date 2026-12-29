@@ -25,7 +25,7 @@ assistants/
 ├── .github/plugin/
 │   └── marketplace.json          # GitHub Copilot CLI marketplace index
 ├── .agents/harness/
-│   └── marketplace.json          # YNH marketplace index
+│   └── marketplace.json          # Registry index: ynh harnesses, and the plugins the indexes above are built from
 ├── AGENTS.md                     # Codex/Cursor project instructions
 ├── plugins/
 │   ├── gitflow/                  # Gitflow workflow plugin (6 skills, 1 agent)
@@ -124,7 +124,7 @@ Or add the whole marketplace:
 copilot plugin marketplace add eyelock/assistants
 ```
 
-This resolves `.github/plugin/marketplace.json`, a Copilot-safe mirror of the Claude index.
+This resolves `.github/plugin/marketplace.json`, Copilot's own index, generated like the Claude one.
 It exists because Copilot rejects the `git-subdir`, `npm`, `archive`, and `command` source types
 Claude allows — and rejects the *whole* index over one unsupported entry, not just that row.
 See `plugins/vendor-harness/skills/vendor-adapters/references/copilot.md`.

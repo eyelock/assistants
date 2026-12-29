@@ -11,6 +11,7 @@ This is a reference repository of sample plugins, skills, and personas. It is no
 - `.claude-plugin/marketplace.json` — Claude Code marketplace index
 - `.cursor-plugin/marketplace.json` — Cursor marketplace index
 - `.github/plugin/marketplace.json` — GitHub Copilot CLI marketplace index
+- `.agents/harness/marketplace.json` — registry index: ynh's `harnesses`, and the `plugins` list the three indexes above are generated from
 
 ## Skills
 
@@ -114,5 +115,5 @@ needs no empty changeset.
 
 - Do not modify skills content without understanding the agentskills.io spec
 - Plugin manifests exist as `.agents/harness/plugin.json` and `.cursor-plugin/plugin.json` — keep them in sync
-- Marketplace JSON files exist in three directories — keep them in sync (`pnpm sync-manifests` handles versions; `pnpm sync-manifests:check` gates CI)
+- The Claude, Cursor and Copilot marketplace indexes are generated: never edit them by hand. Change the `plugins` list in `.agents/harness/marketplace.json`, then run `pnpm sync-manifests` (versions) or `pnpm marketplace:build` (needs the `ynd` that `scripts/install-ynd.sh` pins); `pnpm marketplace:check` gates CI. An `excludeVendors` entry leaves a plugin out of a vendor's index
 - The Copilot index must stay inside what every Copilot version we support accepts, because Copilot rejects the whole index over one unsupported entry. Always safe: relative path, `github`, `url`. Never emit `npm` or `command` (rejected on every probed version). `git-subdir` (rejected on v1.0.80, accepted on v1.0.117+) and `archive` (accepted only on v1.0.125) are version-dependent: keep them out unless you decide to require a minimum Copilot version. See `plugins/vendor-harness/skills/vendor-adapters/references/copilot.md`

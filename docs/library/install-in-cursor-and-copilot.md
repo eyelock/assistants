@@ -3,7 +3,8 @@
 Use this repository's plugins and skills in Cursor or GitHub Copilot CLI. To install in Claude
 Code, follow [Install a plugin](install-a-plugin.md).
 
-The repository carries one marketplace index per tool, kept in step by `pnpm sync-manifests`:
+The repository carries one marketplace index per tool, generated from
+`.agents/harness/marketplace.json`:
 `.cursor-plugin/marketplace.json` for Cursor and `.github/plugin/marketplace.json` for Copilot.
 
 ## GitHub Copilot CLI

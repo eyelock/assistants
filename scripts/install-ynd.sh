@@ -16,7 +16,7 @@
 
 set -euo pipefail
 
-DEFAULT_YND_VERSION="v0.17.0"
+DEFAULT_YND_VERSION="v0.20.0"
 
 REPO="eyelock/ynh"
 BIN_DIR="${BIN_DIR:-/usr/local/bin}"

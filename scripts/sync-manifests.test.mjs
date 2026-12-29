@@ -180,43 +180,50 @@ test("check fails when a workspace package is missing from the ynh marketplace i
   }
 });
 
-const vendorIndex = (...entries) => ({
+const pluginsIndex = (...entries) => ({
   name: "idx",
+  harnesses: [
+    { name: "gitflow", source: { type: "github", path: "plugins/gitflow" }, version: "0.3.0" },
+    {
+      name: "wheelhouse",
+      source: { type: "github", path: "plugins/wheelhouse" },
+      version: "0.3.0",
+    },
+    { name: "termq-dev", source: { type: "github", path: "ynh/termq-dev" }, version: "0.3.0" },
+  ],
   plugins: entries.map(([name, version]) => ({ name, source: `./plugins/${name}`, version })),
 });
 
-for (const index of [
-  ".claude-plugin/marketplace.json",
-  ".cursor-plugin/marketplace.json",
-  ".github/plugin/marketplace.json",
-]) {
-  test(`check fails when a plugin is missing from ${index}`, () => {
-    const root = tree({
-      "plugins/gitflow/.claude-plugin/plugin.json": agents("gitflow", "0.3.0"),
-      "plugins/gitflow/package.json": pkg("gitflow", "0.3.0"),
-      "plugins/wheelhouse/.claude-plugin/plugin.json": agents("wheelhouse", "0.3.0"),
-      "plugins/wheelhouse/package.json": pkg("wheelhouse", "0.3.0"),
-      [index]: vendorIndex(["gitflow", "0.3.0"]),
-    });
-    try {
-      const r = run(root, "check");
-      assert.equal(r.status, 1, r.stdout + r.stderr);
-      assert.ok(r.stderr.includes(`${index}: plugins/wheelhouse is not listed`), r.stderr);
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
-}
+const twoPlugins = (index) => ({
+  "plugins/gitflow/.claude-plugin/plugin.json": agents("gitflow", "0.3.0"),
+  "plugins/gitflow/package.json": pkg("gitflow", "0.3.0"),
+  "plugins/wheelhouse/.claude-plugin/plugin.json": agents("wheelhouse", "0.3.0"),
+  "plugins/wheelhouse/package.json": pkg("wheelhouse", "0.3.0"),
+  "ynh/termq-dev/.agents/harness/plugin.json": agents("termq-dev", "0.3.0"),
+  "ynh/termq-dev/package.json": pkg("termq-dev", "0.3.0"),
+  [INDEX]: index,
+});
 
-test("check does not ask the vendor indexes to list a ynh harness", () => {
-  const root = tree({
-    "plugins/gitflow/.claude-plugin/plugin.json": agents("gitflow", "0.3.0"),
-    "plugins/gitflow/package.json": pkg("gitflow", "0.3.0"),
-    "ynh/termq-dev/.agents/harness/plugin.json": agents("termq-dev", "0.3.0"),
-    "ynh/termq-dev/package.json": pkg("termq-dev", "0.3.0"),
-    ".claude-plugin/marketplace.json": vendorIndex(["gitflow", "0.3.0"]),
-  });
+test("check fails when a plugin is missing from the index's plugins list", () => {
+  const root = tree(twoPlugins(pluginsIndex(["gitflow", "0.3.0"])));
   try {
+    const r = run(root, "check");
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stderr, /plugins\/wheelhouse is not listed under plugins/);
+    assert.doesNotMatch(r.stderr, /termq-dev/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("generate syncs the plugins list's versions, then check passes", () => {
+  const root = tree(twoPlugins(pluginsIndex(["gitflow", "0.1.0"], ["wheelhouse", "0.3.0"])));
+  try {
+    const stale = run(root, "check");
+    assert.equal(stale.status, 1, stale.stdout + stale.stderr);
+    assert.match(stale.stderr, /plugins:gitflow version 0\.1\.0 != 0\.3\.0/);
+    assert.equal(run(root, "generate").status, 0);
+    assert.equal(read(root, INDEX).plugins[0].version, "0.3.0");
     const r = run(root, "check");
     assert.equal(r.status, 0, r.stdout + r.stderr);
   } finally {

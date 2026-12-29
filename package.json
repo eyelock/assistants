@@ -5,12 +5,14 @@
   "description": "Harnesses, plugins, and skills for development workflows, media management, and conversational alignment.",
   "packageManager": "pnpm@9.12.0",
   "scripts": {
-    "sync-manifests": "node scripts/sync-manifests.mjs generate && biome format --write",
+    "sync-manifests": "node scripts/sync-manifests.mjs generate && node scripts/marketplace-indexes.mjs build && biome format --write",
     "sync-manifests:check": "node scripts/sync-manifests.mjs check",
+    "marketplace:build": "node scripts/marketplace-indexes.mjs build",
+    "marketplace:check": "node scripts/marketplace-indexes.mjs check",
     "sync-manifests:writeback": "node scripts/sync-manifests.mjs writeback",
     "changeset": "changeset",
     "changeset:status": "changeset status",
-    "changeset:version": "changeset version && node scripts/sync-manifests.mjs writeback && node scripts/sync-manifests.mjs generate && biome format --write",
+    "changeset:version": "changeset version && node scripts/sync-manifests.mjs writeback && node scripts/sync-manifests.mjs generate && node scripts/marketplace-indexes.mjs build && biome format --write",
     "format": "biome format --write && ynd fmt",
     "format:check": "biome format",
     "lint": "biome check && ynd lint && ynd validate",
@@ -18,7 +20,7 @@
     "lint:spell": "cspell --no-progress --no-summary \"**/*.md\" \"**/*.mdx\"",
     "test": "node --test",
     "evals": "node scripts/skill-evals.mjs",
-    "check": "pnpm sync-manifests:check && pnpm lint && pnpm format:check && pnpm lint:spell && pnpm test"
+    "check": "pnpm sync-manifests:check && pnpm marketplace:check && pnpm lint && pnpm format:check && pnpm lint:spell && pnpm test"
   },
   "//": [
     "pnpm.overrides, all development-only (reached through @changesets/cli). Remove each when its parent requires the fixed version itself.",

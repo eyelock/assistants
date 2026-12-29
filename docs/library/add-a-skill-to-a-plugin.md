@@ -48,4 +48,4 @@ Add a skill to an existing package in this repo, such as `skills/dev`, `skills/v
 
    It runs the manifest sync check, lint, format, spelling and tests. Add any new real words to `.cspell/project-words.txt`.
 
-A skill in a **new** plugin also needs the three manifests (`.claude-plugin/plugin.json`, `.cursor-plugin/plugin.json`, `.agents/harness/plugin.json`), an entry in each marketplace index, and a `package.json` that `pnpm sync-manifests` writes. See [Harness manifest](../harnesses/harness-manifest.md).
+A skill in a **new** plugin also needs the three manifests (`.claude-plugin/plugin.json`, `.cursor-plugin/plugin.json`, `.agents/harness/plugin.json`), an entry in the `plugins` and `harnesses` lists of `.agents/harness/marketplace.json`, and a `package.json` that `pnpm sync-manifests` writes. `pnpm sync-manifests` also rebuilds the vendor marketplace indexes from `plugins`; do not edit them by hand. See [Harness manifest](../harnesses/harness-manifest.md).

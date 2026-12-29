@@ -2,7 +2,7 @@
   "$schema": "https://eyelock.github.io/ynh/schema/marketplace.schema.json",
   "name": "eyelock-assistants",
   "owner": {
-    "name": "eyelock-assistants"
+    "name": "eyelock"
   },
   "metadata": {
     "description": "Harnesses, plugins, and skills for development workflows, media management, and conversational alignment."
@@ -356,6 +356,184 @@
       "description": "Drafts replies in the voices you define, composed as you need them, shaped for each platform. Drafts only: nothing is sent. A hook enforces this on Claude Code only.",
       "version": "0.1.0",
       "keywords": ["reply", "voice", "drafting", "delegation", "example"]
+    }
+  ],
+  "plugins": [
+    {
+      "name": "gitflow",
+      "source": "./plugins/gitflow",
+      "description": "Gitflow branching model: develop/main strategy, conventional commits, quality gate, tag-driven release automation, and push/PR workflow.",
+      "version": "0.3.2"
+    },
+    {
+      "name": "media-management",
+      "source": "./plugins/media-management",
+      "description": "Process music purchases and audio CDs: extract or securely rip, tag, import to Apple Music, stage MP3 and WAV to NAS, and repair split or half-done imports.",
+      "version": "0.4.1"
+    },
+    {
+      "name": "dev-skills",
+      "source": "./skills/dev",
+      "description": "Development workflow skills: project setup, code quality, review, debugging, backend, UI, and security patterns.",
+      "version": "0.2.1"
+    },
+    {
+      "name": "tech-skills",
+      "source": "./skills/tech",
+      "description": "Language-specific development skills: Go and Java workflows, tooling, and patterns.",
+      "version": "0.2.1"
+    },
+    {
+      "name": "infra-skills",
+      "source": "./skills/infra",
+      "description": "Infrastructure skills: GitHub repository setup, Terraform backend provisioning on AWS.",
+      "version": "0.2.0"
+    },
+    {
+      "name": "pause-skills",
+      "source": "./skills/pause",
+      "description": "Conversational skills: guided elicitation and context checkpoints for alignment.",
+      "version": "0.1.1"
+    },
+    {
+      "name": "vendor-harness",
+      "source": "./plugins/vendor-harness",
+      "description": "Lifecycle management for LLM vendor harness artifacts — validate, diagnose, feedback, and keep current across Claude Code, Codex and Copilot CLI, with OpenCode as a supported run target (Cursor deprecated).",
+      "version": "0.3.1"
+    },
+    {
+      "name": "triage-skills",
+      "source": "./skills/triage",
+      "description": "Triage skills: what is waiting on me, what am I waiting on, and what to act on now or soon, answered in one shape on any platform.",
+      "version": "0.2.1"
+    },
+    {
+      "name": "platform-skills",
+      "source": "./skills/platforms",
+      "description": "Platform skills: how to work well in a specific tool through its MCP server. Today: Slack, GitHub, Gmail, Google Calendar and Google Drive.",
+      "version": "0.2.0"
+    },
+    {
+      "name": "voice-skills",
+      "source": "./skills/voice",
+      "description": "Voice and reply-style skills: describe how you sound, compose several voices, and shape a reply for each platform.",
+      "version": "0.2.0"
+    },
+    {
+      "name": "wheelhouse",
+      "source": "./plugins/wheelhouse",
+      "description": "Build a Wheelhouse: a bespoke setup of named agent seats for one space, each a ynh harness, sharing a Beads work graph and ynm memory, with handoffs instead of exits and Kudos for work well done.",
+      "version": "0.5.2"
+    },
+    {
+      "name": "ynh-guide",
+      "source": {
+        "type": "url",
+        "url": "https://github.com/eyelock/ynh.git"
+      },
+      "description": "Use ynh: create, adopt, compose, check, share and fix harnesses that run on any AI coding tool."
+    },
+    {
+      "name": "ynm-guide",
+      "source": {
+        "type": "url",
+        "url": "https://github.com/eyelock/ynm.git"
+      },
+      "description": "Use ynm, persistent memory for AI agents: install it, connect an agent, and search, share and look after memories."
+    },
+    {
+      "name": "ynf-guide",
+      "source": {
+        "type": "url",
+        "url": "https://github.com/eyelock/ynf.git"
+      },
+      "description": "Use ynf, the factory that hands tracked issues to coding agents and opens pull requests: set it up, run it and fix it."
+    },
+    {
+      "name": "ynr-guide",
+      "source": {
+        "type": "url",
+        "url": "https://github.com/eyelock/ynr.git"
+      },
+      "description": "Use ynr, the telemetry recorder for agent runs: install it, collect runs, and ask what happened and what it cost."
+    },
+    {
+      "name": "termq-guide",
+      "source": {
+        "type": "github",
+        "repo": "github.com/eyelock/TermQ",
+        "path": ".agents/skills/termq-guide"
+      },
+      "description": "Use TermQ, the terminal queue for macOS: boards, terminals, the CLI and the MCP server.",
+      "excludeVendors": ["cursor"]
+    },
+    {
+      "name": "collective-guide",
+      "source": {
+        "type": "url",
+        "url": "https://github.com/eyelock/collective.git"
+      },
+      "description": "Use Collective: ask other members' agents, handle your inbox, publish agents and control who can call them."
+    },
+    {
+      "name": "ynh-dev",
+      "source": {
+        "type": "github",
+        "repo": "github.com/eyelock/ynh",
+        "path": ".agents"
+      },
+      "description": "Contribute to ynh itself.",
+      "excludeVendors": ["cursor"]
+    },
+    {
+      "name": "ynm-dev",
+      "source": {
+        "type": "github",
+        "repo": "github.com/eyelock/ynm",
+        "path": ".agents"
+      },
+      "description": "Contribute to ynm itself.",
+      "excludeVendors": ["cursor"]
+    },
+    {
+      "name": "ynf-dev",
+      "source": {
+        "type": "github",
+        "repo": "github.com/eyelock/ynf",
+        "path": ".agents"
+      },
+      "description": "Contribute to ynf itself.",
+      "excludeVendors": ["cursor"]
+    },
+    {
+      "name": "ynr-dev",
+      "source": {
+        "type": "github",
+        "repo": "github.com/eyelock/ynr",
+        "path": ".agents"
+      },
+      "description": "Contribute to ynr itself.",
+      "excludeVendors": ["cursor"]
+    },
+    {
+      "name": "termq-dev",
+      "source": {
+        "type": "github",
+        "repo": "github.com/eyelock/TermQ",
+        "path": ".agents"
+      },
+      "description": "Contribute to TermQ itself.",
+      "excludeVendors": ["cursor"]
+    },
+    {
+      "name": "collective-dev",
+      "source": {
+        "type": "github",
+        "repo": "github.com/eyelock/collective",
+        "path": ".agents"
+      },
+      "description": "Contribute to Collective itself.",
+      "excludeVendors": ["cursor"]
     }
   ]
 }
