@@ -1,5 +1,23 @@
 # @eyelock-assistants/wheelhouse
 
+## 0.5.1
+
+### Patch Changes
+
+- [#546](https://github.com/eyelock/assistants/pull/546) [`9c2d3dc`](https://github.com/eyelock/assistants/commit/9c2d3dc9c315a4d229aa54ca2319e189f86a8fca) Thanks [@eyelock](https://github.com/eyelock)! - A delegate's question goes to its parent, never a dialog (assistants [#520](https://github.com/eyelock/assistants/issues/520)). A remote app may not show ynh's elicitation dialog, which left the person blocked. The desk `create-wheelhouse` writes now sets `delegate_questions: "model"`, `add-seat` says to set it on the desk when unset, and the comms skill says the parent answers the question or asks the person with the question tool.
+
+  Existing Wheelhouses: add `"delegate_questions": "model"` to the `.agents/harness/plugin.json` of every harness with `delegates_to` (needs ynh 0.18.0 or later), commit, refresh the installed seats and restart their sessions. The key itself needs no `ynh trust accept`: neither the trust digest nor the content digest covers it.
+
+  Taking this version does need it, from ynh 0.19.0: the `comms`, `add-seat` and `create-wheelhouse` skills changed, so run `ynh trust accept` for every seat whose wheelhouse include takes any of them, whether or not its manifest gained the key. Until accepted again, such a seat opens with no auto-approval and no MCP pre-approval.
+
+- [#546](https://github.com/eyelock/assistants/pull/546) [`7b5b9db`](https://github.com/eyelock/assistants/commit/7b5b9db3868640fd32cb4203cbecbc0e6122b359) Thanks [@eyelock](https://github.com/eyelock)! - The doctor fails on any roster seat that `ynh trust ls --format json` lists as unavailable, naming ynh's problems for each, instead of passing while every seat cannot start (assistants [#491](https://github.com/eyelock/assistants/issues/491)). A ynh that gives no readable answer is a warning. The check is skipped where ynh is not installed.
+
+- [#546](https://github.com/eyelock/assistants/pull/546) [`41d7214`](https://github.com/eyelock/assistants/commit/41d721487563ccf2bfe22cf337e680d6cff2f57e) Thanks [@eyelock](https://github.com/eyelock)! - add-seat says a plugin is included once for the whole harness, profiles included (a profile's includes add to the harness's, and a second include can declare every sensor twice: ynh before 0.19.0 refuses the harness for any repeat, and 0.19.0 or later merges one at the same git, path and `ref` but refuses one at a different `ref`). The doctor gains a "plugin included once" warning, in `static-checks.sh`, for a harness or profile that includes one plugin twice; refresh reports it through its doctor step (assistants [#492](https://github.com/eyelock/assistants/issues/492)).
+
+- [#546](https://github.com/eyelock/assistants/pull/546) [`12166f6`](https://github.com/eyelock/assistants/commit/12166f6bd836f7f6e695520f5163232bf12ed05a) Thanks [@eyelock](https://github.com/eyelock)! - `refresh` now acts on seats ynh lists as `accepted (content changed)`, which it used to ignore, so their next unattended runs opened at permission `none`. From a clean checkout on `origin/main` it accepts them itself with `ynh install --trust` when only instructions, skills, agents or rules changed. A change to what a seat runs or may reach, a new include source, an unpinned include, an include or symlink that leads outside the checkout or to what git ignores, a seat with slash commands, or a delegating seat while any seat needs a person is still listed for a person, with why. `"refresh_accept": "all"` in `wheelhouse.json` accepts every change. The report's new `acceptance` object lists each acceptance and each held seat.
+
+  **Upgrading:** this is on by default. A merged `main` is not proof that a person reviewed it where seats share one GitHub account and merge guards only log.
+
 ## 0.5.0
 
 ### Minor Changes
