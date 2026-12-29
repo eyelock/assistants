@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The doctor's check that no harness includes one plugin twice, profiles included: ynh refuses the duplicate
+# The doctor's check that no harness includes one plugin twice, profiles included: ynh can refuse the duplicate
 # sensors (assistants #492). Read-only; changes nothing.
 #
 # Usage: include-checks.sh [--dir D]
@@ -18,8 +18,8 @@ command -v jq >/dev/null 2>&1 || { echo "jq is required" >&2; exit 3; }
 dir=$(cd "$dir" && pwd)
 
 # A harness includes a plugin once. A profile's includes add to the harness's, and an include brings the whole plugin's
-# sensors whatever it picks, so a second include of one plugin (same git and path, even at the same ref, even in a
-# profile) declares every sensor twice and ynh refuses the harness (assistants #492).
+# sensors whatever it picks, so a second include of one plugin (same git and path, even in a profile) can declare
+# every sensor twice: ynh before 0.19.0 refuses the harness, and 0.19.0 or later only when the refs differ (assistants #492).
 dupes=""
 for manifest in "$dir/.agents/harness/plugin.json" "$dir"/harnesses/*/.agents/harness/plugin.json; do
   [ -f "$manifest" ] || continue
@@ -28,7 +28,7 @@ for manifest in "$dir/.agents/harness/plugin.json" "$dir"/harnesses/*/.agents/ha
 done
 if [ -n "$dupes" ]; then
   jq -cn --arg d "$dupes" '[{name: "plugin included once", ok: false, level: "warn",
-    detail: ("a harness includes one plugin more than once (profiles add to the harness'"'"'s includes, and ynh refuses the duplicate sensors):" + $d),
+    detail: ("a harness includes one plugin more than once (profiles add to the harness'"'"'s includes, and ynh refuses the duplicate sensors when the refs differ, or before 0.19.0 at any ref):" + $d),
     fix: "keep one include of each plugin for each harness and its profiles: delete the second, and let a profile rely on the harness'"'"'s include"}]'
 else
   jq -cn '[{name: "plugin included once", ok: true, level: "info", detail: "no harness includes a plugin twice, profiles included", fix: null}]'

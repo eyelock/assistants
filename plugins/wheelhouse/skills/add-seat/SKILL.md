@@ -366,8 +366,9 @@ rules. In short:
   prints "included harness ../.. declares hooks ... that are not active" at every launch of the seat.
 - **Include each plugin once for the whole harness, profiles included.** A profile's `includes` add to the
   harness's, and an include brings the whole plugin's sensors whatever it `pick`s, so a second include of one
-  plugin (even at the same `ref`, even inside a profile such as `retro`) declares every sensor twice and ynh
-  refuses the harness: the seat is unavailable. A profile that needs a skill the harness already includes
+  plugin (even inside a profile such as `retro`) can declare every sensor twice. ynh before 0.19.0 then refuses
+  the harness, even at the same `ref`: the seat is unavailable. ynh 0.19.0 or later merges a repeat at the same
+  `git`, `path` and `ref`, and still refuses one at a different `ref`. A profile that needs a skill the harness already includes
   relies on that include; one that needs another skill of the same plugin adds it to the harness's `pick`.
   The doctor's "plugin included once" check flags a duplicate (assistants #492).
 - A seat other than the desk picks the wheelhouse skills one by one: every skill in
