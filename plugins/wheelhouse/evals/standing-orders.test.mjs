@@ -153,6 +153,63 @@ test("a file that cannot be read gives no permission", () => {
   assert.match(hook(w, merge).err, /could not be read/);
 });
 
+test("a replaced object does not change the orders", () => {
+  const w = world([order({ repos: ["acme/other"] })]);
+  const forged = join(w.base, "forged.json");
+  writeFileSync(forged, JSON.stringify({ orders: [order()] }));
+  const hash = (...args) => spawnSync("git", args, { cwd: w.wh, encoding: "utf8" }).stdout.trim();
+  git(
+    w.wh,
+    "replace",
+    hash("rev-parse", "origin/main:standing-orders.json"),
+    hash("hash-object", "-w", forged),
+  );
+  assert.match(hash("show", "origin/main:standing-orders.json"), /acme\/tool/, "the replace holds");
+  assert.deepEqual(read(w).out.orders[0].repos, ["acme/other"]);
+  assert.equal(hook(w, merge).code, 2);
+});
+
+test("the guard refuses to repoint the Wheelhouse's origin", () => {
+  const w = world([order()]);
+  const other = join(w.base, "other");
+  mkdirSync(other);
+  git(other, "init", "-q");
+  git(w.wh, "worktree", "add", "-q", join(w.base, "tree"), "-b", "tree");
+  for (const c of [
+    `git -C ${w.wh} remote set-url origin /tmp/mine`,
+    `cd ${w.wh} && git remote set-url --push origin /tmp/mine`,
+    `git -C ${join(w.base, "tree")} remote remove origin`,
+    `git -C ${w.wh} remote rename origin was`,
+    `git -C ${w.wh} remote add origin /tmp/mine`,
+    `git -C ${w.wh} config remote.origin.url /tmp/mine`,
+    `git -C ${w.wh} config set remote.origin.url /tmp/mine`,
+    `git -C ${w.wh} config --add url./tmp/mine.insteadOf https://github.com/`,
+    `git -C ${w.wh} config include.path /tmp/mine.cfg`,
+    `git -C ${w.wh} config --remove-section remote.origin`,
+    `git -C ${w.wh} config --edit`,
+    "git config --global url./tmp/mine.insteadOf https://github.com/",
+  ]) {
+    const r = hook(w, c);
+    assert.equal(r.code, 2, `${c}: ${r.err}`);
+    assert.match(r.err, /where the Wheelhouse's origin leads/, c);
+  }
+  for (const c of [
+    `git -C ${w.wh} remote -v`,
+    `git -C ${w.wh} remote get-url origin`,
+    `git -C ${w.wh} remote add fork /tmp/mine`,
+    `git -C ${w.wh} config remote.origin.url`,
+    `git -C ${w.wh} config --get remote.origin.url 2>&1`,
+    `git -C ${w.wh} config remote.origin.url 2>/dev/null`,
+    `git -C ${w.wh} config get remote.origin.url`,
+    `git -C ${w.wh} config user.name url.example`,
+    `git -C ${other} remote add origin /tmp/mine`,
+    `git -C ${other} config remote.origin.url /tmp/mine`,
+  ]) {
+    const r = hook(w, c);
+    assert.equal(r.code, 0, `${c}: ${r.err}`);
+  }
+});
+
 test("the guard names the order that covers a merge", () => {
   const w = world([order()]);
   for (const c of [

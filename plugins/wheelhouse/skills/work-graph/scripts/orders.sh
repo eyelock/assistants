@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # orders.sh: the Wheelhouse's standing orders in force (assistants #565), read from
-# standing-orders.json on origin/main, never from a working tree or a local branch: a seat cannot give
-# itself permission, only a merge by a person puts an order there.
+# standing-orders.json on origin/main, never from a working tree or a local branch, so an order counts only
+# once it is merged. What that depends on: ../references/standing-orders.md, "What an order depends on".
 #
 # Usage: orders.sh [--dir <wheelhouse repo>] [--no-fetch]
 #
@@ -33,6 +33,7 @@ need git
 need jq
 [ -d "$dir" ] || die 1 "no such directory: $dir"
 secs=${WL_ORDERS_SECS:-10}
+export GIT_NO_REPLACE_OBJECTS=1 # a `git replace` of the file, its tree or its commit changes nothing here
 
 none() { echo '{"orders":[],"problems":[],"error":null}'; exit 0; }
 fail() { jq -nc --arg e "$1" '{orders: [], problems: [], error: $e}'; exit 3; }

@@ -42,7 +42,8 @@
 #                    gem push; and the GitHub MCP tools merge_pull_request, and push_files, create_or_update_file
 #                    and delete_file to a protected branch (the tool name may carry any plugin_<harness>_ prefix).
 #                    A refspec naming HEAD or @ is read as the current branch, and a bare name that is a local tag is a tag. A push to the seat's own
-#                    branch runs (assistants #309).
+#                    branch runs (assistants #309). Also a `git remote` or `git config` command that changes where
+#                    the Wheelhouse's origin leads, since standing orders are read from there.
 #   pr               a pull request is opened only with open-pr.sh (`gh pr create` is refused), and a body posted by
 #                    `gh pr comment`, `gh pr review`, `gh issue comment` or the GitHub MCP tools create_pull_request,
 #                    add_issue_comment and create_pull_request_review starts with the seat's byline, `**<Name>** · ...`,
@@ -419,6 +420,7 @@ slug() { local u=${1%/}; u=${u%.git}; u=${u//://}; local name=${u##*/}; u=${u%/*
 COVER="" WHY="" COVERED=()
 covered() {
   local repo pr=$2 own listed text read date words conds view unmet
+  local -x GIT_NO_REPLACE_OBJECTS=1 # a `git replace` of the file, its tree or its commit changes nothing here
   repo=$(tr '[:upper:]' '[:lower:]' <<<"$1")
   COVER="" WHY="no standing order covers it"
   [ -n "$root" ] && own=$(git -C "$root" remote get-url origin 2>/dev/null) || return 1
@@ -490,9 +492,67 @@ merge_covered() {
   covered "${repo#github.com/}" "$pr"
 }
 
+# git_common DIR: the .git directory DIR's repository and all its worktrees share.
+git_common() { limited git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null; }
+
+# repoints DIR SUB ARG...: this `git remote` or `git config` command changes where the Wheelhouse's origin
+# leads, which is where standing orders are read from (assistants #565). DIR is where it runs. A config write
+# with --global, --system or --file counts wherever it runs.
+repoints() {
+  local dir=$1 sub=$2 a key write=0 wide=0 section=0 skip=0 pos=() args=()
+  shift 2
+  for a in "$@"; do
+    if [ "$skip" = 1 ]; then skip=0; continue; fi
+    case "$a" in
+      [\<\>]* | [0-9][\<\>]*) case "$a" in *[\<\>]) skip=1 ;; esac ;;
+      *) args+=("$a") ;;
+    esac
+  done
+  set -- ${args[@]+"${args[@]}"}
+  if [ "$sub" = remote ]; then
+    while [ $# -gt 0 ]; do case "$1" in -*) shift ;; *) break ;; esac; done
+    case "${1:-}" in set-url | add | remove | rm | rename) shift ;; *) return 1 ;; esac
+    for a in "$@"; do [ "$a" != origin ] || write=1; done
+  else
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --global | --system | --file=*) wide=1 ;;
+        -f | --file) wide=1; shift ;;
+        --type | --default | --comment | --value | --blob) shift ;;
+        --get* | --list | -l) return 1 ;;
+        --add | --replace-all | --unset | --unset-all) write=1 ;;
+        --rename-section | --remove-section) write=1 section=1 ;;
+        -e | --edit) return 0 ;;
+        -*) ;;
+        *) pos+=("$1") ;;
+      esac
+      [ $# -eq 0 ] || shift
+    done
+    set -- ${pos[@]+"${pos[@]}"}
+    case "${1:-}" in
+      get | list) return 1 ;;
+      edit) return 0 ;;
+      set | unset) write=1; shift ;;
+      rename-section | remove-section) write=1 section=1; shift ;;
+      *) [ $# -lt 2 ] || write=1 ;;
+    esac
+    [ "$write" = 1 ] || return 1
+    write=0
+    for a in "$@"; do
+      key=$(tr '[:upper:]' '[:lower:]' <<<"$a")
+      case "$key" in remote.origin.* | url.* | include.* | includeif.* | core.sshcommand) write=1 ;; esac
+      [ "$section" = 0 ] && break
+      case "$key" in remote.origin | include | core) write=1 ;; esac
+    done
+  fi
+  [ "$write" = 1 ] || return 1
+  [ "$wide" = 0 ] || return 0
+  [ -n "$root" ] && a=$(git_common "$root") && [ "$(git_common "$dir")" = "$a" ]
+}
+
 guard_outward() {
   local msg_pr="open a draft pull request and ask for the merge through the inbox (inbox.sh assign --kind merge); a human merges, releases and publishes"
-  local seg segn words n i t sub dir a w seen_remote refspec dst cur
+  local seg segn words n i t sub dir a w seen_remote refspec dst cur at=$cwd
   case "$tool" in
     *merge_pull_request)
       local mrepo mnum
@@ -514,6 +574,7 @@ guard_outward() {
     segn=$((segn + 1))
     read -r -a words <<<"${seg//[\'\"]/}"
     n=${#words[@]}; [ "$n" -gt 0 ] || continue
+    if [ "${words[0]}" = cd ] && [ "$n" -gt 1 ]; then at=$(norm "${words[1]}" "$at"); continue; fi
     i=0
     while [ "$i" -lt "$n" ]; do
       case "${words[$i]}" in *=* | env | command | exec | sudo | time) i=$((i + 1)) ;; *) break ;; esac
@@ -558,7 +619,18 @@ guard_outward() {
           esac
           i=$((i + 1))
         done
-        [ "$i" -lt "$n" ] && [ "${words[$i]}" = push ] || continue
+        [ "$i" -lt "$n" ] || continue
+        case "${words[$i]}" in
+          remote | config)
+            a=$at
+            for ((t = 1; t < i; t++)); do [ "${words[$((t - 1))]}" != -C ] || a=$(norm "${words[$t]}" "$a"); done
+            if repoints "$a" "${words[$i]}" "${words[@]:$((i + 1))}"; then
+              refuse outward "git ${words[$i]} here changes where the Wheelhouse's origin leads, which is where standing orders are read from, and a seat never changes that. Leave it, or ask for the change through the inbox"; return 0
+            fi
+            continue ;;
+          push) ;;
+          *) continue ;;
+        esac
         seen_remote=0 refspec=0
         for ((t = i + 1; t < n; t++)); do
           w=${words[$t]}
