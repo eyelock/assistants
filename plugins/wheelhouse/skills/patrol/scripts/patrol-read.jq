@@ -1,5 +1,6 @@
 # One repository's state, from gh's JSON: {prs, issues, ci}, pull requests and
-# issues keyed by number. Input: $prs, $issues, $branch, $runs (patrol.sh).
+# issues keyed by number. Inputs on stdin, in turn: the pull requests, issues and
+# runs; arguments $branch, $stale and $read, when the read began (patrol.sh).
 
 # A check's outcome: failure, pending, success, or null when it says nothing.
 def outcome:
@@ -30,15 +31,17 @@ def stalled($ci):
     and (now - ($push | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601)) > ($stale * 60)
     and ($review == null or $review < $push);
 
-{
+input as $prs | input as $issues | input as $runs
+| {
+  read: $read,
   prs: ($prs | map({key: (.number | tostring), value: {
     title, url, state, draft: .isDraft, base: .baseRefName, merge: .mergeStateStatus,
     mergeCommit: (.mergeCommit.oid? // null),
-    head: (.commits // [] | last | .oid? // null),
+    head: (.headRefOid // null), createdAt, closedAt,
     ci: (if .state == "OPEN" then (.statusCheckRollup // [] | overall) else null end),
     stalled: stalled(if .state == "OPEN" then (.statusCheckRollup // [] | overall) else null end)
   }}) | from_entries),
-  issues: ($issues | map({key: (.number | tostring), value: {title, url, state, reason: (.stateReason // null)}}) | from_entries),
+  issues: ($issues | map({key: (.number | tostring), value: {title, url, state, reason: (.stateReason // null), createdAt, closedAt}}) | from_entries),
   ci: ($runs | group_by(.workflowName) | map(first) as $latest
        | {branch: $branch, state: ($latest | overall),
           url: (($latest | map(select(outcome == "failure")) | first // $latest[0] // {}).url // null)})

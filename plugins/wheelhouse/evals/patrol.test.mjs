@@ -21,23 +21,42 @@ import { fileURLToPath } from "node:url";
 const plugin = join(dirname(fileURLToPath(import.meta.url)), "..");
 const patrolSh = join(plugin, "skills", "patrol", "scripts", "patrol.sh");
 
-// gh: answers pr list, issue list, repo view, run list and api commits from $GH_STATE, logs each
-// call to $GH_LOG, and fails for a repository named in $GH_FAIL.
+// gh: answers pr list, pr view, issue list, issue view, repo view, run list and api commits from
+// $GH_STATE, logs each call to $GH_LOG, and fails for a repository named in $GH_FAIL. Like gh, a
+// list filters by --state, sorts newest first (by number, or by updatedAt for sort:updated-desc),
+// stops at --limit and returns only the --json fields; view refuses an unknown number.
 const ghStub = `#!/bin/sh
 printf '%s\\n' "$*" >> "$GH_LOG"
-repo=""; prev=""
+repo=""; prev=""; state=open; limit=30; fields=""; search=""
 for a in "$@"; do
   [ "$prev" = -R ] && repo="$a"
+  [ "$prev" = --state ] && state="$a"
+  [ "$prev" = --limit ] && limit="$a"
+  [ "$prev" = --json ] && fields="$a"
+  [ "$prev" = --search ] && search="$a"
   prev="$a"
 done
 [ "$1 $2" = "repo view" ] && repo="$3"
 if [ -n "$repo" ] && [ "$repo" = "$GH_FAIL" ]; then echo "HTTP 502: Bad Gateway" >&2; exit 1; fi
 case "$1 $2" in
-  "pr list") jq -c --arg r "$repo" '.repos[$r].prs // []' "$GH_STATE" ;;
-  "issue list") jq -c --arg r "$repo" '.repos[$r].issues // []' "$GH_STATE" ;;
+  "pr list" | "issue list")
+    key=prs; [ "$1" = issue ] && key=issues
+    jq -c --arg r "$repo" --arg k "$key" --arg s "$state" --arg q "$search" --argjson n "$limit" --arg f "$fields" '
+      ($f | split(",")) as $f | .repos[$r][$k] // []
+      | map(select($s == "all" or ($s == "open") == (.state == "OPEN")))
+      | sort_by(if $q == "sort:updated-desc" then .updatedAt // "" else .number end) | reverse | .[:$n]
+      | map(with_entries(select(.key as $key | $f | index($key))))' "$GH_STATE" ;;
+  "pr view" | "issue view")
+    key=prs; [ "$1" = issue ] && key=issues
+    jq -ce --arg r "$repo" --arg k "$key" --argjson n "$3" '.repos[$r][$k][] | select(.number == $n)' "$GH_STATE" ||
+      { echo "GraphQL: Could not resolve to a number $3" >&2; exit 1; } ;;
   "repo view") jq -r --arg r "$repo" '.repos[$r].branch // "main"' "$GH_STATE" ;;
   "run list") jq -c --arg r "$repo" '.repos[$r].runs // []' "$GH_STATE" ;;
-  api*) oid=\${2##*/}; jq -r --arg o "$oid" '.parents[$o] // 1' "$GH_STATE" ;;
+  api*)
+    oid=\${2##*/}
+    if [ "$4" = .commit.committer.date ]; then
+      jq -r --arg o "$oid" '[.repos[].prs[] | (.commits // [])[] | select(.oid == $o) | .committedDate][0] // ""' "$GH_STATE"
+    else jq -r --arg o "$oid" '.parents[$o] // 1' "$GH_STATE"; fi ;;
   *) echo "gh stub: unexpected $*" >&2; exit 1 ;;
 esac
 `;
@@ -365,7 +384,97 @@ test("without --repo, the repositories are the Wheelhouse's own and those under 
     const out = h.patrol([]);
     assert.equal(out.status, 0, out.stderr);
     const read = [...h.log().matchAll(/^pr list -R (\S+)/gm)].map((m) => m[1]);
-    assert.deepEqual(read, ["example/hq", "example/api", "example/docs"]);
+    assert.deepEqual([...new Set(read)], ["example/hq", "example/api", "example/docs"]);
+  } finally {
+    h.done();
+  }
+});
+
+const world = (prs, issues = []) => ({
+  repos: { [R]: { branch: "develop", prs, issues, runs: run("success") } },
+});
+const kinds = (out) => out.json.map((c) => `${c.kind} ${c.number}`);
+const merged = (n, over = {}) =>
+  pr(n, { state: "MERGED", closedAt: new Date().toISOString(), ...over });
+const closedIssue = (n, over = {}) =>
+  issue(n, {
+    state: "CLOSED",
+    stateReason: "COMPLETED",
+    closedAt: new Date().toISOString(),
+    ...over,
+  });
+const numbers = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+test("open pull requests and issues older than the newest 30 are read, and their changes reported", () => {
+  const h = harness();
+  try {
+    const prs = numbers(1, 45).map((n) => pr(n));
+    const issues = numbers(101, 145).map((n) => issue(n));
+    h.set(world(prs, issues));
+    h.patrol();
+    const snap = JSON.parse(readFileSync(join(h.wh, ".wheelhouse", "patrol.json"), "utf8"));
+    assert.equal(Object.keys(snap.repos[R].prs).length, 45);
+    assert.equal(Object.keys(snap.repos[R].issues).length, 45);
+    h.set(world([merged(1), ...prs.slice(1)], [closedIssue(101), ...issues.slice(1)]));
+    assert.deepEqual(kinds(h.patrol()), ["pr-merged 1", "issue-closed 101"]);
+  } finally {
+    h.done();
+  }
+});
+
+test("more closings than --limit between patrols are all reported, and a deleted item is dropped", () => {
+  const h = harness();
+  try {
+    h.set(world([pr(1), pr(2), pr(3)], [issue(20), issue(21)]));
+    h.patrol();
+    h.set(world([merged(1), merged(2), merged(3)], [closedIssue(20)]));
+    const out = h.patrol(["--repo", R, "--limit", "1"]);
+    assert.equal(out.status, 0, out.stderr);
+    assert.deepEqual(kinds(out), ["pr-merged 1", "pr-merged 2", "pr-merged 3", "issue-closed 20"]);
+    assert.match(h.log(), /^pr view 1 /m);
+  } finally {
+    h.done();
+  }
+});
+
+test("an item closed long ago that comes back into the recently updated window is not news", () => {
+  const h = harness();
+  try {
+    const longAgo = "2020-01-01T00:00:00Z";
+    h.set(world([pr(1)]));
+    h.patrol();
+    h.set(
+      world(
+        [pr(1), merged(2, { closedAt: longAgo, updatedAt: new Date().toISOString() })],
+        [closedIssue(20, { closedAt: longAgo })],
+      ),
+    );
+    assert.deepEqual(h.patrol().json, []);
+  } finally {
+    h.done();
+  }
+});
+
+test("the first patrol after a 30-item snapshot reports only what was opened since it", () => {
+  const h = harness();
+  try {
+    const longAgo = "2020-01-01T00:00:00Z";
+    h.set(world([pr(9)]));
+    h.patrol();
+    const file = join(h.wh, ".wheelhouse", "patrol.json");
+    const snap = JSON.parse(readFileSync(file, "utf8"));
+    delete snap.repos[R].read;
+    writeFileSync(file, JSON.stringify(snap));
+    h.set(
+      world(
+        [pr(1, { createdAt: longAgo }), pr(9), pr(10, { createdAt: new Date().toISOString() })],
+        [issue(20, { createdAt: longAgo })],
+      ),
+    );
+    const out = h.patrol();
+    assert.equal(out.status, 0, out.stderr);
+    assert.deepEqual(kinds(out), ["pr-opened 10"]);
+    assert.deepEqual(h.patrol().json, []);
   } finally {
     h.done();
   }
@@ -386,8 +495,9 @@ test("a green draft with commits no review has seen is stalled, once, after --st
   const h = harness();
   try {
     const ago = (min) => new Date(Date.now() - min * 60000).toISOString();
-    const commit = (min) => [{ committedDate: ago(min) }];
-    const draft = (n, over) => pr(n, { isDraft: true, ...over });
+    const commit = (min) => [{ oid: `c${min}`, committedDate: ago(min) }];
+    const draft = (n, over = {}) =>
+      pr(n, { isDraft: true, headRefOid: over.commits?.[0].oid, ...over });
     const state = (prs) => ({
       repos: { [R]: { branch: "develop", prs, issues: [], runs: run("success") } },
     });

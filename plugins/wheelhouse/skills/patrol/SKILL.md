@@ -7,9 +7,9 @@ allowed-tools: Bash Read
 # Patrol
 
 Watching is a script's job, not a model's. `<skills>/patrol/scripts/patrol.sh` reads each repository's open and
-recently closed pull requests and issues, and its CI, with `gh`; compares them with the snapshot
-the last patrol left; prints what changed as a JSON list; and saves the new snapshot. It costs a
-few `gh` calls and no tokens, so it can run every 5 minutes, and a seat is woken only when the
+recently updated closed pull requests and issues, and its CI, with `gh`; compares them with the snapshot
+the last patrol left; prints what changed as a JSON list; and saves the new snapshot. It costs
+`gh` calls and no tokens, so it can run every 5 minutes, and a seat is woken only when the
 list isn't empty.
 
 Run it from the Wheelhouse root, where ynh installed it (it finds its two `.jq` files beside itself);
@@ -30,8 +30,9 @@ skill's base directory (the wake skill says more). Run them from the Wheelhouse'
 - **Repositories:** each `--repo <owner/name>`; else `$WHEELHOUSE_REPOS` (space-separated); else
   the Wheelhouse's own GitHub remote and that of each checkout the constitution names under
   "What it reaches" as a relative path in backticks, such as `` `../api` ``.
-- **Per repository:** the most recent pull requests and issues, open or closed (`--limit`,
-  default 30): their state, draft, base branch, merge state and the CI on each open pull
+- **Per repository:** every open pull request and issue, however old, and the most recently
+  updated closed ones (`--limit`, default 30); one that was open at the last patrol and is in
+  neither is viewed by itself, so its merge or close is not lost. For each: its state, draft, base branch, merge state and the CI on each open pull
   request's head; and the latest run of each workflow on the default branch.
 - **The snapshot:** `.wheelhouse/patrol.json`, in a folder that ignores itself in git (so does a
   `--snapshot <file>` named in `.wheelhouse/`, or in a sub-folder of it), or `--snapshot <file>`
