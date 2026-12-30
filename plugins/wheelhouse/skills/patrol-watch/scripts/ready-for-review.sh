@@ -11,6 +11,7 @@
 # work bead's pull request opens (a "PR: <url>" note, which open-pr.sh writes) or when the head of a pull
 # request a bead was already on moves (a fix pushed, a worker's later commit). A review fix bead seen for
 # the first time is recorded quietly: it was filed at the head that was reviewed, so nothing has been fixed.
+# A pull request's CI bead (label source:ci, external_ref that pull request) counts as a review fix here.
 # The first run, with no memory yet, saves the heads it sees and prints nothing, so a Wheelhouse is not
 # flooded with every pull request already open. The memory is .wheelhouse/ready-for-review.json; it holds
 # only the pairs still open, and a pull request gh cannot read keeps its last pair, so nothing is lost
@@ -42,7 +43,7 @@ cands=$(jq -c '
   [.[] | select(.status != "closed" and .issue_type != "epic")
    | select((lbl | map(select(. == "inbox" or . == "ask" or . == "retro" or . == "hold" or startswith("session:") or startswith("inbox:") or startswith("ask:"))) | length) == 0)
    | prurl as $u | select($u != null)
-   | {bead: .id, title, url: $u, review_fix: ((lbl | index("review-fix")) != null or (.title | test("^([a-z]+ #[0-9]+ )?review fix"; "i"))),
+   | {bead: .id, title, url: $u, review_fix: ((lbl | index("review-fix")) != null or (lbl | index("source:ci")) != null and .external_ref == $u or (.title | test("^([a-z]+ #[0-9]+ )?review fix"; "i"))),
       repo: ((lbl | map(select(startswith("repo:"))) | first // "") | sub("^repo:"; ""))}]' <<<"$beads")
 
 old='null'; [ -f "$state" ] && old=$(jq -c '.' "$state" 2>/dev/null || echo null)

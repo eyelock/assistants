@@ -39,6 +39,11 @@ request, the fix bead is yours; the steps are in `seat-conduct`, "A review fix o
 review fix bead is not yours to close: the reviewer closes it, with `--force` because you hold the claim,
 once satisfied.
 
+A CI bead (label `source:ci`) with a pull request's URL as its `external_ref` is fixed on that pull
+request, whoever wrote it: push to its branch, never run `open-pr.sh`, and leave the bead open. The
+patrol closes it when the pull request merges. A CI bead with no `external_ref` is for the default
+branch and is built like any other bead.
+
 ## Ending a headless run
 
 A headless run ends with no one listening for its result. A pull request that opened, or whose head moved, needs

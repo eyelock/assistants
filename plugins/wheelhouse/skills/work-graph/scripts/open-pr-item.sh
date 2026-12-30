@@ -4,7 +4,7 @@
 #   open-pr-item.sh <wheelhouse> <bead id>      with the bead's JSON on stdin
 # Exit 0 prints {kind, exempt, item, release, item_name, release_name} (item and release are empty when the bead
 # needs none); exit 1 prints the reason for the refusal; exit 3 when tracker.json or the adapter can't say.
-# A review fix (external_ref is a pull request) is its caller's to handle, before this.
+# A review fix or a PR's CI bead (external_ref is a pull request) is its caller's to handle, before this.
 set -uo pipefail
 # shellcheck disable=SC2034 # read by wheelhouse-lib.sh
 WL_PREFIX="open-pr: "

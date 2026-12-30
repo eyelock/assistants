@@ -76,6 +76,13 @@ out=$(bash "$rr" --dir "$tmp/wh" --no-save); n1=$(printf '%s\n' "$out" | grep -c
 out=$(bash "$rr" --dir "$tmp/wh" --no-save); n2=$(printf '%s\n' "$out" | grep -c ready-for-review)
 check "--no-save reports again" "$n1$n2" 11
 
+# a CI bead on a pull request is quiet when filed, and its fix's push is news
+jq '. + [{"id":"ci-1","title":"CI: tests fail","status":"open","issue_type":"task","labels":["repo:ynh","source:ci"],"external_ref":"https://github.com/eyelock/ynh/pull/12"}]' "$BEADS_JSON" >"$tmp/b5" && mv "$tmp/b5" "$BEADS_JSON"
+printf '10 zzz OPEN\n11 bbb OPEN\n5 f2 OPEN\n12 g1 OPEN\n' >"$HEADS"
+out=$(bash "$rr" --dir "$tmp/wh"); check "a new CI bead prints nothing for its PR" "$(printf '%s\n' "$out" | grep -c ci-1)" 0
+printf '10 zzz OPEN\n11 bbb OPEN\n5 f2 OPEN\n12 g2 OPEN\n' >"$HEADS"
+out=$(bash "$rr" --dir "$tmp/wh"); check "a pushed CI fix is news" "$(printf '%s\n' "$out" | jq -r '"\(.bead) \(.head) \(.review_fix)"')" "ci-1 g2 true"
+
 bash "$rr" --bogus >/dev/null 2>&1; check "unknown argument exits 1" "$?" 1
 BD_FAIL=1 bash "$rr" --dir "$tmp/wh" >/dev/null 2>&1; check "bd failure exits 3" "$?" 3
 bash "$rr" --dir "$tmp" >/dev/null 2>&1; check "not a Wheelhouse exits 2" "$?" 2

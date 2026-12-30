@@ -287,3 +287,25 @@ test("the patrol closes a merged bead after its snapshot run and reports it as b
   ]);
   assert.equal(w.graph().closed.length, 1);
 });
+
+test("a pull request's CI bead closes when its pull request merges; a default-branch one closes by its PR note", () => {
+  const w = world(
+    {
+      in_progress: [
+        bead("ci-pr", 9, { notes: "", external_ref: pr(1), labels: ["source:ci"] }),
+        bead("ci-main", 2, { external_ref: "", labels: ["source:ci", "housekeeping"] }),
+        bead("ci-open", 9, { notes: "", external_ref: pr(3), labels: ["source:ci"] }),
+      ],
+    },
+    { [pr(1)]: MERGED, [pr(2)]: MERGED, [pr(3)]: { state: "OPEN" } },
+  );
+  const r = closeMerged(w);
+  assert.equal(r.code, 0);
+  assert.deepEqual(
+    r.out.map((c) => [c.bead, c.pr, c.result]),
+    [
+      ["ci-pr", pr(1), "closed"],
+      ["ci-main", pr(2), "closed"],
+    ],
+  );
+});

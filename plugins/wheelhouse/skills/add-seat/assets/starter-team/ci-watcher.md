@@ -22,6 +22,16 @@ closed, or stalled (a draft nobody is reviewing, which the desk sends to review:
 for each failure or conflicting pull request, but none for a stalled one, labelled `repo:<repository>` and `source:ci`, saying what
 failed and where to see it; skip a failure an open bead already covers.
 
+**Where a CI bead's fix goes** decides how it can be built and closed:
+
+- **On a pull request** (a failure or a conflict): set the bead's `external_ref` to the pull
+  request's URL (`bd create ... --external-ref <url>`). The worker pushes to that pull request and
+  opens no other, and the patrol closes the bead when it merges.
+- **On the default branch** (no pull request to push to, which includes a release pull request
+  whose head is the default branch): leave `external_ref` empty and add the `housekeeping` label.
+  The worker opens a pull request with `open-pr.sh`, and the patrol closes the bead when that
+  merges.
+
 **Reaping.** The desk never checks GitHub itself to keep the inbox and the work graph current,
 and never loops over `gh`; it signals the CI watcher to reap whenever something may have merged
 (the human says they merged, or a seat reports a pull request ready or merged). On that signal:
