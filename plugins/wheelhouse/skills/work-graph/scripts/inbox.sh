@@ -78,7 +78,7 @@ show      Prints {you, humans: [{name, command,
           desk closes the item with inbox.sh close) or closed (the desk routes it: the
           work is stuck), with why. The default human's entry also has ready: the open work beads
           whose latest review note ("review <sha7> ✅ merge:<method>", written by ready-for-merge.sh) is
-          ✅ at the pull request's current head, each {id, title, ref, sha, method}, the "Ready to merge"
+          ✅ at the pull request's current head (the bead's last "PR: <url>" note names it), each {id, title, ref, sha, method}, the "Ready to merge"
           list (no merge bead is filed for them); a moved head, a draft or a conflict puts one in held
           instead, and a merged or closed pull request drops it. Each human's entry has beads, held,
           merged, closed and ready: [{id, title, why, ref, ...}]. All states are read in one
@@ -385,7 +385,7 @@ case "$cmd" in
             wbj=$(jq -c --slurpfile _m <(printf '%s' "$rmore") '. + $_m[0]' <<<"$wbj")
           fi
           ready=$(jq -c "$short"'
-            def prurl: ([(.notes // "") | scan("PR: ([^ \\n]+/pull/[0-9]+)") | .[0]] | first) // (if (.external_ref // "") | test("/pull/[0-9]+$") then .external_ref else null end);
+            def prurl: ([(.notes // "") | scan("PR: ([^ \\n]+/pull/[0-9]+)") | .[0]] | last) // (if (.external_ref // "") | test("/pull/[0-9]+$") then .external_ref else null end);
             def verdict: [(.notes // "") | split("\n")[] | select(test("^review [0-9a-f]{7} (✅|❌|❓)"))] | last // "";
             [.[] | select((.labels // []) | any(. == "inbox" or . == "ask" or . == "retro" or . == "review-fix") | not)
               | select(.issue_type != "epic") | . as $b | verdict as $v | select($v | test("^review [0-9a-f]{7} ✅"))

@@ -363,8 +363,9 @@ bash <skills>/work-graph/scripts/ready-for-merge.sh --url <pull request URL> --b
 ```
 
 It sets the pull request's merge label, takes it out of draft and writes the verdict as one note on the work
-bead: `review <sha7> ✅ merge:<method>` (`<sha7>` the pull request's head). No review bead and no merge bead is
-filed. For the other verdicts, write the note yourself with `bd note <work bead> "review <sha7> ❌ fixes:<round bead>"`
+bead: `review <sha7> ✅ merge:<method>` (`<sha7>` the pull request's head). The note starts with a `PR: <url>` line
+when the bead's last one names another pull request, as when a back-merge's verdict goes on its release bead. No
+review bead and no merge bead is filed. For the other verdicts, write the note yourself with `bd note <work bead> "review <sha7> ❌ fixes:<round bead>"`
 or `"review <sha7> ❓ decision:<inbox bead>"`. `inbox.sh show` lists every open work bead whose latest review note
 is ✅ at its pull request's current head under "Ready to merge", each as a link with its merge method; a moved
 head, a draft or a conflict holds it, and it leaves by itself when the work bead closes on the merge. A human
