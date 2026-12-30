@@ -330,14 +330,9 @@ if [ "$wakemode" = brief ]; then
   who=$(recall --seat "$seat" --kind identity --limit 1) || memoryread=false
   [ "$(jq length <<<"$who")" = 0 ] || born=true
 else
-  exec 3< <(seatkind identity 200) 4< <(seatkind handoff 200) 5< <(seatkind kudos 200) 6< <(seatkind close-note 200)
-  r3=$(cat <&3) r4=$(cat <&4) r5=$(cat <&5) r6=$(cat <&6)
-  exec 3<&- 4<&- 5<&- 6<&-
-  if [ -n "$r3" ] && [ -n "$r4" ] && [ -n "$r5" ] && [ -n "$r6" ]; then
-    mine=$(printf '%s\n' "$r3" "$r4" "$r5" "$r6" | jq -cs add)
-  else
-    mine='[]' memoryread=false
-  fi
+  mine=$(jq -cs 'if length == 4 then add else error("a recall failed") end' \
+    <(seatkind identity 200) <(seatkind handoff 200) <(seatkind kudos 200) <(seatkind close-note 200) 2>/dev/null) ||
+    { mine='[]' memoryread=false; }
 fi
 of() { jq -c --arg k "$1" '[.[] | select(.kind == $k)]' <<<"$mine"; }
 identity=$(of identity | jq -c '[.[] | .text][0] // null')

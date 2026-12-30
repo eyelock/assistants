@@ -121,3 +121,18 @@ test("a stored identity crowded out of an unfiltered recall is still read, with 
   assert.equal(json.handoff, "Next: open the pull request.");
   assert.doesNotMatch(wake(crowded, "text"), /This is your first session/);
 });
+
+// One recall of the four failing is enough: the others' answers must not pass for the whole memory.
+const oneFails = `#!/bin/sh
+case " $* " in
+  *" --tags handoff "*) exit 1 ;;
+  *" --tags identity "*) echo '[${hit("identity", "I am Hynde, a careful builder.")}]' ;;
+  *) echo '[]' ;;
+esac
+`;
+
+test("one failed recall of the four reads as memory not read", () => {
+  const json = wake(oneFails, "json");
+  assert.equal(json.memoryRead, false);
+  assert.equal(json.firstWake, false);
+});
