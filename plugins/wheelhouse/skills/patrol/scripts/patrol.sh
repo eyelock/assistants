@@ -50,7 +50,8 @@
 # patrol has no sensors folder beside it. Where none exists the patrol says so on stderr and goes on.
 #
 # After the record sensors, the patrol runs close-merged.sh, which closes each open bead whose 'PR: <url>'
-# note names a merged pull request, with the merge commit in the reason (a merge releases the author's
+# note names a merged pull request, and each pull request's CI bead (label source:ci, external_ref that
+# pull request) once it merges, with the merge commit in the reason (a merge releases the author's
 # claim; a review fix, a blocked bead, a human's inbox bead and an open bead that is assigned but not claimed are left alone; its assignee closes that one). Each close is a change of
 # kind bead-closed (bead, pr, sha, holder when it released one); a close that failed is an error change.
 # --no-close skips it; a --dry-run never closes; a folder with no .beads has nothing to close. It acts as $WHEELHOUSE_CLOSE_ACTOR, else patrol.

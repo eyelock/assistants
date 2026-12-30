@@ -207,6 +207,9 @@ test("merged-not-closed counts an open or in-progress bead whose noted pull requ
         bead("m-3", { notes: `old\nPR: ${pr(9)}\nPR: ${pr(3)}` }),
         bead("m-4"),
         bead("m-5", { notes: `PR: ${pr(5)}`, labels: ["session:x"] }),
+        bead("m-6", { external_ref: pr(1), labels: ["source:ci"] }),
+        bead("m-7", { external_ref: pr(2), labels: ["source:ci"] }),
+        bead("m-8", { external_ref: pr(1), labels: ["review-fix"] }),
       ],
     },
     gh: {
@@ -223,7 +226,7 @@ test("merged-not-closed counts an open or in-progress bead whose noted pull requ
   assert.equal(r.code, 1);
   assert.deepEqual(
     r.lines.map((l) => l.split(":")[0]),
-    ["m-1", "m-3"],
+    ["m-1", "m-3", "m-6"],
   );
 });
 

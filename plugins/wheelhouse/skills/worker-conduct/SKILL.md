@@ -40,9 +40,11 @@ review fix bead is not yours to close: the reviewer closes it, with `--force` be
 once satisfied.
 
 A CI bead (label `source:ci`) with a pull request's URL as its `external_ref` is fixed on that pull
-request, whoever wrote it: push to its branch, never run `open-pr.sh`, and leave the bead open. The
-patrol closes it when the pull request merges. A CI bead with no `external_ref` is for the default
-branch and is built like any other bead.
+request, whoever wrote it: push to its branch, never run `open-pr.sh`, and leave the bead open. Once your
+fix is pushed, note the pull request on the bead yourself (`bd note <id> "PR: <url>" --actor <command>`):
+no script does, and that note is how the dispatcher and your wake know the bead is waiting on a merge,
+not being worked on. The patrol closes it when the pull request merges. A CI bead with no `external_ref`
+is for the default branch and is built like any other bead.
 
 ## Ending a headless run
 
