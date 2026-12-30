@@ -198,6 +198,14 @@ read_repo() {
   prs=$(printf '%s\n%s\n' "$prs" "$more" | jq -sc add) || return 1
   more=$(view_each pr "$r" "$(vanished "$r" prs "$prs")" "$pr_fields") || { echo "$more"; return 1; }
   prs=$(printf '%s\n%s\n' "$prs" "$more" | jq -sc add) || return 1
+  # Push and pull_request runs of one job are two checks, and the rollup does not say which is
+  # which: where same-named results from different runs disagree, ask for each run's event.
+  while read -r n; do
+    event=$(limited "$WL_GH_SECS" gh api "repos/$r/actions/runs/$n" --jq .event 2>&1) || { echo "gh api runs: $event" | head -1; return 1; }
+    prs=$(jq -c --arg u "/actions/runs/$n/" --arg e "$event" 'map(.statusCheckRollup |= ((. // []) | map(if (.detailsUrl // "") | contains($u) then .event = $e else . end)))' <<<"$prs") || return 1
+  done < <(jq -r '[.[] | select(.state == "OPEN") | .statusCheckRollup // [] | group_by([.workflowName, .name])[]
+    | select(.[0].__typename == "CheckRun" and (map(.conclusion) | unique | length) > 1)
+    | map((.detailsUrl // "") | capture("/actions/runs/(?<id>[0-9]+)/").id) | unique | select(length > 1) | .[]] | unique[]' <<<"$prs")
   # An open draft's last commit date, which says whether it is stalled.
   while IFS=$'\t' read -r n oid; do
     [ -n "$oid" ] || continue

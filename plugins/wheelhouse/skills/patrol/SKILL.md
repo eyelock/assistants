@@ -35,7 +35,11 @@ skill's base directory (the wake skill says more). Run them from the Wheelhouse'
 - **Per repository:** every open pull request and issue, however old, and the most recently
   updated closed ones (`--limit`, default 30); one that was open at the last patrol and is in
   neither is viewed by itself, so its merge or close is not lost. For each: its state, draft, base branch, merge state and the CI on each open pull
-  request's head; and the latest run of each workflow on the default branch.
+  request's head; and the latest run of each workflow on the default branch. A pull request's checks
+  are judged by the newest result of each (a status context, or a workflow's job for one event), so a
+  run that a later one superseded does not keep it red. Where same-named results from different runs
+  disagree, the patrol reads each run's event with `gh api`, since `push` and `pull_request` runs of a
+  job are two checks.
 - **The snapshot:** `.wheelhouse/patrol.json`, in a folder that ignores itself in git (so does a
   `--snapshot <file>` named in `.wheelhouse/`, or in a sub-folder of it), or `--snapshot <file>`
   elsewhere, such as a file in the seat's scratchpad. The first run only saves it and
