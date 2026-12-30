@@ -39,8 +39,8 @@
 #   - the session hold: a local file (session.sh), so no bd call on a start from the machine of the seat's
 #     last start; a start from another machine makes one read and one write, each half of WAKE_BD_SECS (10),
 #     and at most one `ynh ps` of 5: 25 seconds in all;
-#   - the two memory.sh recalls (the seat's own, and the shared facts) and each gh pr view:
-#     WAKE_YNM_SECS (default 10) each;
+#   - the memory.sh recalls (the seat's own, one for each kind, run side by side, then the shared
+#     facts) and each gh pr view: WAKE_YNM_SECS (default 10) each;
 #   - the desk's inbox.sh show: WAKE_INBOX_SECS (default 30), twice when the first run fails for
 #     a reason other than the bound, to read its error;
 #   - the desk's ask.sh show --all: WAKE_ASK_SECS (default WL_ASK_SECS, 90, enough for the turns
@@ -49,10 +49,10 @@
 # The worst case, with every turn waited out: the queue waits of the whole wake add up to at most
 # WAKE_QUEUE_BUDGET_SECS (default 45, WL_QUEUE_UNTIL for the calls), and each call's own limit comes on
 # top: the remote check (45), bd sync (45), the session hold (25) and the three reads (3 x 20), 175
-# seconds of bd, plus the recalls (20) and the ynm sync (45), and for the desk the inbox (30, or 60)
+# seconds of bd, plus the recalls (20: the seat's own run side by side) and the ynm sync (45), and for the desk the inbox (30, or 60)
 # and the asks (90, or 180), and the standing orders (12): 537 seconds of limits for the desk. A call that reaches its limit is given
 # WL_KILL_GRACE (2) more before SIGKILL; at most 12 can (the remote check, bd sync, the 3 session calls (two of bd, one `ynh ps`),
-# the first read to give up, the 2 recalls, the ynm sync, the inbox, the asks and the orders), 24 seconds: 561
+# the first read to give up, the 2 rounds of recalls, the ynm sync, the inbox, the asks and the orders), 24 seconds: 561
 # seconds for the desk with the grace counted, under the 600 the session-start hook is given
 # (Claude Code's default; a hook killed at its timeout has its output discarded, so the block would
 # vanish). A call that finds the budget spent goes without the queue, as one whose own wait ran out does.
@@ -311,9 +311,14 @@ recall() {
   local out
   out=$(limited "$ynm_secs" bash "$memorysh" recall --dir . "$@" 2>/dev/null) && out=$(jq -c . <<<"$out" 2>/dev/null) && [ -n "$out" ] && echo "$out" || { echo '[]'; return 1; }
 }
-# One recall for the whole seat (each memory.sh recall asks the store afresh, about 3s on ynm),
-# split by kind here. Newest first, so each slice keeps the latest.
-# memoryread is false when that recall failed: the seat's identity, notes and Kudos are missing, not empty.
+# One recall for each kind, side by side so the wake waits for the slowest, not for the sum. One recall
+# for the whole seat is not enough: a recall returns at most 200 memories, and a namespace full of other
+# ones (the desk's reports) then leaves the identity out, which reads as a first session.
+# memoryread is false when any of them failed: the seat's identity, notes and Kudos are missing, not empty.
+seatkind() { # seatkind <kind> <limit>: that kind's memories; prints nothing when the recall failed
+  local out
+  out=$(recall --seat "$seat" --kind "$1" --limit "$2") && jq -c --arg k "$1" '[.[] | select(.kind == $k)]' <<<"$out"
+}
 memoryread=true
 # wheelhouse.json's "wake" (a seat's "seat_wake" overrides it): with "brief" and ynm memory, ynm's own
 # session-start hook prints the memory, so the wake reads none but whether the seat has an identity (a
@@ -325,7 +330,14 @@ if [ "$wakemode" = brief ]; then
   who=$(recall --seat "$seat" --kind identity --limit 1) || memoryread=false
   [ "$(jq length <<<"$who")" = 0 ] || born=true
 else
-  mine=$(recall --seat "$seat" --limit 200) || memoryread=false
+  exec 3< <(seatkind identity 200) 4< <(seatkind handoff 200) 5< <(seatkind kudos 200) 6< <(seatkind close-note 200)
+  r3=$(cat <&3) r4=$(cat <&4) r5=$(cat <&5) r6=$(cat <&6)
+  exec 3<&- 4<&- 5<&- 6<&-
+  if [ -n "$r3" ] && [ -n "$r4" ] && [ -n "$r5" ] && [ -n "$r6" ]; then
+    mine=$(printf '%s\n' "$r3" "$r4" "$r5" "$r6" | jq -cs add)
+  else
+    mine='[]' memoryread=false
+  fi
 fi
 of() { jq -c --arg k "$1" '[.[] | select(.kind == $k)]' <<<"$mine"; }
 identity=$(of identity | jq -c '[.[] | .text][0] // null')
@@ -341,7 +353,7 @@ shared='[]'
 allfacts=$(jq -c '[.[] | .text]' <<<"$shared")
 facts=$(jq -c '.[:10]' <<<"$allfacts")
 # How many there are of what the block only shows some of, for its "How much you are seeing".
-totals=$(jq -nc --argjson f "$(jq length <<<"$allfacts")" --argjson c "$(of close-note | jq length)" --argjson h "$(of handoff | jq length)" --argjson k "$(of kudos | jq length)" --argjson o "$(jq 'length >= 200' <<<"$mine")" '{facts: $f, closeNotes: $c, handoffs: $h, kudos: $k, ownCapped: $o}')
+totals=$(jq -nc --argjson f "$(jq length <<<"$allfacts")" --argjson c "$(of close-note | jq length)" --argjson h "$(of handoff | jq length)" --argjson k "$(of kudos | jq length)" --argjson o "$(jq 'any(group_by(.kind)[]; length >= 200)' <<<"$mine")" '{facts: $f, closeNotes: $c, handoffs: $h, kudos: $k, ownCapped: $o}')
 
 # Its record and its work, from the graph.
 # fetch <var> <bd args>: reads into <var>, bounded. The first read that fails or gives up sets

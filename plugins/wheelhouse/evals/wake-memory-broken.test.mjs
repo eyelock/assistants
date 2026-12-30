@@ -99,3 +99,25 @@ test("a store that answers with nothing is a real first wake", () => {
   assert.equal(json.memoryRead, true);
   assert.equal(json.firstWake, true);
 });
+
+// ynm returns at most 200 memories to a recall. Here the unfiltered list is all reports, as in a desk's
+// namespace, and the identity and handoff come back only to a recall that asks for their tag.
+const hit = (tag, content) =>
+  JSON.stringify({ memoryId: `M-${tag}`, content, tags: [tag], updatedAt: "2026-01-01T00:00:00Z" });
+const crowded = `#!/bin/sh
+[ "$1" = recall ] || { echo '[]'; exit 0; }
+case " $* " in
+  *" --tags identity "*) echo '[${hit("identity", "I am Hynde, a careful builder.")}]' ;;
+  *" --tags handoff "*) echo '[${hit("handoff", "Next: open the pull request.")}]' ;;
+  *" --tags "*) echo '[]' ;;
+  *) echo '[${hit("report", "a report")}]' ;;
+esac
+`;
+
+test("a stored identity crowded out of an unfiltered recall is still read, with no birth", () => {
+  const json = wake(crowded, "json");
+  assert.equal(json.firstWake, false);
+  assert.equal(json.identity, "I am Hynde, a careful builder.");
+  assert.equal(json.handoff, "Next: open the pull request.");
+  assert.doesNotMatch(wake(crowded, "text"), /This is your first session/);
+});
