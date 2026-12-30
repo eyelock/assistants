@@ -31,6 +31,15 @@ Hand over as your constitution's "Handing over work" says. It names one of two m
 - **Uncommitted changes.** Leave the work in your worktree as the constitution says and close the bead
   with what actually happened once it is handed over.
 
+## Signing off for DCO
+
+A repository checks DCO (Developer Certificate of Origin) when a pull request there runs a DCO check, or its
+guides ask for a `Signed-off-by` line. There, commit with `git commit -s`. For commits already made, run
+`git rebase --signoff "$(git merge-base origin/<base> HEAD)"`, which signs off your branch's commits without
+moving them onto the newer base, then `git push --force-with-lease` if you had pushed them. If the branch
+holds a merge commit (the rebase would flatten it) or another author's commit (you would sign it off), ask
+the desk first.
+
 ## Closing
 
 For a pull request, keep a build bead open until it merges, then close it with what actually happened,
