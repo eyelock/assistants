@@ -36,7 +36,8 @@ Hand over as your constitution's "Handing over work" says. It names one of two m
 A repository checks DCO (Developer Certificate of Origin) when a pull request there runs a DCO check, or its
 guides ask for a `Signed-off-by` line. There, commit with `git commit -s`. For commits already made, run
 `git rebase --signoff "$(git merge-base origin/<base> HEAD)"`, which signs off your branch's commits without
-moving them onto the newer base, then `git push --force-with-lease` if you had pushed them. If the branch
+moving them onto the newer base. If you had pushed them, push the rewritten branch with the
+`--force-with-lease` option, which refuses when the remote branch has moved. If the branch
 holds a merge commit (the rebase would flatten it) or another author's commit (you would sign it off), ask
 the desk first.
 
