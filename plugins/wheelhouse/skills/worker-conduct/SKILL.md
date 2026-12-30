@@ -31,6 +31,16 @@ Hand over as your constitution's "Handing over work" says. It names one of two m
 - **Uncommitted changes.** Leave the work in your worktree as the constitution says and close the bead
   with what actually happened once it is handed over.
 
+## When the pull request delivers its item
+
+`open-pr.sh` writes the closing link itself. On GitHub that is `Closes` when your bead is the last open one
+on the item and `Part of` when others remain, so never write a closing keyword by hand to do its job. But if
+your pull request delivers the item (what it asks for is done) while `open-pr.sh` wrote `Part of`, or the work
+finished an item no open bead names, say so on the bead and report it to the desk (an `ask:report`, as under
+"Ending a headless run"), so the item is closed with the pull request as evidence. A merged pull request that
+delivers an item and leaves it open is how a bead is later cut for work already done. Never leave the pull
+request naming a different item than the one it delivers.
+
 ## Closing
 
 For a pull request, keep a build bead open until it merges, then close it with what actually happened,
@@ -44,10 +54,11 @@ once satisfied.
 A headless run ends with no one listening for its result. A pull request that opened, or whose head moved, needs
 no report from you: where the Wheelhouse's patrol runs a finished-work sensor (`ready-for-review.sh`), it prints
 that finish from the record within one patrol tick. Report only what no sensor sees: work that is blocked, failed
-or given up. File one report to the desk:
+or given up, or an item your pull request delivers and leaves open (above). File one report to the desk:
 `bash <skills>/work-graph/scripts/ask.sh open --kind report --to <wheelhouse> --from <command> --repo <repo> --bead <bead> --title <title> --description <text>`
 (a report goes to the desk, whose command is `<wheelhouse>`; it is a ynm note, not a bead, and the desk retires it
-once relayed), the title naming the bead and the description naming the bead and what stopped it. Do it once.
+once relayed), the title naming the bead and the description naming the bead and what stopped it, or the item to close and the
+pull request. Do it once.
 Where the Wheelhouse has no such sensor, a finished pull request is still reported this way, with the pull request
 as a link and its head commit.
 
