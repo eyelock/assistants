@@ -506,8 +506,9 @@ An ask is a bead labelled `ask` plus one kind:
 4. **Report** something that needs no answer with `--kind report` (to the desk, the default): `bash <skills>/work-graph/scripts/ask.sh open --kind report --title "<bead id and what>" --description "<detail>" --bead <the bead it concerns> --from <you>`.
    It creates no bead: it writes one ynm memory in the desk's namespace (kind `report`, tagged with the bead), as
    `inbox.sh note` does for a human. The desk's wake lists it under "Reports to read" and retires it with
-   `memory.sh forget` once relayed, with no hand-back. Report only what no sensor sees (blocked, failed, gave up): a
-   pull request that opened, or whose head moved, is already printed by `ready-for-review.sh`. A report bead made
+   `memory.sh forget` once relayed, with no hand-back. Report only what no sensor sees (blocked, failed, gave up,
+   or an item a pull request delivers and leaves open): a pull request that opened, or whose head moved, is already
+   printed by `ready-for-review.sh`. A report bead made
    before this stays an ask until the desk closes it.
 5. **Check in.** Run `bash <skills>/work-graph/scripts/ask.sh show` at each natural break: after closing or handing back a
    bead, and before picking up the next. It lists the open asks assigned to you with their age, and
