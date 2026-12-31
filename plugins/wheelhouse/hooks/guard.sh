@@ -41,7 +41,7 @@
 #                    gem push; and the GitHub MCP tools merge_pull_request, and push_files, create_or_update_file
 #                    and delete_file to a protected branch (the tool name may carry any plugin_<harness>_ prefix).
 #                    The branch is read where the push runs: after any `cd`, or in `git -C`'s directory; a directory
-#                    that cannot be read (a variable, one the call itself makes) is not judged. A redirection is not an argument.
+#                    that cannot be read (a variable, one that does not exist yet) is not judged. A redirection is not an argument.
 #                    A refspec naming HEAD or @ is read as the current branch, and a bare name that is a local tag is a tag. A push to the seat's own
 #                    branch runs (assistants #309).
 #   pr               a pull request is opened only with open-pr.sh (`gh pr create` is refused), and a body posted by
@@ -289,6 +289,24 @@ unredirect() {
   words=(${keep[@]+"${keep[@]}"})
 }
 
+# follow_cd: moves the caller's `cur`, and `prev` for `cd -`, as the `cd` in the caller's `words` does: past its
+# options and `--`, home with no directory, and back with `-`. A `cd -` with no earlier `cd` in the call has no
+# known target, so `cur` stays.
+follow_cd() {
+  local t=1 to
+  while [ "$t" -lt "${#words[@]}" ]; do
+    case "${words[$t]}" in
+      --) t=$((t + 1)); break ;;
+      -?*) t=$((t + 1)) ;;
+      *) break ;;
+    esac
+  done
+  to=${words[$t]:-$HOME}
+  [ "$to" != - ] || to=${prev:-$cur}
+  prev=$cur
+  cur=$(norm "$to" "$cur")
+}
+
 # A guard objects: its name, then what to do instead. Also notes the sub-command it objects to (seg, the guard's
 # own variable, as bash scopes it dynamically; the file or tool name for a call that is not a command line) and,
 # for the shared-checkout and outward guards, the directory a `cd` had reached, so the sub-commands after it are judged there.
@@ -372,7 +390,7 @@ guard_shared_checkout() {
         # namespace (refs/remotes, refs/tags, ...). The first argument is the remote, never a refspec.
         if [ -n "$seat" ] && { [ "$in_sh" = 1 ] || repo_shared "$dir"; }; then
           local seen_remote=0 dst
-          for t in "${rest[@]}"; do
+          for t in ${rest[@]+"${rest[@]}"}; do
             case "$t" in -*) continue ;; esac
             [ "$seen_remote" = 1 ] || { seen_remote=1; continue; }
             case "$t" in *:*) ;; *) continue ;; esac
@@ -389,7 +407,7 @@ guard_shared_checkout() {
       branch)
         if [ -n "$seat" ] && { [ "$in_sh" = 1 ] || repo_shared "$dir"; }; then
           nm=""
-          for t in "${rest[@]}"; do
+          for t in ${rest[@]+"${rest[@]}"}; do
             case "$t" in -d | -D | -m | -M | -c | -C | --delete | --move | --copy | -l | --list | -a | -r | --contains | --merged | --no-merged | --show-current | -u | --set-upstream-to | --unset-upstream) nm=""; break ;; -*) ;; *) [ -n "$nm" ] || nm=$t ;; esac
           done
           if [ -n "$nm" ]; then
@@ -412,7 +430,7 @@ is_protected() {
 guard_outward() {
   local msg_pr="open a draft pull request and ask for the merge through the inbox (inbox.sh assign --kind merge); a human merges, releases and publishes"
   local msg_merge="$msg_pr. A merge that a standing order covers is made with the work-graph skill's merge-by-order.sh <pull request URL> instead"
-  local seg segn words n i t dir w seen_remote refspec dst br cur=$cwd outer=()
+  local seg segn words n i t dir w seen_remote refspec dst br cur=$cwd prev="" outer=() outer_prev=()
   case "$tool" in
     *merge_pull_request)
       refuse outward "$tool merges a pull request, and a seat never merges: $msg_merge"; return 0 ;;
@@ -432,12 +450,15 @@ guard_outward() {
     unredirect
     n=${#words[@]}; [ "$n" -gt 0 ] || continue
     case "${words[0]}" in  # a cd inside ( ) ends with it
-      "(") outer+=("$cur"); continue ;;
+      "(") outer+=("$cur"); outer_prev+=("$prev"); continue ;;
       ")")
         t=${#outer[@]}
-        [ "$t" = 0 ] || { cur=${outer[$((t - 1))]}; unset "outer[$((t - 1))]"; }
+        if [ "$t" != 0 ]; then
+          cur=${outer[$((t - 1))]}; prev=${outer_prev[$((t - 1))]}
+          unset "outer[$((t - 1))]" "outer_prev[$((t - 1))]"
+        fi
         continue ;;
-      cd) [ "$n" = 1 ] || { cur=$(norm "${words[1]}" "$cur"); continue; } ;;
+      cd) follow_cd; continue ;;
     esac
     i=0
     while [ "$i" -lt "$n" ]; do

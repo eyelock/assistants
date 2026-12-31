@@ -430,6 +430,43 @@ test("outward: a push is judged on the branch where it runs, after a cd", () => 
   assert.equal(r.err.match(/guard outward refused/g)?.length, 1, r.err);
 });
 
+test("outward: a cd's options, a bare cd and cd - are followed", () => {
+  const w = outwardWorld();
+  const wt = join(w.scratch, "wt");
+  run(w.shared, ["worktree", "add", "-q", "-b", "gahan/x", wt]);
+  const at = { cwd: w.shared }; // the session sits on develop, a protected branch
+  for (const c of [
+    `cd -- ${w.shared} && git push`,
+    `cd -P ${w.shared} && git push`,
+    `cd -L -- ${w.shared} && git push`,
+    "cd - && git push",
+    `cd ${w.shared} && cd ${wt} && cd - && git push`,
+    `cd ${w.shared} && (cd ${wt} && true) && cd ${wt} && cd - && git push`,
+  ])
+    assert.equal(hook(w, bash(c), at).code, 2, c);
+  for (const c of [
+    `cd -- ${wt} && git push`,
+    `cd -P ${wt} && git push`,
+    `cd ${wt} && cd ${w.shared} && cd - && git push`,
+  ])
+    assert.equal(hook(w, bash(c), at).code, 0, c);
+  // A bare cd goes home, here the checkout on develop.
+  const home = { cwd: wt, env: { HOME: w.shared, GIT_CONFIG_GLOBAL: "/dev/null" } };
+  for (const c of ["cd && git push", "cd -- && git push"])
+    assert.equal(hook(w, bash(c), home).code, 2, c);
+  // The stated limit: a directory that is not there has no branch to judge.
+  assert.equal(hook(w, bash(`cd ${join(w.base, "missing")}; git push`), at).code, 0);
+});
+
+test("shared-checkout: branch and fetch with no argument run, under the system bash too", () => {
+  const w = world();
+  for (const shell of ["bash", ...(existsSync("/bin/bash") ? ["/bin/bash"] : [])])
+    for (const sub of ["branch", "branch 2>&1", "fetch", "fetch 2>&1"]) {
+      const r = hook(w, bash(`git -C ${w.shared} ${sub}`), { shell });
+      assert.equal(r.code, 0, `${shell}: ${sub}: ${r.err}`);
+    }
+});
+
 test("outward: a redirection is not an argument, and does not cut the command", () => {
   const w = outwardWorld();
   for (const c of [
