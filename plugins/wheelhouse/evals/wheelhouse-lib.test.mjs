@@ -901,3 +901,49 @@ test("wl_retry: with no .beads folder no lock is made, and a fast failure is sti
     s.done();
   }
 });
+
+// bash 3.2 (macOS /bin/bash) takes quadratic time for a ${var%pattern} that matches nothing, so a
+// split that trims with one does not finish output this size with no final newline.
+test("wl_capture splits 1.2 MB of output from stderr and the exit code in a few seconds", () => {
+  const { dir, done } = scratch();
+  try {
+    const r = spawnSync(
+      "/bin/bash",
+      [
+        "-c",
+        `. "${lib}"
+         big() { head -c 1200000 /dev/zero | tr '\\0' a; printf '\\né✅'; echo 'warn ✅' >&2; return 7; }
+         wl_capture big; rc=$?
+         printf '%s|%s|%s|%s' "$rc" "\${#WL_OUT}" "\${WL_OUT:\${#WL_OUT}-2}" "$WL_ERR"`,
+      ],
+      {
+        cwd: dir,
+        encoding: "utf8",
+        timeout: 20_000,
+        env: { ...process.env, LC_ALL: "en_US.UTF-8" },
+      },
+    );
+    assert.equal(r.error, undefined, "the capture did not finish in 20s");
+    const [rc, length, tail, err] = r.stdout.split("|");
+    assert.deepEqual([rc, tail, err], ["7", "é✅", "warn ✅"], r.stderr);
+    // Characters in a UTF-8 locale, bytes where the machine has no such locale.
+    assert.ok(["1200003", "1200006"].includes(length), length);
+  } finally {
+    done();
+  }
+});
+
+test("wl_capture keeps all but one trailing newline and the first 300 characters of stderr", () => {
+  const { dir, done } = scratch();
+  try {
+    const r = run(
+      dir,
+      `noisy() { printf 'a\\n\\n'; head -c 400 /dev/zero | tr '\\0' e >&2; }
+       wl_capture noisy; printf '[%s]%s' "$WL_OUT" "\${#WL_ERR}"
+       wl_capture true; printf '[%s][%s]' "$WL_OUT" "$WL_ERR"`,
+    );
+    assert.equal(r.stdout, "[a\n]300[][]", r.stderr);
+  } finally {
+    done();
+  }
+});
