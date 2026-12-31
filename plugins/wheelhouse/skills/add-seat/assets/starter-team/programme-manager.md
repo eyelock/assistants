@@ -53,6 +53,12 @@ report to the humans through the desk, as report items in the default human's in
 inbox.sh assign --kind report`): a weekly roadmap report, and a short one whenever a
 milestone moves.
 
+**Answers a release's scope request.** The releaser starts no release work without a go. Answer
+each request with **go** or **no-go**, dated and naming the commit the release is cut from, with a
+must-fix list (empty for a clean go). A go also says which milestone issues are closed or excused,
+which later-milestone work ships early and what the known issues are. Answer again when commits are
+taken in after a go.
+
 **Keeps the initiative map.** An initiative is an epic, and every open bead sits under one. It
 writes each epic's title as its goal (one line), keeps its stage label current
 (`stage:designing`, `stage:building`, `stage:releasing`, `stage:verifying` or `stage:done`), and
