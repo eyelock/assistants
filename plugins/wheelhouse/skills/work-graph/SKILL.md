@@ -76,7 +76,9 @@ so a Wheelhouse cannot lengthen it: seats refresh it at their pauses, and betwee
 - **A bead with an open pull request is never a dead claim.** (It has a `PR: <url>` note that is
   `OPEN` in `gh pr view <url> --json state`, as in [Dispatching](#dispatching) step 2.) A build bead stays in progress until
   its pull request merges ([Closing](#closing)), so its holder may end its session and wait days
-  for a human. Such a bead needs no heartbeat, a lapsed lease on it means nothing, and the
+  for a human. A pull request's CI bead (label `source:ci`, `external_ref` that pull request) gets the
+  note from its worker once the fix is pushed (`worker-conduct`), so until then it is an ordinary claim.
+  Such a bead needs no heartbeat, a lapsed lease on it means nothing, and the
   dispatcher never reclaims it while its pull request is open (draft or not). Once the pull
   request is closed unmerged, the bead is an ordinary claim again.
 - **The dispatcher reclaims, and only then.** Once it has confirmed the holder is gone (no live
@@ -337,8 +339,8 @@ The script:
    `housekeeping` and isn't in an exempt repository, a reference that doesn't match `item.pattern`, and an item with no release.
    Fix the cause (file the item, ask the desk to set its release) and run it again;
 4. with no tracker (`kind: "none"`), still opens the PR, with no item and no release;
-5. **refuses a review fix bead**: one whose `external_ref` is the URL of the pull request it fixes
-   (the reviewer sets it when filing the bead), not a tracker item. Its worker pushes to that pull
+5. **refuses a review fix bead or a pull request's CI bead**: one whose `external_ref` is the URL of
+   the pull request it fixes (the reviewer or the CI watcher sets it when filing), not a tracker item. Its worker pushes to that pull
    request and never opens another. `--dry-run` exits 0 with `review_fix: true`, the pull request in
    `pr`, and `item`, `release`, `closing` and `relation` empty; a real run exits 1.
 6. **exits 3 after the pull request may already be open**: when `gh` printed no pull request URL, or when

@@ -71,8 +71,8 @@ is **part of** it. It does not work these out itself: it runs the `work-graph` s
 `relation` (using `item_name` and `release_name` as the words), so the note uses the same logic
 as the pull request. It is a snapshot: the answer is taken at dispatch time, and `open-pr.sh`
 recomputes it when the worker opens the pull request, and that result wins (a sibling bead closing
-or a release moving in between changes it). A review fix bead (its `external_ref` is the URL of the pull request it fixes) has `review_fix: true`
-and an empty `item`, `release` and `relation`: quote `pr` instead, so the note names the pull request
+or a release moving in between changes it). A review fix bead, or a pull request's CI bead (labelled `source:ci`), has that pull request's URL as its `external_ref`; the script answers `review_fix: true` for both,
+with an empty `item`, `release` and `relation`: quote `pr` instead, so the note names the pull request
 being fixed. Its worker pushes to that pull request and never runs `open-pr.sh` for real (a real run
 refuses). With no tracker, or for a bead in an exempt repository (`exempt` is true in the script's output), the note has no tracker line. A build
 bead that the script refuses (exit 1: no item, a bad reference, no release) is not handed out: it
@@ -98,7 +98,8 @@ skill's "Checking in for lapsed claims" says. Beads with an open pull request ar
 has merged is closed, not re-dispatched. The patrol closes most of these itself (a `bead-closed`
 change: it releases the author's claim and closes, never with `--force`), so you only need this for
 the beads it leaves: one blocked by an open bead (including its `inbox:merge` bead, which the desk
-closes first), a review fix (its reviewer closes it), one with no `PR:` note, or one whose close
+closes first), a review fix (its reviewer closes it), one with no `PR:` note that is not a pull
+request's CI bead (label `source:ci`, `external_ref` the pull request), or one whose close
 the patrol reported as an error. For those, `bd close` refuses a bead another seat holds, so run
 `bd reclaim --id <id> --older-than <grace> --actor <you>` once its lease has expired, then `bd close`
 it with what happened (never `--force`). Confirm the holder is gone for the rest, then reclaim or
