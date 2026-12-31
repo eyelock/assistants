@@ -148,6 +148,26 @@ test("a second ✅ at the same head is refused, but a moved head is written", ()
   assert.equal(run([...base, "--method", "squash"], { env: { BD_SHOW: fixed } }).status, 0);
 });
 
+test("a back-merge's ✅ on the release bead names its own pull request", () => {
+  const release = "https://github.com/example/widget/pull/127";
+  const show = JSON.stringify([
+    { id: "w-1", notes: `PR: ${release}\nreview 0000000 ✅ merge:merge commit` },
+  ]);
+  const r = run([...base, "--method", "merge commit"], { env: { BD_SHOW: show } });
+  assert.equal(r.status, 0, r.out);
+  assert.deepEqual(JSON.parse(r.out), {
+    bead: "w-1",
+    note: `PR: ${url}\nreview abc1234 ✅ merge:merge commit`,
+  });
+  assert.match(
+    r.log,
+    new RegExp(
+      `^bd note w-1 PR: ${url}\nreview abc1234 ✅ merge:merge commit --actor hannett$`,
+      "m",
+    ),
+  );
+});
+
 test("a missing argument, an unknown method or a bad URL is refused", () => {
   assert.equal(run(base).status, 1, "no --method");
   assert.equal(run([...base, "--method", "rebase"]).status, 1, "rebase");

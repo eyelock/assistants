@@ -4,6 +4,8 @@
 # "review <sha7> ✅ merge:<method>". No merge bead is filed: inbox.sh show lists the open work bead whose
 # latest review note is ✅ at the pull request's current head under "Ready to merge", and it leaves that
 # list by itself when the work bead closes on the merge.
+# The pull request judged is the one the bead's last "PR: <url>" note names. When that is not --url (a
+# back-merge's verdict goes on its release bead), the note starts with a "PR: <url>" line of its own.
 #
 # Usage: ready-for-merge.sh --url <pull request URL> --bead <the bead it closes> \
 #                           --method <merge method> [--from <seat>, else $BEADS_ACTOR] [--dir <wheelhouse repo>]
@@ -35,7 +37,7 @@ while [ $# -gt 0 ]; do
       [ $# -ge 2 ] || die 1 "$1 needs a value"
       case "$1" in --url) url="$2" ;; --bead) bead="$2" ;; --method) method="$2" ;; --from) from="$2" ;; --dir) dir="$2" ;; esac
       shift 2 ;;
-    -h | --help) sed -n 2,19p "$0"; exit 0 ;;
+    -h | --help) sed -n 2,21p "$0"; exit 0 ;;
     *) die 1 "unknown argument: $1" ;;
   esac
 done
@@ -83,6 +85,9 @@ if [ "$draft" = 1 ]; then
   limited "$WL_GH_SECS" gh pr ready "$url" >/dev/null || die 3 "couldn't take $url out of draft"
 fi
 note="review $head7 ✅ merge:$method"
+# inbox.sh reads the pull request from the bead's last "PR: <url>" note: name this one if it isn't that.
+noted=$(jq -r '[(.notes // "") | scan("PR: ([^ \\n]+/pull/[0-9]+)") | .[0]] | last // ""' <<<"$workbead") || die 3 "couldn't read the notes of $bead"
+[ "$noted" = "$url" ] || note="PR: $url"$'\n'"$note"
 (cd "$dir" && limited "$WL_BD_SECS" bd note "$bead" "$note" --actor "$from" >/dev/null 2>&1) ||
   die 3 "the pull request is out of draft and labelled, but the verdict note was not written: run bd note $bead \"$note\" --actor $from"
 jq -nc --arg bead "$bead" --arg note "$note" '{bead: $bead, note: $note}'

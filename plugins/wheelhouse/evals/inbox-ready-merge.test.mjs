@@ -38,6 +38,8 @@ const beads = [
   work("w-6", 6, "review abc1234 ✅ merge:squash"), // an old merge bead lists it
   work("w-7", 7, "review abc1234 ❓ decision:hq-8"), // no ✅
   work("w-8", 8, "review abc1234 ✅ merge:squash", { labels: ["repo:widget", "review-fix"] }), // a fix, never listed
+  // Two PR: notes, as on a release bead: #3 is merged, and the verdict is on the back-merge, #9.
+  work("w-9", 3, `PR: ${pr(9)}\nreview abc1234 ✅ merge:merge commit`),
 ];
 const oldMerge = {
   id: "hq-1",
@@ -67,6 +69,7 @@ const states = {
   4: ["OPEN", false, "MERGEABLE", "abc1234"],
   5: ["OPEN", true, "MERGEABLE", "abc1234"],
   6: ["OPEN", false, "MERGEABLE", "abc1234"],
+  9: ["OPEN", false, "MERGEABLE", "abc1234"],
 };
 const reply = JSON.stringify({
   data: Object.fromEntries(
@@ -114,7 +117,10 @@ test("a ✅ at the current head is listed as ready, with its method, and creates
   const h = show().humans[0];
   assert.deepEqual(
     h.ready.map((b) => [b.id, b.method, b.sha, b.ref.short]),
-    [["w-1", "squash", "abc1234", "widget #1"]],
+    [
+      ["w-1", "squash", "abc1234", "widget #1"],
+      ["w-9", "merge commit", "abc1234", "widget #9"],
+    ],
   );
 });
 
