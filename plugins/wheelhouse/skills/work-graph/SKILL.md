@@ -353,6 +353,30 @@ Everything GitHub-specific is in `scripts/tracker-github.sh`; another tracker ge
 would run. A PR with no tracker item of its own (a Wheelhouse process change, say) is a bead
 labelled `housekeeping`; do not close a tracker item from it.
 
+## Resolve review threads
+
+A repository can require every review thread to be resolved before a merge, and a reply saying "fixed" resolves
+nothing. The reviewer resolves each thread once it has checked the fix at the pull request's current head, before a
+ready verdict, taking the pull request out of draft or asking for a merge. A thread whose fix is missing or not yet
+checked stays open. List the open threads, each with the link to its first comment:
+
+```bash
+gh api graphql --paginate -f owner=<owner> -f repo=<repo> -F number=<n> -f query='
+  query($owner: String!, $repo: String!, $number: Int!, $endCursor: String) {
+    repository(owner: $owner, name: $repo) { pullRequest(number: $number) {
+      reviewThreads(first: 100, after: $endCursor) {
+        pageInfo { hasNextPage endCursor }
+        nodes { id isResolved path comments(first: 1) { nodes { url } } } } } } }' \
+  --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved | not) | {id, path, url: .comments.nodes[0].url}'
+```
+
+Then resolve each one you have checked, by its `id`:
+
+```bash
+gh api graphql -f id=<thread id> -f query='
+  mutation($id: ID!) { resolveReviewThread(input: {threadId: $id}) { thread { isResolved } } }'
+```
+
 ## After a ready verdict
 
 The reviewer's step once a review's verdict is ready to merge is one script, never three hand-run commands:

@@ -198,7 +198,8 @@ checklist of the findings) is yours to fix and not yours to close.
 
 1. Push the fix to that pull request. Never run `open-pr.sh` for it: a review fix bead's `external_ref`
    is its pull request's URL, and `open-pr.sh` refuses it.
-2. Reply on each review thread, and note the commit on the bead.
+2. Reply on each review thread, and note the commit on the bead. Don't resolve the thread, and don't expect your
+   reply to unblock the merge: the reviewer resolves it once it has checked the fix.
 3. Post one comment on the round bead: the commit, then one line `missed because ...` for each checklist
    item, in order, giving the cause as you see it: what the process or your reading let slip, never blame.
 4. Leave the bead open and still claimed. The reviewer closes it, with `--force` because you hold the

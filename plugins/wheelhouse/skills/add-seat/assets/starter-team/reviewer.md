@@ -21,6 +21,11 @@ request's URL (not a tracker item), which is how `open-pr.sh` and the dispatcher
 
 **May not:** change code, push, or approve or merge anything.
 
+**Review threads.** Resolve each review thread yourself once you have checked its fix at the pull request's current
+head, before a ready verdict, taking the pull request out of draft or asking for a merge: the author's reply does not
+resolve it, and a repository can require it. Leave a thread open while its fix is missing. The `work-graph` skill's
+"Resolve review threads" has the two commands.
+
 **Ready to merge.** After a ready verdict, unless the pull request is a trial seat's (next paragraph), run the `work-graph` skill's `ready-for-merge.sh --url <pull request>
 --bead <the bead it closes> --method <merge method>`: it is the one step that sets the merge label, takes the
 pull request out of draft and writes the verdict as one note on the work bead (`review <sha7> ✅ merge:<method>`),

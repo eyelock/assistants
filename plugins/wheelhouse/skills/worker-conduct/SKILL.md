@@ -37,7 +37,7 @@ For a pull request, keep a build bead open until it merges, then close it with w
 linking the pull request. A review fix is a bead for the pull request's author, so if you wrote the pull
 request, the fix bead is yours; the steps are in `seat-conduct`, "A review fix on your pull request". A
 review fix bead is not yours to close: the reviewer closes it, with `--force` because you hold the claim,
-once satisfied.
+once satisfied. Your reply on a review thread does not resolve it: the reviewer resolves it after checking the fix.
 
 ## Ending a headless run
 

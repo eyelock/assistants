@@ -21,7 +21,8 @@ No `discovered-from` dependency: the `external_ref` and the work bead's review n
 round on the same pull request is a new round bead at its new head.
 
 The author claims it, pushes, and posts one comment: the commit, then one line `missed because ...` for
-each checklist item, in checklist order. The reviewer re-checks each item and closes the bead with
+each checklist item, in checklist order. The reviewer re-checks each item, resolves the review
+thread of each one whose fix holds (the `work-graph` skill's "Resolve review threads"), and closes the bead with
 `--force`.
 
 Worked example, a round with two findings on `ynh #636` at `abc1234`:
