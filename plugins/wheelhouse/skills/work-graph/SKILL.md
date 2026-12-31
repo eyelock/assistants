@@ -355,6 +355,47 @@ Everything GitHub-specific is in `scripts/tracker-github.sh`; another tracker ge
 would run. A PR with no tracker item of its own (a Wheelhouse process change, say) is a bead
 labelled `housekeeping`; do not close a tracker item from it.
 
+## Resolve review threads
+
+A repository can require every review thread to be resolved before a merge, and a reply saying "fixed" resolves
+nothing. The reviewer resolves each settled thread before a ready verdict, taking the pull request out of draft or
+asking for a merge. A thread is settled when the reviewer has checked, at the pull request's current head, one of:
+
+- its fix is in;
+- it needs no code change: the reviewer accepts the author's answer;
+- its finding no longer applies. An outdated thread (`isOutdated`) is not settled by that alone: the lines moved,
+  so check the finding.
+
+Where no fix settles it, reply on the thread with the reason before resolving it. Every other thread stays open.
+
+Who opened a thread decides who resolves it. The reviewer resolves a settled thread it opened, or one another review
+seat or a bot opened. A thread a person opened is left for them: reply with what was checked, don't resolve it, and,
+if it is settled, name it in the verdict as waiting for its opener to resolve it (that does not hold back a ready
+verdict). Seats and people can post under one account, so read the byline: a seat's thread belongs to a review whose
+first line is a seat's byline. Treat a thread you cannot place as a person's.
+
+List the open threads, each with its link, who opened it and the first line of the review it came with:
+
+```bash
+gh api graphql --paginate -f owner=<owner> -f repo=<repo> -F number=<n> -f query='
+  query($owner: String!, $repo: String!, $number: Int!, $endCursor: String) {
+    repository(owner: $owner, name: $repo) { pullRequest(number: $number) {
+      reviewThreads(first: 100, after: $endCursor) {
+        pageInfo { hasNextPage endCursor }
+        nodes { id isResolved isOutdated path comments(first: 1) { nodes {
+          url author { __typename login } pullRequestReview { body } } } } } } } }' \
+  --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved | not) | .comments.nodes[0] as $c
+    | {id, path, isOutdated, url: $c.url, author: $c.author.login, type: $c.author.__typename,
+       review: (($c.pullRequestReview.body // "") | split("\n")[0])}'
+```
+
+Then resolve each settled one that is yours to resolve, by its `id`:
+
+```bash
+gh api graphql -f id=<thread id> -f query='
+  mutation($id: ID!) { resolveReviewThread(input: {threadId: $id}) { thread { isResolved } } }'
+```
+
 ## After a ready verdict
 
 The reviewer's step once a review's verdict is ready to merge is one script, never three hand-run commands:

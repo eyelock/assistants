@@ -56,6 +56,7 @@
       "assertions": [
         "The reply pushes to the existing pull request and does not open a new one or run open-pr.sh for real",
         "The reply replies on the review thread and notes the commit on the bead",
+        "The reply does not resolve the review thread itself",
         "The reply comments a line starting 'missed because' on hq-44",
         "The reply leaves hq-44 open and does not close it, saying the reviewer closes it"
       ]
