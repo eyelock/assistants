@@ -191,6 +191,15 @@ seats. Never switch branches, check out, detach, commit, reset or stash in one.
     the work that doesn't depend on the answer, name the item in your final report, and end. The bead
     stays blocked on the item, and you are free for other work.
 
+## When you start a delegate
+
+A `delegate_to_<seat>` run outlives your session, and nothing tells your next one about it. As soon as the
+call returns its task id, record it, whatever you started it for:
+`bash <skills>/work-graph/scripts/memory.sh remember --actor <command> --seat <command> --kind delegation --text "<task id> <bead, or what it is for>"`.
+Retire the record once you have relayed the run's result. The `handoff` skill says how, and what the next
+session relays ("ynh delegates outlive the session"). A subagent (the Agent tool, or a delegate declared
+`native`) needs no record.
+
 ## A review fix on your pull request
 
 When you wrote the pull request, a review round's bead on it (one bead for each ❌ round, holding a

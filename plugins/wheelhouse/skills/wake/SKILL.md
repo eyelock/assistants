@@ -311,7 +311,8 @@ relayed. The `handoff` skill says more ("ynh delegates outlive the session").
 0a. **Wake first** (the desk only): when the block has a "Wake first" section, wake each seat it names at the
    start of the session, on its roster model (`<skills>/add-seat/scripts/model.sh --seat <command>`: the tier word for `delegate_to_<seat>`, the `resolved.model` of its `--format json` for the Agent tool), or send it a message if it is
    already live, and ask for what its role is for: the CI watcher for the open pull requests and CI, the releaser for the release in
-   hand. Relay both reports together with the inbox, and don't check GitHub yourself.
+   hand. Relay both reports together with the inbox, and don't check GitHub yourself. Record each
+   `delegate_to_<seat>` task id as soon as the call returns (`seat-conduct`, "When you start a delegate").
 1. **Memory couldn't be read?** If the block says **Memory couldn't be read** (the JSON has `memoryRead: false`), your identity, handoff notes and Kudos are missing, not empty: say so in your reply, don't use the `birth` skill, and run the recalls under "If there is no wake script" yourself before deciding you have no identity.
    **Memory sync failed, showing local state?** If the block says so, nothing about you is in the local copy, which may only mean it has not synced: this may not be your first session, so don't use the `birth` skill and don't write a new identity. Run `ynm sync` by hand and recall your identity again, or ask the desk to check memory with the `doctor` skill. A `--format json` reader checks `sync.memory` first: `firstWake: true` with `sync.memory: "failed"` is this case, not a birth.
    **First session?** Otherwise, if the block says you have no identity yet, this is your birth: use the
