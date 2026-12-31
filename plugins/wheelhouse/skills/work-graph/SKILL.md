@@ -162,8 +162,9 @@ reaching for the same bead. Other seats skip this section.
     its own) checks for workers still running before it hands off or exits, and waits for them or
     tells the human which would be lost.
     **A worker woken with `delegate_to_<worker>`** is a ynh delegate, not a subagent: its brief ends the same way,
-    but it outlives the session that woke it. That seat may hand off while it runs, naming its task id in its notes,
-    and its next session finds it with `delegate_list` (the `handoff` skill, "ynh delegates outlive the session").
+    but it outlives the session that woke it. Record its task id when you start it, and retire the record once you
+    have relayed its result: that seat may then hand off while it runs, and its next session finds it (the
+    `handoff` skill, "ynh delegates outlive the session").
 
 ## Counting free sessions
 

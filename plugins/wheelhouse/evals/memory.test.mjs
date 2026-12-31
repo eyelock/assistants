@@ -306,6 +306,47 @@ for (const memory of ["ynm", "beads"]) {
     }
   });
 
+  test(`${memory}: a delegation stays recorded for its seat until it is forgotten`, () => {
+    const w = wheelhouse(memory);
+    try {
+      const add = (text) =>
+        w.json([
+          "remember",
+          "--actor",
+          "marr",
+          "--seat",
+          "marr",
+          "--kind",
+          "delegation",
+          "--text",
+          text,
+        ]);
+      const recall = () => w.json(["recall", "--seat", "marr", "--kind", "delegation"]);
+      add("dlg-1 bead-a");
+      add("dlg-2 bead-b");
+      assert.deepEqual(
+        recall()
+          .map((m) => m.text)
+          .sort(),
+        ["dlg-1 bead-a", "dlg-2 bead-b"],
+      );
+      assert.deepEqual(w.json(["recall", "--seat", "gahan", "--kind", "delegation"]), []);
+      w.json([
+        "forget",
+        "--id",
+        recall().find((m) => m.text === "dlg-1 bead-a").id,
+        "--reason",
+        "relayed",
+      ]);
+      assert.deepEqual(
+        recall().map((m) => m.text),
+        ["dlg-2 bead-b"],
+      );
+    } finally {
+      w.done();
+    }
+  });
+
   test(`${memory}: forget retires a memory by the id recall gave`, () => {
     const w = wheelhouse(memory);
     try {
@@ -689,6 +730,12 @@ test("ynm (real): memories round-trip exactly and an inbox note parses", {
       "--text",
       "ynw-1: closed.",
     ]);
+    const run = "dlg-0123abcd bead-a";
+    mem(["remember", "--actor", "marr", "--kind", "delegation", "--seat", "marr", "--text", run]);
+    const [open] = mem(["recall", "--seat", "marr", "--kind", "delegation"]);
+    assert.deepEqual([open.text, open.kind], [run, "delegation"]);
+    mem(["forget", "--id", open.id, "--reason", "relayed"]);
+    assert.deepEqual(mem(["recall", "--seat", "marr", "--kind", "delegation"]), []);
     const cn = mem(["recall", "--seat", "gahan", "--kind", "close-note"])[0];
     assert.deepEqual([cn.text, cn.by, cn.bead], [closeNote, "gahan", "ynw-1"]);
     const kudos = mem(["recall", "--seat", "gahan", "--kind", "kudos"])[0];

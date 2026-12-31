@@ -62,8 +62,6 @@ skill's base directory (the wake skill says more). Run them from the Wheelhouse'
    - **Done:** what is finished this session, with bead ids.
    - **In progress:** the bead you are on, where the work is (repository, branch, files), and the
      exact next step.
-   - **Delegates:** the task id and bead of each ynh delegate you have not yet relayed, running or finished
-     ([below](#ynh-delegates-outlive-the-session)).
    - **Held:** only ids, one line each, of beads parked in step 3 ("<id>, blocked by <id>"). No state, no
      history, no "to be safe" copy of what they say.
    - **Watch out for:** anything you would warn yourself about: a flaky test, a decision still
@@ -90,12 +88,17 @@ A seat woken with `delegate_to_<seat>` (a ynh `a2a` delegate) is a session of it
 running when the session that woke it hands off, exits or restarts. You may hand off while one runs. (A delegate
 declared `native` is a subagent, and so is a seat woken with the Agent tool: see the next section.)
 
-- **Before you save your notes,** call `delegate_list` and put the task id (`dlg-...`) and bead of each delegation
-  you have not yet relayed in them, finished ones too.
-- **The next session must ask.** Nothing tells it. ynh keys delegations by the parent harness and its working
-  folder, so only a session of the same seat started in the same folder finds them: it calls `delegate_list`,
-  then `delegate_status` on each task id in the notes. It answers a waiting question with `delegate_reply` and
-  reads a finished run with `delegate_result`.
+- **Record each one when you start it,** not at handoff, so a session that ends with no handoff leaves it too:
+  `bash <skills>/work-graph/scripts/memory.sh remember --actor <name> --seat <name> --kind delegation --text "<task id> <bead>"`.
+- **Retire the record once you have relayed the run's result,** with the `id` that the recall below gives:
+  `bash <skills>/work-graph/scripts/memory.sh forget --id <id> --reason relayed`.
+- **The next session must ask.** Nothing tells it. `delegate_list` returns every delegation ever started by this
+  seat from this folder, the relayed ones included, so relay only these:
+  - each one still recorded (`memory.sh recall --seat <name> --kind delegation --limit 200`): check it with
+    `delegate_status`, read a finished run with `delegate_result`, and leave the record of one still going;
+  - each one `delegate_list` shows as `input-required`, recorded or not: answer it with `delegate_reply`.
+  Any other finished delegation in the list is old news: don't relay it. ynh keys delegations by the parent
+  harness and its working folder, so only a session of the same seat started in the same folder finds them.
 - **`ynh ps` shows such a run as `orphaned`** once the session that woke it has ended, even while it works.
   `ynh reap` stops every orphaned session, so don't run it while delegates you want are going, and say so to a
   human who is about to.
@@ -137,8 +140,8 @@ At the start of a seat's session, before anything else:
    `bash <skills>/work-graph/scripts/memory.sh recall --seat <name> --kind handoff --limit 1`. It prints a JSON
    array; the newest note is first, with its text in `text` and its id in `id`.
 2. If there are none, do step 3, then start as usual (for example, with "what's next" from the work graph).
-3. If your harness has delegate tools, call `delegate_list`, whether or not the notes name a delegation, and
-   relay what finished or is waiting on you ([above](#ynh-delegates-outlive-the-session)).
+3. If your harness has delegate tools, whether or not there are notes, relay the delegations still recorded
+   and answer those waiting on you ([above](#ynh-delegates-outlive-the-session) says which).
 4. If there are notes, read them, then check they still hold: `bd show <id> --json` for the bead in
    progress (still claimed by you, still open), and the repository state they describe. A bead the notes
    list as held is not re-read: it is blocked, and `bd ready` shows it again when what it waits on closes.

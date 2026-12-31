@@ -12,6 +12,7 @@
 #   backend   print ynm or beads
 #
 # Kinds: identity, birth, handoff, kudos, close-note (all of a seat: --seat),
+#        delegation (a ynh delegate a seat started and has not yet relayed: --seat),
 #        report (something for the desk to read, no answer: --seat <desk>; ask.sh report writes it),
 #        note (an FYI for a human: --human), fact (shared by the Wheelhouse),
 #        event (what happened to a bead, shared; --bead; recall --shared leaves it
@@ -25,6 +26,7 @@
 #   seat/<c>/identity | birth | handoff      one key each, rewritten in place
 #   seat/<c>/kudos/<UTC stamp>-<actor>
 #   seat/<c>/report/<UTC stamp>-<actor>
+#   seat/<c>/delegation/<UTC stamp>-<actor>
 #   seat/<c>/close-note/<UTC stamp>-<bead id>
 #   human/<c>/note/<UTC stamp>-<actor>
 #   wheelhouse/<slug>                        shared facts
@@ -46,7 +48,7 @@ Usage: memory.sh remember --actor <seat> --kind <kind> (--seat <c> | --human <c>
        memory.sh forget   --id <id> --reason <why>
        memory.sh sync     [--end]
        memory.sh backend
-Kinds: identity, birth, handoff, kudos, close-note, report, note, fact, event.
+Kinds: identity, birth, handoff, kudos, close-note, report, delegation, note, fact, event.
 Common: --dir <wheelhouse root>   (default: the current directory)
         --text - reads the text from stdin. close-note and event need --bead (a report may take one, the bead it concerns); fact and event take neither --seat nor --human.
         recall --shared gives facts; ask for events with --kind event.
@@ -106,8 +108,8 @@ if [ "$cmd" = backend ]; then echo "$backend"; exit 0; fi
 # A slug that goes into a key: lowercase letters, digits, dot, dash, underscore. (A seat, human
 # or actor is a command name: wl_valid_command.)
 valid_slug() { [[ "$1" =~ ^[a-z0-9][a-z0-9._-]*$ ]]; }
-valid_kind() { case "$1" in identity | birth | handoff | kudos | close-note | report | note | fact | event) return 0 ;; *) return 1 ;; esac; }
-seat_kind() { case "$1" in identity | birth | handoff | kudos | close-note | report) return 0 ;; *) return 1 ;; esac; }
+valid_kind() { case "$1" in identity | birth | handoff | kudos | close-note | report | delegation | note | fact | event) return 0 ;; *) return 1 ;; esac; }
+seat_kind() { case "$1" in identity | birth | handoff | kudos | close-note | report | delegation) return 0 ;; *) return 1 ;; esac; }
 
 
 # ---------------------------------------------------------------- sync
@@ -135,7 +137,7 @@ fi
 # ---------------------------------------------------------------- scope checks
 scope_args() { # validates --seat/--human/--shared against the kind; sets scope
   if [ -n "$kind" ]; then
-    valid_kind "$kind" || die 1 "unknown kind: $kind (identity, birth, handoff, kudos, close-note, report, note, fact, event)"
+    valid_kind "$kind" || die 1 "unknown kind: $kind (identity, birth, handoff, kudos, close-note, report, delegation, note, fact, event)"
   fi
   [ -z "$seat" ] || wl_valid_command "$seat" || die 1 "--seat must be a command name (lowercase letters, digits, -)"
   [ -z "$human" ] || wl_valid_command "$human" || die 1 "--human must be a command name (lowercase letters, digits, -)"
@@ -226,7 +228,7 @@ if [ "$cmd" = remember ]; then
     ns="" subj="" tag="$kind" type=episodic level=distributed
     case "$kind" in
       identity) ns="seat/$seat" subj="seat:$seat" type=semantic ;;
-      birth | handoff | kudos | report) ns="seat/$seat" subj="seat:$seat" ;;
+      birth | handoff | kudos | report | delegation) ns="seat/$seat" subj="seat:$seat" ;;
       close-note) ns="seat/$seat" subj="$bead" ;;
       note) ns="human/$human" subj="human:$human" tag=inbox; text="From $actor: $text" ;;
       fact) type=semantic; subj="${slug}" ;;
@@ -259,6 +261,7 @@ if [ "$cmd" = remember ]; then
       identity | birth | handoff) key="seat/$seat/$kind" ;;
       kudos) key=$(free_key "seat/$seat/kudos/" "$(safe "$actor")") ;;
       report) key=$(free_key "seat/$seat/report/" "$(safe "$actor")") ;;
+      delegation) key=$(free_key "seat/$seat/delegation/" "$(safe "$actor")") ;;
       close-note) key=$(free_key "seat/$seat/close-note/" "$(safe "$bead")") ;;
       note) key=$(free_key "human/$human/note/" "$(safe "$actor")") ;;
       fact) key="wheelhouse/$slug" ;;
@@ -287,7 +290,7 @@ fi
 # as a last line ("<kind> <by> [<bead>]", the --data remember writes), so that line is stripped.
 ynm_shape='[ .[] | (.tags // []) as $t
   | (if ($t | index("inbox")) then "note"
-     else ([$t[] | select(. == "identity" or . == "birth" or . == "handoff" or . == "kudos" or . == "close-note" or . == "report" or . == "fact" or . == "event")][0] // null) end) as $k
+     else ([$t[] | select(. == "identity" or . == "birth" or . == "handoff" or . == "kudos" or . == "close-note" or . == "report" or . == "delegation" or . == "fact" or . == "event")][0] // null) end) as $k
   | ((.data // {}) | [to_entries[] | .value | select(type == "string")] | join(" ")) as $tail
   | ((.content // "") | if $tail != "" and endswith("\n" + $tail) then .[0:(length - ($tail | length) - 1)] else . end) as $c
   | (if $k == "note" then ($c | capture("^From (?<by>[^:]+): (?<rest>.*)$"; "s") // null) else null end) as $n
