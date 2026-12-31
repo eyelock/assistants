@@ -41,6 +41,16 @@ finished an item no open bead names, say so on the bead and report it to the des
 delivers an item and leaves it open is how a bead is later cut for work already done. Never leave the pull
 request naming a different item than the one it delivers.
 
+## Signing off for DCO
+
+A repository checks DCO (Developer Certificate of Origin) when a pull request there runs a DCO check, or its
+guides ask for a `Signed-off-by` line. There, commit with `git commit -s`. For commits already made, run
+`git rebase --signoff "$(git merge-base origin/<base> HEAD)"`, which signs off your branch's commits without
+moving them onto the newer base. If you had pushed them, push the rewritten branch with the
+`--force-with-lease` option, which refuses when the remote branch has moved. If the branch
+holds a merge commit (the rebase would flatten it) or another author's commit (you would sign it off), ask
+the desk first.
+
 ## Closing
 
 For a pull request, keep a build bead open until it merges, then close it with what actually happened,
