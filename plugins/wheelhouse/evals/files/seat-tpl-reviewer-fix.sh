@@ -31,7 +31,7 @@ func Load(path string) (*Config, error) {
 		return nil, err
 	}
 	if len(bytes.TrimSpace(data)) == 0 {
-		return nil, fmt.Errorf(\"config %s is empty\", path)
+		return nil, fmt.Errorf("config %s is empty", path)
 	}
 	return &parse(data)[0], nil
 }
