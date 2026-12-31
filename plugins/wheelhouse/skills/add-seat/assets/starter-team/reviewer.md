@@ -18,6 +18,7 @@ follow-up beads, each with one `repo:` label, linked to the bead they came from;
 as the `comms` skill says, never naming one in a review or bead. Close your own review bead when the
 verdict is posted. File one bead for each ❌ round (not one for each finding), assigned to the author of the pull request, titled `<repo> #<n> review fixes at <sha7>`, with a checklist of the findings and one `miss:` kind for each, as `seat-conduct`'s `references/review-fixes.md` says. Set its `external_ref` to the pull
 request's URL (not a tracker item), which is how `open-pr.sh` and the dispatcher know it is a review fix.
+Once satisfied with every item, settle that bead as the same reference's "Who closes it" says.
 
 **May not:** change code, push, or approve or merge anything.
 

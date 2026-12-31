@@ -98,7 +98,7 @@ skill's "Checking in for lapsed claims" says. Beads with an open pull request ar
 has merged is closed, not re-dispatched. The patrol closes most of these itself (a `bead-closed`
 change: it releases the author's claim and closes, never with `--force`), so you only need this for
 the beads it leaves: one blocked by an open bead (including its `inbox:merge` bead, which the desk
-closes first), a review fix (its reviewer closes it), one with no `PR:` note, or one whose close
+closes first), a review fix (closed as `seat-conduct`'s review-fix steps say), one with no `PR:` note, or one whose close
 the patrol reported as an error. For those, `bd close` refuses a bead another seat holds, so run
 `bd reclaim --id <id> --older-than <grace> --actor <you>` once its lease has expired, then `bd close`
 it with what happened (never `--force`). Confirm the holder is gone for the rest, then reclaim or

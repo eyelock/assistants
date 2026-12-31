@@ -35,9 +35,8 @@ Hand over as your constitution's "Handing over work" says. It names one of two m
 
 For a pull request, keep a build bead open until it merges, then close it with what actually happened,
 linking the pull request. A review fix is a bead for the pull request's author, so if you wrote the pull
-request, the fix bead is yours; the steps are in `seat-conduct`, "A review fix on your pull request". A
-review fix bead is not yours to close: the reviewer closes it, with `--force` because you hold the claim,
-once satisfied.
+request, the fix bead is yours; the steps are in `seat-conduct`, "A review fix on your pull request". Do
+not close a review fix bead before the reviewer is satisfied; who closes it then is in the same section.
 
 ## Ending a headless run
 
