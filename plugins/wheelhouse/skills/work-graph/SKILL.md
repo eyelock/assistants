@@ -161,6 +161,9 @@ reaching for the same bead. Other seats skip this section.
     by asking to be restarted. Whichever seat woke it (the desk, or a dispatcher in a session of
     its own) checks for workers still running before it hands off or exits, and waits for them or
     tells the human which would be lost.
+    **A worker woken with `delegate_to_<worker>`** is a ynh delegate, not a subagent: its brief ends the same way,
+    but it outlives the session that woke it. That seat may hand off while it runs, naming its task id in its notes,
+    and its next session finds it with `delegate_list` (the `handoff` skill, "ynh delegates outlive the session").
 
 ## Counting free sessions
 
@@ -173,7 +176,8 @@ bash <skills>/work-graph/scripts/slots.sh --dir <the Wheelhouse>
 ```
 
 Start no more sessions than `free`; at 0, start none, and leave the work for a later round. It reads one `ynh ps`
-and counts the live and orphaned sessions (an orphaned run's process is still running). `wheelhouse` counts those of
+and counts the live and orphaned sessions (an orphaned run's process is still running: it may be a delegate still
+working for a session that handed off, so never run `ynh reap` to free a slot). `wheelhouse` counts those of
 this Wheelhouse's seats, the desk included, against `limits.sessions` in `wheelhouse.json` (9 if unset); `machine`
 counts them all against `YNH_DELEGATION_MAX_LIVE` (16 if unset); `free` is the smaller remainder. ynh refuses only a
 delegation past its own limit, never a plain `ynh run`, so this count is what holds a launcher back. A subagent is

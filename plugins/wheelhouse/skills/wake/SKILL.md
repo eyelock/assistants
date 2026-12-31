@@ -282,6 +282,12 @@ reports `reasons` with `context --json`; an older one lists the ids in the block
 | Your retro | your own retro bead (labelled `retro:<command>`), in progress or ready, shown apart from Waiting for you; the section is absent when you have none |
 | Last line | always the closing line, for every seat: before you talk to the human, load the `comms` skill (every decision through your question tool; every report ends with Status, Work in progress and Your action). It comes after everything else so it is the freshest thing in context |
 
+**Delegations are not listed.** The block does not show ynh delegates an earlier session started, running or
+finished and never relayed, and no notice of them arrives. If your harness has delegate tools, call
+`delegate_list` (it lists those of your seat from this folder, earlier sessions' included), match it against the
+task ids in your handoff notes, and read a finished one with `delegate_result`. The `handoff` skill says more
+("ynh delegates outlive the session").
+
 ## Then
 
 0. **For the humans** (the desk only): the desk's block opens with the humans' inbox, a
