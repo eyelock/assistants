@@ -39,13 +39,13 @@ const pkg = (name, version, extra = {}) => ({
 
 test("check fails when a ynh harness manifest in .agents/harness/ lags its package", () => {
   const root = tree({
-    "ynh/termq-dev/.agents/harness/plugin.json": agents("termq-dev", "0.1.0"),
-    "ynh/termq-dev/package.json": pkg("termq-dev", "0.3.0"),
+    "harnesses/termq-dev/.agents/harness/plugin.json": agents("termq-dev", "0.1.0"),
+    "harnesses/termq-dev/package.json": pkg("termq-dev", "0.3.0"),
   });
   try {
     const r = run(root, "check");
     assert.equal(r.status, 1, r.stdout + r.stderr);
-    assert.match(r.stderr, /ynh\/termq-dev\/package\.json: version out of sync/);
+    assert.match(r.stderr, /harnesses\/termq-dev\/package\.json: version out of sync/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -53,12 +53,12 @@ test("check fails when a ynh harness manifest in .agents/harness/ lags its packa
 
 test("writeback copies the package version into the .agents/harness/ manifest", () => {
   const root = tree({
-    "ynh/termq-dev/.agents/harness/plugin.json": agents("termq-dev", "0.1.0"),
-    "ynh/termq-dev/package.json": pkg("termq-dev", "0.3.0"),
+    "harnesses/termq-dev/.agents/harness/plugin.json": agents("termq-dev", "0.1.0"),
+    "harnesses/termq-dev/package.json": pkg("termq-dev", "0.3.0"),
   });
   try {
     assert.equal(run(root, "writeback").status, 0);
-    assert.equal(read(root, "ynh/termq-dev/.agents/harness/plugin.json").version, "0.3.0");
+    assert.equal(read(root, "harnesses/termq-dev/.agents/harness/plugin.json").version, "0.3.0");
     assert.equal(run(root, "check").status, 0);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -69,12 +69,12 @@ test("a ynh harness that is in sync passes, whatever the order of its dependenci
   const root = tree({
     "skills/a/.claude-plugin/plugin.json": agents("a", "1.0.0"),
     "skills/b/.claude-plugin/plugin.json": agents("b", "1.0.0"),
-    "ynh/h/.agents/harness/plugin.json": agents("h", "0.1.0", {
+    "harnesses/h/.agents/harness/plugin.json": agents("h", "0.1.0", {
       includes: [{ path: "skills/a" }, { path: "skills/b" }],
     }),
     "skills/a/package.json": pkg("a", "1.0.0"),
     "skills/b/package.json": pkg("b", "1.0.0"),
-    "ynh/h/package.json": pkg("h", "0.1.0", {
+    "harnesses/h/package.json": pkg("h", "0.1.0", {
       dependencies: {
         "@eyelock-assistants/b": "workspace:*",
         "@eyelock-assistants/a": "workspace:*",
@@ -116,7 +116,7 @@ test("a ynh harness gets dependencies from its profiles' includes, as ynh-regist
     "skills/b/.claude-plugin/plugin.json": agents("b", "1.0.0"),
     "skills/a/package.json": pkg("a", "1.0.0"),
     "skills/b/package.json": pkg("b", "1.0.0"),
-    "ynh/h/.agents/harness/plugin.json": agents("h", "0.1.0", {
+    "harnesses/h/.agents/harness/plugin.json": agents("h", "0.1.0", {
       includes: [
         { git: "https://github.com/eyelock/assistants", path: "skills/a" },
         { git: "https://github.com/someone/else", path: "skills/b" },
@@ -128,7 +128,7 @@ test("a ynh harness gets dependencies from its profiles' includes, as ynh-regist
   });
   try {
     assert.equal(run(root, "generate").status, 0);
-    assert.deepEqual(read(root, "ynh/h/package.json").dependencies, {
+    assert.deepEqual(read(root, "harnesses/h/package.json").dependencies, {
       "@eyelock-assistants/a": "workspace:*",
       "@eyelock-assistants/b": "workspace:*",
     });
@@ -212,8 +212,8 @@ test("check does not ask the vendor indexes to list a ynh harness", () => {
   const root = tree({
     "plugins/gitflow/.claude-plugin/plugin.json": agents("gitflow", "0.3.0"),
     "plugins/gitflow/package.json": pkg("gitflow", "0.3.0"),
-    "ynh/termq-dev/.agents/harness/plugin.json": agents("termq-dev", "0.3.0"),
-    "ynh/termq-dev/package.json": pkg("termq-dev", "0.3.0"),
+    "harnesses/termq-dev/.agents/harness/plugin.json": agents("termq-dev", "0.3.0"),
+    "harnesses/termq-dev/package.json": pkg("termq-dev", "0.3.0"),
     ".claude-plugin/marketplace.json": vendorIndex(["gitflow", "0.3.0"]),
   });
   try {

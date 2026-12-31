@@ -2,7 +2,7 @@
 # Shared by the seat cases that wake sweep or respond. Source it from a case's setup script.
 #
 # build_seat <harness> <delegate=file|text>...
-#   Copies the real ynh/<harness> into harnesses/<harness> in the run's directory, then
+#   Copies the real harnesses/<harness> into harnesses/<harness> in the run's directory, then
 #   rewires it so the case runs offline and deterministically:
 #     - the skills it includes from this repository are copied in as its own skills, because
 #       an include that has not been fetched is refused when a seat runs from a folder;
@@ -25,8 +25,8 @@ build_seat() {
   echo ".eval/" >> .git/info/exclude
   local seat="harnesses/$harness"
   mkdir -p "$seat/.agents/harness" "$seat/skills"
-  cp "$root/ynh/$harness/AGENTS.md" "$seat/AGENTS.md"
-  local source="$root/ynh/$harness/.agents/harness/plugin.json"
+  cp "$root/harnesses/$harness/AGENTS.md" "$seat/AGENTS.md"
+  local source="$root/harnesses/$harness/.agents/harness/plugin.json"
   local manifest="$seat/.agents/harness/plugin.json"
   local path pick skill
   # One line per skill: the include's path, then the picked skill or "*" for all of them.

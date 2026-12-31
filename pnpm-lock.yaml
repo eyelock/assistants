@@ -26,6 +26,131 @@ importers:
         specifier: ^8.16.0
         version: 8.19.4
 
+  factories/termq-docs: {}
+
+  harnesses/apple-calendar:
+    dependencies:
+      '@eyelock-assistants/platform-skills':
+        specifier: workspace:*
+        version: link:../../skills/platforms
+      '@eyelock-assistants/triage-skills':
+        specifier: workspace:*
+        version: link:../../skills/triage
+
+  harnesses/assistants-dev:
+    dependencies:
+      '@eyelock-assistants/dev-skills':
+        specifier: workspace:*
+        version: link:../../skills/dev
+
+  harnesses/david:
+    dependencies:
+      '@eyelock-assistants/dev-skills':
+        specifier: workspace:*
+        version: link:../../skills/dev
+      '@eyelock-assistants/infra-skills':
+        specifier: workspace:*
+        version: link:../../skills/infra
+      '@eyelock-assistants/pause-skills':
+        specifier: workspace:*
+        version: link:../../skills/pause
+      '@eyelock-assistants/tech-skills':
+        specifier: workspace:*
+        version: link:../../skills/tech
+
+  harnesses/github:
+    dependencies:
+      '@eyelock-assistants/platform-skills':
+        specifier: workspace:*
+        version: link:../../skills/platforms
+      '@eyelock-assistants/triage-skills':
+        specifier: workspace:*
+        version: link:../../skills/triage
+
+  harnesses/gmail:
+    dependencies:
+      '@eyelock-assistants/platform-skills':
+        specifier: workspace:*
+        version: link:../../skills/platforms
+      '@eyelock-assistants/triage-skills':
+        specifier: workspace:*
+        version: link:../../skills/triage
+
+  harnesses/google-calendar:
+    dependencies:
+      '@eyelock-assistants/platform-skills':
+        specifier: workspace:*
+        version: link:../../skills/platforms
+      '@eyelock-assistants/triage-skills':
+        specifier: workspace:*
+        version: link:../../skills/triage
+
+  harnesses/google-drive:
+    dependencies:
+      '@eyelock-assistants/platform-skills':
+        specifier: workspace:*
+        version: link:../../skills/platforms
+      '@eyelock-assistants/triage-skills':
+        specifier: workspace:*
+        version: link:../../skills/triage
+
+  harnesses/imessage:
+    dependencies:
+      '@eyelock-assistants/platform-skills':
+        specifier: workspace:*
+        version: link:../../skills/platforms
+      '@eyelock-assistants/triage-skills':
+        specifier: workspace:*
+        version: link:../../skills/triage
+
+  harnesses/planner:
+    dependencies:
+      '@eyelock-assistants/dev-skills':
+        specifier: workspace:*
+        version: link:../../skills/dev
+      '@eyelock-assistants/infra-skills':
+        specifier: workspace:*
+        version: link:../../skills/infra
+
+  harnesses/researcher:
+    dependencies:
+      '@eyelock-assistants/dev-skills':
+        specifier: workspace:*
+        version: link:../../skills/dev
+
+  harnesses/respond:
+    dependencies:
+      '@eyelock-assistants/triage-skills':
+        specifier: workspace:*
+        version: link:../../skills/triage
+      '@eyelock-assistants/voice-skills':
+        specifier: workspace:*
+        version: link:../../skills/voice
+
+  harnesses/slack:
+    dependencies:
+      '@eyelock-assistants/platform-skills':
+        specifier: workspace:*
+        version: link:../../skills/platforms
+      '@eyelock-assistants/triage-skills':
+        specifier: workspace:*
+        version: link:../../skills/triage
+
+  harnesses/sweep:
+    dependencies:
+      '@eyelock-assistants/triage-skills':
+        specifier: workspace:*
+        version: link:../../skills/triage
+
+  harnesses/tester:
+    dependencies:
+      '@eyelock-assistants/dev-skills':
+        specifier: workspace:*
+        version: link:../../skills/dev
+      '@eyelock-assistants/tech-skills':
+        specifier: workspace:*
+        version: link:../../skills/tech
+
   plugins/gitflow: {}
 
   plugins/media-management: {}
@@ -47,129 +172,6 @@ importers:
   skills/triage: {}
 
   skills/voice: {}
-
-  ynh/apple-calendar:
-    dependencies:
-      '@eyelock-assistants/platform-skills':
-        specifier: workspace:*
-        version: link:../../skills/platforms
-      '@eyelock-assistants/triage-skills':
-        specifier: workspace:*
-        version: link:../../skills/triage
-
-  ynh/assistants-dev:
-    dependencies:
-      '@eyelock-assistants/dev-skills':
-        specifier: workspace:*
-        version: link:../../skills/dev
-
-  ynh/david:
-    dependencies:
-      '@eyelock-assistants/dev-skills':
-        specifier: workspace:*
-        version: link:../../skills/dev
-      '@eyelock-assistants/infra-skills':
-        specifier: workspace:*
-        version: link:../../skills/infra
-      '@eyelock-assistants/pause-skills':
-        specifier: workspace:*
-        version: link:../../skills/pause
-      '@eyelock-assistants/tech-skills':
-        specifier: workspace:*
-        version: link:../../skills/tech
-
-  ynh/github:
-    dependencies:
-      '@eyelock-assistants/platform-skills':
-        specifier: workspace:*
-        version: link:../../skills/platforms
-      '@eyelock-assistants/triage-skills':
-        specifier: workspace:*
-        version: link:../../skills/triage
-
-  ynh/gmail:
-    dependencies:
-      '@eyelock-assistants/platform-skills':
-        specifier: workspace:*
-        version: link:../../skills/platforms
-      '@eyelock-assistants/triage-skills':
-        specifier: workspace:*
-        version: link:../../skills/triage
-
-  ynh/google-calendar:
-    dependencies:
-      '@eyelock-assistants/platform-skills':
-        specifier: workspace:*
-        version: link:../../skills/platforms
-      '@eyelock-assistants/triage-skills':
-        specifier: workspace:*
-        version: link:../../skills/triage
-
-  ynh/google-drive:
-    dependencies:
-      '@eyelock-assistants/platform-skills':
-        specifier: workspace:*
-        version: link:../../skills/platforms
-      '@eyelock-assistants/triage-skills':
-        specifier: workspace:*
-        version: link:../../skills/triage
-
-  ynh/imessage:
-    dependencies:
-      '@eyelock-assistants/platform-skills':
-        specifier: workspace:*
-        version: link:../../skills/platforms
-      '@eyelock-assistants/triage-skills':
-        specifier: workspace:*
-        version: link:../../skills/triage
-
-  ynh/planner:
-    dependencies:
-      '@eyelock-assistants/dev-skills':
-        specifier: workspace:*
-        version: link:../../skills/dev
-      '@eyelock-assistants/infra-skills':
-        specifier: workspace:*
-        version: link:../../skills/infra
-
-  ynh/researcher:
-    dependencies:
-      '@eyelock-assistants/dev-skills':
-        specifier: workspace:*
-        version: link:../../skills/dev
-
-  ynh/respond:
-    dependencies:
-      '@eyelock-assistants/triage-skills':
-        specifier: workspace:*
-        version: link:../../skills/triage
-      '@eyelock-assistants/voice-skills':
-        specifier: workspace:*
-        version: link:../../skills/voice
-
-  ynh/slack:
-    dependencies:
-      '@eyelock-assistants/platform-skills':
-        specifier: workspace:*
-        version: link:../../skills/platforms
-      '@eyelock-assistants/triage-skills':
-        specifier: workspace:*
-        version: link:../../skills/triage
-
-  ynh/sweep:
-    dependencies:
-      '@eyelock-assistants/triage-skills':
-        specifier: workspace:*
-        version: link:../../skills/triage
-
-  ynh/tester:
-    dependencies:
-      '@eyelock-assistants/dev-skills':
-        specifier: workspace:*
-        version: link:../../skills/dev
-      '@eyelock-assistants/tech-skills':
-        specifier: workspace:*
-        version: link:../../skills/tech
 
 packages:
 

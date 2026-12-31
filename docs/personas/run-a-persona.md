@@ -34,7 +34,7 @@ launchers here, because `ynh run` works without them.
 ## 2. Install the persona
 
 ```bash
-ynh install github.com/eyelock/assistants --path ynh/planner
+ynh install github.com/eyelock/assistants --path harnesses/planner
 ```
 
 ```
@@ -42,7 +42,7 @@ Fetching 2 include(s) and 0 delegate(s)...
 Installed harness "planner"
 ```
 
-The persona is the directory `ynh/planner` in this repository. ynh fetched the two skill
+The persona is the directory `harnesses/planner` in this repository. ynh fetched the two skill
 packages it includes.
 
 ```bash

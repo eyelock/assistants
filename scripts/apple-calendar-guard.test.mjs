@@ -10,7 +10,10 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const manifest = JSON.parse(
-  readFileSync(join(root, "ynh", "apple-calendar", ".agents", "harness", "plugin.json"), "utf8"),
+  readFileSync(
+    join(root, "harnesses", "apple-calendar", ".agents", "harness", "plugin.json"),
+    "utf8",
+  ),
 );
 const guards = manifest.hooks.before_tool;
 const matcher = new RegExp(guards[0].matcher);
