@@ -22,6 +22,18 @@ def overall:
     elif index("pending") then "pending"
     else "success" end;
 
+# The newest result of each check: a run that a later one superseded (a cancelled
+# or failed one, then a pass) says nothing. A check is a status context, or a job
+# of a workflow for one event (patrol.sh adds .event where it decides the result).
+# A run not yet started has no start time and is the newest; a tie keeps both.
+def newest:
+  def began:
+    (.startedAt // "") as $t
+    | if ($t == "" or ($t | startswith("0001"))) and outcome == "pending" then "9" else $t end;
+  group_by([.context, .workflowName, .name, .event])
+  | map((map(began) | max) as $last | map(select(began == $last)))
+  | add // [];
+
 # A draft, green on CI, whose last commit is older than $stale minutes and
 # newer than its last review (or that has no review): nobody has looked at it.
 def stalled($ci):
@@ -38,8 +50,8 @@ input as $prs | input as $issues | input as $runs
     title, url, state, draft: .isDraft, base: .baseRefName, merge: .mergeStateStatus,
     mergeCommit: (.mergeCommit.oid? // null),
     head: (.headRefOid // null), createdAt, closedAt,
-    ci: (if .state == "OPEN" then (.statusCheckRollup // [] | overall) else null end),
-    stalled: stalled(if .state == "OPEN" then (.statusCheckRollup // [] | overall) else null end)
+    ci: (if .state == "OPEN" then (.statusCheckRollup // [] | newest | overall) else null end),
+    stalled: stalled(if .state == "OPEN" then (.statusCheckRollup // [] | newest | overall) else null end)
   }}) | from_entries),
   issues: ($issues | map({key: (.number | tostring), value: {title, url, state, reason: (.stateReason // null), createdAt, closedAt}}) | from_entries),
   ci: ($runs | group_by(.workflowName) | map(first) as $latest

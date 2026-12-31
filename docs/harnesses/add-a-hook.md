@@ -6,7 +6,7 @@ There are two places a hook can live in this repo. Pick by what you are building
 
 | You are building | Declare the hook in | Example |
 |---|---|---|
-| An ynh harness (`ynh/<name>`) | `hooks` in `.agents/harness/plugin.json` | `ynh/apple-calendar` |
+| An ynh harness (`harnesses/<name>`) | `hooks` in `.agents/harness/plugin.json` | `harnesses/apple-calendar` |
 | A Claude Code plugin (`plugins/<name>`) | `hooks/hooks.json` at the plugin root | `plugins/media-management/hooks/hooks.json` |
 
 ## In a harness

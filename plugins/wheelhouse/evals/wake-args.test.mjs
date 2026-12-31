@@ -28,7 +28,7 @@ const roster = {
   humans: [{ name: "Rook", command: "rook", pronouns: "they/them", default: true }],
 };
 
-// ynm: recall answers a seat's memories from its own namespace (wake.sh reads them in one recall); anything else is empty.
+// ynm: recall answers a seat's memories from its own namespace (wake.sh asks for each kind); anything else is empty.
 const ynmStub = `#!/bin/sh
 if [ "$1" = recall ]; then
   case " $* " in

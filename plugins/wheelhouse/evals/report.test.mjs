@@ -297,6 +297,46 @@ test("the stage reads a review note on the work bead, with no review or merge be
   assert.match(stalled, /\[no-review\] \[widget #15\]/);
 });
 
+test("only a pull request's CI bead is a fix, and it stops being owed once noted and green", () => {
+  const ci = (id, n, o = {}) =>
+    task(id, `CI red ${id}`, {
+      status: "in_progress",
+      assignee: "gahan",
+      labels: ["source:ci"],
+      external_ref: P(n),
+      ...o,
+    });
+  const ciGraph = [
+    work("C16", 16, "gahan", { labels: ["source:ci", "housekeeping"] }),
+    ci("C17", 17),
+    ci("C18", 18, { notes: `PR: ${P(18)}` }),
+    ci("C19", 19, { notes: `PR: ${P(19)}` }),
+  ];
+  const gf = join(tmp, "ci-graph.json");
+  writeFileSync(gf, JSON.stringify(ciGraph));
+  writePatrol({
+    at: nowS(),
+    interval_minutes: 5,
+    repos: {
+      "example/widget": {
+        prs: Object.fromEntries([
+          pr(16, "Sixteen", "OPEN", false, "success"),
+          pr(17, "Seventeen", "OPEN", false, "success"),
+          pr(18, "Eighteen", "OPEN", false, "success"),
+          pr(19, "Nineteen", "OPEN", false, "failure"),
+        ]),
+      },
+    },
+  });
+  const { rc, out } = run(["--no-map", "--no-save"], { GRAPH: gf });
+  assert.equal(rc, 0, out);
+  const play = section(out, "4. In play");
+  assert.match(play, /Sixteen: awaiting review/, "a default-branch CI bead's own pull request");
+  assert.match(play, /Seventeen: fix needed/);
+  assert.match(play, /Eighteen: awaiting review/);
+  assert.match(play, /Nineteen: fix needed/);
+});
+
 test("a ✅ note at an older sha than the pull request's head is not ready to merge", () => {
   const graph = [
     work("M1", 16, "gahan", { notes: `PR: ${P(16)}\nreview abc1234 ✅ merge:squash` }),

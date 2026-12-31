@@ -106,7 +106,7 @@ function mapWorkspaceDependencies(root, manifestRel, manifest) {
     const packageJsonPath = join(root, include.path, "package.json");
     if (!existsSync(packageJsonPath)) {
       fail(
-        `include path "${include.path}" has no package.json in this repo — check the include's "path" against the workspace packages under plugins/, skills/ and ynh/`,
+        `include path "${include.path}" has no package.json in this repo — check the include's "path" against the workspace packages under plugins/, skills/ and harnesses/`,
         2,
       );
     }
@@ -142,7 +142,7 @@ function workspaceGlobs(root) {
   }
   if (!globs.length) {
     fail(
-      'could not read a packages list from pnpm-workspace.yaml — expected a block list like `packages:` / `- "ynh/*"`',
+      'could not read a packages list from pnpm-workspace.yaml — expected a block list like `packages:` / `- "harnesses/*"`',
     );
   }
   return globs;

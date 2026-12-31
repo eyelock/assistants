@@ -12,7 +12,7 @@ learn them once.
 Install the harness for the platform from this repository, for example Slack:
 
 ```bash
-ynh install github.com/eyelock/assistants --path ynh/slack
+ynh install github.com/eyelock/assistants --path harnesses/slack
 ```
 
 The ids are `github.com/eyelock/assistants/<name>`, where `<name>` is `github`, `slack`, `gmail`,

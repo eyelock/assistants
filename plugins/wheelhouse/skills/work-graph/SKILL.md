@@ -76,7 +76,9 @@ so a Wheelhouse cannot lengthen it: seats refresh it at their pauses, and betwee
 - **A bead with an open pull request is never a dead claim.** (It has a `PR: <url>` note that is
   `OPEN` in `gh pr view <url> --json state`, as in [Dispatching](#dispatching) step 2.) A build bead stays in progress until
   its pull request merges ([Closing](#closing)), so its holder may end its session and wait days
-  for a human. Such a bead needs no heartbeat, a lapsed lease on it means nothing, and the
+  for a human. A pull request's CI bead (label `source:ci`, `external_ref` that pull request) gets the
+  note from its worker once the fix is pushed (`worker-conduct`), so until then it is an ordinary claim.
+  Such a bead needs no heartbeat, a lapsed lease on it means nothing, and the
   dispatcher never reclaims it while its pull request is open (draft or not). Once the pull
   request is closed unmerged, the bead is an ordinary claim again.
 - **The dispatcher reclaims, and only then.** Once it has confirmed the holder is gone (no live
@@ -337,8 +339,8 @@ The script:
    `housekeeping` and isn't in an exempt repository, a reference that doesn't match `item.pattern`, and an item with no release.
    Fix the cause (file the item, ask the desk to set its release) and run it again;
 4. with no tracker (`kind: "none"`), still opens the PR, with no item and no release;
-5. **refuses a review fix bead**: one whose `external_ref` is the URL of the pull request it fixes
-   (the reviewer sets it when filing the bead), not a tracker item. Its worker pushes to that pull
+5. **refuses a review fix bead or a pull request's CI bead**: one whose `external_ref` is the URL of
+   the pull request it fixes (the reviewer or the CI watcher sets it when filing), not a tracker item. Its worker pushes to that pull
    request and never opens another. `--dry-run` exits 0 with `review_fix: true`, the pull request in
    `pr`, and `item`, `release`, `closing` and `relation` empty; a real run exits 1.
 6. **exits 3 after the pull request may already be open**: when `gh` printed no pull request URL, or when
@@ -353,6 +355,47 @@ Everything GitHub-specific is in `scripts/tracker-github.sh`; another tracker ge
 would run. A PR with no tracker item of its own (a Wheelhouse process change, say) is a bead
 labelled `housekeeping`; do not close a tracker item from it.
 
+## Resolve review threads
+
+A repository can require every review thread to be resolved before a merge, and a reply saying "fixed" resolves
+nothing. The reviewer resolves each settled thread before a ready verdict, taking the pull request out of draft or
+asking for a merge. A thread is settled when the reviewer has checked, at the pull request's current head, one of:
+
+- its fix is in;
+- it needs no code change: the reviewer accepts the author's answer;
+- its finding no longer applies. An outdated thread (`isOutdated`) is not settled by that alone: the lines moved,
+  so check the finding.
+
+Where no fix settles it, reply on the thread with the reason before resolving it. Every other thread stays open.
+
+Who opened a thread decides who resolves it. The reviewer resolves a settled thread it opened, or one another review
+seat or a bot opened. A thread a person opened is left for them: reply with what was checked, don't resolve it, and,
+if it is settled, name it in the verdict as waiting for its opener to resolve it (that does not hold back a ready
+verdict). Seats and people can post under one account, so read the byline: a seat's thread belongs to a review whose
+first line is a seat's byline. Treat a thread you cannot place as a person's.
+
+List the open threads, each with its link, who opened it and the first line of the review it came with:
+
+```bash
+gh api graphql --paginate -f owner=<owner> -f repo=<repo> -F number=<n> -f query='
+  query($owner: String!, $repo: String!, $number: Int!, $endCursor: String) {
+    repository(owner: $owner, name: $repo) { pullRequest(number: $number) {
+      reviewThreads(first: 100, after: $endCursor) {
+        pageInfo { hasNextPage endCursor }
+        nodes { id isResolved isOutdated path comments(first: 1) { nodes {
+          url author { __typename login } pullRequestReview { body } } } } } } } }' \
+  --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved | not) | .comments.nodes[0] as $c
+    | {id, path, isOutdated, url: $c.url, author: $c.author.login, type: $c.author.__typename,
+       review: (($c.pullRequestReview.body // "") | split("\n")[0])}'
+```
+
+Then resolve each settled one that is yours to resolve, by its `id`:
+
+```bash
+gh api graphql -f id=<thread id> -f query='
+  mutation($id: ID!) { resolveReviewThread(input: {threadId: $id}) { thread { isResolved } } }'
+```
+
 ## After a ready verdict
 
 The reviewer's step once a review's verdict is ready to merge is one script, never three hand-run commands:
@@ -363,8 +406,9 @@ bash <skills>/work-graph/scripts/ready-for-merge.sh --url <pull request URL> --b
 ```
 
 It sets the pull request's merge label, takes it out of draft and writes the verdict as one note on the work
-bead: `review <sha7> ✅ merge:<method>` (`<sha7>` the pull request's head). No review bead and no merge bead is
-filed. For the other verdicts, write the note yourself with `bd note <work bead> "review <sha7> ❌ fixes:<round bead>"`
+bead: `review <sha7> ✅ merge:<method>` (`<sha7>` the pull request's head). The note starts with a `PR: <url>` line
+when the bead's last one names another pull request, as when a back-merge's verdict goes on its release bead. No
+review bead and no merge bead is filed. For the other verdicts, write the note yourself with `bd note <work bead> "review <sha7> ❌ fixes:<round bead>"`
 or `"review <sha7> ❓ decision:<inbox bead>"`. `inbox.sh show` lists every open work bead whose latest review note
 is ✅ at its pull request's current head under "Ready to merge", each as a link with its merge method; a moved
 head, a draft or a conflict holds it, and it leaves by itself when the work bead closes on the merge. A human
@@ -495,7 +539,8 @@ An ask is a bead labelled `ask` plus one kind:
    sessions only:** a message to a headless run (a delegate or a one-shot) is held for approval and
    not delivered, so put it on the ask. A `delegate_to_<seat>` task is not a nudge: a queued task
    waits, and with no live session it starts a headless run. A seat with that call still messages a
-   live interactive target.
+   live interactive target. **A delegated run** (`YNH_DELEGATION_RECORD` is set) sends no message at all,
+   since it would be held and not delivered: it records the ask and names it in its final report.
 2. **Answer** (the seat the ask is assigned to):
    `bash <skills>/work-graph/scripts/ask.sh answer <ask> --text "<the answer>" --from <you>` comments the answer and
    re-assigns the ask to its asker. The asker reads it under "Waiting for you" at its next wake and
@@ -506,8 +551,9 @@ An ask is a bead labelled `ask` plus one kind:
 4. **Report** something that needs no answer with `--kind report` (to the desk, the default): `bash <skills>/work-graph/scripts/ask.sh open --kind report --title "<bead id and what>" --description "<detail>" --bead <the bead it concerns> --from <you>`.
    It creates no bead: it writes one ynm memory in the desk's namespace (kind `report`, tagged with the bead), as
    `inbox.sh note` does for a human. The desk's wake lists it under "Reports to read" and retires it with
-   `memory.sh forget` once relayed, with no hand-back. Report only what no sensor sees (blocked, failed, gave up): a
-   pull request that opened, or whose head moved, is already printed by `ready-for-review.sh`. A report bead made
+   `memory.sh forget` once relayed, with no hand-back. Report only what no sensor sees (blocked, failed, gave up,
+   or an item a pull request delivers and leaves open): a pull request that opened, or whose head moved, is already
+   printed by `ready-for-review.sh`. A report bead made
    before this stays an ask until the desk closes it.
 5. **Check in.** Run `bash <skills>/work-graph/scripts/ask.sh show` at each natural break: after closing or handing back a
    bead, and before picking up the next. It lists the open asks assigned to you with their age, and

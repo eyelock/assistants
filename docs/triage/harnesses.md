@@ -1,6 +1,6 @@
 # Platform harnesses
 
-One row per platform harness in `ynh/`, read from its `.agents/harness/plugin.json`. Each adds
+One row per platform harness in `harnesses/`, read from its `.agents/harness/plugin.json`. Each adds
 one MCP server so the agent can read one platform, and is read only. Tiers and barriers are
 defined in [Safety](../harnesses/safety.md); the personas are in
 [Persona harnesses](../personas/harnesses.md).

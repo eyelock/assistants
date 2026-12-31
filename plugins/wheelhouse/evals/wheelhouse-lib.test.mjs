@@ -544,8 +544,8 @@ test("wl_conf_problems catches the other bad shapes", () => {
 
 // bd lets one process in at a time and makes the rest wait inside the call. This stand-in does the
 // same with a gate folder: a call that cannot get in within 10s, as bd's own wait, fails. It holds
-// the gate for $HOLD seconds (1.5 by default). Only the call that made the gate removes it, and it
-// removes it however it ends (a call cut off by its limit is sent TERM).
+// the gate for $HOLD seconds (1.5 by default) or, with $RELEASE set, until that file exists. Only
+// the call that made the gate removes it, and it removes it however it ends (a call cut off by its limit is sent TERM).
 // Every step goes to $GATELOG with the stand-in's pid and the time, so a failure can show who held
 // the gate and when.
 const gateBd = `if [ "$GATE_FAILS" = 1 ]; then echo "Error: database is busy" >&2; exit 1; fi
@@ -555,7 +555,8 @@ while [ "$i" -lt 100 ]; do mkdir "$GATE" 2>/dev/null && { got=1; break; }; i=$((
 [ "$got" = 1 ] || { L busy; echo "Error: database is busy" >&2; exit 1; }
 L gate-taken
 trap 'L cut-off; rmdir "$GATE" 2>/dev/null; exit 143' TERM
-sleep "\${HOLD:-1.5}" & wait $!
+if [ -n "$RELEASE" ]; then while [ ! -e "$RELEASE" ]; do sleep 0.1; done
+else sleep "\${HOLD:-1.5}" & wait $!; fi
 trap - TERM
 if rmdir "$GATE"; then L gate-released; else L GATE-MISSING-AT-RELEASE; fi
 echo ok`;
@@ -577,9 +578,15 @@ test("wl_retry: seats calling together each get their turn before the limit star
   try {
     mkdirSync(join(s.dir, ".beads"));
     stub(s.dir, "bd", gateBd);
-    const env = { GATE: join(s.dir, "gate"), GATELOG: join(s.dir, "gatelog"), WL_QUEUE_SECS: "30" };
-    // Four calls of 1.5s each against a limit of 2s: queued, each gets its turn before its limit starts.
-    const snippet = `for i in 1 2 3 4; do (wl_retry 2 bd read >"out$i"; echo $? >"rc$i") & done; wait`;
+    const env = {
+      GATE: join(s.dir, "gate"),
+      GATELOG: join(s.dir, "gatelog"),
+      HOLD: "2",
+      WL_QUEUE_SECS: "30",
+    };
+    // Four calls of 2s each against a limit of 5s: the later ones wait longer than that for their
+    // turn, so they finish only if the limit starts after it. A call has 3s to spare on a slow runner.
+    const snippet = `for i in 1 2 3 4; do (wl_retry 5 bd read >"out$i"; echo $? >"rc$i") & done; wait`;
     const results = () =>
       [1, 2, 3, 4].map((i) => {
         const f = join(s.dir, `rc${i}`);
@@ -607,22 +614,26 @@ test("wl_retry: seats calling together each get their turn before the limit star
 });
 
 // The control for the queue: the same two calls, once with the queue on and once off. The first call
-// takes the stand-in's gate and holds it 3s; only once it has the gate does the second start, with a
-// 1s limit and a bd that needs no time once it is in. Queue off, the second waits on the gate inside its
-// limit and is cut off (142). Queue on, it waits in the queue before its limit starts, so it runs and
-// finishes (0). A broken queue would make the "on" half return 142, so this fails without the queue.
+// takes the stand-in's gate and keeps it until the test releases it; only once it has the gate does
+// the second start, with a 4s limit and a bd that needs no time once it is in. Queue off, the gate is
+// released only after the second call has ended, so it was cut off (142) however slow the runner.
+// Queue on, it is released after 6s, longer than the second's limit: that call waited in the queue
+// before its limit started, so it runs and finishes (0). A broken queue makes the "on" half return 142.
 test("wl_retry: the queue is what lets a late call outlast a held bd (control)", () => {
-  const half = (queue) => {
+  // The release waits for the second call's exit code for at most this many tenths of a second.
+  const half = (queue, tenths) => {
     const s = scratch();
     try {
       mkdirSync(join(s.dir, ".beads"));
       stub(s.dir, "bd", gateBd);
       const gate = join(s.dir, "gate");
       const env = { GATE: gate, WL_QUEUE: queue, WL_QUEUE_SECS: "30" };
-      const snippet = `(HOLD=3 wl_retry 10 bd read >out1; echo $? >rc1) &
+      const snippet = `(RELEASE=go wl_retry 30 bd read >out1; echo $? >rc1) &
 i=0; while [ ! -d "${gate}" ] && [ "$i" -lt 100 ]; do i=$((i+1)); sleep 0.1; done
 [ -d "${gate}" ] || { echo "first call never took the gate" >&2; exit 3; }
-(HOLD=0 wl_retry 1 bd read >out2; echo $? >rc2) &
+(HOLD=0 wl_retry 4 bd read >out2; echo $? >rc2) &
+i=0; while [ ! -s rc2 ] && [ "$i" -lt ${tenths} ]; do i=$((i+1)); sleep 0.1; done
+: >go
 wait`;
       const r = run(s.dir, snippet, { env });
       assert.equal(r.status, 0, r.stderr);
@@ -631,8 +642,16 @@ wait`;
       s.done();
     }
   };
-  assert.deepEqual(half("1"), ["0", "0"], "queue on: the late call waits its turn and finishes");
-  assert.deepEqual(half("0"), ["0", "142"], "queue off: the late call is cut off by its limit");
+  assert.deepEqual(
+    half("1", 60),
+    ["0", "0"],
+    "queue on: the late call waits its turn and finishes",
+  );
+  assert.deepEqual(
+    half("0", 250),
+    ["0", "142"],
+    "queue off: the late call is cut off by its limit",
+  );
 });
 
 // A stand-in bd that fails the test's mutual-exclusion check if two calls are inside at once.
@@ -899,5 +918,51 @@ test("wl_retry: with no .beads folder no lock is made, and a fast failure is sti
     assert.equal(readdirSync(s.dir).includes(".beads"), false);
   } finally {
     s.done();
+  }
+});
+
+// bash 3.2 (macOS /bin/bash) takes quadratic time for a ${var%pattern} that matches nothing, so a
+// split that trims with one does not finish output this size with no final newline.
+test("wl_capture splits 1.2 MB of output from stderr and the exit code in a few seconds", () => {
+  const { dir, done } = scratch();
+  try {
+    const r = spawnSync(
+      "/bin/bash",
+      [
+        "-c",
+        `. "${lib}"
+         big() { head -c 1200000 /dev/zero | tr '\\0' a; printf '\\né✅'; echo 'warn ✅' >&2; return 7; }
+         wl_capture big; rc=$?
+         printf '%s|%s|%s|%s' "$rc" "\${#WL_OUT}" "\${WL_OUT:\${#WL_OUT}-2}" "$WL_ERR"`,
+      ],
+      {
+        cwd: dir,
+        encoding: "utf8",
+        timeout: 20_000,
+        env: { ...process.env, LC_ALL: "en_US.UTF-8" },
+      },
+    );
+    assert.equal(r.error, undefined, "the capture did not finish in 20s");
+    const [rc, length, tail, err] = r.stdout.split("|");
+    assert.deepEqual([rc, tail, err], ["7", "é✅", "warn ✅"], r.stderr);
+    // Characters in a UTF-8 locale, bytes where the machine has no such locale.
+    assert.ok(["1200003", "1200006"].includes(length), length);
+  } finally {
+    done();
+  }
+});
+
+test("wl_capture keeps all but one trailing newline and the first 300 characters of stderr", () => {
+  const { dir, done } = scratch();
+  try {
+    const r = run(
+      dir,
+      `noisy() { printf 'a\\n\\n'; head -c 400 /dev/zero | tr '\\0' e >&2; }
+       wl_capture noisy; printf '[%s]%s' "$WL_OUT" "\${#WL_ERR}"
+       wl_capture true; printf '[%s][%s]' "$WL_OUT" "$WL_ERR"`,
+    );
+    assert.equal(r.stdout, "[a\n]300[][]", r.stderr);
+  } finally {
+    done();
   }
 });

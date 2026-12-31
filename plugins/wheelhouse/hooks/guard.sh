@@ -40,6 +40,8 @@
 #                    bare push from such a branch), npm/pnpm/yarn/cargo/uv/poetry publish, twine upload and
 #                    gem push; and the GitHub MCP tools merge_pull_request, and push_files, create_or_update_file
 #                    and delete_file to a protected branch (the tool name may carry any plugin_<harness>_ prefix).
+#                    The branch is read where the push runs: after any `cd`, or in `git -C`'s directory; a directory
+#                    that cannot be read (a variable, one that does not exist yet) is not judged. A redirection is not an argument.
 #                    A refspec naming HEAD or @ is read as the current branch, and a bare name that is a local tag is a tag. A push to the seat's own
 #                    branch runs (assistants #309).
 #   pr               a pull request is opened only with open-pr.sh (`gh pr create` is refused), and a body posted by
@@ -175,7 +177,8 @@ is_arith() {
   return 1
 }
 
-# split_cmd: the command line on stdin as one simple command per line. ; | & ( ) ` and a newline end a
+# split_cmd: the command line on stdin as one simple command per line, with each ( and ) that ends one on a line
+# of its own. ; | & ( ) ` and a newline end a
 # command only outside quotes, so a quoted sentence that mentions a git command is not read as one. A
 # backslash escapes the next character outside quotes and inside double quotes, never inside single quotes.
 split_cmd() {
@@ -216,7 +219,7 @@ split_cmd() {
             out+=$c; i=$((i + 1))
           done
           i=$((i - 1))
-        elif [ "$c" = "(" ]; then out+=$'\n'
+        elif [ "$c" = "(" ]; then out+=$'\n(\n'
         else out+=$c; fi ;;
       '<')
         # A here-document opener (<<WORD, <<-WORD, <<'WORD'; not <<<): note the delimiter, so its body
@@ -259,22 +262,60 @@ split_cmd() {
           break
         done
         opens=() ;;
-      ';' | '|' | '&' | ')' | '`') out+=$'\n' ;;
+      '&' | '|')  # part of a redirection (2>&1, >&2, &>log, >|log), not the end of a command
+        if { [ "$i" -gt 0 ] && [ "$esc" != "$((i - 1))" ] && [[ "${line:i-1:1}" == [\<\>] ]]; } ||
+          [ "${line:i:2}" = '&>' ]; then out+=$c; else out+=$'\n'; fi ;;
+      ')') out+=$'\n)\n' ;;
+      ';' | '`') out+=$'\n' ;;
       *) out+=$c ;;
     esac
   done
   printf '%s\n' "$out"
 }
 
+# unredirect: drops the redirections (2>&1, >log, > log, &>log, <in) from the caller's `words`, so that none is
+# read as an argument.
+unredirect() {
+  local w skip=0 keep=() re='^([^<>]*)[<>][<>&|]*(.*)$'
+  for w in ${words[@]+"${words[@]}"}; do
+    if [ "$skip" = 1 ]; then skip=0; continue; fi
+    if [[ $w =~ $re ]]; then
+      [ -n "${BASH_REMATCH[2]}" ] || skip=1  # the target is the next word
+      w=${BASH_REMATCH[1]}
+      case "$w" in *[!0-9\&]*) ;; *) continue ;; esac  # only a file descriptor before the operator
+    fi
+    keep+=("$w")
+  done
+  words=(${keep[@]+"${keep[@]}"})
+}
+
+# follow_cd: moves the caller's `cur`, and `prev` for `cd -`, as the `cd` in the caller's `words` does: past its
+# options and `--`, home with no directory, and back with `-`. A `cd -` with no earlier `cd` in the call has no
+# known target, so `cur` stays.
+follow_cd() {
+  local t=1 to
+  while [ "$t" -lt "${#words[@]}" ]; do
+    case "${words[$t]}" in
+      --) t=$((t + 1)); break ;;
+      -?*) t=$((t + 1)) ;;
+      *) break ;;
+    esac
+  done
+  to=${words[$t]:-$HOME}
+  [ "$to" != - ] || to=${prev:-$cur}
+  prev=$cur
+  cur=$(norm "$to" "$cur")
+}
+
 # A guard objects: its name, then what to do instead. Also notes the sub-command it objects to (seg, the guard's
 # own variable, as bash scopes it dynamically; the file or tool name for a call that is not a command line) and,
-# for the shared-checkout guard, the directory a `cd` had reached, so the sub-commands after it are judged there.
+# for the shared-checkout and outward guards, the directory a `cd` had reached, so the sub-commands after it are judged there.
 SUB="" SUBRAW="" SUBCUR="" SUBPOS=0
 refuse() {
   REASON=$2; GUARD=$1; SUBPOS=${segn:-0}
   if [ "$tool" = Bash ]; then SUBRAW=$seg; else SUBRAW="$tool ${file:-}"; fi
   SUB=$(tr -s ' \t\n' ' ' <<<"$SUBRAW"); SUB=${SUB# }; SUB=${SUB% }
-  SUBCUR=""; [ "$1" != shared-checkout ] || SUBCUR=${cur:-}
+  SUBCUR=""; case "$1" in shared-checkout | outward) SUBCUR=${cur:-} ;; esac
 }
 
 guard_shared_checkout() {
@@ -291,6 +332,7 @@ guard_shared_checkout() {
   while IFS= read -r seg; do
     segn=$((segn + 1))
     read -r -a words <<<"${seg//[\'\"]/}"
+    unredirect
     n=${#words[@]}; [ "$n" -gt 0 ] || continue
     if [ "${words[0]}" = cd ] && [ "$n" -gt 1 ]; then cur=$(norm "${words[1]}" "$cur"); continue; fi
     i=0
@@ -348,7 +390,7 @@ guard_shared_checkout() {
         # namespace (refs/remotes, refs/tags, ...). The first argument is the remote, never a refspec.
         if [ -n "$seat" ] && { [ "$in_sh" = 1 ] || repo_shared "$dir"; }; then
           local seen_remote=0 dst
-          for t in "${rest[@]}"; do
+          for t in ${rest[@]+"${rest[@]}"}; do
             case "$t" in -*) continue ;; esac
             [ "$seen_remote" = 1 ] || { seen_remote=1; continue; }
             case "$t" in *:*) ;; *) continue ;; esac
@@ -365,7 +407,7 @@ guard_shared_checkout() {
       branch)
         if [ -n "$seat" ] && { [ "$in_sh" = 1 ] || repo_shared "$dir"; }; then
           nm=""
-          for t in "${rest[@]}"; do
+          for t in ${rest[@]+"${rest[@]}"}; do
             case "$t" in -d | -D | -m | -M | -c | -C | --delete | --move | --copy | -l | --list | -a | -r | --contains | --merged | --no-merged | --show-current | -u | --set-upstream-to | --unset-upstream) nm=""; break ;; -*) ;; *) [ -n "$nm" ] || nm=$t ;; esac
           done
           if [ -n "$nm" ]; then
@@ -388,7 +430,7 @@ is_protected() {
 guard_outward() {
   local msg_pr="open a draft pull request and ask for the merge through the inbox (inbox.sh assign --kind merge); a human merges, releases and publishes"
   local msg_merge="$msg_pr. A merge that a standing order covers is made with the work-graph skill's merge-by-order.sh <pull request URL> instead"
-  local seg segn words n i t sub dir a w seen_remote refspec dst cur
+  local seg segn words n i t dir w seen_remote refspec dst br cur=$cwd prev="" outer=() outer_prev=()
   case "$tool" in
     *merge_pull_request)
       refuse outward "$tool merges a pull request, and a seat never merges: $msg_merge"; return 0 ;;
@@ -405,7 +447,19 @@ guard_outward() {
   while IFS= read -r seg; do
     segn=$((segn + 1))
     read -r -a words <<<"${seg//[\'\"]/}"
+    unredirect
     n=${#words[@]}; [ "$n" -gt 0 ] || continue
+    case "${words[0]}" in  # a cd inside ( ) ends with it
+      "(") outer+=("$cur"); outer_prev+=("$prev"); continue ;;
+      ")")
+        t=${#outer[@]}
+        if [ "$t" != 0 ]; then
+          cur=${outer[$((t - 1))]}; prev=${outer_prev[$((t - 1))]}
+          unset "outer[$((t - 1))]" "outer_prev[$((t - 1))]"
+        fi
+        continue ;;
+      cd) follow_cd; continue ;;
+    esac
     i=0
     while [ "$i" -lt "$n" ]; do
       case "${words[$i]}" in *=* | env | command | exec | sudo | time) i=$((i + 1)) ;; *) break ;; esac
@@ -438,7 +492,7 @@ guard_outward() {
           { [ "$tool_name" = yarn ] && [ "${words[$t]}" = npm ]; } || break
         done ;;
       git)
-        i=$((i + 1)); dir=$cwd
+        i=$((i + 1)); dir=$cur
         while [ "$i" -lt "$n" ]; do
           case "${words[$i]}" in
             -C) i=$((i + 1)); [ "$i" -lt "$n" ] && dir=$(norm "${words[$i]}" "$dir") ;;
@@ -469,8 +523,8 @@ guard_outward() {
           case "$dst" in
             refs/tags/*) refuse outward "git push of $w pushes a tag, and a seat never tags a release: $msg_pr"; return 0 ;;
             HEAD | @) # the current branch, by another name
-              cur=$(limited git -C "$dir" symbolic-ref --short -q HEAD 2>/dev/null)
-              [ -z "$cur" ] || dst=$cur ;;
+              br=$(limited git -C "$dir" symbolic-ref --short -q HEAD 2>/dev/null)
+              [ -z "$br" ] || dst=$br ;;
           esac
           if [ -n "$dst" ] && limited git -C "$dir" show-ref --verify -q "refs/tags/$dst" 2>/dev/null; then
             refuse outward "git push of $w pushes the tag $dst, and a seat never tags a release: $msg_pr"; return 0
@@ -480,9 +534,9 @@ guard_outward() {
           fi
         done
         if [ "$refspec" = 0 ] && [ "${#protected[@]}" -gt 0 ]; then
-          cur=$(limited git -C "$dir" symbolic-ref --short -q HEAD 2>/dev/null)
-          if [ -n "$cur" ] && is_protected "$cur"; then
-            refuse outward "git push from the protected branch $cur updates it. Push a branch of your own and $msg_pr"; return 0
+          br=$(limited git -C "$dir" symbolic-ref --short -q HEAD 2>/dev/null)
+          if [ -n "$br" ] && is_protected "$br"; then
+            refuse outward "git push from the protected branch $br updates it. Push a branch of your own and $msg_pr"; return 0
           fi
         fi ;;
     esac

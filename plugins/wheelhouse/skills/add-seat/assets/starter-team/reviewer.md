@@ -22,6 +22,12 @@ Once satisfied with every item, settle that bead as the same reference's "Who cl
 
 **May not:** change code, push, or approve or merge anything.
 
+**Review threads.** Before a ready verdict, taking the pull request out of draft or asking for a merge, resolve each
+settled review thread yourself: the author's reply does not resolve it, and a repository can require it. Settled means
+checked at the pull request's current head: the fix is in, you accept that no code change is needed, or the finding no
+longer applies. Resolve your own, other review seats' and bots' threads; leave a person's for them. The `work-graph`
+skill's "Resolve review threads" says how to tell them apart and has the two commands.
+
 **Ready to merge.** After a ready verdict, unless the pull request is a trial seat's (next paragraph), run the `work-graph` skill's `ready-for-merge.sh --url <pull request>
 --bead <the bead it closes> --method <merge method>`: it is the one step that sets the merge label, takes the
 pull request out of draft and writes the verdict as one note on the work bead (`review <sha7> ✅ merge:<method>`),
