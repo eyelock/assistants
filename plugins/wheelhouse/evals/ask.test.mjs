@@ -84,6 +84,8 @@ function world(beads = []) {
   writeFileSync(store, JSON.stringify({ beads, edges: [] }));
   const env = {
     ...process.env,
+    // Set when the tests are run by a delegate, which would change the nudge line.
+    YNH_DELEGATION_RECORD: "",
     PATH: `${join(dir, "bin")}:${process.env.PATH}`,
     BD_STORE: store,
     BD_LOG: join(dir, "bd.log"),
@@ -853,6 +855,23 @@ test("session address: the live interactive session's ynh address, ahead of a de
       w.ask(["open", "--to", "desk", "--kind", "request", "--title", "t", "--from", "gore"]),
     );
     assert.equal(desk.session, "ynh:h-1");
+  } finally {
+    w.done();
+  }
+});
+
+test("a delegated run is told to send no message and to name the ask in its report", () => {
+  const w = world();
+  try {
+    w.ynhPs([live("local--gore", "interactive", "i-1")]);
+    const out = json(
+      w.ask(["open", "--to", "gore", "--kind", "question", "--title", "t", "--from", "dalglish"], {
+        YNH_DELEGATION_RECORD: join(w.dir, "delegation.json"),
+      }),
+    );
+    assert.match(out.nudge, /send no message.*name it in your final report/);
+    assert.ok(out.nudge.includes(out.id));
+    assert.doesNotMatch(out.nudge, /ynh:i-1|SendMessage|send \S+ one line/);
   } finally {
     w.done();
   }

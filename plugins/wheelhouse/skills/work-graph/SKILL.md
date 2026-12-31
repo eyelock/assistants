@@ -498,7 +498,8 @@ An ask is a bead labelled `ask` plus one kind:
    sessions only:** a message to a headless run (a delegate or a one-shot) is held for approval and
    not delivered, so put it on the ask. A `delegate_to_<seat>` task is not a nudge: a queued task
    waits, and with no live session it starts a headless run. A seat with that call still messages a
-   live interactive target.
+   live interactive target. **A delegated run** (`YNH_DELEGATION_RECORD` is set) sends no message at all,
+   since it would be held and not delivered: it records the ask and names it in its final report.
 2. **Answer** (the seat the ask is assigned to):
    `bash <skills>/work-graph/scripts/ask.sh answer <ask> --text "<the answer>" --from <you>` comments the answer and
    re-assigns the ask to its asker. The asker reads it under "Waiting for you" at its next wake and

@@ -136,6 +136,9 @@ never asks the human which session is which, and never guesses at one.
 
 - **Nudge interactive sessions only.** A message to a headless run (a delegate or a one-shot) is held
   for approval and not delivered, so what it needs to know goes on the ask.
+- **A delegated run sends no message at all** (your session was started with `delegate_to_<seat>`;
+  `YNH_DELEGATION_RECORD` is set). What it sends is held and not delivered, so it records the ask with
+  `ask.sh` and names it in its final report. The sending rules below are for every other run.
 - **A `delegate_to_<seat>` task is not a nudge.** A queued task waits to be taken, and with no live
   session it starts a headless run of that seat. A seat with that call still messages a live
   interactive target.
