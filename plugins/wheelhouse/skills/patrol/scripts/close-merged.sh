@@ -8,8 +8,8 @@
 # released in the holder's name, then closed, and the reason says who held it. Never --force.
 #
 # Left alone, and said so (never closed, never an error):
-#   - a review fix bead (its external_ref is a pull request URL, without source:ci): the reviewer closes
-#     it when satisfied;
+#   - a review fix bead (its external_ref is a pull request URL, without source:ci): closed once the reviewer is
+#     satisfied, by the reviewer or its author (seat-conduct's references/review-fixes.md);
 #   - an open bead assigned to someone but not claimed (bd refuses the close to anyone but the assignee, and
 #     the assignee has not started it, so a merge may not finish it: an acceptance bead, say): it is
 #     named, and its assignee closes it;
@@ -86,7 +86,7 @@ for s in open in_progress; do
     sha=$(jq -r '.mergeCommit.oid // empty' <<<"$state"); at=$(jq -r '.mergedAt // empty' <<<"$state")
     # Skips come after the merge is known, so a report names only what a merge would have closed.
     case "$kind" in
-      review-fix) skip "a review fix: its reviewer closes it"; continue ;;
+      review-fix) skip "a review fix: closed once its reviewer is satisfied, not by the merge"; continue ;;
       assigned) skip "assigned to $holder but not claimed: its assignee closes it"; continue ;;
       not-work) skip "not work a merge finishes (inbox, ask, retro or session bead)"; continue ;;
     esac

@@ -22,8 +22,22 @@ round on the same pull request is a new round bead at its new head.
 
 The author claims it, pushes, and posts one comment: the commit, then one line `missed because ...` for
 each checklist item, in checklist order. The reviewer re-checks each item, resolves the review
-threads that are settled and its to resolve (the `work-graph` skill's "Resolve review threads"), and closes the bead
-with `--force`.
+threads that are settled and its to resolve (the `work-graph` skill's "Resolve review threads"), and once
+satisfied the bead is closed as below.
+
+## Who closes it
+
+The author holds the claim, so `bd close` refuses every other seat without `--force`. Whether the
+reviewer may force it is the Wheelhouse's choice, written in `wheelhouse.json`'s `sanctioned_force` and
+described in its constitution. A new Wheelhouse does not list it.
+
+- **The reviewer's forced close is listed:** the reviewer closes the bead with `--force`, with a reason
+  saying what they re-checked.
+- **It is not listed:** no seat forces. The reviewer comments `accepted at <sha7>` on the round bead and
+  asks the author to close it (an `ask:request`). The author, who holds the claim, then closes it with a
+  reason naming the commit and the acceptance.
+
+Either way the author never closes it before the reviewer is satisfied.
 
 Worked example, a round with two findings on `ynh #636` at `abc1234`:
 

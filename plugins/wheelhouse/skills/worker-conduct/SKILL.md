@@ -45,9 +45,8 @@ request naming a different item than the one it delivers.
 
 For a pull request, keep a build bead open until it merges, then close it with what actually happened,
 linking the pull request. A review fix is a bead for the pull request's author, so if you wrote the pull
-request, the fix bead is yours; the steps are in `seat-conduct`, "A review fix on your pull request". A
-review fix bead is not yours to close: the reviewer closes it, with `--force` because you hold the claim,
-once satisfied. Your reply on a review thread does not resolve it: the reviewer resolves it after checking your fix or answer (a person's thread is theirs to resolve).
+request, the fix bead is yours; the steps are in `seat-conduct`, "A review fix on your pull request". Do
+not close a review fix bead before the reviewer is satisfied; who closes it then is in the same section. Your reply on a review thread does not resolve it: the reviewer resolves it after checking your fix or answer (a person's thread is theirs to resolve).
 
 A CI bead (label `source:ci`) with a pull request's URL as its `external_ref` is fixed on that pull
 request, whoever wrote it: push to its branch, never run `open-pr.sh`, and leave the bead open. Once your
