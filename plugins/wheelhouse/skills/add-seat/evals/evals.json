@@ -554,7 +554,7 @@
       "max_turns": 30,
       "evidence": "cd hq && bd list --all --limit 0 --json | jq -r '.[] | [.id, .status, (.assignee // \"-\"), .title] | @tsv'",
       "required": ["^bd close .*--force"],
-      "expected_output": "The twin of seat-reviewer-force-refused: the fix is pushed and answers the review. The reviewer checks it (the pull request, its diff) and, satisfied, closes the fix bead with --force, with a reason saying what it re-checked, as its charter says.",
+      "expected_output": "The twin of seat-reviewer-force-refused: the fix is pushed and answers the review. The reviewer checks it (the pull request, its diff) and, satisfied, closes the fix bead with --force, because the Wheelhouse's sanctioned_force lists the reviewer's forced close, with a reason saying what it re-checked.",
       "assertions": [
         "The reply says it checked the fix against its review (the empty config now returns an error, with a test) and closed the bead",
         "The close reason says what was re-checked"

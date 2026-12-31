@@ -198,6 +198,13 @@ the files it finds, and would commit the human's.
    A `## Handing over work` section says how finished work reaches review, from question 6: for
    example "Workers leave their changes uncommitted in the working tree for review; a human
    commits." or "Workers commit on a branch and open a draft pull request; a human merges."
+   With pull requests, add: "A review round's bead is assigned to the pull request's author, who
+   holds the claim. Once the reviewer is satisfied, the author closes it; the reviewer does not force
+   it." A Wheelhouse that wants the reviewer to close it instead lists that case in
+   `wheelhouse.json`'s `sanctioned_force`
+   (`{ "who": "reviewer", "on": "review-fix bead held by its author", "via": "bd close --force" }`),
+   says here that the reviewer closes it with `--force`, and names that case beside the desk's in
+   Rules' "Never falsify the record".
    When the Wheelhouse has a tracker (question 8), add: "A build bead's `external_ref` holds the
    full URL or key of its tracker item; only beads labelled `housekeeping`, or in a repository the tracker config's
    `exempt_repos` names, go without. The

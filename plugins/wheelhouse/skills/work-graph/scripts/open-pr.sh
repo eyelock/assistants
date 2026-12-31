@@ -3,7 +3,7 @@
 # one (see references/tracker.md; --help for the options). It REFUSES (exit 1, nothing opened) a bead
 # with no external_ref (unless housekeeping or in an exempt_repos repository), a ref not matching
 # item.pattern, an item with no release, a title or body holding a local machine path (even on a dry
-# run), a review fix (external_ref is a PR URL: push to that PR) and, unless a dry run, no signing seat.
+# run), a review fix or a PR's CI bead (external_ref is a PR URL: push to that PR) and, unless a dry run, no signing seat.
 # Exit codes: 0 done, 1 bad args or refused, 2 not a Wheelhouse or no bead, 3 a tool or adapter failed.
 set -uo pipefail
 
@@ -63,13 +63,13 @@ shown=$(cd "$dir" && limited "$WL_BD_SECS" bd show "$bead" --json 2>/dev/null) |
 shown=$(bd_first <<<"$shown")
 ref=$(jq -r '.external_ref // ""' <<<"$shown")
 
-# A review fix: its external_ref is its pull request, which it pushes to; it opens none.
+# A review fix, or a pull request's CI bead: external_ref is that pull request, which it pushes to; it opens none.
 if grep -Eq '^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+$' <<< "$ref"; then
   if $dry; then
     jq -n --arg pr "$ref" '{dry_run: true, review_fix: true, pr: $pr, exempt: true, item: "", release: "", closing: "", relation: "", gh: []}'
     exit 0
   fi
-  refuse "bead $bead is a review fix: its external_ref is the pull request $ref, which it pushes to; open no new one"
+  refuse "bead $bead is a review fix or a pull request's CI bead: its external_ref is the pull request $ref, which it pushes to; open no new one"
 fi
 
 # The item and release, or why the bead is refused (open-pr-item.sh, which the bead-not-dispatchable sensor runs too).

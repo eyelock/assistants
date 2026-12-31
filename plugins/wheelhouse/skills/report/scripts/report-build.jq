@@ -9,7 +9,9 @@ def trunc: if length > 90 then .[0:87] + "..." else . end;
 def syn: "\(.id) \(.title | trunc)";
 def lbl: (.labels // []);
 def has($l): lbl | index($l);
-def isfix: has("review-fix") or has("source:ci") or (.title | test("^([a-z]+ #[0-9]+ )?review fix"; "i"));
+# a CI bead is a fix only on a pull request (external_ref): a default-branch one opens its own, as work
+def isci: has("source:ci") and ((.external_ref // "") | test("/pull/[0-9]+$"));
+def isfix: has("review-fix") or isci or (.title | test("^([a-z]+ #[0-9]+ )?review fix"; "i"));
 def verdict: [(.notes // "") | split("\n")[] | select(test("^review [0-9a-f]{7} (✅|❌|❓)"))] | last // "";
 def prurl: ([(.notes // "") | scan("PR: (https://github.com/[^ \\n]+/pull/[0-9]+)") | .[0]] | first) // (if (.external_ref // "") | test("/pull/[0-9]+$") then .external_ref else null end);
 ($beads[0]) as $all
@@ -55,10 +57,12 @@ def prurl: ([(.notes // "") | scan("PR: (https://github.com/[^ \\n]+/pull/[0-9]+
     | (($p.head // "") as $h | $vsha != null and $h != "" and ($h[0:7] != $vsha)) as $vmoved
     | (if $vmoved then "" else ($vnote | if test("✅") then "ok" elif test("❌") then "fix" elif test("❓") then "ask" else "" end) end) as $vk
     | ($rv | map(select(.status != "closed"))) as $rvopen
-    | ($fx | map(select(.status != "closed"))) as $fxopen
+    | ($fx | map(select(.status != "closed"))) as $fxlive
+    # a CI bead stays open until the merge: with its PR note and green CI, its fix is no longer owed
+    | ($fxlive | map(select((isci and prurl == $p.url and ((.notes // "") | test("PR: https://")) and $p.ci == "success") | not))) as $fxopen
     | ($rel | map(.updated_at | ts) | map(select(. != null)) | max) as $last
     | {url, repo, num, title, draft, ci, merge, patrolStalled: .stalled, last: $last,
-       owner: (([$fxopen[].assignee, $work[].assignee] | map(select(. != null)) | first) // ($work[0].assignee // "unowned")),
+       owner: (([$fxlive[].assignee, $work[].assignee] | map(select(. != null)) | first) // ($work[0].assignee // "unowned")),
        beads: ($rel | map(select(.status != "closed") | .id)),
        hasReview: (($rv | length > 0) or $vk != ""), hasMerge: (($mg | length > 0) or $vk == "ok"), mergeBead: ($mg | length > 0), verdict: $vk, openReview: ($rvopen | length > 0),
        openFix: ($fxopen | length > 0),

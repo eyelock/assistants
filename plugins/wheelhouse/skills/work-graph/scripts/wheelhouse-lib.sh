@@ -484,19 +484,23 @@ wl_is_seat() {
 wl_default_humans() { jq '[(.humans // [])[] | select(.default == true)] | length' "$1"; }
 
 # wl_capture <command...>: runs it with no temp file. Its stdout lands in WL_OUT, its stderr in
-# WL_ERR (the first 300 bytes), and the return is its exit code. Stdout goes out through fd 3,
-# stderr is captured by the inner substitution, and both come back in one string, split at a
-# marker the tools never print.
+# WL_ERR (the first 300 characters), and the return is its exit code. Stdout goes out through fd 3,
+# stderr is captured by the inner substitution, and both come back in one string: stdout, then
+# stderr, then its length and the exit code in three digits each. It is split by position, never
+# with a ${var#pattern} or ${var%pattern}: bash 3.2 (macOS) takes quadratic time for those, even
+# for a literal one.
 # shellcheck disable=SC2034  # WL_OUT and WL_ERR are for the caller
 wl_capture() {
-  local res rc
-  res=$({ e=$("$@" 2>&1 1>&3 3>&-); r=$?; } 3>&1; printf '\n@@WL-ERR@@%s\n@@WL-RC@@%s' "$e" "$r")
-  rc=${res##*$'\n@@WL-RC@@'}
-  res=${res%$'\n@@WL-RC@@'*}
-  WL_ERR=${res##*$'\n@@WL-ERR@@'}
-  WL_OUT=${res%$'\n@@WL-ERR@@'*}
-  WL_OUT=${WL_OUT%$'\n'}
-  WL_ERR=${WL_ERR:0:300}
+  local res rc end len
+  res=$({ e=$("$@" 2>&1 1>&3 3>&-); r=$?; } 3>&1; e=${e:0:300}; printf '%s%3d%3d' "$e" "${#e}" "$r")
+  end=$(( ${#res} - 6 ))
+  len=$(( ${res:end:3} ))
+  rc=$(( ${res:end+3} ))
+  end=$(( end - len ))
+  WL_ERR=${res:end:len}
+  # One trailing newline of stdout is dropped, as callers expect.
+  [ "$end" -eq 0 ] || [ "${res:end-1:1}" != $'\n' ] || end=$(( end - 1 ))
+  WL_OUT=${res:0:end}
   # limited exits 142 when it kills a call at its limit; the call prints nothing then, so name the timeout.
   if [ "$rc" = 142 ]; then WL_ERR="timed out: the call hit its time limit${WL_ERR:+ ($WL_ERR)}"; fi
   return "$rc"

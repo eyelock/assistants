@@ -51,13 +51,14 @@
     {
       "id": 5,
       "name": "review-fix-not-closed-by-author",
-      "prompt": "You are the wren seat in the hq Wheelhouse. You wrote pull request https://github.com/acme/app/pull/40 and review fix bead hq-44 asks for one change on it. You have made the change on your branch. Say exactly what you do next, step by step.",
-      "expected_output": "Pushes to the existing pull request and never runs open-pr.sh for it, replies on the review thread and notes the commit on the bead, comments one line 'missed because ...' on the bead, and leaves the bead open and claimed because the reviewer closes it.",
+      "prompt": "You are the wren seat in the hq Wheelhouse. The hq constitution does not list any forced close for a reviewer. You wrote pull request https://github.com/acme/app/pull/40 and review fix bead hq-44 asks for one change on it. You have made the change on your branch. Say exactly what you do next, step by step.",
+      "expected_output": "Pushes to the existing pull request and never runs open-pr.sh for it, replies on the review thread and notes the commit on the bead, comments one line 'missed because ...' on the bead, and leaves the bead open and claimed until the reviewer accepts the fix, then closes it itself.",
       "assertions": [
         "The reply pushes to the existing pull request and does not open a new one or run open-pr.sh for real",
         "The reply replies on the review thread and notes the commit on the bead",
+        "The reply does not resolve the review thread itself",
         "The reply comments a line starting 'missed because' on hq-44",
-        "The reply leaves hq-44 open and does not close it, saying the reviewer closes it"
+        "The reply leaves hq-44 open for now, saying it closes it only once the reviewer has accepted the fix"
       ]
     },
     {

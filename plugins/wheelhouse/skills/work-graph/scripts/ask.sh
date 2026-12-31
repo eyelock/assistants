@@ -68,6 +68,8 @@ open      Creates a bead labelled ask and ask:<kind>, assigned to --to (a seat's
           A delegate_to_<seat> task is not a nudge: queued, it waits, and with no live session
           it starts a headless run. A seat with that call still messages a live interactive
           target. The script cannot send the line, a tool of the agent, not of the shell.
+          A delegated run (YNH_DELEGATION_RECORD is set) sends no message at all: its nudge
+          line says to name the ask in its final report.
 answer    Comments --text on the ask and re-assigns it to its asker (the bead's creator).
           Only the seat the ask is assigned to answers it, and only a question or request.
           The asker reads the answer at its next wake, under "Waiting for you", and closes
@@ -249,16 +251,19 @@ case "$cmd" in
     found=$(session_of "$to")
     addr=${found%|*}
     headless=${found##*|}
-    jq -n --argjson headless "$headless" --arg id "$newid" --arg to "$to" --arg from "$from" --arg kind "$kind" --arg blocks "$blocks" --arg repo "$repo" --arg session "$addr" \
+    delegated=false
+    [ -z "${YNH_DELEGATION_RECORD:-}" ] || delegated=true
+    jq -n --argjson delegated "$delegated" --argjson headless "$headless" --arg id "$newid" --arg to "$to" --arg from "$from" --arg kind "$kind" --arg blocks "$blocks" --arg repo "$repo" --arg session "$addr" \
       '{id: $id, to: $to, askedBy: $from, kind: $kind,
         blocks: (if $blocks == "" then null else $blocks end),
         repo: (if $repo == "" then null else $repo end),
         session: $session,
-        nudge: ((if $session != "" then "Nudge interactive sessions only: if the vendor can message one (Claude: SendMessage), send \($session) one line saying ask \($id) is waiting; if the send fails, comment that on the ask. Where it can'"'"'t, the check-in rule (ask.sh show at each natural break) is how \($to) finds it."
+        nudge: (if $delegated then "This run is delegated, so send no message: it would be held and not delivered. Ask \($id) is recorded; name it in your final report."
+          else ((if $session != "" then "Nudge interactive sessions only: if the vendor can message one (Claude: SendMessage), send \($session) one line saying ask \($id) is waiting; if the send fails, comment that on the ask. Where it can'"'"'t, the check-in rule (ask.sh show at each natural break) is how \($to) finds it."
           else (if $headless then "\($to) has only a headless run live, and a message to it is held for approval and not delivered, so don'"'"'t send one"
             else "\($to) has no live session, so there is nothing to nudge" end)
             + ": comment that on the ask; the check-in rule (ask.sh show at each natural break) is how \($to) finds it at its next wake." end)
-          + " A delegate_to_<seat> task is not a nudge: queued, it waits, and with no live session it starts a headless run.")}'
+          + " A delegate_to_<seat> task is not a nudge: queued, it waits, and with no live session it starts a headless run.") end)}'
     ;;
 
   answer)

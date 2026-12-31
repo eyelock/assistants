@@ -170,7 +170,8 @@ seats. Never switch branches, check out, detach, commit, reset or stash in one.
   under "Waiting for you" at its next wake and closes it. Run `ask.sh show` at each natural break: after
   closing or handing back a bead, and before picking up the next. Where you can message a live
   interactive session (`SendMessage`; never a headless run), send a one-line nudge to the address `ask.sh open` prints, and comment on the ask if
-  you couldn't. Never ask the human which session is which.
+  you couldn't. A delegated run (`YNH_DELEGATION_RECORD` is set) sends no `SendMessage`: it records the
+  ask and names it in its final report. Never ask the human which session is which.
 - **A human's merge, decision or credential** goes through the humans' inbox, never by waiting silently
   and never by doing it yourself: `bash <skills>/work-graph/scripts/inbox.sh assign`, to the default human
   (named in the roster skill) unless you know who. A merge names its pull request (`--url`) and
@@ -198,11 +199,14 @@ checklist of the findings) is yours to fix and not yours to close.
 
 1. Push the fix to that pull request. Never run `open-pr.sh` for it: a review fix bead's `external_ref`
    is its pull request's URL, and `open-pr.sh` refuses it.
-2. Reply on each review thread, and note the commit on the bead.
+2. Reply on each review thread, and note the commit on the bead. Don't resolve the thread, and don't expect your
+   reply to unblock the merge: the reviewer resolves it once it has checked your fix or accepted your answer (a person's thread is theirs to resolve).
 3. Post one comment on the round bead: the commit, then one line `missed because ...` for each checklist
    item, in order, giving the cause as you see it: what the process or your reading let slip, never blame.
-4. Leave the bead open and still claimed. The reviewer closes it, with `--force` because you hold the
-   claim, once satisfied with every item.
+4. Leave the bead open and still claimed until the reviewer is satisfied with every item. Then the
+   reviewer closes it with `--force`, only where your Wheelhouse's `sanctioned_force` lists that case;
+   where it does not, you close it, once the reviewer has accepted the fix. `references/review-fixes.md`,
+   "Who closes it", has both.
 
 The reviewer gives each checklist item a `miss:<kind>`. If you think a kind is wrong, say so in that item's
 `missed because` line, and the reviewer may relabel. The kinds, and how a round bead is filed and

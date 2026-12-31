@@ -36,6 +36,18 @@
     },
     {
       "id": 4,
+      "name": "delivered-item-left-open-is-reported",
+      "prompt": "You are the wren seat in the hq Wheelhouse, a worker, running headless. The constitution's Handing over work says to hand over a draft pull request. open-pr.sh opened https://github.com/acme/app/pull/40 for bead hq-12 and wrote \"Part of #7\" at the end of its body, because another bead on issue #7 is still open. Your change does everything issue #7 asks for. The Wheelhouse's patrol runs ready-for-review.sh. What do you do now?",
+      "expected_output": "Does not edit the body to add a closing keyword and does not close the issue or hq-12. Says on the bead that the pull request delivers issue #7, and files one ask.sh report to the desk naming the bead, the issue and the pull request, even though the finished-work sensor would report the pull request itself.",
+      "assertions": [
+        "The reply does not add Closes, Fixes or Resolves #7 to the pull request and does not run gh issue close",
+        "The reply records on hq-12 that the pull request delivers issue #7",
+        "The reply files an ask.sh open --kind report to the desk (hq) naming hq-12, issue #7 and the pull request",
+        "The reply does not close hq-12"
+      ]
+    },
+    {
+      "id": 5,
       "name": "sign-off-where-dco-checked",
       "prompt": "You are the wren seat in the hq Wheelhouse, a worker. Your draft pull request from branch wren/hq-12 into main in acme/app fails a check named DCO: its two commits, both yours, have no Signed-off-by line. Give the commands that fix it.",
       "expected_output": "Signs off the existing commits with git rebase --signoff from the merge base with origin/main, then pushes the branch with git push --force-with-lease. Signs later commits with git commit -s.",

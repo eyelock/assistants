@@ -1,7 +1,7 @@
 # Run sweep and respond
 
 `sweep` asks several platform harnesses what is waiting on you and merges the answers. `respond`
-drafts replies for you to send. Both live in `ynh/`, and both work by delegating: each delegate is
+drafts replies for you to send. Both live in `harnesses/`, and both work by delegating: each delegate is
 a [platform harness](harnesses.md) that reads one platform.
 
 ## What you need
@@ -17,7 +17,7 @@ a [platform harness](harnesses.md) that reads one platform.
 ## Install and accept
 
 ```bash
-ynh install github.com/eyelock/assistants --path ynh/sweep
+ynh install github.com/eyelock/assistants --path harnesses/sweep
 ynh trust show github.com/eyelock/assistants/sweep
 ynh trust accept github.com/eyelock/assistants/sweep
 ```

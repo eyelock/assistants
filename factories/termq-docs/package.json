@@ -1,0 +1,6 @@
+{
+  "name": "@eyelock-assistants/termq-docs",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Small, accurate fixes to TermQ's help pages"
+}

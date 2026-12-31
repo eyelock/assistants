@@ -47,7 +47,7 @@ const BLOCKED = [
 
 for (const name of ["sweep", "respond"]) {
   const manifest = JSON.parse(
-    readFileSync(join(root, "ynh", name, ".agents", "harness", "plugin.json"), "utf8"),
+    readFileSync(join(root, "harnesses", name, ".agents", "harness", "plugin.json"), "utf8"),
   );
   const guards = manifest.hooks.before_tool;
 

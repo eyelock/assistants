@@ -406,6 +406,98 @@ test("outward: a bare git push from a protected branch is refused, from the seat
   assert.equal(hook(none, bash("git push"), { cwd: none.shared }).code, 0);
 });
 
+// assistants #575: a seat's push from its own worktree was recorded as a push from the Wheelhouse's main.
+test("outward: a push is judged on the branch where it runs, after a cd", () => {
+  const w = outwardWorld();
+  const wt = join(w.scratch, "wt");
+  run(w.shared, ["worktree", "add", "-q", "-b", "gahan/x", wt]);
+  const at = { cwd: w.shared }; // the session sits on develop, a protected branch
+  for (const c of [
+    `cd ${wt} && git push`,
+    `cd ${wt} && git push 2>&1`,
+    `cd ${wt} && git push --force-with-lease 2>&1 | tail -5`,
+    `cd ${wt} 2>/dev/null && git push origin HEAD`,
+  ])
+    assert.equal(hook(w, bash(c), at).code, 0, c);
+  for (const c of [`cd ${w.shared} && git push`, `cd ${w.shared}; git push origin HEAD 2>&1`])
+    assert.equal(hook(w, bash(c), { cwd: wt }).code, 2, c);
+  // A cd inside ( ) ends with it; one inside it still counts there.
+  assert.equal(hook(w, bash(`(cd ${wt} && git push)`), at).code, 0);
+  assert.equal(hook(w, bash(`(cd ${wt} && true); git push`), at).code, 2);
+  assert.equal(hook(w, bash(`(cd ${wt} && (true) && git push)`), at).code, 0);
+  // The objection after an earlier one is still judged in the directory the cd reached.
+  const r = hook(w, bash(`cd ${wt} && gh pr merge 1; git push`), at);
+  assert.equal(r.err.match(/guard outward refused/g)?.length, 1, r.err);
+});
+
+test("outward: a cd's options, a bare cd and cd - are followed", () => {
+  const w = outwardWorld();
+  const wt = join(w.scratch, "wt");
+  run(w.shared, ["worktree", "add", "-q", "-b", "gahan/x", wt]);
+  const at = { cwd: w.shared }; // the session sits on develop, a protected branch
+  for (const c of [
+    `cd -- ${w.shared} && git push`,
+    `cd -P ${w.shared} && git push`,
+    `cd -L -- ${w.shared} && git push`,
+    "cd - && git push",
+    `cd ${w.shared} && cd ${wt} && cd - && git push`,
+    `cd ${w.shared} && (cd ${wt} && true) && cd ${wt} && cd - && git push`,
+  ])
+    assert.equal(hook(w, bash(c), at).code, 2, c);
+  for (const c of [
+    `cd -- ${wt} && git push`,
+    `cd -P ${wt} && git push`,
+    `cd ${wt} && cd ${w.shared} && cd - && git push`,
+  ])
+    assert.equal(hook(w, bash(c), at).code, 0, c);
+  // A bare cd goes home, here the checkout on develop.
+  const home = { cwd: wt, env: { HOME: w.shared, GIT_CONFIG_GLOBAL: "/dev/null" } };
+  for (const c of ["cd && git push", "cd -- && git push"])
+    assert.equal(hook(w, bash(c), home).code, 2, c);
+  // The stated limit: a directory that is not there has no branch to judge.
+  assert.equal(hook(w, bash(`cd ${join(w.base, "missing")}; git push`), at).code, 0);
+});
+
+test("shared-checkout: branch and fetch with no argument run, under the system bash too", () => {
+  const w = world();
+  for (const shell of ["bash", ...(existsSync("/bin/bash") ? ["/bin/bash"] : [])])
+    for (const sub of ["branch", "branch 2>&1", "fetch", "fetch 2>&1"]) {
+      const r = hook(w, bash(`git -C ${w.shared} ${sub}`), { shell });
+      assert.equal(r.code, 0, `${shell}: ${sub}: ${r.err}`);
+    }
+});
+
+test("outward: a redirection is not an argument, and does not cut the command", () => {
+  const w = outwardWorld();
+  for (const c of [
+    "git push 2>&1",
+    "git push origin 2>&1",
+    "git push >/dev/null 2>&1",
+    "git push > push.log",
+    "git push &>push.log",
+    "git push >&2",
+    "git push >|push.log",
+    "git push 2>&1 origin develop",
+    "git push origin develop>push.log",
+    "git push 2>&1 --tags",
+    "2>&1 git push",
+  ])
+    assert.equal(hook(w, bash(c), { cwd: w.shared }).code, 2, c);
+  for (const c of [
+    "git push origin gahan/x 2>&1",
+    "git push -u origin gahan/x > develop",
+    "git push origin gahan/x 2> develop",
+    "git push origin gahan/x >/dev/null 2>&1 &",
+  ])
+    assert.equal(hook(w, bash(c), { cwd: w.shared }).code, 0, c);
+  // A & that is not part of a redirection still ends the command.
+  for (const c of ["echo a\\>& git push", "echo 'a>'& git push", "true & git push"])
+    assert.equal(hook(w, bash(c), { cwd: w.shared }).code, 2, c);
+  // The shared-checkout guard reads the same words.
+  for (const c of [`git -C ${w.shared} branch 2>&1`, `git -C ${w.shared} branch -v >/dev/null`])
+    assert.equal(hook(w, bash(c)).code, 0, c);
+});
+
 test("outward: the GitHub MCP tools, with or without a plugin prefix", () => {
   const w = outwardWorld();
   for (const t of [

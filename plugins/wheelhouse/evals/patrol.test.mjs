@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 const plugin = join(dirname(fileURLToPath(import.meta.url)), "..");
 const patrolSh = join(plugin, "skills", "patrol", "scripts", "patrol.sh");
 
-// gh: answers pr list, pr view, issue list, issue view, repo view, run list and api commits from
+// gh: answers pr list, pr view, issue list, issue view, repo view, run list, api commits and api actions runs from
 // $GH_STATE, logs each call to $GH_LOG, and fails for a repository named in $GH_FAIL. Like gh, a
 // list filters by --state, sorts newest first (by number, or by updatedAt for sort:updated-desc),
 // stops at --limit and returns only the --json fields; view refuses an unknown number.
@@ -54,7 +54,9 @@ case "$1 $2" in
   "run list") jq -c --arg r "$repo" '.repos[$r].runs // []' "$GH_STATE" ;;
   api*)
     oid=\${2##*/}
-    if [ "$4" = .commit.committer.date ]; then
+    if [ "$4" = .event ]; then
+      jq -r --arg o "$oid" '.events[$o] // "pull_request"' "$GH_STATE"
+    elif [ "$4" = .commit.committer.date ]; then
       jq -r --arg o "$oid" '[.repos[].prs[] | (.commits // [])[] | select(.oid == $o) | .committedDate][0] // ""' "$GH_STATE"
     else jq -r --arg o "$oid" '.parents[$o] // 1' "$GH_STATE"; fi ;;
   *) echo "gh stub: unexpected $*" >&2; exit 1 ;;
@@ -726,6 +728,90 @@ test("a Wheelhouse with no work graph reads no asks and patrols as before", () =
     const again = h.patrol();
     assert.equal(again.status, 0, again.stderr);
     assert.deepEqual(again.json, []);
+  } finally {
+    h.done();
+  }
+});
+
+// One result of the job "Check" of the workflow "CI": run is the Actions run it came from.
+const result = (run, conclusion, startedAt, over = {}) => ({
+  __typename: "CheckRun",
+  workflowName: "CI",
+  name: "Check",
+  status: conclusion ? "COMPLETED" : "QUEUED",
+  conclusion,
+  startedAt,
+  detailsUrl: `https://github.com/${R}/actions/runs/${run}/job/1`,
+  ...over,
+});
+const OLD = "2026-01-01T10:00:00Z";
+const NEW = "2026-01-01T11:00:00Z";
+
+// What the patrol reports for a green pull request whose rollup becomes this.
+function changesFor(rollup, events = {}) {
+  const h = harness();
+  try {
+    h.set({ repos: { [R]: { prs: [pr(1)] } } });
+    h.patrol();
+    h.set({ repos: { [R]: { prs: [pr(1, { statusCheckRollup: rollup })] } }, events });
+    const out = h.patrol();
+    assert.equal(out.status, 0, out.stderr);
+    return out.json.map((c) => c.kind);
+  } finally {
+    h.done();
+  }
+}
+
+test("only the newest result of each check is judged", () => {
+  // A superseded run, cancelled or failed, then a pass: still green, in either order.
+  for (const old of ["CANCELLED", "FAILURE"]) {
+    const rollup = [result(1, old, OLD), result(2, "SUCCESS", NEW)];
+    assert.deepEqual(changesFor(rollup), [], old);
+    assert.deepEqual(changesFor(rollup.reverse()), [], old);
+  }
+  // The newest result is the failure.
+  assert.deepEqual(changesFor([result(1, "SUCCESS", OLD), result(2, "FAILURE", NEW)]), [
+    "pr-ci-red",
+  ]);
+  // A queued run has no start time yet and is still the newest: pending, not red.
+  for (const startedAt of [null, "0001-01-01T00:00:00Z"])
+    assert.deepEqual(
+      changesFor([result(1, "CANCELLED", OLD), result(2, "", startedAt)]),
+      [],
+      `${startedAt}`,
+    );
+  // A newer pass of another job, or of another workflow's job, supersedes nothing.
+  for (const other of [{ name: "Lint" }, { workflowName: "Release" }])
+    assert.deepEqual(
+      changesFor([result(1, "FAILURE", OLD), result(2, "SUCCESS", NEW, other)]),
+      ["pr-ci-red"],
+      JSON.stringify(other),
+    );
+  // The same of a status context.
+  const status = (state, startedAt, context = "build") => ({
+    __typename: "StatusContext",
+    context,
+    state,
+    startedAt,
+  });
+  assert.deepEqual(changesFor([status("FAILURE", OLD), status("SUCCESS", NEW)]), []);
+  assert.deepEqual(changesFor([status("FAILURE", OLD), status("SUCCESS", NEW, "docs")]), [
+    "pr-ci-red",
+  ]);
+});
+
+test("push and pull_request runs of one job are two checks", () => {
+  const rollup = [result(1, "FAILURE", OLD), result(2, "SUCCESS", NEW)];
+  assert.deepEqual(changesFor(rollup, { 1: "push", 2: "pull_request" }), ["pr-ci-red"]);
+});
+
+test("a run's event is asked only where results of one job disagree", () => {
+  const h = harness();
+  try {
+    const rollup = [result(1, "SUCCESS", OLD), result(2, "SUCCESS", NEW)];
+    h.set({ repos: { [R]: { prs: [pr(1, { statusCheckRollup: rollup })] } } });
+    h.patrol();
+    assert.doesNotMatch(h.log(), /actions\/runs/);
   } finally {
     h.done();
   }

@@ -1,13 +1,13 @@
 # Persona harnesses
 
-One row per persona in `ynh/`, read from its `.agents/harness/plugin.json`. A harness is what
+One row per persona in `harnesses/`, read from its `.agents/harness/plugin.json`. A harness is what
 `ynh` installs and runs; see [Run a persona](run-a-persona.md) to use one. The other kind of
 harness here, which reads one platform, is in [Platform harnesses](../triage/harnesses.md).
 Two more, which compose the platform harnesses, are under [Composed harnesses](#composed-harnesses).
 
 Personas compose skills for a kind of work. They have no MCP server and no platform to protect. They compose skills from the shared library
 (`skills/` and `plugins/`) through `includes`. None sets `agent`, `env_passthrough` or
-`mcp_servers`. Install one with `ynh install github.com/eyelock/assistants --path ynh/<name>`.
+`mcp_servers`. Install one with `ynh install github.com/eyelock/assistants --path harnesses/<name>`.
 
 | Harness | Purpose | Includes | Profiles | Focuses |
 |---|---|---|---|---|

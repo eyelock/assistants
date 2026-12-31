@@ -16,23 +16,23 @@
   "delegates_to": [
     {
       "git": "https://github.com/eyelock/assistants",
-      "path": "ynh/github"
+      "path": "harnesses/github"
     },
     {
       "git": "https://github.com/eyelock/assistants",
-      "path": "ynh/slack"
+      "path": "harnesses/slack"
     },
     {
       "git": "https://github.com/eyelock/assistants",
-      "path": "ynh/gmail"
+      "path": "harnesses/gmail"
     },
     {
       "git": "https://github.com/eyelock/assistants",
-      "path": "ynh/google-calendar"
+      "path": "harnesses/google-calendar"
     },
     {
       "git": "https://github.com/eyelock/assistants",
-      "path": "ynh/google-drive"
+      "path": "harnesses/google-drive"
     }
   ],
   "hooks": {

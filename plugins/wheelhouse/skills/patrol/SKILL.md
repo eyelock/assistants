@@ -35,7 +35,11 @@ skill's base directory (the wake skill says more). Run them from the Wheelhouse'
 - **Per repository:** every open pull request and issue, however old, and the most recently
   updated closed ones (`--limit`, default 30); one that was open at the last patrol and is in
   neither is viewed by itself, so its merge or close is not lost. For each: its state, draft, base branch, merge state and the CI on each open pull
-  request's head; and the latest run of each workflow on the default branch.
+  request's head; and the latest run of each workflow on the default branch. A pull request's checks
+  are judged by the newest result of each (a status context, or a workflow's job for one event), so a
+  run that a later one superseded does not keep it red. Where same-named results from different runs
+  disagree, the patrol reads each run's event with `gh api`, since `push` and `pull_request` runs of a
+  job are two checks.
 - **The snapshot:** `.wheelhouse/patrol.json`, in a folder that ignores itself in git (so does a
   `--snapshot <file>` named in `.wheelhouse/`, or in a sub-folder of it), or `--snapshot <file>`
   elsewhere, such as a file in the seat's scratchpad. The first run only saves it and
@@ -85,7 +89,7 @@ Every patrol that saves its snapshot also runs the plugin's record sensors (`sen
 
 ## Close on merge
 
-After the record sensors, a patrol that saves its snapshot runs `<skills>/patrol/scripts/close-merged.sh`, which closes each open bead whose `PR: <url>` note names a merged pull request, with the reason "pull request merged at `<sha>` (`<url>`, `<time>`)". A merge releases the author's claim (decided 2026-11-21), so a held bead is released in its holder's name and the reason says so; it never uses `--force`. It leaves a review fix bead (its `external_ref` is a pull request: its reviewer closes it), a bead blocked by an open bead (bd refuses that close), a human's inbox bead, an ask, a retro and a session bead, an open bead that is assigned but not claimed (bd refuses the close to anyone but its assignee, who closes it: a merge may not finish an acceptance bead), and a bead whose pull request is open or closed unmerged; the `merged-not-closed` sensor still counts what it leaves. A close bd refuses puts the claim back and is an `error` change. `--no-close` skips it and `--dry-run` never closes; run the script alone with `--dry-run` to see what it would close. It acts as `$WHEELHOUSE_CLOSE_ACTOR`, else `patrol`.
+After the record sensors, a patrol that saves its snapshot runs `<skills>/patrol/scripts/close-merged.sh`, which closes each open bead whose `PR: <url>` note names a merged pull request, and each pull request's CI bead (label `source:ci`, `external_ref` that pull request) once it merges, with the reason "pull request merged at `<sha>` (`<url>`, `<time>`)". A merge releases the author's claim (decided 2026-11-21), so a held bead is released in its holder's name and the reason says so; it never uses `--force`. It leaves a review fix bead (its `external_ref` is a pull request and it has no `source:ci` label: the reviewer or its author closes it, as `seat-conduct`'s review-fix steps say), a bead blocked by an open bead (bd refuses that close), a human's inbox bead, an ask, a retro and a session bead, an open bead that is assigned but not claimed (bd refuses the close to anyone but its assignee, who closes it: a merge may not finish an acceptance bead), and a bead whose pull request is open or closed unmerged; the `merged-not-closed` sensor still counts what it leaves. A close bd refuses puts the claim back and is an `error` change. `--no-close` skips it and `--dry-run` never closes; run the script alone with `--dry-run` to see what it would close. It acts as `$WHEELHOUSE_CLOSE_ACTOR`, else `patrol`.
 
 ## Running it every 5 minutes
 

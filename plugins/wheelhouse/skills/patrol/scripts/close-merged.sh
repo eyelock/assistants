@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Closes the beads whose pull request has merged: the work is done, and the patrol, not a relay of
 # seats, records it. One job: for each open or in-progress bead whose notes end in 'PR: <url>' for a
-# merged pull request, close it with the reason "pull request merged at <sha> (<url>, <time>)".
+# merged pull request, or that is a pull request's CI bead (label source:ci, external_ref that pull
+# request) for a merged one, close it with the reason "pull request merged at <sha> (<url>, <time>)".
 #
 # A merge releases the author's claim (the human's decision of 2026-11-21): a bead held by anyone is
 # released in the holder's name, then closed, and the reason says who held it. Never --force.
 #
 # Left alone, and said so (never closed, never an error):
-#   - a review fix bead (its external_ref is a pull request URL): the reviewer closes it when satisfied;
+#   - a review fix bead (its external_ref is a pull request URL, without source:ci): closed once the reviewer is
+#     satisfied, by the reviewer or its author (seat-conduct's references/review-fixes.md);
 #   - an open bead assigned to someone but not claimed (bd refuses the close to anyone but the assignee, and
 #     the assignee has not started it, so a merge may not finish it: an acceptance bead, say): it is
 #     named, and its assignee closes it;
@@ -28,8 +30,8 @@ usage() {
   cat <<'EOF2'
 Usage: close-merged.sh [--dir <wheelhouse repo>] [--actor <name>] [--dry-run]
 
-Closes each open bead whose 'PR: <url>' note names a merged pull request, with the merge commit in
-its reason. --actor is who the close is recorded as (default $WHEELHOUSE_CLOSE_ACTOR, else patrol).
+Closes each open bead whose 'PR: <url>' note names a merged pull request, and each source:ci bead
+whose external_ref does, with the merge commit in its reason. --actor is who the close is recorded as (default $WHEELHOUSE_CLOSE_ACTOR, else patrol).
 --dry-run reports what it would close and changes nothing.
 EOF2
 }
@@ -84,7 +86,7 @@ for s in open in_progress; do
     sha=$(jq -r '.mergeCommit.oid // empty' <<<"$state"); at=$(jq -r '.mergedAt // empty' <<<"$state")
     # Skips come after the merge is known, so a report names only what a merge would have closed.
     case "$kind" in
-      review-fix) skip "a review fix: its reviewer closes it"; continue ;;
+      review-fix) skip "a review fix: closed once its reviewer is satisfied, not by the merge"; continue ;;
       assigned) skip "assigned to $holder but not claimed: its assignee closes it"; continue ;;
       not-work) skip "not work a merge finishes (inbox, ask, retro or session bead)"; continue ;;
     esac
@@ -108,10 +110,13 @@ for s in open in_progress; do
       status=3
     fi
   done < <(jq -r '.[] | (.labels // []) as $l | select($l | any(startswith("session:")) | not)
+    | (.external_ref // "") as $ref
+    | ($ref | test("/pull/[0-9]+")) as $isref
+    | ($isref and ($l | index("source:ci") != null)) as $ci
     | [.id,
-       ((.notes // "") | [scan("PR: (https?://[^ \n]+)") | .[0]] | last // "-"),
+       (if $ci then $ref else ((.notes // "") | [scan("PR: (https?://[^ \n]+)") | .[0]] | last // "-") end),
        (if ((.assignee // "") != "") then .assignee else "-" end),
-       (if ((.external_ref // "") | test("/pull/[0-9]+")) then "review-fix"
+       (if ($isref and ($ci | not)) then "review-fix"
         elif ($l | any(. == "inbox" or . == "ask" or . == "retro" or startswith("retro:"))) then "not-work"
         elif .status == "open" and ((.assignee // "") != "") then "assigned"
         else "work" end)] | @tsv' <<<"$list")
