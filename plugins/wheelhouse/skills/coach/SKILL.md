@@ -73,8 +73,8 @@ before they are turned on again.
    session is idle, however its beads read: workers keep beads open until a merge, so a bead in
    progress alone doesn't make a seat busy. Never wake a seat for a retro with `on_live` headless.
    When it is unclear (a lease you can't read, a session you can't place), don't decide alone: open
-   an `ask:question` addressed to the dispatcher with `ask.sh` (the work-graph skill; it nudges its live
-   session) or ask a human. The crew, the dispatcher, the CI watcher and the desk:
+   an `ask:question` addressed to the dispatcher with `ask.sh` (the work-graph skill; its `nudge` line
+   says whether to message its live session) or ask a human. The crew, the dispatcher, the CI watcher and the desk:
    only once the human confirms none of their sessions is open; for the CI watcher, the patrol timer is stopped first.
 2. **Undefer its bead** (`bd undefer <retro-bead> --actor <coach>`) and **post round 1**, the
    opening questions, as one comment (`bd comments add` only, never `--notes`):

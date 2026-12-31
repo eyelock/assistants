@@ -170,7 +170,8 @@ seats. Never switch branches, check out, detach, commit, reset or stash in one.
   under "Waiting for you" at its next wake and closes it. Run `ask.sh show` at each natural break: after
   closing or handing back a bead, and before picking up the next. Where you can message a live
   interactive session (`SendMessage`; never a headless run), send a one-line nudge to the address `ask.sh open` prints, and comment on the ask if
-  you couldn't. Never ask the human which session is which.
+  you couldn't. A delegated run (`YNH_DELEGATION_RECORD` is set) sends no `SendMessage`: it records the
+  ask and names it in its final report. Never ask the human which session is which.
 - **A human's merge, decision or credential** goes through the humans' inbox, never by waiting silently
   and never by doing it yourself: `bash <skills>/work-graph/scripts/inbox.sh assign`, to the default human
   (named in the roster skill) unless you know who. A merge names its pull request (`--url`) and
