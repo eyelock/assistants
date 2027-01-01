@@ -81,7 +81,7 @@
 # asked again at every start; the result says bd: written|failed.
 #
 # --force appends one line to .wheelhouse/sessions/forced.log and, with ynm, writes a report note to the desk
-# (namespace seat/<desk>, tag report), so a takeover stays on the record. Only a human, answering the refused
+# (the desk's namespace, wheelhouse/<wheelhouse>/seat/<desk>, tag report), so a takeover stays on the record. Only a human, answering the refused
 # seat's question, or the desk, after checking that the seat's named session (<wheelhouse>-<command>) is absent
 # from ListAgents, may pass --force. A seat never forces on its own.
 #
@@ -388,8 +388,9 @@ fi
 # Forced: one line in forced.log, and a report note to the desk when ynm can take it. Best effort: the take stands.
 printf '%s\t%s\tforced by %s\ttook over from %s\n' "$now" "$seat" "$mylabel" "$old" >>"$forcedlog" 2>/dev/null
 desk=$(jq -r '(([.seats[]? | select(.group == "desk")][0]) // ([.seats[]? | select(.harness == ".")][0])).command // empty' "$WL_ROSTER_REL" 2>/dev/null)
-if [ -n "$desk" ] && command -v ynm >/dev/null 2>&1; then
-  limited "${WL_YNM_SECS:-10}" ynm remember --type episodic --level distributed --namespace "seat/$desk" --subject "session:$seat" --tags report \
+wname=$(wl_wheelhouse . 2>/dev/null) || wname=""
+if [ -n "$desk" ] && [ -n "$wname" ] && command -v ynm >/dev/null 2>&1; then
+  limited "${WL_YNM_SECS:-10}" ynm remember --type episodic --level distributed --namespace "$(wl_namespace "$wname" seat "$desk")" --subject "session:$seat" --tags report \
     --data "$(jq -nc --arg by "$seat" '{kind: "report", by: $by}')" --json \
     --content "Forced start at $now: $mylabel took the hold of seat $seat from $old. The line is in .wheelhouse/sessions/forced.log." >/dev/null 2>&1 || true
 fi
