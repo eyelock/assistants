@@ -443,8 +443,14 @@ with; a standing role or a worker hands it back to the desk.
 ## 4. Connect it
 
 1. Give the seat ynm, when the Wheelhouse's memory is in ynm (`bash <skills>/work-graph/scripts/memory.sh backend`
-   prints `ynm`): run `ynm client install ynh` inside `harnesses/<command>/`. It adds ynm's
-   MCP server, hooks and memory skill to the seat's harness. With Beads memory there is nothing to
+   prints `ynm`): run `bash <skills>/add-seat/scripts/ynm-setup.sh --harness harnesses/<command>` (on a
+   trial, in your worktree). It adds ynm's MCP server, hooks and memory skill to the seat's harness, with
+   exactly one session-start hook that loads the seat's own notes (`seat/<command>`), `common` and the
+   user's, and no other seat's, and sets the block size to `medium` if the Wheelhouse's
+   `.ynm/config.json` has none (commit that file too if it changed, with `git add -f`, as `ynm init`
+   excludes `.ynm/`). Safe to run again. Needs ynm 0.6.7
+   or later. Never run `ynm client install ynh` in a harness yourself: it writes a hook that loads every
+   seat's notes, beside the good one. With Beads memory there is nothing to
    install: the seat reads and writes memory through `<skills>/work-graph/scripts/memory.sh`.
 2. Add the seat to the desk's `delegates_to` in `.agents/harness/plugin.json`:
    `{ "git": ".", "path": "harnesses/<command>" }`. On a trial, leave it out until the human ends

@@ -242,13 +242,15 @@ else
         "append to the pre-push hook in $(git -C "$dir" rev-parse --path-format=absolute --git-path hooks 2>/dev/null), after any END BEADS INTEGRATION line: [ -n \"\$YNM_SYNC_IN_PROGRESS\" ] || { command -v ynm >/dev/null 2>&1 && ynm sync --quiet || true; }"
     fi
 
+    # ynm's own registration writes a hook that loads every seat's notes, so the fix is the plugin's script.
+    ynm_setup="bash $(cd "$here/../../add-seat/scripts" 2>/dev/null && pwd || echo '<add-seat skill>/scripts')/ynm-setup.sh --harness $dir (and once for each folder under $dir/harnesses)"
     ynh=$(jq -c '[.checks[] | select(.name == "client ynh")][0] // empty' <<<"$report")
     if [ -z "$ynh" ]; then
       add "ynm registered with ynh" false error "ynm doctor does not report a ynh client; is ynh installed?" \
-        "brew install eyelock/tap/ynh, then ynm client install ynh"
+        "brew install eyelock/tap/ynh, then $ynm_setup"
     elif jq -e '.detail | test("not registered")' >/dev/null <<<"$ynh"; then
       add "ynm registered with ynh" false error \
-        "ynm is not registered with ynh, so seat harnesses don't get ynm's tools or hooks" "ynm client install ynh"
+        "ynm is not registered with ynh, so seat harnesses don't get ynm's tools or hooks" "$ynm_setup"
     else
       add "ynm registered with ynh" true info "$(jq -r .detail <<<"$ynh")"
     fi

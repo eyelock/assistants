@@ -96,6 +96,8 @@ test("--seat <command> from the Wheelhouse root gives the seat's identity block"
   assert.match(r.stdout, /# Waking: hynde/);
   assert.match(r.stdout, /I am Hynde, a careful builder\./);
   assert.match(r.stdout, /Build one bead at a time\./);
+  // Until ynm has a save setting (0.8.0), the wake says where "remember this" goes.
+  assert.match(r.stdout, /pass the namespace `seat\/hynde` to memory_remember/);
 });
 
 test("the bare seat name does the same as --seat", () => {

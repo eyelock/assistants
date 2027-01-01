@@ -323,19 +323,24 @@ lives in git notes, in this repository, so it travels with `git push`.
 
 ```bash
 ynm init > /dev/null
-ynm client install ynh
+export YNM_SETUP="$ASSISTANTS/plugins/wheelhouse/skills/add-seat/scripts/ynm-setup.sh"
+bash "$YNM_SETUP" > /dev/null
+git add -f .ynm/config.json
 jq -c '{mcp: (.mcp_servers | keys), hooks: (.hooks | keys), includes: [.includes[] | .path // .local // .git | split("/") | last]}' .agents/harness/plugin.json
 ```
 
-Expected: a `wrote ... .agents/harness/plugin.json: harness manifest: mcp_servers.ynm; include of
-the ynm-memory skill; ...` line, a `next: ynm validate` line, then:
+Expected:
 
 ```json
 {"mcp":["ynm"],"hooks":["before_prompt","on_session_end","on_session_start","on_stop"],"includes":["wheelhouse","ynh","integrations"]}
 ```
 
-`ynm init` made this repository a shared memory store. `ynm client install ynh` gave the desk
-ynm's MCP server, its three hooks and its memory skill, so the desk can remember on any vendor.
+`ynm init` made this repository a shared memory store. The plugin's `ynm-setup.sh` gave the desk
+ynm's MCP server, its three hooks and its memory skill, so the desk can remember on any vendor. Its
+session-start hook loads only the desk's own notes (`seat/tower`), `common` and yours, and the script
+set the block size in `.ynm/config.json`. Don't run `ynm client install ynh` by itself in a harness:
+the hook it writes loads every seat's notes. The `git add -f` is because `ynm init` keeps `.ynm/` out
+of git, and the block size must travel with the repository.
 
 `ynm init` would normally also install a pre-push hook that shares memory on every push. It
 didn't, because Beads owns the hooks now. Add ynm's sync after the Beads block, which Beads
@@ -492,7 +497,7 @@ This function writes a seat's harness. Each seat's harness includes:
   instead of waiting for you to type, and **one more focus**, its standing order;
 - **workspace folders**, for a seat whose job is in `../widget`: it asks for the folder, and you
   grant it with `ynh trust accept` once it's installed;
-- **ynm**, added by `ynm client install ynh` in the seat's folder.
+- **ynm**, added by the plugin's `ynm-setup.sh`, so the seat starts with its own notes and no other seat's.
 
 `connect` then adds the seat to the desk's `delegates_to` and to the roster's `seats`:
 
@@ -514,7 +519,7 @@ seat() { # seat <command> <description> <focus> <focus prompt> [extra include as
     launch_focus: "wake",
     focuses: {wake: {prompt: "Begin: act on your wake block. If there is none, gather it with the wake skill."}, ($focus): {prompt: $prompt}}
   } + (if $ws then {workspace: $ws} else {} end)' > "harnesses/$1/.agents/harness/plugin.json"
-  (cd "harnesses/$1" && ynm client install ynh > /dev/null)
+  bash "$YNM_SETUP" --harness "harnesses/$1" > /dev/null
 }
 connect() { # connect <Name> <group> <mandate>
   c=$(echo "$1" | tr '[:upper:]' '[:lower:]')
@@ -1528,7 +1533,7 @@ git push -q -u origin main
 bd dolt remote add origin file:///tmp/wheelhouse-tutorial/origin.git --allow-git-origin > /dev/null
 bd config set dolt.auto-push true > /dev/null
 jq '.sync = {auto: true, intervalMinutes: 5}' .ynm/config.json > ynm.json && mv ynm.json .ynm/config.json
-git add .beads/config.yaml .ynm/config.json
+git add -f .beads/config.yaml .ynm/config.json
 git commit -q -m "chore: share the work graph and memory through origin"
 git push -q
 bd dolt push > /dev/null
@@ -1558,8 +1563,8 @@ cd /tmp/wheelhouse-tutorial/tower
 ```
 
 Expected: `true`, then `1`. The clone has the work graph and Gahan's identity. On a real second
-machine, also run `ynm client install ynh` once, and `ynh install ./harnesses/<command>` for each seat
-you run there.
+machine, also run `ynh install ./harnesses/<command>` for each seat you run there; each harness's ynm
+set-up is committed with it.
 
 ## Clean up
 

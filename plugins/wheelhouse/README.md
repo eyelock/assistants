@@ -63,7 +63,7 @@ Needs `ynh`, Beads 1.3.0 or later (`brew install beads`; the `doctor` fails on a
   `bd init` otherwise asks questions. Without `--skip-agents`, Beads writes its own agent
   setup, which tells agents to keep memory in `bd remember` instead of through the `work-graph` skill's `memory.sh`. `bd init` also commits the
   files it finds, so run it in a clean tree.
-- With ynm memory, run `ynm init` in the Wheelhouse repository, and `ynm client install ynh` in each harness folder. With Beads memory, skip this and the next step.
+- With ynm memory (0.6.7 or later), run `ynm init` in the Wheelhouse repository, then `skills/add-seat/scripts/ynm-setup.sh` once for the desk (the root) and once for each seat (`--harness harnesses/<command>`). It installs ynm in the harness with exactly one session-start hook, loading that seat's own notes, `common` and the user's, and no other seat's. Never run `ynm client install ynh` in a harness: the hook it writes loads every seat's notes. With Beads memory, skip this and the next step.
 - Beads takes over the repository's git hooks, so `ynm init` can't add its pre-push sync. Append
   `ynm sync` to `.beads/hooks/pre-push`, after the Beads block; the `doctor` skill prints the line.
 - `.claude/settings.json` can't be changed from inside a Claude Code session, so remove any Beads
