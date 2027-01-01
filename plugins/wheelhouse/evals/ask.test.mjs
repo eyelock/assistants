@@ -65,6 +65,11 @@ const seed = (id, over = {}) => ({
 // A Wheelhouse in a temp folder with the bd stand-in on PATH; beads seeds the store.
 function world(beads = []) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-ask-"));
+  mkdirSync(join(dir, ".agents", "harness"), { recursive: true });
+  writeFileSync(
+    join(dir, ".agents", "harness", "plugin.json"),
+    JSON.stringify({ name: "hq", labels: { wheelhouse: "hq" } }),
+  );
   mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
   writeFileSync(
     join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
@@ -229,7 +234,7 @@ test("open a report: a ynm memory for the desk, tagged with its bead, and no bea
     assert.equal(w.state().beads.length, 1, "no bead was made");
     const [m] = w.memories();
     assert.equal(m.memoryId, out.id);
-    assert.equal(m.namespace, "seat/hq");
+    assert.equal(m.namespace, "wheelhouse/hq/seat/hq");
     assert.ok(m.tags.includes("report"));
     assert.equal(m.data.bead, "hq-1");
     assert.equal(m.data.by, "gore");

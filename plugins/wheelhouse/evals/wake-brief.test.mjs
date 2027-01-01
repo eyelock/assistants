@@ -41,6 +41,11 @@ const BEADS_MEMORIES = {
 
 function wake({ conf, identity = true, format = "text" }) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-brief-"));
+  mkdirSync(join(dir, ".agents", "harness"), { recursive: true });
+  writeFileSync(
+    join(dir, ".agents", "harness", "plugin.json"),
+    JSON.stringify({ name: "hq", labels: { wheelhouse: "hq" } }),
+  );
   try {
     mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
     writeFileSync(
@@ -130,6 +135,10 @@ test("on: the wake prints work and no memory section", () => {
     assert.doesNotMatch(out, MEMORY_SECTIONS);
     assert.doesNotMatch(out, /I am Hynde|finish b-1|shared fact|Well done/);
     assert.match(out, /ynm's session-start hook prints it/);
+    assert.match(
+      out,
+      /ynm context --namespace wheelhouse\/hq\/seat\/hynde --namespace common=15% --namespace wheelhouse\/hq\/shared=10% --namespace @me=10%/,
+    );
     assert.match(out, /memory\.sh forget --id <id> --reason "picked up"` retires it/);
     assert.match(out, /## Waiting for you[\s\S]*A ready bead/);
     // Only whether there is an identity is read.

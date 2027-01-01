@@ -6,7 +6,9 @@
   "# Waking: \(.seat)\n",
   (.leftOut // empty),
   (if .wake != "brief" then empty
-   else "Your memory is not in this block: ynm's session-start hook prints it. With no ynm block above or below (a subagent runs no hook), run `ynm context --namespace seat/\(.seat) --namespace common=15%`. Once you have picked up from a handoff note, retire it: `bash \($memsh) recall --seat \(.seat) --kind handoff --limit 1` gives its id, and `\(retire("<id>"; "picked up"))` retires it.\n" end),
+   else "Your memory is not in this block: ynm's session-start hook prints it. "
+     + (if (.namespace // "") == "" then "" else "With no ynm block above or below (a subagent runs no hook), run `ynm context --namespace \(.namespace) --namespace common=15% --namespace \(.namespace | sub("/seat/[^/]+$"; "/shared"))=10% --namespace @me=10%`. " end)
+     + "Once you have picked up from a handoff note, retire it: `bash \($memsh) recall --seat \(.seat) --kind handoff --limit 1` gives its id, and `\(retire("<id>"; "picked up"))` retires it.\n" end),
   ([if .sync.memory == "failed" then (if .backend == "beads" then "memory and the work graph (bd sync)" else "memory (ynm sync)" end) else empty end,
     if .sync.work == "failed" and .backend != "beads" then "the work graph (bd sync)" else empty end] as $failed
    | if ($failed | length) > 0
@@ -108,7 +110,7 @@
    else "## Saving memory\n", "When you are told to remember something, save it to your own memory: pass the namespace `\(.namespace)` to memory_remember (or `ynm remember --namespace \(.namespace)`). Sharing it with others is a separate, explicit act: when what you were told sounds meant for everyone, add one line offering to share it.\n"
    end),
   (if .legacyNotes == true
-    then "## Notes under old names\n", "Some of your memory is still under its name from before wheelhouse 0.6.0, `seat/\(.seat)`. It is shown here, but your session start does not load it. Say so when you reply: the notes move with `ynm move` (the doctor skill prints the commands).\n"
+    then "## Notes under old names\n", "Some of your memory is still under its name from before wheelhouse 0.6.0, `seat/\(.seat)`. \(if .wake == "brief" then "Your" else "It is shown here, but your" end) session start does not load it. Say so when you reply: the notes move with `ynm move` (the doctor skill prints the commands).\n"
     else empty end),
   "## Your purpose\n", "\(.mandate) (\(.group))\n",
   (if .scratchHome then "Your scratch home: `\(.scratchHome)` (outside every checkout: make your worktrees and scratch files here).\n" else empty end),

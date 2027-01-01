@@ -120,11 +120,24 @@ src=""
 harness_dir="$dir/$(jq -r .harness <<<"$entry")"
 wh_root="$dir"
 if [ -n "$src" ] && [ -d "$src" ]; then harness_dir="$src"; wh_root=$(cd "$src/../.." && pwd); fi
+# Every memory name is built from the Wheelhouse's name (wl_namespace). What is not yet moved from the
+# names used before 0.6.0 is still read, from the project's store only.
+wname=$(wl_wheelhouse "$wh_root" 2>&1) || { echo "$wname" >&2; exit 2; }
+own_ns=$(wl_namespace "$wname" seat "$seat")
+old_ns=$(wl_old_namespace "$wname" seat "$seat")
+# recall_both <namespace> <old namespace> <ynm recall args>: the hits of both, as one array.
+recall_both() {
+  local new="$1" old="$2"; shift 2
+  {
+    limited "$WL_YNM_SECS" ynm recall --namespace "$new" "$@" --json 2>/dev/null
+    limited "$WL_YNM_SECS" ynm recall --namespace "$old" --level distributed "$@" --json 2>/dev/null
+  } | jq -sc 'add // []' 2>/dev/null
+}
 # Where a repo: label's checkout is, from the repo-paths memory ("<repo> ../<repo>",
 # relative to the Wheelhouse); the Wheelhouse's own label (its directory's name) is the Wheelhouse
 # itself. Empty if unknown.
 wh_name=$(basename "$wh_root")
-repo_paths=$(limited "$WL_YNM_SECS" ynm recall --namespace "$wh_name" --tags repo-paths --limit 1 --json 2>/dev/null | jq -r '.[0].content // ""' 2>/dev/null)
+repo_paths=$(recall_both "$(wl_namespace "$wname" shared)" "$(wl_old_namespace "$wname" shared)" --tags repo-paths --limit 1 | jq -r '.[0].content // ""' 2>/dev/null)
 repo_path() {
   local r="$1" rel
   if [ "$r" = "$wh_name" ]; then echo "$wh_root"; return; fi
@@ -199,7 +212,7 @@ else
 fi
 
 # --- Record: handoff --------------------------------------------------------
-ho=$(limited "$WL_YNM_SECS" ynm recall --namespace "seat/$seat" --subject "seat:$seat" --tags handoff --limit 1 --json 2>/dev/null | jq -c '.[0] // null' 2>/dev/null)
+ho=$(recall_both "$own_ns" "$old_ns" --subject "seat:$seat" --tags handoff --limit 1 | jq -c 'sort_by(.updatedAt // "") | last // null' 2>/dev/null)
 if [ -z "$ho" ] || [ "$ho" = null ]; then
   add record handoff warn "no handoff note (fine if the last session ended cleanly)"
 else
@@ -221,9 +234,11 @@ other_reason="${HEALTH_OTHER_CLOSER_REASON:-^(PR merged|Merged: |Merged in |Done
 # ynm recall caps --limit at 200, so bound both recalls to the window with --since
 # (a week of slack before its start, for a note written before the bead closed).
 since=$(jq -r '(.start - 7 * 86400) | strftime("%Y-%m-%dT%H:%M:%SZ")' <<<"$window")
-mine=$(limited "$WL_YNM_SECS" ynm recall --namespace "seat/$seat" --tags close-note --since "$since" --limit 200 --json 2>/dev/null | jq -c '[.[].subject]' 2>/dev/null)
+mine=$(recall_both "$own_ns" "$old_ns" --tags close-note --since "$since" --limit 200 | jq -c '[.[].subject]' 2>/dev/null)
 [ -n "$mine" ] || mine='[]'
-others=$(limited "$WL_YNM_SECS" ynm recall --tags close-note --since "$since" --limit 200 --json 2>/dev/null | jq -c --arg ns "seat/$seat" '[.[] | select(.namespace != $ns) | .subject]' 2>/dev/null)
+# Every seat's, named: a recall with no namespace loads only what the session is set to load.
+all_ns=$(wl_namespace "$wname" seat "")
+others=$(recall_both "${all_ns%/}" seat --tags close-note --since "$since" --limit 200 | jq -c --arg ns "$own_ns" --arg old "$old_ns" '[.[] | select(.namespace != $ns and .namespace != $old) | .subject]' 2>/dev/null)
 [ -n "$others" ] || others='[]'
 closed_all=$(beads list --status closed --assignee "$seat" --limit 0 | jq -c --argjson w "$window" --argjson o "$others" --arg re "$other_reason" '
   [.[] | select(.closed_at != null)

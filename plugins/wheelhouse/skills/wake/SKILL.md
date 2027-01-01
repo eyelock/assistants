@@ -212,7 +212,7 @@ other is refused, naming it. Nothing heartbeats the hold, no lease expires on it
   `session.sh release --stopped`): only a hold carrying the waker's own token, or one whose ynh session is gone.
 - **`wake.sh --force` takes the hold over**: it moves the old hold aside and writes its own. It appends one line to
   `.wheelhouse/sessions/forced.log` (when, the seat, who forced, whom it replaced) and, with ynm, writes a report note
-  to the desk (namespace `seat/<desk>`, tag `report`), so a takeover stays on the record; the block says **Forced start**. Only two parties may force: a human,
+  to the desk (namespace `wheelhouse/<wheelhouse>/seat/<desk>`, tag `report`), so a takeover stays on the record; the block says **Forced start**. Only two parties may force: a human,
   answering the refused seat's question (the refused seat asks through the question tool whether to take over, and
   on yes runs `wake.sh --force`); or the desk, after checking that the seat's named session
   (`<wheelhouse>-<command>`, add-seat's "Name the session") is absent from ListAgents, so is probably dead (Claude
@@ -232,17 +232,16 @@ the desk, the inbox and its reports): no **Who you are**, **Where you left off**
 Kudos or close notes, and one line that says where the memory is. ynm's `session-start` hook prints it, from
 the configuration add-seat and create-wheelhouse write and the doctor checks:
 
-- the seat's namespace and the shared one, `common`, on the hook:
-  `ynm hook session-start --namespace seat/<command> --namespace common=15%` (15% is 1,500 characters at
-  large, the default size; 900 at medium and 450 at small);
+- the seat's own namespace, `common`, the Wheelhouse's shared one and the user's own notes on the hook, as
+  `ynm-setup.sh` writes it for every seat, whatever its wake mode (the add-seat skill);
 - in `.ynm/config.json`, the latest handoff and the Kudos since the last start (`context.tags`), and lessons
   and human feedback qualifying alone (`dream.brief.qualifyTags`).
 
 A seat with no identity is still told of its birth. A subagent runs no session-start hook, so it runs
-`ynm context --namespace seat/<command> --namespace common=15%` itself. To retire a handoff note you have picked
+`ynm context` itself, with the hook's `--namespace` flags. To retire a handoff note you have picked
 up, `memory.sh recall --seat <command> --kind handoff --limit 1` gives its id, and
 `memory.sh forget --id <id> --reason "picked up"` retires it. With Beads as the memory the
-setting does nothing: the block prints memory as before. This needs ynm 0.6.7 or later.
+setting does nothing: the block prints memory as before. This needs ynm 0.8.0 or later.
 
 ## What a seat would receive
 

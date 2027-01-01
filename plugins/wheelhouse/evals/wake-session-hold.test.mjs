@@ -39,6 +39,11 @@ const roster = {
 
 function wheelhouse() {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-session-"));
+  mkdirSync(join(dir, ".agents", "harness"), { recursive: true });
+  writeFileSync(
+    join(dir, ".agents", "harness", "plugin.json"),
+    JSON.stringify({ name: "hq", labels: { wheelhouse: "hq" } }),
+  );
   spawnSync("git", ["init", "-q", "-b", "main", "."], { cwd: dir });
   mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
   writeFileSync(
@@ -306,7 +311,7 @@ test("a forced start takes the hold over, appends one line to forced.log and wri
     assert.equal(log.length, 1);
     assert.match(log[0], /hynde\tforced by hynde session bbb\ttook over from hynde session aaa/);
     const note = readFileSync(join(dir, "ynm.log"), "utf8");
-    assert.match(note, /remember .*--namespace seat\/hq .*--tags report/);
+    assert.match(note, /remember .*--namespace wheelhouse\/hq\/seat\/hq .*--tags report/);
     assert.match(note, /Forced start at .*took the hold of seat hynde from hynde session aaa/);
     assert.match(run(dir, "ccc", ["--format", "text", "--force"]).stdout, /Forced start/);
     assert.equal(

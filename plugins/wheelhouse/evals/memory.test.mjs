@@ -818,7 +818,7 @@ test("ynm: shared facts under the Wheelhouse's old name are read, marked legacy,
       ],
     );
 
-    const roster = join(w.dir, "skills", "roster", "assets");
+    const roster = join(w.dir, ".agents", "skills", "roster", "assets");
     mkdirSync(roster, { recursive: true });
     writeFileSync(
       join(roster, "roster.json"),

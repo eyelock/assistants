@@ -199,10 +199,10 @@ approved, rejected and left.
 Once every retro and review bead of the cycle is closed, read the cycle's reflections:
 
 ```bash
-ynm recall --type reflective --tags retro --tags cycle-<N> --namespace seat/ --limit 50
+ynm recall --type reflective --tags retro --tags cycle-<N> --namespace wheelhouse/<wheelhouse>/seat --limit 50
 ```
 
-Repeated `--tags` must all match. `ynm recall` cannot filter on a data value, which is why the cycle
+`<wheelhouse>` is the Wheelhouse's name (the desk manifest's `labels.wheelhouse`). Repeated `--tags` must all match. `ynm recall` cannot filter on a data value, which is why the cycle
 is also a tag. The counts are in each reflection's `data.dream`; total them across the cycle.
 
 Write the report as a comment on the cycle bead:

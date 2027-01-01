@@ -29,7 +29,7 @@ Record is true:
     prove which beads the seat closed and can no longer warn about a missing close
     note. It looks at beads assigned to the seat and closed in the cycle (the --weeks
     ISO weeks ending with --week, two by default). Those with a close note (tag
-    close-note, subject the bead id, namespace seat/<command>) are counted and pass.
+    close-note, subject the bead id, namespace wheelhouse/<wheelhouse>/seat/<command>) are counted and pass.
     The rest are listed on a closer-unknown line (a pass, never a warn or a fail) for
     the seat to read: if it closed one, it writes the note in its dream phase. A bead
     is left out of both when (a) another seat's namespace holds a close note for it,
