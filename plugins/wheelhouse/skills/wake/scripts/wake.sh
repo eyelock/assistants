@@ -256,7 +256,7 @@ if [ "$(jq -r .state <<<"$sessionjson")" = refused ]; then
 fi
 remote=$(jq -r .remote <<<"$syncjson")
 
-# The seat's own memory, read through memory.sh: ynm namespace seat/<name>, or Beads keys seat/<name>/....
+# The seat's own memory, read through memory.sh: ynm namespace wheelhouse/<w>/seat/<name>, or Beads keys seat/<name>/....
 memorysh=""
 for f in "$here/memory.sh" "$here/../../work-graph/scripts/memory.sh"; do
   [ -f "$f" ] && { memorysh="$f"; break; }

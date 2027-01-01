@@ -90,9 +90,14 @@ test("another seat's namespace, a missing one and no hook are each reported", ()
   assert.equal(other.code, 1, other.out + other.err);
   assert.match(other.out, /not its own: codeword:wheelhouse\/hq\/seat\/hq:distributed\./);
 
-  const short = run(wheelhouse({ eno: ["ynm hook session-start --namespace wheelhouse/hq/seat/eno"] }));
+  const short = run(
+    wheelhouse({ eno: ["ynm hook session-start --namespace wheelhouse/hq/seat/eno"] }),
+  );
   assert.equal(short.code, 1, short.out + short.err);
-  assert.match(short.out, /eno does not load: codeword:common:distributed\. codeword:wheelhouse\/hq\/shared:distributed\. codeword:user\//);
+  assert.match(
+    short.out,
+    /eno does not load: codeword:common:distributed\. codeword:wheelhouse\/hq\/shared:distributed\. codeword:user\//,
+  );
 
   const none = run(wheelhouse({ hq: ["true"] }));
   assert.equal(none.code, 1, none.out + none.err);
@@ -137,7 +142,10 @@ test("the old names, another Wheelhouse's seat and another person's notes are ne
       "wheelhouse/other-hq/seat/eno",
       /not its own: .*codeword:wheelhouse\/other-hq\/seat\/eno:personal\./,
     ],
-    [`user/other-${userInfo().username}`, /not its own: .*codeword:user\/other-[^:]+:distributed\./],
+    [
+      `user/other-${userInfo().username}`,
+      /not its own: .*codeword:user\/other-[^:]+:distributed\./,
+    ],
   ];
   for (const [namespace, want] of cases) {
     const r = run(wheelhouse({ eno: [`${line("eno")} --namespace ${namespace}`] }));
@@ -154,7 +162,10 @@ test("a ynm server that does not save in the seat's namespace, and a desk with n
   writeFileSync(file, JSON.stringify(m));
   const r = run(dir);
   assert.equal(r.code, 1, r.out + r.err);
-  assert.match(r.out, /a note eno saves with no namespace goes to .*, not wheelhouse\/hq\/seat\/eno/);
+  assert.match(
+    r.out,
+    /a note eno saves with no namespace goes to .*, not wheelhouse\/hq\/seat\/eno/,
+  );
 
   const desk = join(dir, ".agents/harness/plugin.json");
   const d = JSON.parse(readFileSync(desk, "utf8"));

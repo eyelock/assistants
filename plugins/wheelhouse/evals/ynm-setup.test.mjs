@@ -131,7 +131,8 @@ function roundTrip(houses, when) {
         `${when}: ${wh.name}/${seat}`,
       );
       // A note saved with no namespace, with the ynm server's settings, is the seat's own.
-      const server = JSON.parse(readFileSync(manifest(harness(wh, seat)), "utf8")).mcp_servers.ynm.env;
+      const server = JSON.parse(readFileSync(manifest(harness(wh, seat)), "utf8")).mcp_servers.ynm
+        .env;
       const saved = JSON.parse(
         run("env", [
           ...Object.entries(server).map(([k, v]) => `${k}=${v}`),

@@ -87,7 +87,7 @@ Wheelhouse needs no ynm). If any is missing, say which and ask before installing
 `brew install eyelock/tap/ynh eyelock/tap/ynm beads jq` (leave out `eyelock/tap/ynm` for Beads
 memory). Seats' launch focus and workspace folders need ynh 0.15.0 or later, and ynm's own sync
 needs ynm 0.5.0 or later (an older ynm refuses the config that turns it on), and each seat's memory
-set-up 0.6.7 or later: if `ynh version` or
+set-up 0.8.0 or later: if `ynh version` or
 `ynm --version` reports an older one, say so and offer `brew upgrade ynh ynm`.
 
 ## 3. Lay it out
@@ -221,7 +221,7 @@ the files it finds, and would commit the human's.
      to seats waiting on them.
    - **Bounded workdays.** Hand off while still sharp; nobody is stopped without being asked.
    - **A home of its own.** With ynm memory: each seat's memory is its own to write, in its
-     namespace `seat/<name>`. Its identity, handoff notes, Kudos and close notes are shared with the
+     namespace `wheelhouse/<wheelhouse>/seat/<name>`. Its identity, handoff notes, Kudos and close notes are shared with the
      team (written at ynm's distributed level, so every clone and every seat can read them); what a
      seat is told to remember is personal unless it is shared on purpose. With Beads memory,
      write: "**A home of its own.** Each seat's memory is its own to write, under its keys
@@ -266,7 +266,7 @@ the files it finds, and would commit the human's.
    (question 5). There is always exactly one. No other human is written to the roster, and no
    email or username is stored anywhere: a person is at the desk for a session by naming
    themselves, and their command is their name in lowercase. Every open bead is unassigned or assigned to
-   a seat, the default human, a human command with a `human/<command>` namespace in ynm (with Beads memory, `human/<command>/` keys), or any human command on a bead labelled `inbox` (which `inbox.sh assign` puts on every bead it makes).
+   a seat, the default human, a human command with memory in its own human namespace in ynm (with Beads memory, `human/<command>/` keys), or any human command on a bead labelled `inbox` (which `inbox.sh assign` puts on every bead it makes).
 
    Check every name with `command -v`; put any that clash in `excluded`, with the reason.
 
@@ -349,7 +349,7 @@ config and no ynm push sync.
    commits what it creates.
 2. **ynm** (ynm memory only)**:** `ynm init` here (the distributed mount the seats share), then
    `bash <skills>/add-seat/scripts/ynm-setup.sh` at the root (ynm's server, hooks and memory skill for the desk,
-   its session-start hook loading only its own notes, `common` and the user's, and the block size; ynm 0.6.7 or
+   its session-start hook loading only its own notes, `common`, the Wheelhouse's shared ones and the user's own, where it saves, and the block size; ynm 0.8.0 or
    later). Never run `ynm client install ynh` in a harness: it writes a hook that loads every seat's notes. Add
    `"sync": { "auto": true, "intervalMinutes": 5 }` to `.ynm/config.json` (ynm 0.5.0 or later), so
    memory syncs itself after a turn, as the work graph does after a write. Commit

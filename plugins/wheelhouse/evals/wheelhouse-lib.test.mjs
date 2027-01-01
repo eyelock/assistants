@@ -283,7 +283,10 @@ test("wl_namespace builds every memory name from the Wheelhouse's label, and ref
   try {
     mkdirSync(join(s.dir, ".agents", "harness"), { recursive: true });
     const manifest = join(s.dir, ".agents", "harness", "plugin.json");
-    writeFileSync(manifest, JSON.stringify({ name: "gaffer", labels: { wheelhouse: "collective" } }));
+    writeFileSync(
+      manifest,
+      JSON.stringify({ name: "gaffer", labels: { wheelhouse: "collective" } }),
+    );
     assert.equal(run(s.dir, "wl_wheelhouse .").stdout, "collective\n");
     const names = run(
       s.dir,

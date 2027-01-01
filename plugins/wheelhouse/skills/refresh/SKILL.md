@@ -113,7 +113,7 @@ One JSON object. `--dry-run` fills `install`, `trust`, `restart` and the rest, a
   the harness executes; a seat doing it for them defeats it.
 - `restart`: the seats to restart, so the new install and scripts take effect.
 - `seatsNotReady`: any roster seat not installed (with the exact `install` command) or not born
-  (a pinned identity in `seat/<command>`, read from ynm or, when `wheelhouse.json`
+  (a pinned identity in the seat's own namespace, read from ynm or, when `wheelhouse.json`
   says `"memory": "beads"`, from Beads through `memory.sh`). A seat's birth is its roster entry's `seated-by`
   first; a seat with none falls back to the dispatcher when it is a worker, else the human. The entry's
   `reminder` says which.

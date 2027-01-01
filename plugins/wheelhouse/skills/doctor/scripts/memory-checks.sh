@@ -6,7 +6,7 @@
 #   memory-checks.sh backend [--dir D]            print ynm or beads; exit 1 with the reason if it can't be told
 #   memory-checks.sh beads   [--dir D]            print JSON check entries for Beads memory (readable, shared)
 #   memory-checks.sh born    [--dir D] --seat C   print yes or no: C has a pinned identity; exit 1 if memory can't say
-#   memory-checks.sh human   [--dir D] --name C   print yes or no: memory holds human/C
+#   memory-checks.sh human   [--dir D] --name C   print yes or no: memory holds notes for human C
 set -uo pipefail
 cmd="${1:-}"; [ $# -eq 0 ] || shift
 dir="." seat="" name=""
@@ -55,6 +55,10 @@ case "$cmd" in
     wl_identity_pinned "$backend" "$dir" "$seat" "$memsh" || exit 1 ;;
   human)
     if [ "$backend" = beads ]; then bash "$memsh" recall --dir "$dir" --human "$name" --limit 1 2>/dev/null | yesno
-    else limited "$WL_YNM_SECS" ynm recall --namespace "human/$name" --limit 1 --json 2>/dev/null | yesno; fi ;;
+    else
+      [ -n "$memsh" ] || exit 1
+      found=$(bash "$memsh" recall --dir "$dir" --human "$name" --limit 1 2>/dev/null) || exit 1
+      yesno <<<"$found"
+    fi ;;
   *) echo "usage: memory-checks.sh backend|beads|born|human [--dir D] [--seat C|--name C]" >&2; exit 1 ;;
 esac

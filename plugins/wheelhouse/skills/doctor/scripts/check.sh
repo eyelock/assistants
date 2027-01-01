@@ -481,7 +481,7 @@ fi
 # --- humans ------------------------------------------------------------------
 # The roster's humans, beside its seats (exactly one is the default human: static-checks.sh).
 # Every bead still open is assigned to a seat,
-# to the default human, or to a human command with a human/<command> namespace
+# to the default human, or to a human command with its own human namespace
 # in ynm (or an inbox bead, which inbox.sh labels), so none waits on someone
 # whose inbox nobody can show.
 if [ -f "$roster" ]; then
@@ -494,7 +494,7 @@ if [ -f "$roster" ]; then
       | map(select(.status != "closed" and (.assignee // "") != "" and ((.assignee) as $a | $known | index($a) | not)
           and ((.labels // []) | index("inbox") | not)))
       | .[] | "\(.id) \(.assignee)"' 2>/dev/null)
-    # Outside the roster, a human is one with human/<command> memory.
+    # Outside the roster, a human is one with memory in its human namespace.
     stray=""
     while read -r sid sassignee; do
       [ -n "$sid" ] || continue
@@ -504,7 +504,7 @@ if [ -f "$roster" ]; then
       stray="${stray:+$stray }$sid ($sassignee)"
     done <<<"$strays"
     if [ -n "$stray" ]; then
-      add "assignees known" false warn "open beads assigned to someone who is neither a seat, nor the default human, nor a human with a human/<command> namespace in ynm, so no seat takes them and no inbox shows them: $stray" \
+      add "assignees known" false warn "open beads assigned to someone who is neither a seat, nor the default human, nor a human with memory in a human namespace in ynm, so no seat takes them and no inbox shows them: $stray" \
         "reassign each to a seat, or to a human (the default human unless you know who); a person who should have them names themselves at the desk (\"it's me, <name>\"), which shows their inbox for that session"
     else
       add "assignees known" true info "every open bead is unassigned, or assigned to a seat, the default human, or a human with a ynm namespace"

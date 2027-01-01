@@ -179,14 +179,13 @@ test("born with Beads reads the identity through memory.sh", () => {
 });
 
 test("human says whether memory holds human/<name>, on either backend", () => {
-  assert.equal(
-    run(setup({ ynm: '[{"id":"1"}]' }), ["human", "--name", "pat"], { BACKEND: "ynm" }).stdout,
-    "yes\n",
-  );
-  assert.equal(
-    run(setup({ ynm: "[]" }), ["human", "--name", "pat"], { BACKEND: "ynm" }).stdout,
-    "no\n",
-  );
+  // Both backends ask memory.sh, which reads a human's new and old names.
+  for (const [RECALL, want] of [
+    ['[{"id":"1"}]', "yes\n"],
+    ["[]", "no\n"],
+  ]) {
+    assert.equal(run(setup(), ["human", "--name", "pat"], { BACKEND: "ynm", RECALL }).stdout, want);
+  }
   assert.equal(
     run(setup(), ["human", "--name", "pat"], {
       BACKEND: "beads",
