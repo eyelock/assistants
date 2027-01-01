@@ -4,10 +4,9 @@
 // seat must see its own, common and the user's notes, and no other seat's. A missing ynm fails
 // here, it never skips.
 //
-// A seat saves what it is told to remember at the personal level, so a seat note is planted there.
-// The exception is a name used in two Wheelhouses (SHARED): its notes are planted at distributed
-// level, because a personal note in seat/<name> reaches the same-named seat of every Wheelhouse on
-// the machine until the Wheelhouse's name is part of the namespace (assistants #617).
+// A seat saves what it is told to remember at the personal level, so a seat note is planted there, in
+// the namespace the ynm server's settings save in. Two Wheelhouses share a seat name and one personal
+// store: the Wheelhouse's name in each namespace keeps them apart (assistants #617).
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -19,8 +18,6 @@ import { fileURLToPath } from "node:url";
 const plugin = join(dirname(fileURLToPath(import.meta.url)), "..");
 const setup = join(plugin, "skills", "add-seat", "scripts", "ynm-setup.sh");
 const user = userInfo().username;
-
-const SHARED = new Set(["gore", "rico"]);
 
 const scratch = mkdtempSync(join(tmpdir(), "wheelhouse-ynm-setup-"));
 // Nothing of the caller's ynm, git or agent set-up reaches the scratch stores.
@@ -52,7 +49,12 @@ function writeHarness(wh, seat) {
   mkdirSync(dirname(manifest(dir)), { recursive: true });
   // The wake hook a seat already has, which the set-up must keep.
   const hooks = { on_session_start: [{ command: "true" }] };
-  writeFileSync(manifest(dir), `${JSON.stringify({ name: seat, version: "0.1.0", hooks })}\n`);
+  // The desk has the Wheelhouse's name; the set-up gives a seat the desk's.
+  const labels = seat === wh.name ? { labels: { wheelhouse: wh.name } } : {};
+  writeFileSync(
+    manifest(dir),
+    `${JSON.stringify({ name: seat, version: "0.1.0", ...labels, hooks })}\n`,
+  );
   return dir;
 }
 
@@ -70,6 +72,7 @@ const setUp = (wh, seat) => JSON.parse(run("bash", [setup], { cwd: harness(wh, s
 
 // A codeword ends in a full stop, so that no one matches as part of another.
 const word = (where, namespace) => `codeword:${where}:${namespace}.`;
+const own = (wh, seat) => `wheelhouse/${wh.name}/seat/${seat}`;
 
 function plant(wh, namespace, level, where = wh.name) {
   const out = run("ynm", [
@@ -92,7 +95,7 @@ function plant(wh, namespace, level, where = wh.name) {
 }
 
 function plantSeat(wh, seat) {
-  plant(wh, `seat/${seat}`, SHARED.has(seat) ? "distributed" : "personal");
+  plant(wh, own(wh, seat), "personal");
 }
 
 // The harness's own ynm start commands, as its manifest holds them.
@@ -109,21 +112,41 @@ function block(wh, command) {
 
 const codewords = (text) => [...new Set(text.match(/codeword:[a-z]+:[^\s.]+\./g) ?? [])].sort();
 
+const shared = (wh) => `wheelhouse/${wh.name}/shared`;
+
 function roundTrip(houses, when) {
   for (const wh of houses) {
     for (const seat of wh.seats) {
       const lines = hooks(wh, seat);
       assert.equal(lines.length, 1, `${when}: ${wh.name}/${seat} start hooks: ${lines}`);
-      assert.match(lines[0], new RegExp(`--namespace seat/${seat} `), `${when}: ${lines[0]}`);
+      assert.match(lines[0], new RegExp(`--namespace ${own(wh, seat)} `), `${when}: ${lines[0]}`);
       assert.deepEqual(
         codewords(block(wh, lines[0])),
         [
-          word(wh.name, `seat/${seat}`),
+          word(wh.name, own(wh, seat)),
           word(wh.name, "common"),
+          word(wh.name, shared(wh)),
           word("person", `user/${user}`),
         ].sort(),
         `${when}: ${wh.name}/${seat}`,
       );
+      // A note saved with no namespace, with the ynm server's settings, is the seat's own.
+      const server = JSON.parse(readFileSync(manifest(harness(wh, seat)), "utf8")).mcp_servers.ynm.env;
+      const saved = JSON.parse(
+        run("env", [
+          ...Object.entries(server).map(([k, v]) => `${k}=${v}`),
+          "ynm",
+          "remember",
+          "--cwd",
+          wh.dir,
+          "--type",
+          "semantic",
+          "--content",
+          `saved by ${seat} ${when}`,
+          "--json",
+        ]),
+      );
+      assert.equal(saved.namespace, own(wh, seat), `${when}: ${wh.name}/${seat}`);
     }
   }
 }
@@ -138,6 +161,7 @@ before(() => {
   for (const wh of houses) {
     for (const seat of wh.seats) plantSeat(wh, seat);
     plant(wh, "common", "distributed");
+    plant(wh, shared(wh), "distributed");
   }
   plant(houses[0], `user/${user}`, "personal", "person");
 });
@@ -146,6 +170,7 @@ after(() => rmSync(scratch, { recursive: true, force: true }));
 test("the old set-up, ynm client install ynh alone, shows a seat other seats' notes", () => {
   const old = wheelhouse("old", ["gore", "hershey"]);
   for (const seat of old.seats) plantSeat(old, seat);
+  plant(old, "seat/hershey", "distributed");
   run("ynm", ["client", "install", "ynh"], { cwd: harness(old, "gore") });
   const [line] = hooks(old, "gore");
   assert.equal(line, "ynm hook session-start");
@@ -154,7 +179,11 @@ test("the old set-up, ynm client install ynh alone, shows a seat other seats' no
 
   // The set-up script mends that harness.
   plant(old, "common", "distributed");
-  for (const seat of old.seats) setUp(old, seat);
+  plant(old, shared(old), "distributed");
+  const results = old.seats.map((seat) => setUp(old, seat));
+  assert.deepEqual(results.at(-1).unmoved, [
+    { from: "seat/hershey", to: own(old, "hershey"), project: 1, personal: 0 },
+  ]);
   roundTrip([old], "mended");
 });
 
@@ -192,19 +221,44 @@ test("the set-up keeps a shared namespace and a chosen size, and drops other sea
   const file = manifest(harness(wh, "gore"));
   const m = JSON.parse(readFileSync(file, "utf8"));
   const command =
-    'ynm hook session-start --namespace seat --namespace seat/dredd --namespace kept=10% --namespace user/other --namespace "user/$(id -un)=10%"';
+    'ynm hook session-start --namespace seat --namespace seat/dredd --namespace kept=10% --namespace user/other --namespace "user/$(id -un)=10%" --namespace roadmap --namespace team --namespace wheelhouse --namespace wheelhouse/other/shared';
   m.profiles = { retro: { hooks: { on_session_start: [{ command: "ynm hook session-start" }] } } };
   m.hooks.on_session_start.push({ command });
   writeFileSync(file, JSON.stringify(m));
 
   const out = setUp(wh, "gore");
   assert.equal(out.size, "large");
+  const load = [
+    "wheelhouse/kept/seat/gore",
+    "common=15%",
+    "wheelhouse/kept/shared=10%",
+    "wheelhouse/kept/roadmap",
+    "team",
+    "@me=10%",
+  ];
   assert.deepEqual(hooks(wh, "gore"), [
-    "ynm hook session-start --namespace seat/gore --namespace common=15% --namespace kept=10% --namespace user=10%",
+    `YNM_NAMESPACE=${load[0]} YNM_CONTEXT_NAMESPACES=${load} ynm hook session-start ${load.map((n) => `--namespace ${n}`).join(" ")}`,
   ]);
   const after = JSON.parse(readFileSync(file, "utf8"));
   assert.deepEqual(after.profiles.retro.hooks.on_session_start, []);
   assert.equal(after.hooks.on_session_start[0].command, "true");
+});
+
+test("the set-up refuses a desk with no name, and gives a seat the desk's", () => {
+  const wh = wheelhouse("named", ["gore"]);
+  assert.equal(setUp(wh, "gore").seat, "gore");
+  assert.equal(
+    JSON.parse(readFileSync(manifest(harness(wh, "gore")), "utf8")).labels.wheelhouse,
+    "named",
+  );
+
+  writeFileSync(manifest(wh.dir), JSON.stringify({ name: "named" }));
+  const file = manifest(harness(wh, "gore"));
+  const text = readFileSync(file, "utf8");
+  const refused = spawnSync("bash", [setup], { cwd: harness(wh, "gore"), env, encoding: "utf8" });
+  assert.equal(refused.status, 2, refused.stderr);
+  assert.match(refused.stderr, /labels/);
+  assert.equal(readFileSync(file, "utf8"), text, "nothing changed");
 });
 
 test("the set-up refuses a wrapped ynm hook and an old ynm, changing nothing", () => {
@@ -212,6 +266,7 @@ test("the set-up refuses a wrapped ynm hook and an old ynm, changing nothing", (
   const file = manifest(wh.dir);
   const text = JSON.stringify({
     name: "no",
+    labels: { wheelhouse: "no" },
     hooks: { on_session_start: [{ command: "ynm hook session-start; echo hello" }] },
   });
   writeFileSync(file, text);
@@ -228,7 +283,7 @@ test("the set-up refuses a wrapped ynm hook and an old ynm, changing nothing", (
     encoding: "utf8",
   });
   assert.equal(old.status, 3, old.stderr);
-  assert.match(old.stderr, /older than 0\.6\.7/);
+  assert.match(old.stderr, /older than 0\.8\.0/);
   assert.equal(readFileSync(file, "utf8"), text);
 });
 

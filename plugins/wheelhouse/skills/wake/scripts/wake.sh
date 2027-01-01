@@ -273,6 +273,16 @@ recall() {
 # memoryread is false when that recall failed: the seat's identity, notes and Kudos are missing, not empty.
 memoryread=true
 mine=$(recall --seat "$seat" --limit 200) || memoryread=false
+# The seat's namespace, and whether any of what was read is still under its name from before 0.6.0.
+# A Wheelhouse with no name has neither: the recall above failed, and the block says why.
+namespace="" nameerror="" legacy=false
+if [ "$backend" = ynm ]; then
+  if ! namespace=$(bash "$memorysh" namespace --dir . --seat "$seat" 2>/dev/null); then
+    nameerror=$(bash "$memorysh" namespace --dir . --seat "$seat" 2>&1 >/dev/null | head -1)
+    nameerror=${nameerror#memory.sh: }
+  fi
+  legacy=$(jq -c 'any(.[]; .legacy == true)' <<<"$mine")
+fi
 of() { jq -c --arg k "$1" '[.[] | select(.kind == $k)]' <<<"$mine"; }
 identity=$(of identity | jq -c '[.[] | .text][0] // null')
 notes=$(of handoff | jq -c '.[:1]')
@@ -423,7 +433,9 @@ json=$(jq -n --arg seat "$seat" --arg group "$group" --arg mandate "$mandate" \
   --argjson identity "$identity" --argjson handoff "$handoff" --argjson handoffid "$handoffid" --argjson kudos "$kudos" --argjson closenotes "$closenotes" --argjson facts "$facts" --arg backend "$backend" \
   --argjson record "$record" --argjson inprogress "$inprogress" --argjson assigned "$assigned" --argjson retro "$retro" \
   --argjson unassigned "$unassigned" --arg memsync "$memsync" --arg worksync "$worksync" --arg syncwhy "$syncwhy" --argjson workread "$workread" --argjson memoryread "$memoryread" \
+  --arg namespace "$namespace" --arg nameerror "$nameerror" --argjson legacy "$legacy" \
   --argjson inbox "$inbox" --argjson session "$sessionjson" --argjson asks "$asks" --argjson wakefirst "$wakefirst" --argjson recordsensors "$recordsensors" '{
+    namespace: $namespace, nameError: $nameerror, legacyNotes: $legacy,
     seat: $seat, group: $group, backend: $backend, firstWake: ($memoryread and $identity == null), memoryRead: $memoryread, identity: $identity,
     mandate: $mandate, handoff: $handoff, handoffId: $handoffid, facts: $facts, kudos: $kudos, closeNotes: $closenotes, record: $record,
     inProgress: $inprogress, assigned: $assigned, retro: $retro, unassignedReady: $unassigned, workRead: $workread,

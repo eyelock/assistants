@@ -247,19 +247,59 @@ test("wl_dolt_remote says yes, no or busy, and busy when bd gives up or fails", 
   }
 });
 
-test("wl_identity_pinned reads the seat's own namespace from ynm, and returns 1 when memory can't say", () => {
+test("wl_identity_pinned reads the seat's namespace from ynm, new name or old, and returns 1 when memory can't say", () => {
   const s = scratch();
-  try {
-    stub(s.dir, "ynm", 'echo \'[{"namespace":"seat/gahan","pinned":true}]\'');
-    assert.equal(run(s.dir, "wl_identity_pinned ynm . gahan").stdout, "yes\n");
-    assert.equal(
-      run(s.dir, "wl_identity_pinned ynm . eno").stdout,
-      "no\n",
-      "the namespace is the seat's own",
+  const pinned = (ns) =>
+    stub(
+      s.dir,
+      "ynm",
+      `case "$*" in *"--namespace ${ns} "*) echo '[{"namespace":"${ns}","pinned":true}]' ;; *) echo '[]' ;; esac`,
     );
+  try {
+    mkdirSync(join(s.dir, ".agents", "harness"), { recursive: true });
+    const manifest = join(s.dir, ".agents", "harness", "plugin.json");
+    writeFileSync(manifest, JSON.stringify({ name: "hq", labels: { wheelhouse: "hq" } }));
+    for (const ns of ["wheelhouse/hq/seat/gahan", "seat/gahan"]) {
+      pinned(ns);
+      assert.equal(run(s.dir, "wl_identity_pinned ynm . gahan").stdout, "yes\n", ns);
+      assert.equal(run(s.dir, "wl_identity_pinned ynm . eno").stdout, "no\n", ns);
+    }
+    // Another Wheelhouse's seat of the same name is not this one.
+    pinned("wheelhouse/other/seat/gahan");
+    assert.equal(run(s.dir, "wl_identity_pinned ynm . gahan").stdout, "no\n");
     stub(s.dir, "ynm", "exit 1");
     assert.equal(run(s.dir, "wl_identity_pinned ynm . gahan").status, 1);
     assert.equal(run(s.dir, "wl_identity_pinned other . gahan").status, 1);
+    writeFileSync(manifest, JSON.stringify({ name: "hq" }));
+    stub(s.dir, "ynm", "echo '[]'");
+    assert.equal(run(s.dir, "wl_identity_pinned ynm . gahan").status, 1, "no name, no answer");
+  } finally {
+    s.done();
+  }
+});
+
+test("wl_namespace builds every memory name from the Wheelhouse's label, and refuses to guess one", () => {
+  const s = scratch();
+  try {
+    mkdirSync(join(s.dir, ".agents", "harness"), { recursive: true });
+    const manifest = join(s.dir, ".agents", "harness", "plugin.json");
+    writeFileSync(manifest, JSON.stringify({ name: "gaffer", labels: { wheelhouse: "collective" } }));
+    assert.equal(run(s.dir, "wl_wheelhouse .").stdout, "collective\n");
+    const names = run(
+      s.dir,
+      "wl_namespace hq seat eno; wl_namespace hq human pat; wl_namespace hq shared; wl_namespace hq roadmap",
+    ).stdout;
+    assert.equal(
+      names,
+      "wheelhouse/hq/seat/eno\nwheelhouse/hq/human/pat\nwheelhouse/hq/shared\nwheelhouse/hq/roadmap\n",
+    );
+    for (const labels of [undefined, {}, { wheelhouse: "Two Words" }, { wheelhouse: "a/b" }]) {
+      writeFileSync(manifest, JSON.stringify({ name: "gaffer", labels }));
+      const r = run(s.dir, "wl_wheelhouse .");
+      assert.equal(r.status, 1, JSON.stringify(labels));
+      assert.equal(r.stdout, "", "never the manifest's name");
+      assert.match(r.stderr, /labels/);
+    }
   } finally {
     s.done();
   }

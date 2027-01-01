@@ -354,9 +354,13 @@ if [ -f "$roster" ]; then
   fi
   # Every harness, the desk's too, carries wheelhouse:<this Wheelhouse's name> in its
   # labels, an object {"wheelhouse": "<name>"} (ynh 0.17.0 or later), so ynr query runs --label wheelhouse:<name> picks out this
-  # Wheelhouse's records when several share a spool. The name is the desk's.
-  wname=$(jq -r '.name // empty' "$dir/.agents/harness/plugin.json" 2>/dev/null)
-  if [ -n "$wname" ]; then
+  # Wheelhouse's records when several share a spool. The name is the desk's label, never its "name" (the
+  # desk's seat name). With ynm memory, ynm-hook-checks.sh's "wheelhouse name" covers this.
+  wname=$(jq -r '(.labels.wheelhouse)? // empty | strings' "$dir/.agents/harness/plugin.json" 2>/dev/null)
+  if [ "$backend" = beads ] && [ -z "$wname" ]; then
+    add "seats labelled" false warn "the desk's manifest has no labels.wheelhouse, so the Wheelhouse has no name" \
+      "add \"labels\": {\"wheelhouse\": \"<name>\"} to the desk's and every seat's .agents/harness/plugin.json, then ynh update"
+  elif [ "$backend" = beads ]; then
     nolabel=""
     wronglabel=""
     while IFS=$'\t' read -r cmd harness; do

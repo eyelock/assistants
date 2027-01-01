@@ -47,6 +47,11 @@ function setup({ memsh = true, wheelhouseJson, ynm = "[]", memories = "{}", with
   const bin = join(dir, "bin");
   mkdirSync(bin);
   mkdirSync(join(wh, ".beads"), { recursive: true });
+  mkdirSync(join(wh, ".agents", "harness"), { recursive: true });
+  writeFileSync(
+    join(wh, ".agents", "harness", "plugin.json"),
+    JSON.stringify({ name: "hq", labels: { wheelhouse: "hq" } }),
+  );
   mkdirSync(join(wh, "scripts"));
   for (const t of ["jq", "git", "node"]) {
     const found = spawnSync("sh", ["-c", `command -v ${t}`], { encoding: "utf8" }).stdout.trim();
@@ -144,19 +149,19 @@ test("beads prints an empty list when bd is missing", () => {
 });
 
 test("born with ynm: yes only for a pinned identity in the seat's namespace", () => {
-  const pinned = '[{"namespace":"seat/wick","pinned":true}]';
+  const pinned = '[{"namespace":"wheelhouse/hq/seat/wick","pinned":true}]';
   assert.equal(
     run(setup({ ynm: pinned }), ["born", "--seat", "wick"], { BACKEND: "ynm" }).stdout,
     "yes\n",
   );
   const other = run(
-    setup({ ynm: '[{"namespace":"seat/eno","pinned":true}]' }),
+    setup({ ynm: '[{"namespace":"wheelhouse/hq/seat/eno","pinned":true}]' }),
     ["born", "--seat", "wick"],
     { BACKEND: "ynm" },
   );
   assert.equal(other.stdout, "no\n");
   const unpinned = run(
-    setup({ ynm: '[{"namespace":"seat/wick","pinned":false}]' }),
+    setup({ ynm: '[{"namespace":"wheelhouse/hq/seat/wick","pinned":false}]' }),
     ["born", "--seat", "wick"],
     { BACKEND: "ynm" },
   );

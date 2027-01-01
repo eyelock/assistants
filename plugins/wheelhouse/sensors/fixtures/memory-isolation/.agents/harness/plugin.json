@@ -1,5 +1,6 @@
 {
   "name": "hq",
+  "labels": { "wheelhouse": "hq" },
   "version": "0.1.0",
   "hooks": {
     "on_session_start": [{ "command": "ynm hook session-start" }]

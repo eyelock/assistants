@@ -431,6 +431,38 @@ wl_version_ge() {
   return 0
 }
 
+# Memory names. Every ynm namespace of a Wheelhouse is built by wl_namespace, from the Wheelhouse's
+# name: the desk manifest's labels.wheelhouse, never its "name" (that is the desk's seat name). ynm
+# matches a namespace by prefix, so the name sits under wheelhouse/: <name>/seat/x would load with <name>.
+#   wl_wheelhouse <root>                       print the name; 1, with why on stderr, when there is none
+#   wl_namespace <name> seat|human <command>   wheelhouse/<name>/seat|human/<command>
+#   wl_namespace <name> shared|roadmap         wheelhouse/<name>/shared|roadmap
+#   wl_old_namespace <name> <kind> [command]   what the same notes were called before wheelhouse 0.6.0
+wl_wheelhouse() {
+  local manifest="$1/.agents/harness/plugin.json" name
+  name=$(jq -r '(.labels.wheelhouse)? // empty | strings' "$manifest" 2>/dev/null)
+  if ! [[ "$name" =~ ^[a-z0-9][a-z0-9._-]*$ ]]; then
+    echo "the Wheelhouse has no usable name: set \"labels\": {\"wheelhouse\": \"<name>\"} (lowercase letters, digits, . _ -) in $manifest, which every memory name is built from" >&2
+    return 1
+  fi
+  printf '%s\n' "$name"
+}
+wl_namespace() {
+  case "$2" in
+    seat | human) printf 'wheelhouse/%s/%s/%s\n' "$1" "$2" "$3" ;;
+    shared | roadmap) printf 'wheelhouse/%s/%s\n' "$1" "$2" ;;
+    *) return 1 ;;
+  esac
+}
+wl_old_namespace() {
+  case "$2" in
+    seat | human) printf '%s/%s\n' "$2" "$3" ;;
+    shared) printf '%s\n' "$1" ;;
+    roadmap) echo roadmap ;;
+    *) return 1 ;;
+  esac
+}
+
 wl_born_by() {
   jq -r --arg s "$2" '
     (.seats[]? | select(.command == $s)) as $e
@@ -444,8 +476,16 @@ wl_identity_pinned() {
       found=$(bash "${4:?memory.sh path}" recall --dir "$2" --seat "$3" --kind identity --limit 1 2>/dev/null) || return 1
       jq -e 'length > 0' >/dev/null 2>&1 <<<"$found" && echo yes || echo no ;;
     ynm)
-      found=$(cd "$2" && limited "$WL_YNM_SECS" ynm recall --mount project --namespace "seat/$3" --tags identity --json 2>/dev/null) || return 1
-      jq -e --arg ns "seat/$3" '[.[]? | select(.namespace == $ns and .pinned == true)] | length > 0' >/dev/null 2>&1 <<<"$found" && echo yes || echo no ;;
+      local wname ns
+      wname=$(wl_wheelhouse "$2" 2>/dev/null) || return 1
+      for ns in "$(wl_namespace "$wname" seat "$3")" "$(wl_old_namespace "$wname" seat "$3")"; do
+        found=$(cd "$2" && limited "$WL_YNM_SECS" ynm recall --mount project --namespace "$ns" --tags identity --json 2>/dev/null) || return 1
+        if jq -e --arg ns "$ns" '[.[]? | select(.namespace == $ns and .pinned == true)] | length > 0' >/dev/null 2>&1 <<<"$found"; then
+          echo yes
+          return 0
+        fi
+      done
+      echo no ;;
     *) return 1 ;;
   esac
 }

@@ -75,10 +75,14 @@
   (if .memoryRead == false
     then "**Memory couldn't be read** (ynm or Beads was slow or failed): your identity, handoff notes and Kudos are missing, not empty. Do not use the birth skill and do not write a new identity: you may be an established seat. Say so when you reply, and run `\($memsh) recall --seat \(.seat) --kind identity --limit 1` yourself, or ask the desk to check memory with the doctor skill, before relying on what follows.\n"
   elif .firstWake
-    then "This is your first session as \(.seat): your birth. Before anything else, use the birth skill: read your charter, meet the team, and write who you are, in your own words, pinned in your own namespace, seat/\(.seat).\n"
+    then "This is your first session as \(.seat): your birth. Before anything else, use the birth skill: read your charter, meet the team, and write who you are, in your own words, pinned in your own namespace, \(if (.namespace // "") != "" then .namespace else "seat/\(.seat)" end).\n"
     else "\(.identity)\n" end),
-  (if .backend == "ynm"
-    then "## Saving memory\n", "When you are told to remember something, save it to your own memory: pass the namespace `seat/\(.seat)` to memory_remember (or `ynm remember --namespace seat/\(.seat)`). A save with no namespace goes where your next session does not look. Sharing it with others is a separate, explicit act: when what you were told sounds meant for everyone, add one line offering to share it.\n"
+  (if .backend != "ynm" then empty
+   elif (.nameError // "") != "" then "## Memory has no name to save under\n", "\(.nameError). Tell the human: until then your memory can't be read or saved.\n"
+   else "## Saving memory\n", "When you are told to remember something, save it to your own memory: pass the namespace `\(.namespace)` to memory_remember (or `ynm remember --namespace \(.namespace)`). Sharing it with others is a separate, explicit act: when what you were told sounds meant for everyone, add one line offering to share it.\n"
+   end),
+  (if .legacyNotes == true
+    then "## Notes under old names\n", "Some of your memory is still under its name from before wheelhouse 0.6.0, `seat/\(.seat)`. It is shown here, but your session start does not load it. Say so when you reply: the notes move with `ynm move` (the doctor skill prints the commands).\n"
     else empty end),
   "## Your purpose\n", "\(.mandate) (\(.group))\n",
   "## Where you left off\n",

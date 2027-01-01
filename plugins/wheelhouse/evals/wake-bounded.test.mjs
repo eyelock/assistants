@@ -26,6 +26,11 @@ const memorySrc = join(plugin, "skills", "work-graph", "scripts", "memory.sh");
 function run(args, { mode, env = {}, remote = false, lockedBy } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-wake-bounded-"));
   try {
+    mkdirSync(join(dir, ".agents", "harness"), { recursive: true });
+    writeFileSync(
+      join(dir, ".agents", "harness", "plugin.json"),
+      JSON.stringify({ name: "hq", labels: { wheelhouse: "hq" } }),
+    );
     mkdirSync(join(dir, "scripts"));
     writeFileSync(join(dir, "scripts", "wake.sh"), readFileSync(wakeSrc));
     for (const f of ["sync.sh", "render-wake.jq"])

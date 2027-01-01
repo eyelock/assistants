@@ -90,6 +90,11 @@ function wheelhouse(memory, { remote = false } = {}) {
   }
   writeFileSync(join(dir, "bin", "git"), `#!/bin/sh\n${remote ? "echo origin" : "true"}\n`);
   chmodSync(join(dir, "bin", "git"), 0o755);
+  mkdirSync(join(dir, ".agents", "harness"), { recursive: true });
+  writeFileSync(
+    join(dir, ".agents", "harness", "plugin.json"),
+    JSON.stringify({ name: "hq", labels: { wheelhouse: "hq" } }),
+  );
   if (memory)
     writeFileSync(
       join(dir, "wheelhouse.json"),
@@ -409,13 +414,13 @@ test("ynm: runs today's ynm commands (namespace, subject, tags, pin on identity)
     const c = w.calls();
     assert.match(
       c,
-      /ynm remember --type semantic --level distributed --subject seat:gahan --tags identity .*--namespace seat\/gahan --content I am Gahan\./,
+      /ynm remember --type semantic --level distributed --subject seat:gahan --tags identity .*--namespace wheelhouse\/hq\/seat\/gahan --content I am Gahan\./,
     );
     assert.match(c, /ynm pin M1/);
     assert.match(c, /--type episodic --level distributed --subject seat:gahan --tags handoff/);
     assert.match(
       c,
-      /--subject human:stakker --tags inbox .*--namespace human\/stakker --content From marr: hi/,
+      /--subject human:stakker --tags inbox .*--namespace wheelhouse\/hq\/human\/stakker --content From marr: hi/,
     );
     assert.doesNotMatch(c, /^bd /m);
   } finally {
@@ -428,7 +433,7 @@ test("ynm: a close note with subject seat:<c> never reports that subject as its 
   try {
     const note = (id, subject, tags, data = {}) => ({
       memoryId: id,
-      namespace: "seat/gahan",
+      namespace: "wheelhouse/hq/seat/gahan",
       tags,
       subject,
       content: `c ${id}`,
@@ -553,6 +558,11 @@ test("ynm (real): memories round-trip exactly and an inbox note parses", {
   const sh = (cmd, args) => spawnSync(cmd, args, { cwd: dir, env, encoding: "utf8" });
   try {
     mkdirSync(env.HOME);
+    mkdirSync(join(dir, ".agents", "harness"), { recursive: true });
+    writeFileSync(
+      join(dir, ".agents", "harness", "plugin.json"),
+      JSON.stringify({ name: "hq", labels: { wheelhouse: "hq" } }),
+    );
     assert.equal(sh("git", ["init", "-q", "."]).status, 0);
     assert.equal(
       sh("git", [

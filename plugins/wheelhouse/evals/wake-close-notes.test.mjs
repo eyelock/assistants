@@ -44,7 +44,7 @@ function ynmStub(notes) {
   return `#!/bin/sh
 if [ "$1" = recall ]; then
   case " $* " in
-    *" seat/hynde "*) jq -c '. + [{"memoryId":"M1","content":"I am Hynde.","tags":["identity"]}]' <<'JSON'
+    *" wheelhouse/hq/seat/hynde "*) jq -c '. + [{"memoryId":"M1","content":"I am Hynde.","tags":["identity"]}]' <<'JSON'
 ${JSON.stringify(notes)}
 JSON
     exit 0 ;;
@@ -56,6 +56,11 @@ echo '[]'
 
 function wake(notes, format) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-close-notes-"));
+  mkdirSync(join(dir, ".agents", "harness"), { recursive: true });
+  writeFileSync(
+    join(dir, ".agents", "harness", "plugin.json"),
+    JSON.stringify({ name: "hq", labels: { wheelhouse: "hq" } }),
+  );
   try {
     mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
     writeFileSync(join(dir, "skills", "roster", "assets", "roster.json"), JSON.stringify(roster));
