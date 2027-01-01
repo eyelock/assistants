@@ -68,6 +68,13 @@ put_actors() { # put_actors <ruleset id> <bypass_actors JSON array>
 restore() {
   local id before want now i ok failed=0
   [ -f "$state_file" ] || return 0
+  # Slurped, so that an empty file is a failure on every jq.
+  if ! jq -se 'length == 1 and (.[0].rulesets | type == "array" and length > 0
+      and all(.[]; (.id | type) == "number" and (.before.bypass_actors | type) == "array"))' "$state_file" >/dev/null 2>&1; then
+    say "!! NOT RESTORED: cannot read which rulesets to put back from $state_file; it is kept."
+    say "!! Check the bypass lists at https://github.com/$repo/settings/rules, then delete that file."
+    return 1
+  fi
   for id in $(jq -r '.rulesets[].id' "$state_file"); do
     before=$(jq -c --arg id "$id" '.rulesets[] | select((.id | tostring) == $id) | .before' "$state_file")
     want=$(actors <<<"$before")
@@ -101,8 +108,18 @@ if [ "$restore_only" = 1 ]; then
   exit 0
 fi
 
-[ ! -f "$state_file" ] ||
-  die "an earlier run did not prove its restore ($state_file). Run again with --restore first"
+# A record for any advisory of this repository: its rulesets may still be open, and this run would
+# take that for how they are meant to be. GitHub names are case-blind, so the match is too.
+shopt -s nocaseglob nullglob
+records=("$state_dir/${repo%/*}--${repo#*/}--GHSA-"*.json)
+shopt -u nocaseglob nullglob
+if [ ${#records[@]} -gt 0 ]; then
+  for f in "${records[@]}"; do
+    other=${f##*--}
+    say "An earlier run did not prove its restore ($f). Run: bash $0 --repo $repo --ghsa ${other%.json} --restore"
+  done
+  die "nothing was changed; run with --restore first"
+fi
 
 work=$(mktemp -d) || die "no temporary folder"
 merged=false restored=null opened='[]' report=0 left='[]' tips='{}'
@@ -162,11 +179,35 @@ landed() {
 }
 tip() { gh api "repos/$repo/branches/$1" --jq .commit.sha; }
 
-prs=$(read_prs) || die "cannot list the private pull requests of $fork"
-for b in $(jq -r '.[] | select(.state == "OPEN") | .baseRefName' <<<"$prs"); do
-  printf '%s' "$heads" | awk -v b="$b" '$1 == b {found = 1} END {exit !found}' ||
+# The button merges every open private pull request, so each one, into any branch, must be at a
+# --head. unnamed <state> <pull requests> [numbers to skip] prints "<base> <sha>" of the first not.
+unnamed() {
+  jq -r --arg st "$1" --arg h "$heads" --argjson skip "${3:-[]}" '($h | split("\n")) as $ok
+    | first(.[] | select(.state == $st and (.number as $n | $skip | index([$n]) | not)
+        and ((.baseRefName + " " + .headRefOid) as $k | $ok | index([$k]) | not))
+      | "\(.baseRefName) \(.headRefOid)") // empty' <<<"$2"
+}
+check_open() { # check_open <pull requests>
+  local found b h sha
+  found=$(unnamed OPEN "$1") || die "cannot check the private pull requests"
+  [ -n "$found" ] || return 0
+  b=${found% *} h=${found##* }
+  sha=$(printf '%s' "$heads" | awk -v b="$b" '$1 == b {print $2}')
+  [ -n "$sha" ] ||
     die "$fork has an open pull request into $b and no --head $b=<reviewed sha>: the button would merge it unreviewed"
-done
+  die "the pull request into $b is at $h, not the reviewed $sha, which was not reviewed: review the new head first"
+}
+# What was merged before this run is history; anything merged since must be at a --head.
+check_merged() { # check_merged <pull requests>
+  local found
+  found=$(unnamed MERGED "$1" "$earlier") || die "cannot check what was merged"
+  [ -z "$found" ] ||
+    die "UNREVIEWED: the pull request into ${found% *} was merged at ${found##* }, which no --head names. Look at ${found% *} now"
+}
+
+prs=$(read_prs) || die "cannot list the private pull requests of $fork"
+earlier=$(jq -c '[.[] | select(.state == "MERGED") | .number]' <<<"$prs")
+check_open "$prs"
 
 pending='' drafts=''
 while read -r b sha; do
@@ -178,8 +219,6 @@ while read -r b sha; do
   if [ "$rc" = 0 ] || landed "$b" "$sha" "$prs"; then say "$b already holds $sha"; continue; fi
   pr=$(jq -c --arg b "$b" '[.[] | select(.state == "OPEN" and .baseRefName == $b)]' <<<"$prs")
   [ "$(jq length <<<"$pr")" = 1 ] || die "expected one open pull request into $b in $fork, found $(jq length <<<"$pr")"
-  head=$(jq -r '.[0].headRefOid' <<<"$pr")
-  [ "$head" = "$sha" ] || die "the pull request into $b is at $head, not the reviewed $sha: review the new head first"
   [ "$(jq -r '.[0].isDraft' <<<"$pr")" = false ] || drafts="$drafts $(jq -r '.[0].number' <<<"$pr")"
   pending="$pending$b $sha"$'\n'
 done <<<"$heads"
@@ -245,6 +284,11 @@ if [ -n "$pending" ]; then
     done
   fi
 
+  # The confirmation can sit unanswered, so look again before inviting the click.
+  now_prs=$(read_prs) || die "cannot list the private pull requests of $fork"
+  check_merged "$now_prs"
+  check_open "$now_prs"
+
   say ""
   say "READY. Reload $advisory_url and click \"Merge pull requests\". Waiting up to ${limit}s."
   say "If the page still refuses, stop with Ctrl-C (rulesets are restored) and run again with --open-all."
@@ -252,11 +296,10 @@ if [ -n "$pending" ]; then
   while :; do
     missing=0
     if now_prs=$(read_prs); then
+      check_merged "$now_prs"
+      check_open "$now_prs"
       while read -r b sha; do
         [ -n "$b" ] || continue
-        moved=$(jq -r --arg b "$b" --arg s "$sha" 'first(.[] | select(.baseRefName == $b and .headRefOid != $s
-          and .state == "OPEN") | .headRefOid) // empty' <<<"$now_prs")
-        [ -z "$moved" ] || die "the pull request into $b moved to $moved, which was not reviewed; stopping"
         landed "$b" "$sha" "$now_prs" 2>/dev/null || missing=1
       done <<<"$pending"
       [ "$missing" = 1 ] || break
@@ -272,6 +315,7 @@ fi
 merged=true
 # A push and a click between two looks would still leave the reviewed commit in the branch.
 prs=$(read_prs) || die "merged, but cannot check what was merged: compare the fork's pull requests with the reviewed commits"
+check_merged "$prs"
 while read -r b sha; do
   [ -n "$b" ] || continue
   other=$(jq -r --arg b "$b" --arg s "$sha" 'first(.[] | select(.baseRefName == $b and .state == "MERGED" and .headRefOid != $s)

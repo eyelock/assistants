@@ -6,6 +6,9 @@ requests** button, which can refuse with "These changes may only be merged by so
 protections". The `work-graph` skill's `merge-advisory.sh` opens the bypass for as long as the click takes and puts
 it back.
 
+The button merges every open private pull request, so each one needs a `--head` naming the commit it is at. The run
+stops if one does not, whether it finds it before **READY**, during the wait or after the merge.
+
 **A person runs it, at a terminal.** It refuses without one, and in a delegated seat run. While it waits, every
 account with the admin role can push past the opened rulesets, seats that share your account included.
 
@@ -45,11 +48,13 @@ Releasing, back-merging and publishing the advisory are still yours.
 |---|---|---|
 | 1 | Refused or failed. Anything it opened is restored. | Fix what it names and run it again. |
 | 3 | The time limit passed with no merge of every branch. Restored. | Run it again; a branch already merged is skipped. |
-| 4 | A ruleset was **not** proven restored. | Run the same `--repo` and `--ghsa` with `--restore`, or edit the ruleset's bypass list in the repository's settings. |
+| 4 | A ruleset was **not** proven restored. | Run the same `--repo` and `--ghsa` with `--restore`, or edit the ruleset's bypass list in the repository's settings. If it cannot read its record, it keeps the file: check the bypass lists, then delete it. |
 | 130, 143, 129 | Interrupted. Restored. | Run it again. |
 
 A run that is killed outright, or a machine that stops, restores nothing. What it was about to change is kept under
 `~/.local/state/wheelhouse/advisory-merge/` (or `$XDG_STATE_HOME`); run `--restore` on that machine.
+While a record is there, no run starts for that repository, whichever advisory it is for; the refusal names the
+`--restore` command.
 
 If you already pushed the reviewed commits to the branches yourself, run it with the same `--head`s: it changes no
 ruleset and only closes the private pull requests.

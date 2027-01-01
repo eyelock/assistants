@@ -53,6 +53,9 @@ if (a[0] === "pr" && a[1] === "list") {
     w.prs[0].headRefOid = "${OTHER}";
   }
   if (w.polls >= 3 && w.act === "move") w.prs[0].headRefOid = "${OTHER}";
+  // Another pull request turns up: w.late says from which listing on, into what and in what state.
+  if (w.late && w.polls >= w.late.at && !w.prs.some((p) => p.number === 9))
+    w.prs.push({ number: 9, isDraft: false, headRefOid: "${OTHER}", baseRefName: w.late.base, state: w.late.state });
   save(); out(w.prs);
 } else if (a[0] === "pr") {
   const p = w.prs.find((x) => String(x.number) === a[2]);
@@ -258,6 +261,44 @@ test("a head that moves during the wait stops the run and restores", () => {
   assertRestored(s);
 });
 
+test("an unreviewed pull request into a branch that already holds its head is refused", () => {
+  const s = scene({ contained: [MAIN] });
+  s.set({ prs: [{ ...s.world().prs[0], headRefOid: OTHER }, s.world().prs[1]] });
+  const r = s.run();
+  assert.equal(r.code, 1, r.tty);
+  assert.match(r.tty, /not the reviewed/);
+  assert.doesNotMatch(r.tty, /READY/);
+  assert.doesNotMatch(s.log(), /-X PUT|pr ready|pr close/);
+});
+
+for (const [when, late, ready] of [
+  ["before READY", { at: 2, base: "main", state: "OPEN" }, false],
+  ["before READY, into a new base", { at: 2, base: "release", state: "OPEN" }, false],
+  ["during the wait, into a new base", { at: 3, base: "release", state: "OPEN" }, true],
+  ["during the wait, already merged", { at: 3, base: "release", state: "MERGED" }, true],
+]) {
+  test(`an unreviewed pull request that turns up ${when} stops the run`, () => {
+    const s = scene({ act: "none", late });
+    const r = s.run({ extra: { ADVISORY_WAIT_SECS: "5" } });
+    assert.equal(r.code, 1, r.tty);
+    assert.equal(/READY\. Reload/.test(r.tty), ready, r.tty);
+    assert.match(r.tty, /unreviewed|not reviewed|UNREVIEWED/);
+    assertRestored(s);
+  });
+}
+
+for (const state of ["OPEN", "MERGED"]) {
+  test(`an unreviewed pull request ${state} after the merge is not reported as success`, () => {
+    // Listings: the start, before READY, the click, then the look after the merge.
+    const s = scene({ late: { at: 4, base: "release", state } });
+    const r = s.run({ answers: ["open", "close"] });
+    assert.equal(r.code, 1, r.tty);
+    assert.doesNotMatch(r.tty, /Done\./);
+    assert.doesNotMatch(s.log(), /pr close/);
+    assertRestored(s);
+  });
+}
+
 test("a merge at an unreviewed head is reported, and the rulesets are restored", () => {
   const s = scene({ act: "sneak" });
   const r = s.run();
@@ -279,11 +320,35 @@ test("a restore that fails: exit 4, state kept, later runs refused until --resto
   assert.match(again.tty, /--restore first/);
   assert.equal(existsSync(s.state), true);
 
+  const other = s.run({ args: ["--ghsa", "GHSA-dddd-eeee-ffff", ...s.headArgs] });
+  assert.equal(other.code, 1, other.tty);
+  assert.match(other.tty, new RegExp(`--ghsa ${GHSA} --restore`));
+  assert.doesNotMatch(other.tty, /READY|Type "open"/);
+
   s.set({ act: "none" });
   const fixed = s.run({ args: ["--restore"], answers: [] });
   assert.equal(fixed.code, 0, fixed.tty);
   assertRestored(s);
 });
+
+for (const [what, record] of [
+  ["garbage", "not json\n"],
+  ["empty", ""],
+  ["a record with no rulesets", '{"rulesets":[]}'],
+  ["a record with no bypass list", '{"rulesets":[{"id":1,"before":{}}]}'],
+]) {
+  test(`--restore on ${what} is exit 4 and keeps the file`, () => {
+    const s = scene();
+    mkdirSync(dirname(s.state), { recursive: true });
+    writeFileSync(s.state, record);
+    const r = s.run({ args: ["--restore"], answers: [] });
+    assert.equal(r.code, 4, r.tty);
+    assert.equal(r.json, null);
+    assert.match(r.tty, /NOT RESTORED/);
+    assert.equal(readFileSync(s.state, "utf8"), record);
+    assert.doesNotMatch(s.log(), /-X PUT/);
+  });
+}
 
 test("direct-pushed heads: changes no ruleset, closes the open private pull requests", () => {
   const s = scene({ contained: [MAIN, DEV] });
