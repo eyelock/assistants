@@ -116,6 +116,13 @@ esac
 
 line="ynm hook session-start --namespace seat/<command> --namespace common=15% --namespace user=10%"
 fix="in each such harness's .agents/harness/plugin.json leave one on_session_start ynm hook, in the profiles none: $line; then ynh update"
+sizefix="set \"context\": {\"size\": \"medium\"} in $dir/.ynm/config.json and commit it with git add -f .ynm/config.json (ynm excludes .ynm/ from git)"
+# The add-seat skill's setup script, where this plugin has it, does both.
+if [ -f "$here/../../add-seat/scripts/ynm-setup.sh" ]; then
+  setup="bash $(cd "$here/../../add-seat/scripts" && pwd)/ynm-setup.sh --harness <folder> --seat <command> --dir $dir, for each such harness"
+  fix="$setup; it leaves one hook ($line); then ynh update"
+  sizefix="$setup; or $sizefix"
+fi
 
 [ -z "$unread" ] || add "memory hooks readable" false error "harness manifests that could not be read, so what they load is unknown:$unread" \
   "run jq . on each one's .agents/harness/plugin.json and mend it"
@@ -141,8 +148,7 @@ if [ -n "$nosize$badsize" ]; then
   detail=""
   [ -z "$nosize" ] || detail="no block size is set (context.size in the Wheelhouse's .ynm/config.json, or --memory on the hook), so ynm takes its largest, for:$nosize"
   [ -z "$badsize" ] || detail="${detail:+$detail; }sizes ynm does not know (small, medium or large):$badsize"
-  add "memory size" false error "$detail" \
-    "set \"context\": {\"size\": \"medium\"} in $dir/.ynm/config.json and commit it with git add -f .ynm/config.json (ynm excludes .ynm/ from git)"
+  add "memory size" false error "$detail" "$sizefix"
 else
   add "memory size" true info "${config_size:-set on each hook}"
 fi
