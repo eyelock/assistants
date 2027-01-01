@@ -282,7 +282,7 @@ the files it finds, and would commit the human's.
      "labels": { "wheelhouse": "<name>" },
      "includes": [
        { "git": "https://github.com/eyelock/assistants", "path": "plugins/wheelhouse", "ref": "@eyelock-assistants/wheelhouse@<version>" },
-       { "git": "https://github.com/eyelock/ynh", "pick": ["skills/ynh-compose", "skills/ynh-troubleshoot"] }
+       { "git": "https://github.com/eyelock/ynh", "ref": "653c3992a677f7c3710e84510c70db7d28d3bc52", "path": "skills", "pick": ["ynh-compose", "ynh-troubleshoot"] }
      ],
      "hooks": {
        "on_session_start": [{ "command": "for d in \"$CLAUDE_PLUGIN_ROOT\" \"$PLUGIN_ROOT\" \"$CURSOR_PLUGIN_ROOT\" .codex .cursor .opencode; do [ -f \"$d/skills/wake/scripts/wake.sh\" ] && { bash \"$d/skills/wake/scripts/wake.sh\" --seat <name> --format text || true; break; }; done; true" }],
@@ -308,7 +308,10 @@ the files it finds, and would commit the human's.
    It needs ynh 0.18.0 or later.
 
    ynh's own `ynh-compose` and `ynh-troubleshoot` skills let the desk add skills, includes,
-   profiles and focuses to any seat, and diagnose a seat that won't start. Its hooks are every
+   profiles and focuses to any seat, and diagnose a seat that won't start. That include's `ref` is the commit of ynh v0.19.5 and its
+   `path` is `skills`; keep both. Without the `ref` it follows ynh's default branch and `ynh check` can refuse the
+   desk, and without the `path` the desk also gets the sensors of ynh's own harness, one of which fails on a
+   Wheelhouse. Its hooks are every
    seat's: it wakes with purpose, and pushes what it wrote when its session ends. Its launch focus
    means it never wakes bare: started by its name, it acts on its wake block straight away.
 

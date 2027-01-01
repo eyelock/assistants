@@ -271,7 +271,7 @@ jq -n --argjson plugin "$WHEELHOUSE" --arg hook "$WAKE_HOOK" '{
   description: "The desk of the tower Wheelhouse: the seat you talk to about building and releasing the widget tools.",
   default_vendor: "claude",
   labels: {wheelhouse: "tower"},
-  includes: [$plugin, {git: "https://github.com/eyelock/ynh", pick: ["skills/ynh-compose", "skills/ynh-troubleshoot"]}],
+  includes: [$plugin, {git: "https://github.com/eyelock/ynh", ref: "653c3992a677f7c3710e84510c70db7d28d3bc52", path: "skills", pick: ["ynh-compose", "ynh-troubleshoot"]}],
   hooks: {
     on_session_start: [{command: ($hook | gsub("@SEAT@"; "tower") | gsub("@ARGS@"; "--format text"))}],
     on_session_end: [{command: ($hook | gsub("@SEAT@"; "tower") | gsub("@ARGS@"; "--end")), timeout: 30}]
