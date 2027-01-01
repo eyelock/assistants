@@ -6,6 +6,6 @@ Every memory name now carries the Wheelhouse's name, so two Wheelhouses with a s
 
 **Existing Wheelhouses:** give the desk a `labels.wheelhouse` if it has none. With the seats stopped and the memory stores backed up, run `ynm-setup.sh` for the desk and each seat, run the `ynm move` commands it prints (dry runs without `--yes`), then `ynh update` and `ynh trust accept`. Until the notes are moved, session start does not load them; the wake and the doctor say so.
 
-**Which Wheelhouses these steps are for:** one that pins a release of the plugin. Neither of the two Wheelhouses in use today can move to 0.6.0 as released from `main`: both pin a `develop` commit, and both wait for the `develop` commit carrying the same change. 0.6.0 lacks `develop`'s skills (such as `retro` and `seat-conduct`) and its roster place, so their seats would not assemble and their desks would wake without a wake block.
+These steps are for a Wheelhouse that pins a release of the plugin. One that pins a `develop` commit waits for the `develop` commit with the same change: 0.6.0 does not have `develop`'s newer skills or its roster place, so its seats would not assemble.
 
 **Known limit:** a live seat session has not been tried with the new names. One `ynh trust accept` at a desk is expected to cover its seats; a person has not yet tried it.
