@@ -5,8 +5,9 @@
 # bare-guard.sh is already there. A file that does not exist is created. It is never deep-merged
 # (jq's * would replace the event's array and drop the hooks already in it).
 #
-# Usage: add-bare-guard-hook.sh --dir <wheelhouse root> --vendor claude|codex|cursor
-#   writes <dir>/.claude/settings.json, <dir>/.codex/hooks.json or <dir>/.cursor/hooks.json.
+# Usage: add-bare-guard-hook.sh --dir <wheelhouse root> --vendor claude|codex|cursor|copilot
+#   writes <dir>/.claude/settings.json, <dir>/.codex/hooks.json, <dir>/.cursor/hooks.json or
+#   <dir>/.github/hooks/bare-guard.json.
 # Prints "added <file>" or "already present <file>". The human reads the diff before the commit.
 # Exit codes (the other scripts'): 0 done (added or already there), 1 the existing file is not a JSON
 # object or has a non-array event (nothing is changed), 2 bad usage or a failed write, 3 jq missing or
@@ -45,6 +46,9 @@ case "$vendor" in
   cursor)
     file=".cursor/hooks.json"; event="sessionStart"; shape="flat"
     cmd='bash "$(git rev-parse --show-toplevel)/scripts/bare-guard.sh" --vendor cursor' ;;
+  copilot)
+    file=".github/hooks/bare-guard.json"; event="sessionStart"; shape="copilot"
+    cmd='bash "$(git rev-parse --show-toplevel)/scripts/bare-guard.sh" --vendor copilot' ;;
   *) usage ;;
 esac
 path="$dir/$file"
@@ -61,7 +65,7 @@ if ! printf '%s' "$current" | jq -e --arg e "$event" 'type == "object" and ((.ho
 fi
 
 # Present when any entry in the event's array runs bare-guard.sh (nested or flat).
-if printf '%s' "$current" | jq -e --arg e "$event" '[((.hooks // {})[$e] // [])[] | (.command? // empty), (.hooks[]?.command? // empty) | strings | select(test("bare-guard\\.sh"))] | length > 0' >/dev/null; then
+if printf '%s' "$current" | jq -e --arg e "$event" '[((.hooks // {})[$e] // [])[] | (.command? // empty), (.bash? // empty), (.hooks[]?.command? // empty) | strings | select(test("bare-guard\\.sh"))] | length > 0' >/dev/null; then
   echo "already present $path"
   exit 0
 fi
@@ -69,8 +73,8 @@ fi
 mkdir -p "$(dirname "$path")"
 tmp=$(mktemp "$path.XXXXXX") || die 2 "cannot write beside $path"
 if printf '%s' "$current" | jq --arg e "$event" --arg c "$cmd" --arg s "$shape" '
-    (if $s == "flat" then {command: $c} else {hooks: [{type: "command", command: $c}]} end) as $entry
-    | (if $s == "flat" and (has("version") | not) then .version = 1 else . end)
+    (if $s == "copilot" then {type: "command", bash: $c, timeoutSec: 10} elif $s == "flat" then {command: $c} else {hooks: [{type: "command", command: $c}]} end) as $entry
+    | (if ($s == "flat" or $s == "copilot") and (has("version") | not) then .version = 1 else . end)
     | .hooks = ((.hooks // {}) | .[$e] = ((.[$e] // []) + [$entry]))' >"$tmp"; then
   mv "$tmp" "$path"
   echo "added $path"

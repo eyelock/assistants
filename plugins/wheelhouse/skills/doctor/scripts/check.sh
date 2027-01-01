@@ -566,8 +566,8 @@ fi
 # --- bare-session guard ------------------------------------------------------
 # A plain vendor session in the repository, not started through ynh, is told it is not a seat:
 # a session-start hook per vendor the Wheelhouse's harnesses run on (scripts/bare-guard.sh, from
-# the create-wheelhouse skill). Claude Code, Codex and Cursor have a project-level session-start
-# hook whose output reaches the model; any other vendor is named as unguarded, never faked.
+# the create-wheelhouse skill). Claude Code, Codex, Cursor and Copilot CLI have a project-level session-start
+# hook whose output reaches the model (OpenCode has none: the constitution's line alone); any other vendor is named as unguarded, never faked.
 desk_manifest="$dir/.agents/harness/plugin.json"
 if [ -f "$desk_manifest" ]; then
   vendors=$({
@@ -583,6 +583,7 @@ if [ -f "$desk_manifest" ]; then
       claude) hookfile=".claude/settings.json" ;;
       codex) hookfile=".codex/hooks.json" ;;
       cursor) hookfile=".cursor/hooks.json" ;;
+      copilot) hookfile=".github/hooks/bare-guard.json" ;;
       *) unguarded="$unguarded $v"; continue ;;
     esac
     if [ ! -f "$dir/scripts/bare-guard.sh" ] || ! grep -Eq "bare-guard\.sh[^ ]* --vendor $v" "$dir/$hookfile" 2>/dev/null; then
