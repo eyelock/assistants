@@ -1,5 +1,25 @@
 # @eyelock-assistants/wheelhouse
 
+## 0.5.3
+
+### Patch Changes
+
+- [#622](https://github.com/eyelock/assistants/pull/622) [`4211a05`](https://github.com/eyelock/assistants/commit/4211a05e3a262a4fcff0cf27a40783791c7155b0) Thanks [@eyelock](https://github.com/eyelock)! - The doctor now checks what every seat and the desk load from ynm at session start. It reports an error for any `ynm hook session-start` with no `--namespace` (which loads every seat's notes, even beside a correct hook), for a harness that does not load `seat/<command>` or loads another seat's notes, for no block size, for a Wheelhouse with no name (the desk's `labels.wheelhouse`) and for a harness whose `labels.wheelhouse` is missing or differs from the desk's. It does not check the namespace a seat saves in.
+
+  An existing Wheelhouse will see these errors until its harnesses are mended: leave each one hook, `ynm hook session-start --namespace seat/<command> --namespace common=15% --namespace user=10%`, give the desk and every seat the same `"labels": {"wheelhouse": "<name>"}`, and set `context.size` in `.ynm/config.json`.
+
+- [#626](https://github.com/eyelock/assistants/pull/626) [`b5cd133`](https://github.com/eyelock/assistants/commit/b5cd133b2a4c37693cc408b711cf17a79c7d5d6b) Thanks [@eyelock](https://github.com/eyelock)! - The doctor's `ynm registered with ynh` check no longer prints `ynm doctor`'s text. ynm 0.6.7 and 0.7.0 advise `ynm client install ynh` for a hook with namespaces, and running it writes a hook that loads every seat's notes. The build-a-Wheelhouse tutorial now asks for ynm 0.6.7 or later, and it and the plugin README recommend 0.7.1.
+
+- [#623](https://github.com/eyelock/assistants/pull/623) [`01cb6c0`](https://github.com/eyelock/assistants/commit/01cb6c0a6878f5cbf4dad5c77946c444bc067123) Thanks [@eyelock](https://github.com/eyelock)! - A new blocking rule sensor, `memory-isolation`, proves under `ynh check` that each seat, and the desk, starts with its own notes and the shared ones and no other seat's (assistants [#619](https://github.com/eyelock/assistants/issues/619)). It plants codewords in a scratch store and runs each harness's own `ynm hook session-start` commands at the three block sizes, with no model.
+
+  **Existing Wheelhouses:** `ynh check` now needs `ynm` 0.6.7 or later on the `PATH`, in CI too, and fails for a harness whose ynm start hook has no namespace or that has none (fix: `add-seat`'s `ynm-setup.sh`). Every seat that includes the plugin carries the sensor, so accept the changed trust once with `ynh trust accept`.
+
+- [#621](https://github.com/eyelock/assistants/pull/621) [`1a7cc8d`](https://github.com/eyelock/assistants/commit/1a7cc8daa695ef4eae0e928038e8562de245ca66) Thanks [@eyelock](https://github.com/eyelock)! - A new Wheelhouse, and a new seat, is set up with memory of its own from the first session (assistants [#620](https://github.com/eyelock/assistants/issues/620)). `ynm client install ynh` writes `ynm hook session-start` with no namespace, so a seat set up that way started with every seat's notes. The new `add-seat` script `ynm-setup.sh` installs ynm in a harness with exactly one start hook, which loads `seat/<command>`, `common` and the `user` notes; `create-wheelhouse`, `add-seat`, the tutorial, the README and the doctor's fixes use it. The wake now tells a seat to save "remember this" in its own namespace. Needs ynm 0.6.7 or later.
+
+  **Known limits:** Until wheelhouse 0.6.0 puts the Wheelhouse's name in each namespace, don't use one seat name in two Wheelhouses on the same machine: their personal notes for that name (what a seat is told to remember) share one namespace. The user's notes load as `user`, every `user/` namespace, so in a memory store several people share a seat can load another person's `user/` notes, until 0.6.0 loads only your own.
+
+  **Existing Wheelhouses:** run `bash <plugin>/skills/add-seat/scripts/ynm-setup.sh` at the Wheelhouse root, and once with `--harness harnesses/<command>` for each seat; commit the manifests and `git add -f .ynm/config.json`; refresh the installed seats, accept the changed hooks with `ynh trust accept`, and restart their sessions. A note already saved without a seat's namespace stays where it is.
+
 ## 0.5.2
 
 ### Patch Changes
