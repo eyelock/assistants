@@ -50,6 +50,11 @@ echo '[]'
 
 function wheelhouse() {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-inbox-"));
+  mkdirSync(join(dir, ".agents", "harness"), { recursive: true });
+  writeFileSync(
+    join(dir, ".agents", "harness", "plugin.json"),
+    JSON.stringify({ name: "hq", labels: { wheelhouse: "hq" } }),
+  );
   mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
   writeFileSync(
     join(dir, ".agents", "skills", "roster", "assets", "roster.json"),

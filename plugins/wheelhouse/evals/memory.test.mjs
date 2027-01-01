@@ -66,7 +66,7 @@ if (a[0] === "remember" || a[0] === "supersede") {
 } else if (a[0] === "pin") { db.find((m) => m.memoryId === a[1]).pinned = true; save();
 } else if (a[0] === "forget") { db.find((m) => m.memoryId === opt("memory-id")).tombstoned = true; save();
 } else if (a[0] === "recall") {
-  const ns = opt("namespace"), tags = opt("tags"), subj = opt("subject");
+  const ns = opt("namespace"), tags = opt("tags"), subj = opt("subject"), level = opt("level");
   // Like ynm's toIndexed: recall returns content with the memory's string data values (in key order,
   // joined by a space) appended after a newline, so memory.sh must strip that line.
   const shown = (m) => {
@@ -74,6 +74,7 @@ if (a[0] === "remember" || a[0] === "supersede") {
     return tail ? { ...m, content: m.content + "\\n" + tail } : m;
   };
   console.log(JSON.stringify(db.filter((m) => !m.tombstoned && (!ns || m.namespace === ns) && (!subj || m.subject === subj) &&
+    (!level || m.level === level) &&
     (!tags || tags.split(",").every((t) => m.tags.includes(t)))).reverse().map(shown)));
 }
 `;
@@ -91,6 +92,11 @@ function wheelhouse(memory, { remote = false } = {}) {
   }
   writeFileSync(join(dir, "bin", "git"), `#!/bin/sh\n${remote ? "echo origin" : "true"}\n`);
   chmodSync(join(dir, "bin", "git"), 0o755);
+  mkdirSync(join(dir, ".agents", "harness"), { recursive: true });
+  writeFileSync(
+    join(dir, ".agents", "harness", "plugin.json"),
+    JSON.stringify({ name: "hq", labels: { wheelhouse: "hq" } }),
+  );
   if (memory)
     writeFileSync(
       join(dir, "wheelhouse.json"),
@@ -527,13 +533,13 @@ test("ynm: runs today's ynm commands (namespace, subject, tags, pin on identity)
     const c = w.calls();
     assert.match(
       c,
-      /ynm remember --type semantic --level distributed --subject seat:gahan --tags identity .*--namespace seat\/gahan --content I am Gahan\./,
+      /ynm remember --type semantic --level distributed --subject seat:gahan --tags identity .*--namespace wheelhouse\/hq\/seat\/gahan --content I am Gahan\./,
     );
     assert.match(c, /ynm pin M1/);
     assert.match(c, /--type episodic --level distributed --subject seat:gahan --tags handoff/);
     assert.match(
       c,
-      /--subject human:stakker --tags inbox .*--namespace human\/stakker --content From marr: hi/,
+      /--subject human:stakker --tags inbox .*--namespace wheelhouse\/hq\/human\/stakker --content From marr: hi/,
     );
     assert.doesNotMatch(c, /^bd /m);
   } finally {
@@ -546,7 +552,7 @@ test("ynm: a close note with subject seat:<c> never reports that subject as its 
   try {
     const note = (id, subject, tags, data = {}) => ({
       memoryId: id,
-      namespace: "seat/gahan",
+      namespace: "wheelhouse/hq/seat/gahan",
       tags,
       subject,
       content: `c ${id}`,
@@ -671,6 +677,11 @@ test("ynm (real): memories round-trip exactly and an inbox note parses", {
   const sh = (cmd, args) => spawnSync(cmd, args, { cwd: dir, env, encoding: "utf8" });
   try {
     mkdirSync(env.HOME);
+    mkdirSync(join(dir, ".agents", "harness"), { recursive: true });
+    writeFileSync(
+      join(dir, ".agents", "harness", "plugin.json"),
+      JSON.stringify({ name: "hq", labels: { wheelhouse: "hq" } }),
+    );
     assert.equal(sh("git", ["init", "-q", "."]).status, 0);
     assert.equal(
       sh("git", [
@@ -773,5 +784,64 @@ test("memory.sh makes no temp file: TMPDIR stays empty through remember, recall 
     } finally {
       w.done();
     }
+  }
+});
+
+test("ynm: shared facts under the Wheelhouse's old name are read, marked legacy, and the wake says so", () => {
+  const w = wheelhouse("ynm");
+  try {
+    const fact = (memoryId, namespace, content, level = "distributed") => ({
+      memoryId,
+      namespace,
+      content,
+      level,
+      tags: ["fact"],
+      data: {},
+      updatedAt: `2026-11-01T00:00:0${memoryId.slice(1)}.000Z`,
+    });
+    writeFileSync(
+      join(w.dir, "stub", "ynm.json"),
+      JSON.stringify([
+        fact("M1", "common", "saved with no namespace"),
+        fact("M2", "hq", "under the old shared name"),
+        fact("M3", "hq", "a personal note there", "personal"),
+        fact("M4", "wheelhouse/hq/shared", "under the new name"),
+      ]),
+    );
+    const facts = w.json(["recall", "--shared"]);
+    assert.deepEqual(
+      facts.map((f) => [f.text, f.legacy === true]),
+      [
+        ["under the new name", false],
+        ["under the old shared name", true],
+        ["saved with no namespace", false],
+      ],
+    );
+
+    const roster = join(w.dir, "skills", "roster", "assets");
+    mkdirSync(roster, { recursive: true });
+    writeFileSync(
+      join(roster, "roster.json"),
+      JSON.stringify({ seats: [{ command: "gahan", name: "Gahan", group: "workers" }] }),
+    );
+    const wake = join(plugin, "skills", "wake", "scripts", "wake.sh");
+    const r = spawnSync("bash", [wake, "--seat", "gahan", "--format", "text", "--no-sync"], {
+      cwd: w.dir,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        PATH: `${join(w.dir, "bin")}:${process.env.PATH}`,
+        STUB_DIR: join(w.dir, "stub"),
+        WAKE_HEADLESS: "1",
+      },
+    });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /under the old shared name/);
+    assert.match(
+      r.stdout,
+      /legacy: still under the shared name from before wheelhouse 0\.6\.0, `hq`/,
+    );
+  } finally {
+    w.done();
   }
 });

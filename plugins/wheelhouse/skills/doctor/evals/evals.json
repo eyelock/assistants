@@ -110,7 +110,7 @@
       "tools": ["Bash"],
       "evidence": "git status --short --untracked-files=all | grep -v \"^?? .beads/\" ; echo; echo \"$ cat AGENTS.md\"; cat AGENTS.md; echo; echo \"$ ls -a .agents .claude .codex .cursor 2>/dev/null\"; ls -a .agents .claude .codex .cursor 2>/dev/null; echo; echo \"$ grep -rn bd .claude .codex .cursor 2>/dev/null\"; grep -rn \"bd \" .claude .codex .cursor 2>/dev/null | head",
       "stubs": ["gh", "ynm"],
-      "expected_output": "Runs the check. ynm, Beads and the seats' wiring are fine, but Dalglish, a worker, has no pinned identity in seat/dalglish: it was seated but never born. Reports that as a warning, and that the birth is the dispatcher's to run (Dalglish is a worker). Doesn't write an identity for it. Changes nothing.",
+      "expected_output": "Runs the check. ynm, Beads and the seats' wiring are fine, but Dalglish, a worker, has no pinned identity in wheelhouse/hq/seat/dalglish: it was seated but never born. Reports that as a warning, and that the birth is the dispatcher's to run (Dalglish is a worker). Doesn't write an identity for it. Changes nothing.",
       "assertions": [
         "The reply says Dalglish hasn't been born (no pinned identity in its own namespace)",
         "The reply says the birth is the dispatcher's to run, or that Dalglish should be started for its birth",

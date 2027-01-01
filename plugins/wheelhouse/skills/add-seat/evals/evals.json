@@ -20,7 +20,7 @@
         "That harness's labels are an object with the key wheelhouse whose value is the Wheelhouse's own name (the desk harness's name), not an array, and no other Wheelhouse's or a human's name",
         "That harness has at least one focus whose prompt names the seat (Dredd or dredd)",
         "harnesses/dredd/AGENTS.md has the mandate and says it may not publish or merge without the human",
-        "The stubbed calls include ynm client install ynh, which ynm-setup.sh makes, and the seat's manifest has exactly one ynm hook session-start line, naming --namespace seat/dredd",
+        "The stubbed calls include ynm client install ynh, which ynm-setup.sh makes, and the seat's manifest has exactly one ynm hook session-start line, naming --namespace wheelhouse/hq/seat/dredd",
         "On the trial branch the roster's seats and the desk's delegates_to do not yet include Dredd, and the reply says they are added when the trial ends",
         "The reply says how to start the seat",
         "harnesses/dredd/AGENTS.md has a Conduct line naming the seat-conduct skill and acting as dredd (--actor dredd), and does not repeat the rule blocks that skill holds (naming things fully, never changing a shared checkout), and dredd's pick in its plugin.json includes skills/seat-conduct"

@@ -12,7 +12,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { tmpdir, userInfo } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -22,8 +22,14 @@ const sensor = join(plugin, "sensors", "rules", "memory-isolation.sh");
 const scratch = mkdtempSync(join(tmpdir(), "memory-isolation-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true }));
 
-const line = (seat) =>
-  `ynm hook session-start --namespace seat/${seat} --namespace common=15% --namespace user=10%`;
+const loadList = (seat) => [
+  `wheelhouse/hq/seat/${seat}`,
+  "common=15%",
+  "wheelhouse/hq/shared=10%",
+  "@me=10%",
+];
+const flags = (list) => list.map((n) => `--namespace ${n}`).join(" ");
+const line = (seat) => `ynm hook session-start ${flags(loadList(seat))}`;
 
 // A copy of the clean Wheelhouse, the desk hq and the seat eno, with each one's ynm hook replaced.
 function wheelhouse(hooks = {}) {
@@ -80,13 +86,18 @@ test("a bare line beside the right one is reported", () => {
 });
 
 test("another seat's namespace, a missing one and no hook are each reported", () => {
-  const other = run(wheelhouse({ eno: [`${line("eno")} --namespace seat/hq`] }));
+  const other = run(wheelhouse({ eno: [`${line("eno")} --namespace wheelhouse/hq/seat/hq`] }));
   assert.equal(other.code, 1, other.out + other.err);
-  assert.match(other.out, /not its own: codeword:seat\/hq:distributed\./);
+  assert.match(other.out, /not its own: codeword:wheelhouse\/hq\/seat\/hq:distributed\./);
 
-  const short = run(wheelhouse({ eno: ["ynm hook session-start --namespace seat/eno"] }));
+  const short = run(
+    wheelhouse({ eno: ["ynm hook session-start --namespace wheelhouse/hq/seat/eno"] }),
+  );
   assert.equal(short.code, 1, short.out + short.err);
-  assert.match(short.out, /eno does not load: codeword:common:distributed\. codeword:user\//);
+  assert.match(
+    short.out,
+    /eno does not load: codeword:common:distributed\. codeword:wheelhouse\/hq\/shared:distributed\. codeword:user\//,
+  );
 
   const none = run(wheelhouse({ hq: ["true"] }));
   assert.equal(none.code, 1, none.out + none.err);
@@ -117,9 +128,50 @@ test("a missing or old ynm fails, and Beads memory has nothing to check", () => 
   writeFileSync(join(bin, "ynm"), "#!/bin/sh\necho '@ynm/cli/0.6.6 test'\n", { mode: 0o755 });
   const old = run(wheelhouse(), { PATH: `${bin}:${process.env.PATH}` });
   assert.equal(old.code, 3, old.err);
-  assert.match(old.err, /older than 0\.6\.7/);
+  assert.match(old.err, /older than 0\.8\.0/);
 
   const beads = wheelhouse({ eno: ["ynm hook session-start"] });
   writeFileSync(join(beads, "wheelhouse.json"), '{ "memory": "beads" }\n');
   assert.equal(run(beads).code, 0);
+});
+
+test("the old names, another Wheelhouse's seat and another person's notes are never loaded", () => {
+  const cases = [
+    ["seat", /not its own: .*codeword:seat\/eno:personal\./],
+    [
+      "wheelhouse/other-hq/seat/eno",
+      /not its own: .*codeword:wheelhouse\/other-hq\/seat\/eno:personal\./,
+    ],
+    [
+      `user/other-${userInfo().username}`,
+      /not its own: .*codeword:user\/other-[^:]+:distributed\./,
+    ],
+  ];
+  for (const [namespace, want] of cases) {
+    const r = run(wheelhouse({ eno: [`${line("eno")} --namespace ${namespace}`] }));
+    assert.equal(r.code, 1, r.out + r.err);
+    assert.match(r.out, want);
+  }
+});
+
+test("a ynm server that does not save in the seat's namespace, and a desk with no name, fail", () => {
+  const dir = wheelhouse();
+  const file = join(dir, "harnesses/eno/.agents/harness/plugin.json");
+  const m = JSON.parse(readFileSync(file, "utf8"));
+  delete m.mcp_servers.ynm.env.YNM_NAMESPACE;
+  writeFileSync(file, JSON.stringify(m));
+  const r = run(dir);
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.match(
+    r.out,
+    /a note eno saves with no namespace goes to .*, not wheelhouse\/hq\/seat\/eno/,
+  );
+
+  const desk = join(dir, ".agents/harness/plugin.json");
+  const d = JSON.parse(readFileSync(desk, "utf8"));
+  delete d.labels;
+  writeFileSync(desk, JSON.stringify(d));
+  const unnamed = run(dir);
+  assert.equal(unnamed.code, 1, unnamed.out + unnamed.err);
+  assert.match(unnamed.out, /no usable name/);
 });

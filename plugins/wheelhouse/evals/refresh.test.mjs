@@ -37,7 +37,7 @@ const ynmStub = `#!/bin/sh
 printf 'ynm %s\\n' "$*" >> "$STUB_LOG"
 ns=""; prev=""
 for a in "$@"; do [ "$prev" = --namespace ] && ns="$a"; prev="$a"; done
-seat=\${ns#seat/}
+seat=\${ns##*/}
 case " $UNBORN " in *" $seat "*) echo '[]' ;; *) printf '[{"namespace":"%s","pinned":true}]\\n' "$ns" ;; esac
 `;
 const doctorStub = `#!/bin/sh
@@ -53,6 +53,7 @@ const SEATS = [
 const manifest = (name, over = {}) => ({
   name,
   version: "0.1.0",
+  labels: { wheelhouse: "hq" },
   includes: [
     { git: "https://example.com/assistants", path: "plugins/wheelhouse" },
     { git: "../..", path: ".agents", pick: ["skills/roster"] },

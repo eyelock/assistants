@@ -112,4 +112,4 @@ vendor's native files. Its own docs are in its repository, not this one.
 
 **ynm.** Shared memory for agents: memories with a type, a level and a namespace, synced through
 a repository. Each Wheelhouse seat keeps its identity, handoff notes and Kudos in its own
-namespace, `seat/<name>`.
+namespace, `wheelhouse/<wheelhouse>/seat/<name>`.

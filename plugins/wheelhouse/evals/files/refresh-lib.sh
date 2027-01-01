@@ -10,7 +10,7 @@ refresh_wheelhouse() {
   mkdir -p .agents/skills/roster/assets scripts harnesses/eno/.agents/harness harnesses/wick/.agents/harness .agents/harness
   echo "# hq" > AGENTS.md
   echo "#!/bin/sh" > scripts/wake.sh
-  jq -n '{name: "hq", version: "0.1.0", workspace: ["../api"], includes: [{git: "https://github.com/eyelock/assistants", path: "plugins/wheelhouse"}]}' > .agents/harness/plugin.json
+  jq -n '{name: "hq", version: "0.1.0", labels: {wheelhouse: "hq"}, workspace: ["../api"], includes: [{git: "https://github.com/eyelock/assistants", path: "plugins/wheelhouse"}]}' > .agents/harness/plugin.json
   for s in eno wick; do
     echo "# $s" > "harnesses/$s/AGENTS.md"
     jq -n --arg n "$s" '{name: $n, version: "0.1.0", includes: [{git: "https://github.com/eyelock/assistants", path: "plugins/wheelhouse"}, {git: "../..", path: ".agents", pick: ["skills/roster"]}]}' > "harnesses/$s/.agents/harness/plugin.json"

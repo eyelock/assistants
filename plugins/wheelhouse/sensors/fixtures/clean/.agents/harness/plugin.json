@@ -1,10 +1,21 @@
 {
   "name": "hq",
+  "labels": { "wheelhouse": "hq" },
   "version": "0.1.0",
+  "mcp_servers": {
+    "ynm": {
+      "command": "ynm",
+      "args": ["serve"],
+      "env": {
+        "YNM_NAMESPACE": "wheelhouse/hq/seat/hq",
+        "YNM_CONTEXT_NAMESPACES": "wheelhouse/hq/seat/hq,common=15%,wheelhouse/hq/shared=10%,@me=10%"
+      }
+    }
+  },
   "hooks": {
     "on_session_start": [
       {
-        "command": "ynm hook session-start --namespace seat/hq --namespace common=15% --namespace user=10%"
+        "command": "YNM_NAMESPACE=wheelhouse/hq/seat/hq YNM_CONTEXT_NAMESPACES=wheelhouse/hq/seat/hq,common=15%,wheelhouse/hq/shared=10%,@me=10% ynm hook session-start --namespace wheelhouse/hq/seat/hq --namespace common=15% --namespace wheelhouse/hq/shared=10% --namespace @me=10%"
       }
     ]
   },

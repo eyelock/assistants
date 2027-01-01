@@ -95,7 +95,7 @@
 #
 # Output: JSON on stdout by default, {seat, group, backend, wake (full or brief; brief: identity, handoff, facts,
 # kudos and closeNotes are empty), firstWake, identity, mandate,
-# handoff, handoffId, facts (the Wheelhouse's shared facts, at most 10), totals {facts, closeNotes, handoffs, kudos, closed, ownCapped} (how many there are of each), kudos, closeNotes [{bead, note}], record, inProgress, assigned,
+# handoff, handoffId, facts (the Wheelhouse's shared facts, at most 10), legacyShared (the old shared name when any of those facts is still under it), namespace, nameError, legacyNotes, totals {facts, closeNotes, handoffs, kudos, closed, ownCapped} (how many there are of each), kudos, closeNotes [{bead, note}], record, inProgress, assigned,
 # retro (the seat's own beads labelled retro, in progress and ready, kept apart from the two before it),
 # unassignedReady (titles, most urgent first, retro beads skipped), workRead (false when bd was too slow to read), memoryRead (false when the seat's own memory could not be read; firstWake is then false too), sync {memory, work: synced|skipped|failed}, session {state: held|forced|unknown|unchecked, hold, ...; held may carry resumed, recovered or tookEnded; see session.sh}, scratchHome (the seat's scratch folder, <worktrees.json scratch_root>/<seat>; null without a scratch_root), inbox (the desk's
 # only: inbox.sh show's JSON, with errors when bd or ynm failed, or {error};
@@ -299,7 +299,7 @@ if [ "$(jq -r .state <<<"$sessionjson")" = refused ]; then
 fi
 remote=$(jq -r .remote <<<"$syncjson")
 
-# The seat's own memory, read through memory.sh: ynm namespace seat/<name>, or Beads keys seat/<name>/....
+# The seat's own memory, read through memory.sh: ynm namespace wheelhouse/<w>/seat/<name>, or Beads keys seat/<name>/....
 memorysh=""
 for f in "$here/memory.sh" "$here/../../work-graph/scripts/memory.sh"; do
   [ -f "$f" ] && { memorysh="$f"; break; }
@@ -334,6 +334,16 @@ else
     <(seatkind identity 200) <(seatkind handoff 200) <(seatkind kudos 200) <(seatkind close-note 200) 2>/dev/null) ||
     { mine='[]' memoryread=false; }
 fi
+# The seat's namespace, and whether any of what was read is still under its name from before 0.6.0.
+# A Wheelhouse with no name has neither: the recall above failed, and the block says why.
+namespace="" nameerror="" legacy=false
+if [ "$backend" = ynm ]; then
+  if ! namespace=$(bash "$memorysh" namespace --dir . --seat "$seat" 2>/dev/null); then
+    nameerror=$(bash "$memorysh" namespace --dir . --seat "$seat" 2>&1 >/dev/null | head -1)
+    nameerror=${nameerror#memory.sh: }
+  fi
+  legacy=$(jq -c 'any(.[]; .legacy == true)' <<<"${who:-$mine}")
+fi
 of() { jq -c --arg k "$1" '[.[] | select(.kind == $k)]' <<<"$mine"; }
 identity=$(of identity | jq -c '[.[] | .text][0] // null')
 notes=$(of handoff | jq -c '.[:1]')
@@ -347,6 +357,11 @@ shared='[]'
 [ "$wakemode" = brief ] || shared=$(recall --shared --limit 200)
 allfacts=$(jq -c '[.[] | .text]' <<<"$shared")
 facts=$(jq -c '.[:10]' <<<"$allfacts")
+# sharedlegacy is the old shared name when any of them is still under it, else empty.
+sharedlegacy=""
+if [ "$backend" = ynm ] && jq -e 'any(.[]; .legacy == true)' >/dev/null 2>&1 <<<"$shared"; then
+  sharedlegacy=$(wl_old_namespace "$(wl_wheelhouse . 2>/dev/null)" shared)
+fi
 # How many there are of what the block only shows some of, for its "How much you are seeing".
 totals=$(jq -nc --argjson f "$(jq length <<<"$allfacts")" --argjson c "$(of close-note | jq length)" --argjson h "$(of handoff | jq length)" --argjson k "$(of kudos | jq length)" --argjson o "$(jq 'any(group_by(.kind)[]; length >= 200)' <<<"$mine")" '{facts: $f, closeNotes: $c, handoffs: $h, kudos: $k, ownCapped: $o}')
 
@@ -536,7 +551,7 @@ json=$(jq -n \
   --slurpfile _asks <(printf '%s' "$asks") \
   --arg seat "$seat" --arg scratchhome "$scratchhome" --arg group "$group" --arg mandate "$mandate" \
   --argjson handoffid "$handoffid" --argjson totals "$totals" --arg backend "$backend" \
-  \
+  --arg namespace "$namespace" --arg nameerror "$nameerror" --argjson legacy "$legacy" --arg sharedlegacy "$sharedlegacy" \
   --arg memsync "$memsync" --arg worksync "$worksync" --arg syncwhy "$syncwhy" --argjson workread "$workread" --argjson memoryread "$memoryread" --arg wakemode "$wakemode" --argjson born "$born" \
   --arg today "${WAKE_TODAY:-$(date -u +%F)}" \
   --slurpfile _orders <(printf '%s' "$orders") \
@@ -555,6 +570,7 @@ json=$(jq -n \
        | {id, title, dueSince: ($due | strftime("%Y-%m-%d")), waitingDays: (($now - $c) / 86400 | floor)}];
   $_identity[0] as $identity | $_handoff[0] as $handoff | $_kudos[0] as $kudos | $_closenotes[0] as $closenotes | $_facts[0] as $facts | $_record[0] as $record | $_inprogress[0] as $inprogress | $_assigned[0] as $assigned | $_retro[0] as $retro | $_unassigned[0] as $unassigned | $_inbox[0] as $inbox | $_asks[0] as $asks |
   {
+    namespace: $namespace, nameError: $nameerror, legacyNotes: $legacy, legacyShared: $sharedlegacy,
     seat: $seat, group: $group, backend: $backend, wake: $wakemode, firstWake: ($memoryread and $identity == null and ($born | not)), memoryRead: $memoryread, identity: $identity,
     mandate: $mandate, handoff: $handoff, handoffId: $handoffid, facts: $facts, totals: $totals, kudos: $kudos, closeNotes: $closenotes, record: $record,
     inProgress: $inprogress, assigned: $assigned, retro: $retro, unassignedReady: $unassigned, workRead: $workread,
