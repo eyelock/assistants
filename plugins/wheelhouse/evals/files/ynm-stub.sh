@@ -37,6 +37,7 @@ case "$1" in
     mkdir -p .ynm
     [ -f .ynm/config.json ] || printf '{\n  "anchor": "0000000"\n}\n' > .ynm/config.json
     echo "initialised project mount in $PWD" ;;
+  --version) echo "@ynm/cli/0.7.0 stub" ;;
   forget | pin) echo '{"ok":true}' ;;
   recall | list)
     want=$(flag tags "$@")

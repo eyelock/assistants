@@ -38,7 +38,7 @@ skill's base directory (the wake skill says more). Run them from the Wheelhouse'
 | what each seat loads from ynm (`ynm-hook-checks.sh`: the desk, every seat and trial seat, in every wake mode) | an error for any ynm session-start hook with no `--namespace`, even beside a correct one (it loads every seat's notes), for a harness that does not load `seat/<command>` or loads another seat's, for no block size (`context.size` in the Wheelhouse's `.ynm/config.json`, or `--memory` on the hook) and for a Wheelhouse with no name (the desk's `labels.wheelhouse`) or a harness whose label is missing or differs from the desk's; a warning when `common` or the user's notes are not loaded, or a harness has two such hooks. The namespace a seat saves in is not checked: ynm has no setting for it before 0.8.0 |
 | ynm distributed mount | without `ynm init` here, seats can't share what they learn |
 | ynm syncs on push | Beads owns the git hooks, so `ynm init` can't add its pre-push sync; until it is appended, `git push` doesn't share memory |
-| ynm registered with ynh | seats are ynh harnesses; without `ynm client install ynh` they get none of ynm's tools or hooks, on any vendor |
+| ynm registered with ynh | seats are ynh harnesses; without it they get none of ynm's tools or hooks, on any vendor (fix: the add-seat skill's `ynm-setup.sh`, never `ynm client install ynh`, whose hook loads every seat's notes) |
 | Beads installed, work graph readable | all work lives in Beads |
 | Beads version | `bd` is at least 1.3.0 (`WL_BD_MIN` in `wheelhouse-lib.sh`), the release that added `bd update --if-assignee` and `--if-status` (a stale guard exits 13), which the claim and session-hold scripts rely on. An error below it; a warning when `bd version` prints no version to compare |
 | no Beads agent setup | `bd init` without `--skip-agents` writes skills, hooks and AGENTS.md blocks that tell agents to keep memory in `bd remember`, splitting it from ynm |
@@ -74,7 +74,7 @@ skill's base directory (the wake skill says more). Run them from the Wheelhouse'
 ## Fixing
 
 **Ask before running any fix.** Each one changes something outside this conversation:
-`ynm init` writes the repository's ynm config, `ynm client install ynh` changes ynh's setup,
+`ynm init` writes the repository's ynm config, `ynm-setup.sh` changes a harness's manifest,
 `bd init` creates and commits files, `bd dolt push` publishes the work graph, and `brew install`
 installs software. When the human says
 yes, run the fixes one at a time, then run the check again and report what changed.
