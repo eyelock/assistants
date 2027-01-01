@@ -3,7 +3,7 @@
 // from $BACKEND (or fails with $BACKEND_FAIL) and a recall from $RECALL; ynm and bd answer from
 // files in $STUB_DIR. PATH holds only jq, git, node and the stubs.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   chmodSync,
   copyFileSync,
@@ -20,6 +20,18 @@ import { fileURLToPath } from "node:url";
 
 const plugin = join(dirname(fileURLToPath(import.meta.url)), "..");
 const script = join(plugin, "skills", "doctor", "scripts", "memory-checks.sh");
+
+// Linux refuses one argument over 131072 bytes (assistants #544). A jq wrapper on the path refuses one
+// too, so a case fails on macOS as well, which allows it.
+const LIMIT = 131072;
+const realJq = execFileSync("sh", ["-c", "command -v jq"], { encoding: "utf8" }).trim();
+const jqStub = `#!/bin/bash
+LC_ALL=C
+for a in "$@"; do
+  [ \${#a} -le ${LIMIT} ] || { echo "jq: Argument list too long" >&2; exit 126; }
+done
+exec "${realJq}" "$@"
+`;
 
 const memoryStub = `#!/bin/sh
 case "$1" in
@@ -112,6 +124,19 @@ test("with no memory.sh and no memory key, the backend is ynm", () => {
   const r = run(setup({ memsh: false }), ["backend"]);
   assert.equal(r.status, 0);
   assert.equal(r.stdout, "ynm\n");
+});
+
+test("beads reads more than 128 KB of memories", () => {
+  const memories = Object.fromEntries(
+    Array.from({ length: 70 }, (_, i) => [`k${i}`, "x".repeat(2000)]),
+  );
+  const ctx = setup({ memories: JSON.stringify(memories) });
+  rmSync(join(ctx.bin, "jq"));
+  writeFileSync(join(ctx.bin, "jq"), jqStub);
+  chmodSync(join(ctx.bin, "jq"), 0o755);
+  const r = run(ctx, ["beads"], { BACKEND: "beads", REMOTE: "1" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /70 memories/);
 });
 
 test("beads reports readable memory and a Dolt remote", () => {

@@ -217,7 +217,8 @@ if [ "$cmd" = unmoved ]; then
     for h in "$wroot"/harnesses/*/; do [ ! -d "$h" ] || basename "$h"; done
   } | sort -u | jq -R . | jq -sc .)
   humans=$([ ! -f "$roster" ] || jq -c '[(.humans // [])[].command]' "$roster" 2>/dev/null)
-  found='[]'
+  # Joined on stdin, as recall's hits are below: the report grows with the namespaces.
+  found=""
   for old in seat human roadmap "$wname"; do
     case "$old" in
       seat | human) new=$(wl_namespace "$wname" "$old" x) new=${new%/x} ;;
@@ -227,13 +228,14 @@ if [ "$cmd" = unmoved ]; then
     [ "$old" != wheelhouse ] || continue
     wl_capture limited "$WL_YNM_SECS" ynm move "$old" "$new" --merge --json ||
       die 3 "ynm move (a dry run, ynm 0.8.0 or later) failed: $WL_ERR"
-    found=$(jq -c --arg old "$old" --argjson found "$found" --argjson seats "$seats" --argjson humans "${humans:-[]}" '
-      ($found + [.mounts[] | .level as $level | .namespaces[] | . + {level: $level}
+    part=$(jq -c --arg old "$old" --argjson seats "$seats" --argjson humans "${humans:-[]}" '
+      [.mounts[] | .level as $level | .namespaces[] | . + {level: $level}
         | select($level != "personal" or ($old != "seat" and $old != "human")
-            or ((.from | split("/")[1]) as $n | (if $old == "seat" then $seats else $humans end) | index($n)))])' <<<"$WL_OUT") ||
+            or ((.from | split("/")[1]) as $n | (if $old == "seat" then $seats else $humans end) | index($n)))]' <<<"$WL_OUT") ||
       die 3 "ynm move printed no readable report: $(head -c 300 <<<"$WL_OUT")"
+    found+="$part"$'\n'
   done
-  jq -c 'group_by([.from, .to]) | map({from: .[0].from, to: .[0].to,
+  jq -sc 'add // [] | group_by([.from, .to]) | map({from: .[0].from, to: .[0].to,
     project: ([.[] | select(.level != "personal") | .memories] | add // 0),
     personal: ([.[] | select(.level == "personal") | .memories] | add // 0)})' <<<"$found"
   exit 0
@@ -382,15 +384,16 @@ if [ "$backend" = ynm ]; then
     [ -n "$kind" ] || args+=(--tags fact)
     args+=(--level distributed)
   fi
-  hits='[]'
+  # Gathered as text and joined on stdin: one argument may not pass 131072 bytes on Linux (assistants #544).
+  hits=""
   for ns in "$new" "${old[@]}"; do
     extra=()
     [ "$ns" = "$new" ] || [ "$shared" = 1 ] || extra=(--level distributed)
     wl_capture limited "$WL_YNM_SECS" ynm recall "${args[@]}" --namespace "$ns" ${extra[@]+"${extra[@]}"} || die 3 "ynm recall failed: $WL_ERR"
     jq -e 'type == "array"' <<<"$WL_OUT" >/dev/null 2>&1 || die 3 "ynm recall printed no readable list: $(head -c 300 <<<"$WL_OUT")"
-    hits=$(jq -c --argjson h "$hits" '$h + .' <<<"$WL_OUT") || die 3 "ynm recall output could not be read"
+    hits+="$WL_OUT"$'\n'
   done
-  WL_OUT=$hits
+  WL_OUT=$(jq -sc 'add // []' <<<"$hits") || die 3 "ynm recall output could not be read"
   # Each hit is kept only if its kind fits the scope (a shared search must not return seat memories,
   # and without --kind it gives facts alone: events are asked for).
   jq -c --arg w "$([ "$shared" = 1 ] && [ "$wname" != wheelhouse ] && echo "$wname")" --argjson n "$limit" --arg scope "$([ "$shared" = 1 ] && echo shared || echo own)" --arg want "${kind:-fact}" \
