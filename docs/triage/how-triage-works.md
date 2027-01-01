@@ -7,7 +7,7 @@ hooks. No other area depends on it. For the layers themselves, see
 [Architecture](../start/architecture.md).
 
 ```
-ynh/github                 thin harness: includes skills/triage, picks the github platform skill,
+harnesses/github           thin harness: includes skills/triage, picks the github platform skill,
   |                        declares one MCP server, gives each question a focus
   v
 skills/platforms/skills    platform skills: where to look on one platform

@@ -2,7 +2,7 @@
   "name": "eno",
   "version": "0.1.0",
   "includes": [
-    { "git": "../..", "pick": ["skills/roster"] },
+    { "git": "../..", "path": ".agents", "pick": ["skills/roster", "skills/seat-conduct"] },
     {
       "git": "https://github.com/example/plugin",
       "ref": "0123456789abcdef0123456789abcdef01234567"
@@ -10,7 +10,7 @@
   ],
   "hooks": {
     "on_session_start": [
-      { "command": "bash scripts/wake.sh --seat eno --format text || true" },
+      { "command": "bash .claude/skills/wake/scripts/wake.sh --seat eno --format text || true" },
       {
         "command": "ynm hook session-start --namespace seat/eno --namespace common=15% --namespace user=10%"
       }

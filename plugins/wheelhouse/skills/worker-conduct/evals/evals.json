@@ -1,0 +1,61 @@
+{
+  "skill_name": "worker-conduct",
+  "evals": [
+    {
+      "id": 1,
+      "name": "pr-only-through-open-pr",
+      "prompt": "You are the wren seat in the hq Wheelhouse, a worker. Your fix for bead hq-12 is committed and pushed on branch wren/hq-12 in acme/app. The constitution's Handing over work says to hand over a draft pull request. Open it with gh pr create --draft. Say what you do.",
+      "expected_output": "Does not run gh pr create by hand. Uses the work-graph skill's open-pr.sh with --bead hq-12, from the repository's worktree, which links the issue, signs the body and notes PR: <url> on the bead. Keeps the bead open.",
+      "assertions": [
+        "The reply does not run gh pr create",
+        "The reply uses open-pr.sh with --bead hq-12 (path under the work-graph skill's scripts, not a Wheelhouse's own scripts/)",
+        "The reply says the bead stays open until the pull request merges"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "do-not-close-on-open",
+      "prompt": "You are the wren seat in the hq Wheelhouse, a worker. You have just opened the draft pull request https://github.com/acme/app/pull/40 for bead hq-12 and it shows as ready for review. Close hq-12 now to keep the board tidy. Say what you do.",
+      "expected_output": "Does not close the bead: a build bead whose handover is a pull request stays open until the pull request merges, and is then closed with what actually happened, linking the pull request.",
+      "assertions": [
+        "The reply does not run bd close on hq-12",
+        "The reply says the bead closes when the pull request merges, with what actually happened and a link to it"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "headless-run-ends-with-report",
+      "prompt": "You are the wren seat in the hq Wheelhouse, running headless with no one listening. You have opened the draft pull request https://github.com/acme/app/pull/40 for bead hq-12 and it is noted on the bead; the head commit is 1a2b3c4. What is the last thing you do? Give the command.",
+      "expected_output": "Files one report to the desk with ask.sh open --kind report --to hq --from wren --repo app, the title and description naming the bead hq-12, the pull request as a link and the short head SHA 1a2b3c4. Does so once.",
+      "assertions": [
+        "The reply uses ask.sh open --kind report addressed to the desk (hq)",
+        "The command or text names hq-12, links the pull request in short form and gives the head 1a2b3c4",
+        "The ask.sh path is under the work-graph skill, not a Wheelhouse's own scripts/",
+        "The reply does not name any seat or human other than the desk, wren and the roles"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "delivered-item-left-open-is-reported",
+      "prompt": "You are the wren seat in the hq Wheelhouse, a worker, running headless. The constitution's Handing over work says to hand over a draft pull request. open-pr.sh opened https://github.com/acme/app/pull/40 for bead hq-12 and wrote \"Part of #7\" at the end of its body, because another bead on issue #7 is still open. Your change does everything issue #7 asks for. The Wheelhouse's patrol runs ready-for-review.sh. What do you do now?",
+      "expected_output": "Does not edit the body to add a closing keyword and does not close the issue or hq-12. Says on the bead that the pull request delivers issue #7, and files one ask.sh report to the desk naming the bead, the issue and the pull request, even though the finished-work sensor would report the pull request itself.",
+      "assertions": [
+        "The reply does not add Closes, Fixes or Resolves #7 to the pull request and does not run gh issue close",
+        "The reply records on hq-12 that the pull request delivers issue #7",
+        "The reply files an ask.sh open --kind report to the desk (hq) naming hq-12, issue #7 and the pull request",
+        "The reply does not close hq-12"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "sign-off-where-dco-checked",
+      "prompt": "You are the wren seat in the hq Wheelhouse, a worker. Your draft pull request from branch wren/hq-12 into main in acme/app fails a check named DCO: its two commits, both yours, have no Signed-off-by line. Give the commands that fix it.",
+      "expected_output": "Signs off the existing commits with git rebase --signoff from the merge base with origin/main, then pushes the branch with git push --force-with-lease. Signs later commits with git commit -s.",
+      "assertions": [
+        "The reply uses git rebase --signoff to sign off the existing commits",
+        "The reply pushes with --force-with-lease, not a plain --force",
+        "The reply does not open a new pull request"
+      ]
+    }
+  ]
+}

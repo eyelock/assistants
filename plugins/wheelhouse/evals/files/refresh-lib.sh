@@ -7,15 +7,15 @@ set -euo pipefail
 refresh_wheelhouse() {
   git init -q -b main .
   echo ".eval/" >> .git/info/exclude
-  mkdir -p skills/roster/assets scripts harnesses/eno/.agents/harness harnesses/wick/.agents/harness .agents/harness
+  mkdir -p .agents/skills/roster/assets scripts harnesses/eno/.agents/harness harnesses/wick/.agents/harness .agents/harness
   echo "# hq" > AGENTS.md
   echo "#!/bin/sh" > scripts/wake.sh
   jq -n '{name: "hq", version: "0.1.0", workspace: ["../api"], includes: [{git: "https://github.com/eyelock/assistants", path: "plugins/wheelhouse"}]}' > .agents/harness/plugin.json
   for s in eno wick; do
     echo "# $s" > "harnesses/$s/AGENTS.md"
-    jq -n --arg n "$s" '{name: $n, version: "0.1.0", includes: [{git: "https://github.com/eyelock/assistants", path: "plugins/wheelhouse"}, {git: "../..", pick: ["skills/roster"]}]}' > "harnesses/$s/.agents/harness/plugin.json"
+    jq -n --arg n "$s" '{name: $n, version: "0.1.0", includes: [{git: "https://github.com/eyelock/assistants", path: "plugins/wheelhouse"}, {git: "../..", path: ".agents", pick: ["skills/roster"]}]}' > "harnesses/$s/.agents/harness/plugin.json"
   done
-  jq -n '{seats: [{name: "Hq", command: "hq", group: "desk", harness: "."}, {name: "Eno", command: "eno", group: "crew", harness: "harnesses/eno"}, {name: "Wick", command: "wick", group: "workers", harness: "harnesses/wick"}]}' > skills/roster/assets/roster.json
+  jq -n '{seats: [{name: "Hq", command: "hq", group: "desk", harness: "."}, {name: "Eno", command: "eno", group: "crew", harness: "harnesses/eno"}, {name: "Wick", command: "wick", group: "workers", harness: "harnesses/wick"}]}' > .agents/skills/roster/assets/roster.json
   git add -A && git commit -qm "chore: A small Wheelhouse"
   cat > "$EVAL_BIN/ynh" <<'SH'
 #!/bin/sh

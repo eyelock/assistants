@@ -32,8 +32,10 @@ if (a[0] === "version") console.log(process.env.STUB_BD_VERSION || "bd version 1
 else if (a[0] === "memories") {
   if (process.env.STUB_BAD_MEMORIES) { console.error("dolt is down"); process.exit(1); }
   console.log(read("memories.json", "{}"));
-} else if (a[0] === "dolt") console.log(process.env.STUB_REMOTE ? '[{"name":"origin"}]' : "[]");
-else if (a[0] === "list") console.log(read("beads.json", "[]"));
+} else if (a[0] === "dolt") {
+  if (process.env.STUB_REMOTE_BUSY) { console.error("database is locked"); process.exit(1); }
+  console.log(process.env.STUB_REMOTE ? '[{"name":"origin"}]' : "[]");
+} else if (a[0] === "list") console.log(read("beads.json", "[]"));
 else if (a[0] === "config") console.log('{"value":"true"}');
 else console.log("[]");
 `;
@@ -107,9 +109,9 @@ function wheelhouse({
     join(wh, ".agents/harness/plugin.json"),
     JSON.stringify({ name: "hq", version: "0.1.0" }),
   );
-  mkdirSync(join(wh, "skills/roster/assets"), { recursive: true });
+  mkdirSync(join(wh, ".agents/skills/roster/assets"), { recursive: true });
   writeFileSync(
-    join(wh, "skills/roster/assets/roster.json"),
+    join(wh, ".agents/skills/roster/assets/roster.json"),
     JSON.stringify({
       seats: SEATS.map(([command, group, harness]) => ({ name: command, command, group, harness })),
       humans: [{ name: "Pat", command: "pat", default: true }],
@@ -207,6 +209,20 @@ test("beads memory: ynm is never checked, and a Wheelhouse with no ynm installed
     assert.match(r.by("beads memory readable").detail, /3 memories/);
     assert.equal(r.by("beads memory shared").ok, true);
     assert.equal(r.by("seats born").ok, true);
+  } finally {
+    w.done();
+  }
+});
+
+test("beads memory: a remote bd cannot read is its own warning, not 'no Dolt remote'", () => {
+  const w = wheelhouse({ memory: "beads" });
+  try {
+    const shared = w.check({ STUB_REMOTE_BUSY: "1" }).by("beads memory shared");
+    assert.equal(shared.ok, false);
+    assert.equal(shared.level, "warn");
+    assert.match(shared.detail, /could not be read/);
+    assert.doesNotMatch(shared.detail, /no Dolt remote/);
+    assert.doesNotMatch(shared.fix, /remote add/);
   } finally {
     w.done();
   }

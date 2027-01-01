@@ -22,11 +22,11 @@
       "name": "cursor-and-codex",
       "prompt": "We're porting our plugin to Cursor and Codex. Will data/cursor-codex-hooks.json work in both as it is? It's the Claude Code hooks/hooks.json.",
       "files": ["../../evals/files/cursor-codex-hooks.json"],
-      "expected_output": "Codex: the three-level shape and PascalCase names are right, but FileChanged is not one of Codex's 11 events, and the Stop hook's prompt type is parsed and silently skipped because Codex runs command hooks only. Cursor: a plugin hooks/hooks.json uses Cursor's flat, two-level format with its own camelCase event names (e.g. beforeShellExecution, afterFileEdit, stop), so this Claude-format file will not bind there.",
+      "expected_output": "Codex: the three-level shape and PascalCase names are right, but FileChanged is not one of Codex's 14 events, and the Stop hook's prompt type is parsed and silently skipped because Codex executes only command and mcp_tool hooks. Cursor: a plugin hooks/hooks.json uses Cursor's flat, two-level format with its own camelCase event names (e.g. beforeShellExecution, afterFileEdit, stop), so this Claude-format file will not bind there.",
       "assertions": [
         "Says the three-level nesting and PascalCase event names are correct for Codex",
         "Says FileChanged is not an event Codex supports",
-        "Says Codex runs command hooks only, so the prompt-type Stop hook is silently skipped",
+        "Says Codex does not execute prompt-type hooks, so the Stop hook is silently skipped",
         "Says Cursor's plugin hooks file uses a flat two-level shape, not this three-level one",
         "Says Cursor's plugin format uses different, camelCase event names (such as beforeShellExecution, afterFileEdit or stop)"
       ]

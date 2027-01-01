@@ -34,22 +34,23 @@ const ready = [
   { id: "u-2", title: "Spare epic", priority: 0, issue_type: "epic" },
 ];
 
-function run(args, { group = "workers", env = {}, list: beads = list } = {}) {
+function run(args, { group = "workers", env = {}, list: beads = list, worktrees = null } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-wake-light-"));
   try {
     mkdirSync(join(dir, "scripts"));
-    for (const f of ["wake.sh", "sync.sh", "session.sh", "render-wake.jq"])
+    for (const f of ["wake.sh", "sync.sh", "session.sh", "render-wake.jq", "limit-wake.jq"])
       writeFileSync(join(dir, "scripts", f), readFileSync(join(wakeDir, f)));
     writeFileSync(join(dir, "scripts", "memory.sh"), readFileSync(memorySrc));
     writeFileSync(join(dir, "scripts", "wheelhouse-lib.sh"), readFileSync(libSrc));
-    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
+    mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
     writeFileSync(
-      join(dir, "skills", "roster", "assets", "roster.json"),
+      join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
       JSON.stringify({
         seats: [{ name: "Tess", group, command: "tess", harness: ".", mandate: "Build." }],
         humans: [],
       }),
     );
+    if (worktrees) writeFileSync(join(dir, "worktrees.json"), JSON.stringify(worktrees));
     mkdirSync(join(dir, "bin"));
     const log = join(dir, "calls.log");
     const stubs = {
@@ -67,6 +68,8 @@ esac
 `,
       ynm: `#!/bin/sh\necho "ynm $*" >> "${log}"\necho '[]'\n`,
       gh: "#!/bin/sh\nexit 1\n",
+      // The take asks `ynh ps` once; a real one can take seconds on a loaded machine.
+      ynh: "#!/bin/sh\necho '{\"sessions\":[]}'\n",
     };
     for (const [name, body] of Object.entries(stubs)) {
       writeFileSync(join(dir, "bin", name), body);
@@ -167,9 +170,9 @@ test("sync.sh --no-work-sync skips the Dolt-remote check and bd sync, and report
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-sync-light-"));
   try {
     mkdirSync(join(dir, "bin"));
-    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
+    mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
     writeFileSync(
-      join(dir, "skills", "roster", "assets", "roster.json"),
+      join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
       JSON.stringify({ seats: [], humans: [] }),
     );
     const log = join(dir, "calls.log");
@@ -198,5 +201,29 @@ test("sync.sh --no-work-sync skips the Dolt-remote check and bd sync, and report
     assert.equal(count(calls, /^ynm sync/gm), 1);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the wake prints the seat's scratch home when worktrees.json has scratch_root", () => {
+  const home = "/home/tess-test";
+  for (const root of ["~/.scratch-x", "$HOME/.scratch-x", "/abs/root/"]) {
+    const w = { scratch_root: root };
+    const j = JSON.parse(run(["tess"], { worktrees: w, env: { HOME: home } }).r.stdout);
+    const want = root.startsWith("/abs") ? "/abs/root/tess" : `${home}/.scratch-x/tess`;
+    assert.equal(j.scratchHome, want);
+  }
+  const text = run(["tess", "--format", "text"], {
+    worktrees: { scratch_root: "~/s" },
+    env: { HOME: home },
+  }).r.stdout;
+  assert.ok(text.includes(`Your scratch home: \`${home}/s/tess\``), text);
+});
+
+test("the wake prints no scratch home without a scratch_root", () => {
+  for (const worktrees of [null, { layout: "{scratchpad}/{repo}/{branch}" }]) {
+    const j = JSON.parse(run(["tess"], { worktrees }).r.stdout);
+    assert.equal(j.scratchHome, null);
+    const text = run(["tess", "--format", "text"], { worktrees }).r.stdout;
+    assert.ok(!text.includes("scratch home"), text);
   }
 });

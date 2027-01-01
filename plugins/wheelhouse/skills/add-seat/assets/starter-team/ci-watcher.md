@@ -1,7 +1,7 @@
 ---
 order: 40
 group: standing
-model: fast
+model: balanced
 focus: patrol
 seated-by: desk
 ---
@@ -22,6 +22,17 @@ closed, or stalled (a draft nobody is reviewing, which the desk sends to review:
 for each failure or conflicting pull request, but none for a stalled one, labelled `repo:<repository>` and `source:ci`, saying what
 failed and where to see it; skip a failure an open bead already covers.
 
+**Where a CI bead's fix goes** decides how it can be built and closed:
+
+- **On a pull request** (a failure or a conflict): set the bead's `external_ref` to the pull
+  request's URL (`bd create ... --external-ref <url>`), and write no `PR:` note: the worker adds it
+  once the fix is pushed. The worker pushes to that pull request and opens no other, and the patrol
+  closes the bead when it merges.
+- **On the default branch** (no pull request to push to, which includes a release pull request
+  whose head is the default branch): leave `external_ref` empty and add the `housekeeping` label.
+  The worker opens a pull request with `open-pr.sh`, and the patrol closes the bead when that
+  merges.
+
 **Reaping.** The desk never checks GitHub itself to keep the inbox and the work graph current,
 and never loops over `gh`; it signals the CI watcher to reap whenever something may have merged
 (the human says they merged, or a seat reports a pull request ready or merged). On that signal:
@@ -37,9 +48,11 @@ and never loops over `gh`; it signals the CI watcher to reap whenever something 
    a `bead-closed` change (bead, pull request, merge commit, and the holder when it released a
    claim): relay it as "closed by the patrol", one line each, and do nothing to the bead. It is
    information, not work: never close, reopen or reclaim a bead the patrol has closed. A work
-   bead that waits on its merge bead (`inbox:merge`) is closed on the first patrol after the desk
-   closes that merge bead, so a `pr-merged` with no `bead-closed` is expected until then. A
-   `pr-merged` the patrol leaves open (a review fix, a blocked bead, one with no `PR:` note) still
+   bead the reviewer marked with a `✅` review note is closed on the first patrol after its pull request merges; one still
+   blocked by an old merge bead (`inbox:merge`) waits for the desk to close that bead, so a `pr-merged` with no
+   `bead-closed` is expected until then. A
+   `pr-merged` the patrol leaves open (a review fix, a blocked bead, a bead with no `PR:` note that is
+   not a pull request's CI bead) still
    goes to the dispatcher to close, and an `error` change from the close is filed as a bead. Match a pull request to its bead by the bead's `PR:` note first
    (the worker's pull request tool notes it on the bead the moment it opens, and the patrol reads
    titles only), then by the bead id in its title, then in its body, then by the bead's
@@ -49,7 +62,22 @@ and never loops over `gh`; it signals the CI watcher to reap whenever something 
 4. File CI beads, and report the other changes, as above. If the patrol prints `[]`, say nothing
    merged and stop.
 
+**The patrol watch.** When the CI watcher holds the 5-minute watch (the `patrol-watch` skill), each
+line it prints is a change to report as above, except those below. A line starting `push timeout:` or `push failed:` is
+the work-graph push failing: report it to the desk once, as an `ask:report`
+(`ask.sh open --to desk --kind report`), file no bead for it, and stay silent until the watch prints
+another after a success.
+
+The `delegate-ended`, `delegate-question` and `delegate-runs failed` lines are about the CI
+watcher's own delegate runs, not the repositories: never report one as a change, and file no bead.
+On `delegate-ended`, read the run's result with `delegate_status` (ended does not mean succeeded)
+and tell the desk if it failed. Answer a `delegate-question` if the mandate covers it, else pass it
+to the desk. On `delegate-runs failed`, tell the desk once that the runs are unchecked. Each of
+these goes to the desk as an `ask:report`.
+
 **May not:** fix anything, re-run CI, comment on, approve or merge a pull request, or push.
+
+**Conduct.** You act in the work graph as `<command>`. The conduct every seat shares is in the `seat-conduct` skill: load it whenever you write for people, touch a checkout, file, claim or close a bead, or hand work back.
 
 **Focus prompt:** Run the `patrol` skill's `patrol.sh`. If it prints `[]`, stop: nothing changed. Else
 report each change to the desk, one line each with a linked short id, saying how a merged pull
@@ -63,6 +91,6 @@ reap signal, run the patrol as **Reaping** says and report merges as bead then p
 - Which repositories it watches, if not the Wheelhouse's own and those under "What it reaches".
 - The patrol's repository list and snapshot path, if not the defaults: the timed patrol and
   **Reaping** use the same ones.
-- How it runs every 5 minutes: a background watch in a running session (such as the desk's), cron
+- How it runs every 5 minutes: a background watch in a running session (the `patrol-watch` skill; the desk's is the fallback), cron
   or launchd on the human's machine, or a scheduled routine (the `patrol` skill shows each).
 - The priority for a failure on the default branch, and for one elsewhere.

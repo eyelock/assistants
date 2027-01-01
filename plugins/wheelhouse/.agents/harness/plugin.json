@@ -6,6 +6,20 @@
   "author": {
     "name": "eyelock"
   },
+  "hooks": {
+    "before_tool": [
+      {
+        "matcher": "Bash",
+        "command": "./hooks/guard.sh",
+        "timeout": 30
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|mcp__.*github.*",
+        "command": "./hooks/guard.sh",
+        "timeout": 30
+      }
+    ]
+  },
   "sensors": {
     "stale-claims": {
       "category": "maintainability",
@@ -62,6 +76,26 @@
       "tolerance": "advisory",
       "source": {
         "command": "\"$YNH_HARNESS_DIR/sensors/record/scope-after-open.sh\""
+      },
+      "output": {
+        "format": "text"
+      }
+    },
+    "issue-without-bead": {
+      "category": "maintainability",
+      "tolerance": "advisory",
+      "source": {
+        "command": "\"$YNH_HARNESS_DIR/sensors/record/issue-without-bead.sh\""
+      },
+      "output": {
+        "format": "text"
+      }
+    },
+    "bead-not-dispatchable": {
+      "category": "maintainability",
+      "tolerance": "advisory",
+      "source": {
+        "command": "\"$YNH_HARNESS_DIR/sensors/record/bead-not-dispatchable.sh\""
       },
       "output": {
         "format": "text"
@@ -179,6 +213,20 @@
       },
       "reference": {
         "path": "sensors/fixtures/facts-single-source",
+        "expect": "fail"
+      },
+      "output": {
+        "format": "text"
+      }
+    },
+    "charter-dupes": {
+      "category": "maintainability",
+      "tolerance": "blocking",
+      "source": {
+        "command": "\"$YNH_HARNESS_DIR/sensors/rules/charter-dupes.sh\""
+      },
+      "reference": {
+        "path": "sensors/fixtures/charter-dupes",
         "expect": "fail"
       },
       "output": {

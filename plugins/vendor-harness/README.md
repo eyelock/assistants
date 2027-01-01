@@ -1,10 +1,10 @@
 # vendor-harness
 
-Lifecycle management for LLM vendor harness artifacts — across Claude Code, Cursor, Codex, and GitHub Copilot CLI.
+Lifecycle management for LLM vendor harness artifacts — across Claude Code, Codex and GitHub Copilot CLI, with OpenCode as a supported run target (Cursor deprecated).
 
 ## Core Concept
 
-Every LLM coding assistant (Claude Code, Cursor, Codex, GitHub Copilot CLI) runs a **model** wrapped in a **harness** — everything that shapes what the model sees, what it can do, and how it behaves. That harness is assembled from discrete artifacts:
+Every LLM coding assistant (Claude Code, Codex, GitHub Copilot CLI, OpenCode; Cursor is deprecated) runs a **model** wrapped in a **harness** — everything that shapes what the model sees, what it can do, and how it behaves. That harness is assembled from discrete artifacts:
 
 ```
 ┌─────────────────────────────────────────────────────────┐
@@ -50,14 +50,17 @@ Each artifact type influences the harness differently and has distinct spec, for
 Vendor support varies significantly — and changes on vendor timelines:
 
 ```
-                     Claude Code    Cursor        Codex          Copilot CLI
-                     ───────────    ──────        ─────          ───────────
-Skills               ✓ full         ✓ full        ✓ full         ✓ full
-SubAgents            ✓ full         ✓ full        ✗ none         ✓ .md or .agent.md
-MCP                  ✓ full         ✓ full        ✓ stdio only   ✓ full
-Hooks                ✓ ~30 events   ✓ 18+ events  ✓ 11 events    ✓ 14 events
-Startup Context      ✓ CLAUDE.md    ✓ .mdc        ✓ AGENTS.md    ✓ AGENTS.md + CLAUDE.md
-LSP                  ✓ .lsp.json    ✗             ✗              ✓ lsp.json
+                     Claude Code    Cursor (dep.) Codex          Copilot CLI           OpenCode 2.x
+                     ───────────    ───────────── ─────          ───────────           ────────────
+Skills               ✓ full         ✓ full        ✓ full         ✓ full                ✓ full
+SubAgents            ✓ full         ✓ full        ✗ none         ✓ .md or .agent.md    ✓ strict frontmatter
+MCP                  ✓ full         ✓ full        ✓ stdio        ✓ full                ✓ local + remote
+Hooks                ✓ 35 events    ✓ 18+ events  ✓ 14 events    ✓ 14 events           ✗ TS plugin API only
+Startup Context      ✓ CLAUDE.md    ✓ .mdc        ✓ AGENTS.md    ✓ AGENTS.md + CLAUDE  ✓ AGENTS.md (+CLAUDE.md)
+LSP                  ✓ .lsp.json    ✗             ✗              ✓ lsp.json            not checked
+
+Cursor is deprecated (renamed Grok Build; no longer actively tracked). OpenCode is a run target
+with no plugin manifest or marketplace. Cells are doc-level except where references/ says probed.
 ```
 
 Copilot CLI is the closest thing to a Claude Code superset among the non-Anthropic vendors —
@@ -336,8 +339,9 @@ overlapping paths, but accept different `source` discriminators:
         │
         ├──► Claude Code   accepts: "./path", github, url, git-subdir, npm, archive, command
         │
-        └──► Copilot CLI   accepts: "./path", github, url
-                           rejects: git-subdir, npm, archive, command
+        └──► Copilot CLI   accepts: "./path", github, url  (every probed version)
+                           version-dependent: git-subdir (1.0.117+), archive (1.0.125 only)
+                           rejects: npm, command  (every probed version, up to 1.0.125)
                                     ↓
                    Failed to add marketplace: Invalid marketplace.json:
                      plugins.2.source: Invalid input, plugins.5.source: ...

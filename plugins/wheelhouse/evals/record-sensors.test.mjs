@@ -207,6 +207,9 @@ test("merged-not-closed counts an open or in-progress bead whose noted pull requ
         bead("m-3", { notes: `old\nPR: ${pr(9)}\nPR: ${pr(3)}` }),
         bead("m-4"),
         bead("m-5", { notes: `PR: ${pr(5)}`, labels: ["session:x"] }),
+        bead("m-6", { external_ref: pr(1), labels: ["source:ci"] }),
+        bead("m-7", { external_ref: pr(2), labels: ["source:ci"] }),
+        bead("m-8", { external_ref: pr(1), labels: ["review-fix"] }),
       ],
     },
     gh: {
@@ -223,7 +226,7 @@ test("merged-not-closed counts an open or in-progress bead whose noted pull requ
   assert.equal(r.code, 1);
   assert.deepEqual(
     r.lines.map((l) => l.split(":")[0]),
-    ["m-1", "m-3"],
+    ["m-1", "m-3", "m-6"],
   );
 });
 
@@ -264,7 +267,10 @@ for (const [name, mk] of [
 test("ready-without-ask counts an open, non-draft pull request with a ready verdict and no open merge bead", () => {
   const review = (body) => ({ body });
   const w = world({
-    beads: { open: [bead("ask-1", { labels: ["inbox", "inbox:merge"], external_ref: pr(2) })] },
+    beads: {
+      open: [bead("ask-1", { labels: ["inbox", "inbox:merge"], external_ref: pr(2) })],
+      in_progress: [bead("w-6", { notes: `PR: ${pr(6)}\nreview abc1234 ✅ merge:squash` })],
+    },
     gh: {
       prs: {
         [R]: [
@@ -297,6 +303,13 @@ test("ready-without-ask counts an open, non-draft pull request with a ready verd
             reviews: [review("needs a fix")],
           },
           { number: 5, title: "no review", url: pr(5), isDraft: false, reviews: [] },
+          {
+            number: 6,
+            title: "ready, noted on its work bead",
+            url: pr(6),
+            isDraft: false,
+            reviews: [review("✅ ready to merge")],
+          },
         ],
       },
     },
@@ -423,10 +436,12 @@ test("guard-log counts the lines newer than the patrol's last run, and all of th
     [
       "2026-11-27T09:00:00Z albarn shared-checkout git -C ../ynh checkout x",
       "2026-11-27T11:00:00Z albarn force bd close x --force",
-      "2026-11-27T11:30:00Z gahan outward gh pr merge 1",
+      "2026-11-27T11:30:00Z gahan outward gh pr merge 1 | rule: gh pr merge merges a pull request",
+      "2026-11-27T11:40:00Z gahan inward ls",
       "",
     ].join("\n"),
   );
+  // A call judged inward is logged to show it was judged, and is not news.
   assert.equal(sensor(w, "guard-log").lines.length, 3);
   const at = Date.parse("2026-11-27T10:00:00Z") / 1000;
   writeFileSync(
@@ -466,8 +481,10 @@ test("the runner keeps each count, reports a count that rose, and keeps a sensor
   assert.equal(first.results.sensors["merged-not-closed"].count, 0);
   assert.deepEqual(Object.keys(first.results.sensors).sort(), [
     "ask-for-merged",
+    "bead-not-dispatchable",
     "finished-uncut",
     "guard-log",
+    "issue-without-bead",
     "merged-not-closed",
     "patrol-alive",
     "ready-without-ask",

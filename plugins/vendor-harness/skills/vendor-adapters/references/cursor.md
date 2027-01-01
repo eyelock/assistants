@@ -1,5 +1,43 @@
 # Cursor — Vendor Reference
 
+> **DEPRECATED (2026-12-13): no longer actively tracked.** Cursor's docs now redirect (HTTP 308) from
+> `cursor.com/docs/*` to `docs.grok.com/build/agents-window/*`, branded "Grok Build", and `cursor.com/changelog`
+> shows a "Cursor is now Grok Build" banner. Secondary press coverage (not the companies' own announcements,
+> not read) reports SpaceX acquired Anysphere and renamed the products Grok Build on 2026-11-30. So the product
+> continues under a new name and the `.cursor-plugin` formats below are still documented there, but the
+> "Cursor" vendor identity is going away. This file is kept because ynh still supports Cursor; it is **not**
+> re-synced unless asked, and it is the one reference not refreshed against a current binary or the vendor's
+> primary site. Everything marked *2026-12-13 scan* below is doc-level, from `docs.grok.com` unless stated.
+
+## 2026-12-13 scan (doc-level, vs the 2026-10 content below)
+
+Manifest: only `name` is required (`description`, `version`, `author` {`name` required, `email`}, `homepage`,
+`repository`, `license`, `keywords`, `logo` optional); the template validator checks only `name`
+(`^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$`). `displayName` is not in the docs field table (unverified). New manifest
+fields: `rules`, `agents`, `skills`, `commands` (string or array; a given path replaces folder discovery), `hooks`
+(path or inline), `mcpServers`, and `variables` (JSON Schema for `${VAR}` placeholders set by team admins). A
+second format, Agent Plugins with a root `plugin.json`, is accepted (skills and MCP only; `${CURSOR_PLUGIN_ROOT}`
+and `${CLAUDE_PLUGIN_ROOT}` expand, the standard's `${PLUGIN_ROOT}`/`${PLUGIN_DATA}` do not). A root `SKILL.md` is a
+single-skill plugin when there is no `skills/` directory and no manifest `skills` field.
+Marketplace: `.cursor-plugin/marketplace.json` unchanged (`name` kebab-case, `owner.name`, non-empty `plugins`);
+file limit 10 MB; `source` is documented as a relative path string (an object form is mentioned but undocumented,
+and the official 331-entry index uses only strings). Team marketplaces are distributed through the dashboard.
+Hooks: the 21 events and flat camelCase `version: 1` format are unchanged. New: per-hook `timeout`, `matcher`
+(regex), `loop_limit` (default 5), `failClosed`; `workspaceOpen` can return `pluginPaths`; enterprise paths for
+Linux (`/etc/cursor/hooks.json`) and Windows (`C:\ProgramData\Cursor\hooks.json`); priority Enterprise, Team,
+Project, User, plugin last; `CURSOR_PLUGIN_ROOT`. `CURSOR_ENV_FILE` and `CURSOR_WORKSPACE_DIR` were not found on
+the page (unverified). Plugin hooks run command hooks only.
+Subagents: `name`/`description` are optional in the subagents docs (name from filename) but the plugin reference
+and validator still require them; `.cursor/agents`, `.claude/agents`, `.grok/agents` are read. Skills load from
+`.agents/skills/`, `.cursor/skills/`, `.claude/skills/` and `.codex/skills/` (project and user), replacing the
+"partial" note below. Rules: plain `.md` rules are still ignored in the Agents Window (the Terminal UI reads `.md`,
+not `.mdc`); rule tiers are Team, Project, User and AGENTS.md. MCP: paths and transports unchanged, plus
+`${workspaceFolderBasename}`, `${pathSeparator}`, static OAuth `auth` and `envFile`.
+Not verified: the Terminal UI docs, CLI details (the legacy CLI is `cursor-agent`; the Terminal UI is `grok`),
+`/add-plugin`, CLAUDE.md loading, legacy `.cursorrules`, and whether a plugin's plain `.md` rule applies.
+
+## Content below was last refreshed 2026-10-06 and is not re-verified
+
 ## Documentation URLs
 
 - Plugin Template: https://github.com/cursor/plugin-template
@@ -15,7 +53,7 @@ Note: docs.cursor.com aggressively rate-limits programmatic access. Manual brows
 ## Plugin Format
 
 Manifest: `.cursor-plugin/plugin.json`
-Required fields: `name`, `version`, `description`.
+Required fields: `name` only per the 2026-12-13 scan above (older note: `name`, `version`, `description`).
 Optional: `displayName`, `author`, `license`, `keywords`, `logo`.
 
 ## Plugin Directory Structure

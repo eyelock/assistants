@@ -12,13 +12,21 @@
 #   backend   print ynm or beads
 #
 # Kinds: identity, birth, handoff, kudos, close-note (all of a seat: --seat),
+#        delegation (a ynh delegate a seat started and has not yet relayed: --seat),
+#        report (something for the desk to read, no answer: --seat <desk>; ask.sh report writes it),
 #        note (an FYI for a human: --human), fact (shared by the Wheelhouse),
 #        event (what happened to a bead, shared; --bead; recall --shared leaves it
 #        out unless asked for with --kind event, so it never tops a wake).
+# Limits (characters, both backends): an identity over 700 is refused. A handoff over
+# 1900 is refused once, saying by how much; the next one within the hour is saved
+# whatever its length, so a headless run never ends without one. The refusal is
+# noted in .wheelhouse/memory-limits/<seat>.
 #
 # Beads keys (a memory's id is its key):
 #   seat/<c>/identity | birth | handoff      one key each, rewritten in place
 #   seat/<c>/kudos/<UTC stamp>-<actor>
+#   seat/<c>/report/<UTC stamp>-<actor>
+#   seat/<c>/delegation/<UTC stamp>-<actor>
 #   seat/<c>/close-note/<UTC stamp>-<bead id>
 #   human/<c>/note/<UTC stamp>-<actor>
 #   wheelhouse/<slug>                        shared facts
@@ -40,9 +48,9 @@ Usage: memory.sh remember --actor <seat> --kind <kind> (--seat <c> | --human <c>
        memory.sh forget   --id <id> --reason <why>
        memory.sh sync     [--end]
        memory.sh backend
-Kinds: identity, birth, handoff, kudos, close-note, note, fact, event.
+Kinds: identity, birth, handoff, kudos, close-note, report, delegation, note, fact, event.
 Common: --dir <wheelhouse root>   (default: the current directory)
-        --text - reads the text from stdin. close-note and event need --bead; fact and event take neither --seat nor --human.
+        --text - reads the text from stdin. close-note and event need --bead (a report may take one, the bead it concerns); fact and event take neither --seat nor --human.
         recall --shared gives facts; ask for events with --kind event.
 EOF2
 }
@@ -62,6 +70,7 @@ case "$cmd" in
   *) usage >&2; die 1 "unknown command: $cmd" ;;
 esac
 
+IDENTITY_MAX=700 HANDOFF_MAX=1900
 dir="" actor="" kind="" seat="" human="" shared=0 text="" id="" reason="" bead="" slug="" limit=20 end=0 havetext=0
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -99,8 +108,8 @@ if [ "$cmd" = backend ]; then echo "$backend"; exit 0; fi
 # A slug that goes into a key: lowercase letters, digits, dot, dash, underscore. (A seat, human
 # or actor is a command name: wl_valid_command.)
 valid_slug() { [[ "$1" =~ ^[a-z0-9][a-z0-9._-]*$ ]]; }
-valid_kind() { case "$1" in identity | birth | handoff | kudos | close-note | note | fact | event) return 0 ;; *) return 1 ;; esac; }
-seat_kind() { case "$1" in identity | birth | handoff | kudos | close-note) return 0 ;; *) return 1 ;; esac; }
+valid_kind() { case "$1" in identity | birth | handoff | kudos | close-note | report | delegation | note | fact | event) return 0 ;; *) return 1 ;; esac; }
+seat_kind() { case "$1" in identity | birth | handoff | kudos | close-note | report | delegation) return 0 ;; *) return 1 ;; esac; }
 
 
 # ---------------------------------------------------------------- sync
@@ -128,7 +137,7 @@ fi
 # ---------------------------------------------------------------- scope checks
 scope_args() { # validates --seat/--human/--shared against the kind; sets scope
   if [ -n "$kind" ]; then
-    valid_kind "$kind" || die 1 "unknown kind: $kind (identity, birth, handoff, kudos, close-note, note, fact, event)"
+    valid_kind "$kind" || die 1 "unknown kind: $kind (identity, birth, handoff, kudos, close-note, report, delegation, note, fact, event)"
   fi
   [ -z "$seat" ] || wl_valid_command "$seat" || die 1 "--seat must be a command name (lowercase letters, digits, -)"
   [ -z "$human" ] || wl_valid_command "$human" || die 1 "--human must be a command name (lowercase letters, digits, -)"
@@ -171,7 +180,7 @@ if [ "$cmd" = forget ]; then
   [ -n "$reason" ] || die 1 "forget needs --reason"
   if [ "$backend" = ynm ]; then
     need ynm
-    wl_capture limited "$WL_YNM_SECS" ynm forget --memory-id "$id" --reason "$reason" || die 3 "ynm forget failed: $WL_ERR"
+    wl_capture limited "$WL_YNM_WRITE_SECS" ynm forget --memory-id "$id" --reason "$reason" || die 3 "ynm forget failed: $WL_ERR"
   else
     need bd
     wl_capture limited "$WL_BD_SECS" bd forget -- "$id" || die 3 "bd forget failed: $WL_ERR"
@@ -191,6 +200,23 @@ if [ "$cmd" = remember ]; then
   scope_args
   [ "$kind" != close-note ] || [ -n "$bead" ] || die 1 "close-note needs --bead <id>"
   [ "$kind" != event ] || [ -n "$bead" ] || die 1 "event needs --bead <id>"
+  marker=""
+  if [ "$kind" = identity ] || [ "$kind" = handoff ]; then
+    # jq counts characters; ${#text} counts bytes in a C locale.
+    len=$(jq -n --arg t "$text" '$t | length') || die 3 "jq could not count the text"
+    if [ "$kind" = identity ]; then
+      [ "$len" -le "$IDENTITY_MAX" ] ||
+        die 1 "identity is $len characters, $((len - IDENTITY_MAX)) over the limit of $IDENTITY_MAX: not saved. Cut it and send it again."
+    else
+      marker=".wheelhouse/memory-limits/$seat"
+      if [ "$len" -gt "$HANDOFF_MAX" ] && [ -z "$(find "$marker" -mmin -60 2>/dev/null)" ]; then
+        # If the refusal cannot be noted, the resend would be refused too: save it instead.
+        if mkdir -p "${marker%/*}" 2>/dev/null && { echo '*' >"${marker%/*}/.gitignore"; } 2>/dev/null && { echo "$len" >"$marker"; } 2>/dev/null; then
+          die 1 "handoff is $len characters, $((len - HANDOFF_MAX)) over the limit of $HANDOFF_MAX: not saved yet. Cut it and send it again; the next one is saved whatever its length."
+        fi
+      fi
+    fi
+  fi
   if [ "$kind" = fact ]; then
     [ -n "$slug" ] || slug=$(printf '%s' "$text" | head -1 | tr 'A-Z' 'a-z' | tr -c 'a-z0-9' '-' | sed 's/--*/-/g; s/^-//; s/-$//' | cut -c1-40 | sed 's/-$//')
     [ -n "$slug" ] || die 1 "fact needs --slug"
@@ -202,8 +228,8 @@ if [ "$cmd" = remember ]; then
     ns="" subj="" tag="$kind" type=episodic level=distributed
     case "$kind" in
       identity) ns="seat/$seat" subj="seat:$seat" type=semantic ;;
-      birth | handoff | kudos) ns="seat/$seat" subj="seat:$seat" ;;
-      close-note) ns="seat/$seat" subj="$bead" type=reflective ;;
+      birth | handoff | kudos | report | delegation) ns="seat/$seat" subj="seat:$seat" ;;
+      close-note) ns="seat/$seat" subj="$bead" ;;
       note) ns="human/$human" subj="human:$human" tag=inbox; text="From $actor: $text" ;;
       fact) type=semantic; subj="${slug}" ;;
       event) subj="$bead" ;;
@@ -216,24 +242,26 @@ if [ "$cmd" = remember ]; then
       # Rewritten by superseding the identity already there, then pinned so it is always in front of the seat.
       old=$(limited "$WL_YNM_SECS" ynm recall --namespace "$ns" --subject "$subj" --tags identity --limit 1 --json 2>/dev/null | jq -r '.[0].memoryId // empty' 2>/dev/null)
       if [ -n "$old" ]; then
-        wl_capture limited "$WL_YNM_SECS" ynm supersede --memory-id "$old" --content "$text" --subject "$subj" --tags identity --data "$data" --json ||
+        wl_capture limited "$WL_YNM_WRITE_SECS" ynm supersede --memory-id "$old" --content "$text" --subject "$subj" --tags identity --data "$data" --json ||
           die 3 "ynm supersede failed: $WL_ERR"
       fi
     fi
     if [ -z "$WL_OUT" ]; then
-      wl_capture limited "$WL_YNM_SECS" ynm remember "${args[@]}" --content "$text" || die 3 "ynm remember failed: $WL_ERR"
+      wl_capture limited "$WL_YNM_WRITE_SECS" ynm remember "${args[@]}" --content "$text" || die 3 "ynm remember failed: $WL_ERR"
     fi
     memid=$(jq -r '.memoryId // .id // empty' <<<"$WL_OUT" 2>/dev/null)
     [ -n "$memid" ] || memid=$(grep -oE '[0-9A-Z]{26}' <<<"$WL_OUT" | head -1)
     [ -n "$memid" ] || die 3 "ynm remember printed no memory id: $(head -c 300 <<<"$WL_OUT")"
     if [ "$kind" = identity ]; then
-      wl_capture limited "$WL_YNM_SECS" ynm pin "$memid" || die 3 "ynm pin failed: $WL_ERR"
+      wl_capture limited "$WL_YNM_WRITE_SECS" ynm pin "$memid" || die 3 "ynm pin failed: $WL_ERR"
     fi
   else
     need bd
     case "$kind" in
       identity | birth | handoff) key="seat/$seat/$kind" ;;
       kudos) key=$(free_key "seat/$seat/kudos/" "$(safe "$actor")") ;;
+      report) key=$(free_key "seat/$seat/report/" "$(safe "$actor")") ;;
+      delegation) key=$(free_key "seat/$seat/delegation/" "$(safe "$actor")") ;;
       close-note) key=$(free_key "seat/$seat/close-note/" "$(safe "$bead")") ;;
       note) key=$(free_key "human/$human/note/" "$(safe "$actor")") ;;
       fact) key="wheelhouse/$slug" ;;
@@ -243,6 +271,7 @@ if [ "$cmd" = remember ]; then
       die 3 "bd remember failed: $WL_ERR"
     memid="$key"
   fi
+  [ -z "$marker" ] || rm -f "$marker"
   jq -nc --arg id "$memid" --arg kind "$kind" --arg b "$backend" '{id: $id, kind: $kind, backend: $b}'
   exit 0
 fi
@@ -261,7 +290,7 @@ fi
 # as a last line ("<kind> <by> [<bead>]", the --data remember writes), so that line is stripped.
 ynm_shape='[ .[] | (.tags // []) as $t
   | (if ($t | index("inbox")) then "note"
-     else ([$t[] | select(. == "identity" or . == "birth" or . == "handoff" or . == "kudos" or . == "close-note" or . == "fact" or . == "event")][0] // null) end) as $k
+     else ([$t[] | select(. == "identity" or . == "birth" or . == "handoff" or . == "kudos" or . == "close-note" or . == "report" or . == "delegation" or . == "fact" or . == "event")][0] // null) end) as $k
   | ((.data // {}) | [to_entries[] | .value | select(type == "string")] | join(" ")) as $tail
   | ((.content // "") | if $tail != "" and endswith("\n" + $tail) then .[0:(length - ($tail | length) - 1)] else . end) as $c
   | (if $k == "note" then ($c | capture("^From (?<by>[^:]+): (?<rest>.*)$"; "s") // null) else null end) as $n
@@ -269,7 +298,7 @@ ynm_shape='[ .[] | (.tags // []) as $t
      text: (if $n then $n.rest else $c end),
      at: .updatedAt,
      by: (.data.by // (if $n then $n.by else null end)),
-     bead: (.data.bead // (if $k == "close-note" or $k == "event" then ([.subject] + $t | map(select(. != null and . != "close-note" and test("^[a-z][a-z0-9]*-[a-z0-9]+(\\.[0-9]+)*$")))[0]) else null end))} ]'
+     bead: (.data.bead // (if $k == "close-note" or $k == "event" or $k == "report" then ([.subject] + $t | map(select(. != null and . != "close-note" and test("^[a-z][a-z0-9]*-[a-z0-9]+(\\.[0-9]+)*$")))[0]) else null end))} ]'
 
 if [ "$backend" = ynm ]; then
   need ynm

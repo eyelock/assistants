@@ -1,0 +1,15 @@
+{
+  "seats": [
+    { "name": "Hq", "group": "desk", "command": "hq", "harness": "." },
+    { "name": "Eno", "group": "crew", "command": "eno", "harness": "harnesses/eno" }
+  ],
+  "humans": [{ "name": "Stakker", "command": "stakker", "default": true }],
+  "skills": {
+    "groups": {
+      "desk": ["roster", "seat-conduct", "wake"],
+      "crew": ["roster", "seat-conduct", "wake"],
+      "standing": ["roster", "seat-conduct", "wake"],
+      "workers": ["roster", "seat-conduct", "wake", "work-graph", "worker-conduct"]
+    }
+  }
+}

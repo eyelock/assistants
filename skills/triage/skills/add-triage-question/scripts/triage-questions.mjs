@@ -27,7 +27,7 @@ export function findRoot(from) {
 
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 const manifestPath = (root, harness) =>
-  join(root, "ynh", harness, ".agents", "harness", "plugin.json");
+  join(root, "harnesses", harness, ".agents", "harness", "plugin.json");
 
 export function load(root) {
   return readJson(join(root, LIST));
@@ -54,18 +54,18 @@ export function check(root) {
 
   for (const harness of harnesses) {
     if (!existsSync(manifestPath(root, harness)))
-      problems.push(`platforms lists ${harness}, but ynh/${harness} has no harness manifest`);
+      problems.push(`platforms lists ${harness}, but harnesses/${harness} has no harness manifest`);
   }
 
   // A harness that includes the triage package but is not in the list would be missed.
-  const ynh = join(root, "ynh");
-  for (const dir of existsSync(ynh) ? readdirSync(ynh) : []) {
+  const harnessesDir = join(root, "harnesses");
+  for (const dir of existsSync(harnessesDir) ? readdirSync(harnessesDir) : []) {
     if (harnesses.includes(dir) || !existsSync(manifestPath(root, dir))) continue;
     const manifest = readJson(manifestPath(root, dir));
     const triages = (manifest.includes ?? []).some((i) => i.path === "skills/triage" && !i.pick);
     if (triages && manifest.focuses)
       problems.push(
-        `ynh/${dir} includes skills/triage but is not in platforms: add it, or say why it is not a platform`,
+        `harnesses/${dir} includes skills/triage but is not in platforms: add it, or say why it is not a platform`,
       );
   }
 
@@ -101,9 +101,11 @@ export function check(root) {
       const focus = focuses[q.id];
       if (b.on.includes(harness)) {
         const want = promptFor(q, list.platforms[harness]);
-        if (!focus) problems.push(`${q.id}: ynh/${harness} has no ${q.id} focus (run sync)`);
+        if (!focus) problems.push(`${q.id}: harnesses/${harness} has no ${q.id} focus (run sync)`);
         else if (focus.prompt !== want)
-          problems.push(`${q.id}: ynh/${harness} focus prompt differs from the list (run sync)`);
+          problems.push(
+            `${q.id}: harnesses/${harness} focus prompt differs from the list (run sync)`,
+          );
         const ref = join(root, "skills", "platforms", "skills", harness, "references", "triage.md");
         if (!existsSync(ref))
           problems.push(
@@ -115,7 +117,7 @@ export function check(root) {
           );
       } else if (focus) {
         problems.push(
-          `${q.id}: ynh/${harness} has a ${q.id} focus but the list does not have it on`,
+          `${q.id}: harnesses/${harness} has a ${q.id} focus but the list does not have it on`,
         );
       }
     }

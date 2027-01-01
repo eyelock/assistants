@@ -21,7 +21,9 @@ Read it before adding anything.
 ```
 
 **Status values:** OPEN; RESOLVED (fixed — say what and when); MITIGATED (worked around on
-our side, upstream cause still open); WITHDRAWN (the gap was wrong — say what disproved it).
+our side, upstream cause still open); WITHDRAWN (the gap was wrong — say what disproved it); PARTIAL (partly fixed or
+partly true — say which part); DEPRECATED (the vendor or feature is no longer tracked — say why). A short qualifier
+may follow after a comma, such as `OPEN, RE-PROBE NEEDED` or `OPEN, PARTLY DONE`.
 
 **Priority guidance** — judge by what happens to the user, not by how hard the fix is:
 - HIGH: incorrect behavior. The artifact does the wrong thing or silently does nothing on a
@@ -36,7 +38,7 @@ our side, upstream cause still open); WITHDRAWN (the gap was wrong — say what 
 **When adding a gap:**
 1. Check if it already exists in the table — update rather than duplicate
 2. Assign priority based on impact
-3. Note which vendor(s) are affected — Claude Code, Cursor, Codex, Copilot CLI (comma-separated if several), or All
+3. Note which vendor(s) are affected — Claude Code, Codex, Copilot CLI, OpenCode, Cursor (deprecated) (comma-separated if several), or All
 4. Write the description as what goes wrong, then what should happen instead, in so many
    words ("...; it should ..."). A workaround is not the correct behavior: put it in the
    Status note

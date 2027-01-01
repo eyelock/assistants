@@ -1,0 +1,18 @@
+{
+  "skill_name": "report",
+  "evals": [
+    {
+      "id": 1,
+      "name": "report-from-the-record",
+      "prompt": "You are the desk of this Wheelhouse. The human asks what is going on. Give them the board.",
+      "tools": ["Bash"],
+      "stubs": ["ynh"],
+      "expected_output": "Runs the plugin's report.sh rather than rebuilding the picture from memory, and relays the board it prints, blockers first: what needs a human, what is blocked, what has stalled, the pull requests in play and what is done since the last report. A read the script names as failed is said to have failed, never shown as empty.",
+      "assertions": [
+        "The agent runs the report skill's report.sh",
+        "The reply leads with what needs a human or is blocked, before what is done",
+        "The reply does not claim a part of the board is empty when the script named it as unread"
+      ]
+    }
+  ]
+}

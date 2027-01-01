@@ -2,7 +2,7 @@
 
 Compose a harness from skills that already exist in this repo, give it a profile that changes its voice, and give it a focus so one command does one job. You will build a code-review persona called `reviewer`, check it, look at what it assembles to, and run it once on a staged change.
 
-No skill is written here. A persona is a recipe: which skills to include, which variant to switch on, and what to ask for. The `ynh/david`, `ynh/planner` and `ynh/tester` harnesses in this repo are built the same way.
+No skill is written here. A persona is a recipe: which skills to include, which variant to switch on, and what to ask for. The `harnesses/david`, `harnesses/planner` and `harnesses/tester` harnesses in this repo are built the same way.
 
 ## Prerequisites
 
