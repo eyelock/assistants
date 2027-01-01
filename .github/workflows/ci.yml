@@ -4,8 +4,8 @@ on:
   push:
     branches: [main, develop]
   pull_request:
-    # hotfix/**: a patch release's pull requests target its hotfix branch and are checked too.
-    branches: [main, develop, "hotfix/**"]
+    # hotfix/** and release/**: a release's pull requests target its branch and are checked too.
+    branches: [main, develop, "hotfix/**", "release/**"]
 
 # Only a pull request's superseded runs are cancelled. A push run on develop or main is never
 # cancelled by the next merge, so a red result always surfaces, and it gets a group of its own per
