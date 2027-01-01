@@ -200,6 +200,20 @@
         "format": "text"
       }
     },
+    "memory-isolation": {
+      "category": "behaviour",
+      "tolerance": "blocking",
+      "source": {
+        "command": "\"$YNH_HARNESS_DIR/sensors/rules/memory-isolation.sh\""
+      },
+      "reference": {
+        "path": "sensors/fixtures/memory-isolation",
+        "expect": "fail"
+      },
+      "output": {
+        "format": "text"
+      }
+    },
     "guards-not-relaxed": {
       "category": "maintainability",
       "tolerance": "advisory",
