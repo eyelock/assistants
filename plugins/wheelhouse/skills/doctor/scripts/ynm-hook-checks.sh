@@ -10,7 +10,7 @@
 #   ynm-hook-checks.sh [--dir <wheelhouse repo>]
 #
 # Output: a JSON array of {name, ok, level, detail, fix}. Read-only.
-# Exit codes: 0 the checks ran (read each "ok"), 1 bad args, 2 directory not found, 3 jq or the library is missing.
+# Exit codes: 0 the checks ran (read each "ok"), 1 bad args, 2 directory not found, 3 jq, the library or ynm-hook-checks.jq is missing.
 set -uo pipefail
 dir="."
 while [ $# -gt 0 ]; do
@@ -26,6 +26,7 @@ for lib in "$here/wheelhouse-lib.sh" "$here/../../work-graph/scripts/wheelhouse-
 done
 type wl_loaded >/dev/null 2>&1 || { echo "wheelhouse-lib.sh not found beside $0 or in the work-graph skill's scripts folder" >&2; exit 3; }
 need jq
+[ -f "$here/ynm-hook-checks.jq" ] || { echo "no ynm-hook-checks.jq beside $0: reinstall the seat (ynh update)" >&2; exit 3; }
 [ -d "$dir" ] || { echo "not a directory: $dir" >&2; exit 2; }
 dir=$(cd "$dir" && pwd)
 
@@ -63,28 +64,6 @@ if ! grep -q $'\t\\.$' <<<"$harnesses"; then
   harnesses="${desk:-desk}"$'\t.'"${harnesses:+$'\n'$harnesses}"
 fi
 
-# One object for a harness: its ynm session-start invocations (profiles' too), each with the namespaces it
-# names (their shares cut off) and its --memory size. A command is split at ; & | so that a chained
-# invocation does not borrow another's flags. The invocation ends at anything that is not part of the word,
-# so one wrapped in $( ), ( ), quotes or backticks, or followed by a redirect, is found.
-# shellcheck disable=SC2016  # jq source, not shell
-parse='
-def calls: [.[]?.command // empty | splits("[;&|\n]+") | select(test("ynm\\s+hook\\s+session-start(?![A-Za-z0-9_-])"))
-  | { ns: [scan("--namespace(?:\\s+|=)(\"[^\"]*\"|\u0027[^\u0027]*\u0027|[^\\s\"\u0027`()<>]+)") | .[0]
-             | gsub("^[\"\u0027]|[\"\u0027]$"; "") | sub("=[0-9]+%$"; "")],
-      size: ([scan("--memory(?:\\s+|=)[\"\u0027]?([A-Za-z0-9_-]+)") | .[0]] | last) }];
-(.hooks.on_session_start | calls) as $base
-| ($base + [(.profiles // {})[] | .hooks.on_session_start | calls | .[]]) as $all
-| ([$base[].ns[]] | unique) as $load
-| { hooks: ($base | length),
-    bare: ($all | any(.ns == [])),
-    own: ($load | any(. == "seat/" + $cmd)),
-    others: ([$all[].ns[] | select((. == "seat" or startswith("seat/")) and . != "seat/" + $cmd
-               and (startswith("seat/" + $cmd + "/") | not))] | unique),
-    common: ($load | any(. == "common")),
-    user: ($load | any(. == "user" or startswith("user/"))),
-    nosize: ($base | any(.size == null)),
-    badsize: ([$all[].size | select(. != null and (IN("small", "medium", "large") | not))] | unique) }'
 
 bare="" noown="" others="" noshared="" twice="" nosize="" badsize="" unread="" unnamed="" seen=0
 while IFS=$'\t' read -r cmd harness; do
@@ -92,7 +71,7 @@ while IFS=$'\t' read -r cmd harness; do
   manifest="$dir/$harness/.agents/harness/plugin.json"
   # A seat with no manifest is "seats wired"'s to report.
   [ -f "$manifest" ] || continue
-  if ! h=$(jq -c --arg cmd "$cmd" "$parse" "$manifest" 2>/dev/null) || [ -z "$h" ]; then
+  if ! h=$(jq -c --arg cmd "$cmd" -f "$here/ynm-hook-checks.jq" "$manifest" 2>/dev/null) || [ -z "$h" ]; then
     unread="$unread $cmd"
     continue
   fi
