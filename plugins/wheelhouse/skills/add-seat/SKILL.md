@@ -452,6 +452,7 @@ with; a standing role or a worker hands it back to the desk.
    or later. Never run `ynm client install ynh` in a harness yourself: it writes a hook that loads every
    seat's notes, beside the good one. With Beads memory there is nothing to
    install: the seat reads and writes memory through `<skills>/work-graph/scripts/memory.sh`.
+   Two limits of the ynm set-up: until wheelhouse 0.6.0 puts the Wheelhouse's name in each namespace, don't use one seat name in two Wheelhouses on the same machine: their personal notes for that name (what a seat is told to remember) share one namespace. The user's notes load as `user`, every `user/` namespace, so in a memory store several people share a seat can load another person's `user/` notes, until 0.6.0 loads only your own.
 2. Add the seat to the desk's `delegates_to` in `.agents/harness/plugin.json`:
    `{ "git": ".", "path": "harnesses/<command>" }`. On a trial, leave it out until the human ends
    the trial.

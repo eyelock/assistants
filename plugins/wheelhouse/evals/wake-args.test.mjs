@@ -98,6 +98,8 @@ test("--seat <command> from the Wheelhouse root gives the seat's identity block"
   assert.match(r.stdout, /Build one bead at a time\./);
   // Until ynm has a save setting (0.8.0), the wake says where "remember this" goes.
   assert.match(r.stdout, /pass the namespace `seat\/hynde` to memory_remember/);
+  // No level named, so ynm's default (personal) applies: a plain "remember this" does not share.
+  assert.doesNotMatch(r.stdout, /distributed level unless/);
 });
 
 test("the bare seat name does the same as --seat", () => {

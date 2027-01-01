@@ -4,9 +4,10 @@
 // seat must see its own, common and the user's notes, and no other seat's. A missing ynm fails
 // here, it never skips.
 //
-// Seat notes are planted at distributed level, where a Wheelhouse's seats write. A personal note in
-// seat/<name> still reaches a same-named seat of another Wheelhouse until the Wheelhouse's name is
-// part of the namespace (assistants #617).
+// A seat saves what it is told to remember at the personal level, so a seat note is planted there.
+// The exception is a name used in two Wheelhouses (SHARED): its notes are planted at distributed
+// level, because a personal note in seat/<name> reaches the same-named seat of every Wheelhouse on
+// the machine until the Wheelhouse's name is part of the namespace (assistants #617).
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -18,6 +19,8 @@ import { fileURLToPath } from "node:url";
 const plugin = join(dirname(fileURLToPath(import.meta.url)), "..");
 const setup = join(plugin, "skills", "add-seat", "scripts", "ynm-setup.sh");
 const user = userInfo().username;
+
+const SHARED = new Set(["gore", "rico"]);
 
 const scratch = mkdtempSync(join(tmpdir(), "wheelhouse-ynm-setup-"));
 // Nothing of the caller's ynm, git or agent set-up reaches the scratch stores.
@@ -89,7 +92,7 @@ function plant(wh, namespace, level, where = wh.name) {
 }
 
 function plantSeat(wh, seat) {
-  plant(wh, `seat/${seat}`, "distributed");
+  plant(wh, `seat/${seat}`, SHARED.has(seat) ? "distributed" : "personal");
 }
 
 // The harness's own ynm start commands, as its manifest holds them.
@@ -141,13 +144,13 @@ before(() => {
 after(() => rmSync(scratch, { recursive: true, force: true }));
 
 test("the old set-up, ynm client install ynh alone, shows a seat other seats' notes", () => {
-  const old = wheelhouse("old", ["gore", "dredd"]);
+  const old = wheelhouse("old", ["gore", "hershey"]);
   for (const seat of old.seats) plantSeat(old, seat);
   run("ynm", ["client", "install", "ynh"], { cwd: harness(old, "gore") });
   const [line] = hooks(old, "gore");
   assert.equal(line, "ynm hook session-start");
   const seen = codewords(block(old, line));
-  assert.ok(seen.includes(word("old", "seat/dredd")), `no leak to see: ${seen}`);
+  assert.ok(seen.includes(word("old", "seat/hershey")), `no leak to see: ${seen}`);
 
   // The set-up script mends that harness.
   plant(old, "common", "distributed");
@@ -189,7 +192,7 @@ test("the set-up keeps a shared namespace and a chosen size, and drops other sea
   const file = manifest(harness(wh, "gore"));
   const m = JSON.parse(readFileSync(file, "utf8"));
   const command =
-    "ynm hook session-start --namespace seat --namespace seat/dredd --namespace kept=10% --namespace user/other";
+    'ynm hook session-start --namespace seat --namespace seat/dredd --namespace kept=10% --namespace user/other --namespace "user/$(id -un)=10%"';
   m.profiles = { retro: { hooks: { on_session_start: [{ command: "ynm hook session-start" }] } } };
   m.hooks.on_session_start.push({ command });
   writeFileSync(file, JSON.stringify(m));
@@ -197,7 +200,7 @@ test("the set-up keeps a shared namespace and a chosen size, and drops other sea
   const out = setUp(wh, "gore");
   assert.equal(out.size, "large");
   assert.deepEqual(hooks(wh, "gore"), [
-    'ynm hook session-start --namespace seat/gore --namespace common=15% --namespace kept=10% --namespace "user/$(id -un)=10%"',
+    "ynm hook session-start --namespace seat/gore --namespace common=15% --namespace kept=10% --namespace user=10%",
   ]);
   const after = JSON.parse(readFileSync(file, "utf8"));
   assert.deepEqual(after.profiles.retro.hooks.on_session_start, []);

@@ -243,7 +243,13 @@ else
     fi
 
     # ynm's own registration writes a hook that loads every seat's notes, so the fix is the plugin's script.
-    ynm_setup="bash $(cd "$here/../../add-seat/scripts" 2>/dev/null && pwd || echo '<add-seat skill>/scripts')/ynm-setup.sh --harness $dir (and once for each folder under $dir/harnesses)"
+    ynm_script="bash \"$(cd "$here/../../add-seat/scripts" 2>/dev/null && pwd || echo '<add-seat skill>/scripts')/ynm-setup.sh\""
+    # One command for the desk and every seat, so that it pastes and runs as printed.
+    if compgen -G "$dir/harnesses/*/" >/dev/null; then
+      ynm_setup="for h in \"$dir\" \"$dir\"/harnesses/*/; do $ynm_script --harness \"\$h\"; done"
+    else
+      ynm_setup="$ynm_script --harness \"$dir\""
+    fi
     ynh=$(jq -c '[.checks[] | select(.name == "client ynh")][0] // empty' <<<"$report")
     if [ -z "$ynh" ]; then
       add "ynm registered with ynh" false error "ynm doctor does not report a ynh client; is ynh installed?" \

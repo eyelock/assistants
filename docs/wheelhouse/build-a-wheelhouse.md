@@ -342,6 +342,8 @@ set the block size in `.ynm/config.json`. Don't run `ynm client install ynh` by 
 the hook it writes loads every seat's notes. The `git add -f` is because `ynm init` keeps `.ynm/` out
 of git, and the block size must travel with the repository.
 
+Until wheelhouse 0.6.0 puts the Wheelhouse's name in each namespace, don't use one seat name in two Wheelhouses on the same machine: their personal notes for that name (what a seat is told to remember) share one namespace. The user's notes load as `user`, every `user/` namespace, so in a memory store several people share a seat can load another person's `user/` notes, until 0.6.0 loads only your own.
+
 `ynm init` would normally also install a pre-push hook that shares memory on every push. It
 didn't, because Beads owns the hooks now. Add ynm's sync after the Beads block, which Beads
 leaves alone:

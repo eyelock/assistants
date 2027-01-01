@@ -5,10 +5,13 @@
 # never that command.
 #
 # It leaves, in the harness's manifest: ynm's server, skill and hooks, and exactly one
-# session-start hook that loads seat/<command>, common at 15% and user/<login> at 10%. Any other
+# session-start hook that loads seat/<command>, common at 15% and user at 10%. Any other
 # shared namespace the hook already named (the Wheelhouse's own, say) is kept; `seat`, another
 # seat's and another user's are dropped. The block size, context.size in the Wheelhouse's
 # .ynm/config.json, is set to medium when nothing sets it. Safe to run twice.
+#
+# `user` is every user/ namespace: in a memory store several people share, it can load another
+# person's notes, until wheelhouse 0.6.0 names only your own (user/@me).
 #
 # There is no save setting yet (ynm 0.8.0 brings it): the wake tells the seat which namespace to
 # save in.
@@ -93,7 +96,7 @@ line="ynm hook session-start --namespace seat/$seat --namespace common=15%"
 while IFS= read -r ns; do
   [ -z "$ns" ] || line="$line --namespace $ns"
 done <<<"$extras"
-line="$line --namespace \"user/\$(id -un)=10%\""
+line="$line --namespace user=10%"
 
 before=$(jq -S . "$manifest")
 wl_capture limited "$WL_YNH_SECS" ynm client install ynh --cwd "$harness" || die 3 "ynm client install ynh failed: $WL_ERR"
