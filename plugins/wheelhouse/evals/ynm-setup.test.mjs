@@ -16,7 +16,9 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const plugin = join(dirname(fileURLToPath(import.meta.url)), "..");
+const pinned = join(plugin, "sensors", "rules", "includes-pinned.sh");
 const setup = join(plugin, "skills", "add-seat", "scripts", "ynm-setup.sh");
+const doctor = join(plugin, "skills", "doctor", "scripts", "ynm-hook-checks.sh");
 const user = userInfo().username;
 
 const scratch = mkdtempSync(join(tmpdir(), "wheelhouse-ynm-setup-"));
@@ -34,6 +36,19 @@ Object.assign(env, {
   GIT_COMMITTER_NAME: "test",
   GIT_COMMITTER_EMAIL: "test@example.invalid",
 });
+
+// ynm's repository is stood in for by a local one, so no test reaches the network.
+const releases = join(scratch, "ynm-releases");
+const redirect = (to) => ({
+  GIT_CONFIG_COUNT: "1",
+  GIT_CONFIG_KEY_0: `url.${to}.insteadOf`,
+  GIT_CONFIG_VALUE_0: "https://github.com/eyelock/ynm",
+});
+Object.assign(env, redirect(releases));
+let release;
+
+const ynmInclude = (dir) =>
+  JSON.parse(readFileSync(manifest(dir), "utf8")).includes.find((i) => i.git.includes("ynm"));
 
 function run(cmd, args, { cwd = scratch, input = "" } = {}) {
   const r = spawnSync(cmd, args, { cwd, env, input, encoding: "utf8", timeout: 60_000 });
@@ -158,6 +173,11 @@ before(() => {
   const version = spawnSync("ynm", ["--version"], { env, encoding: "utf8" });
   assert.equal(version.status, 0, "ynm is not on PATH: these tests need ynm 0.6.7 or later");
   run("ynm", ["init", "--personal"]);
+  run("git", ["init", "-q", "-b", "main", releases]);
+  run("git", ["commit", "-q", "--allow-empty", "-m", "release"], { cwd: releases });
+  const [tag] = version.stdout.match(/\d+\.\d+\.\d+/);
+  run("git", ["tag", "-a", `v${tag}`, "-m", "release"], { cwd: releases });
+  release = run("git", ["rev-parse", "HEAD"], { cwd: releases }).trim();
   houses = [wheelhouse("hq", ["gore", "dredd"]), wheelhouse("ops", ["gore", "anderson"])];
   for (const wh of houses) {
     for (const seat of wh.seats) plantSeat(wh, seat);
@@ -286,6 +306,49 @@ test("the set-up refuses a wrapped ynm hook and an old ynm, changing nothing", (
   assert.equal(old.status, 3, old.stderr);
   assert.match(old.stderr, /older than 0\.8\.0/);
   assert.equal(readFileSync(file, "utf8"), text);
+});
+
+test("the set-up pins an unpinned ynm include, keeps a ref, and says so when it cannot", () => {
+  const wh = wheelhouse("pins", []);
+  setUp(wh, "pins");
+  assert.equal(ynmInclude(wh.dir).ref, release, "the tag's commit, not the tag object");
+  run("bash", [pinned], { cwd: wh.dir });
+  assert.equal(setUp(wh, "pins").changed, false);
+
+  const file = manifest(wh.dir);
+  const m = JSON.parse(readFileSync(file, "utf8"));
+  const kept = "1".repeat(40);
+  for (const i of m.includes) i.ref = kept;
+  writeFileSync(file, JSON.stringify(m));
+  setUp(wh, "pins");
+  assert.equal(ynmInclude(wh.dir).ref, kept);
+
+  for (const i of m.includes) delete i.ref;
+  writeFileSync(file, JSON.stringify(m));
+  const offline = spawnSync("bash", [setup], {
+    cwd: wh.dir,
+    env: { ...env, ...redirect(join(scratch, "nowhere")) },
+    encoding: "utf8",
+  });
+  assert.equal(offline.status, 0, offline.stderr);
+  assert.equal(ynmInclude(wh.dir).ref, undefined);
+  assert.match(offline.stderr, /could not be read[^\n]*"ref": "<full commit SHA/);
+});
+
+test("the doctor finds a hand-edited load list, and the set-up mends it", () => {
+  const wh = wheelhouse("edited", []);
+  setUp(wh, "edited");
+  const file = manifest(wh.dir);
+  const m = JSON.parse(readFileSync(file, "utf8"));
+  m.mcp_servers.ynm.env.YNM_CONTEXT_NAMESPACES += ",team";
+  writeFileSync(file, JSON.stringify(m));
+  const differs = () =>
+    JSON.parse(run("bash", [doctor, "--dir", wh.dir])).find(
+      (c) => c.name === "memory flags and settings",
+    );
+  assert.equal(differs().ok, false);
+  setUp(wh, "edited");
+  assert.equal(differs().ok, true, differs().detail);
 });
 
 // What the plugin tells a reader or a seat to do: skills, templates, its README and the docs.

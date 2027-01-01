@@ -1327,7 +1327,7 @@ Expected: no output.
 </details>
 
 The bead is assigned to Rogue and labelled `inbox`, created as Tharg, so whoever reads it sees who
-asked. The note is a memory in ynm, in Rogue's namespace `human/rogue`, tagged `inbox`. Check the
+asked. The note is a memory in ynm, in Rogue's namespace `wheelhouse/tower/human/rogue`, tagged `inbox`. Check the
 bead:
 
 ```bash

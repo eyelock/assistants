@@ -13,6 +13,11 @@
 # their new names; `seat`, `wheelhouse` and any user's are dropped. The block size, context.size in
 # the Wheelhouse's .ynm/config.json, is set to medium when nothing sets it. Safe to run twice.
 #
+# A ynm include with no ref gets the full commit SHA of the installed ynm's release tag, so the
+# Wheelhouse's includes-pinned sensor passes; a ref already there is kept. When the tag can't be
+# resolved (offline, or a build that is no release) the include is left as it is and the line to add
+# is printed on stderr.
+#
 # A desk with no labels.wheelhouse is refused: every memory name is built from it. Notes still under
 # the names used before 0.6.0 are listed in "unmoved" and on stderr, with the ynm move that moves them.
 #
@@ -151,6 +156,32 @@ jq --arg line "$line" --arg plain "$plain" --arg w "$wname" --argjson at "$at" '
 status=$?
 rm -f "$tmp"
 [ "$status" = 0 ] || die 3 "could not rewrite $manifest"
+
+# Pin ynm's include, which its install writes with no ref, to the release that is installed.
+unpinned='(.includes // [])[] | select((.git // "") | test("(^|[/:])eyelock/ynm(\\.git)?/?$")) | select((.ref // "") == "")'
+url=$(jq -r "[$unpinned | .git][0] // empty" "$manifest")
+if [ -n "$url" ]; then
+  case "$url" in *://* | *@*:*) ;; *) url="https://$url" ;; esac
+  # The whole version word: a suffix marks a build that no release tag names.
+  full=$(limited "$WL_YNM_SECS" ynm --version 2>/dev/null | head -1 | sed -n 's|^@ynm/cli/\([^ ]*\).*|\1|p')
+  sha="" why="ynm ${full:-$version} is not a release build"
+  if [ "$full" = "$version" ]; then
+    why="the tag v$version could not be read from $url"
+    # The peeled line (^{}) of an annotated tag is the commit; a plain tag has only the first.
+    if refs=$(GIT_TERMINAL_PROMPT=0 limited "$WL_YNM_SECS" git ls-remote "$url" "refs/tags/v$version" "refs/tags/v$version^{}" 2>/dev/null); then
+      sha=$(awk '$2 ~ /\^\{\}$/ {peeled = $1} $2 !~ /\^\{\}$/ {plain = $1} END {print (peeled != "" ? peeled : plain)}' <<<"$refs")
+    fi
+  fi
+  if [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+    tmp="$manifest.ynm-setup.$$"
+    jq --arg sha "$sha" "($unpinned) |= . + {ref: \$sha}" "$manifest" >"$tmp" && cat "$tmp" >"$manifest"
+    status=$?
+    rm -f "$tmp"
+    [ "$status" = 0 ] || die 3 "could not pin the ynm include in $manifest"
+  else
+    echo "ynm-setup.sh: the ynm include in $manifest has no ref and was left so: $why. Add this line to it, with the commit of the release you run: \"ref\": \"<full commit SHA of ynm's v$version tag>\"" >&2
+  fi
+fi
 
 size=$(jq -r '.context.size // empty' "$config")
 if [ -z "$size" ]; then

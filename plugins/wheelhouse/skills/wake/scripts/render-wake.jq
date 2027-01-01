@@ -91,7 +91,10 @@
     elif .memoryRead == false then "Not read: memory couldn't be read (see Who you are), so there may be notes you can't see.\n"
     else "No handoff notes: start fresh.\n" end),
   (if (.facts | length) == 0 then empty
-    else "## What the Wheelhouse knows\n", (.facts | map("- " + (. | gsub("\n"; " / "))) | join("\n")) + "\n"
+    else "## What the Wheelhouse knows\n", (.facts | map("- " + (. | gsub("\n"; " / "))) | join("\n")) + "\n",
+      (if (.legacyShared // "") != ""
+        then "Some of these are legacy: still under the shared name from before wheelhouse 0.6.0, `\(.legacyShared)`. Say so when you reply: they move with `ynm move` (the doctor skill prints the commands).\n"
+        else empty end)
     end),
   "## What you have been thanked for\n",
   (if (.kudos | length) == 0 then "Nothing yet.\n"

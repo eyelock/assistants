@@ -43,6 +43,11 @@ def another: (. == "seat" or startswith("seat/") or . == "wheelhouse" or startsw
               + (if $server == null then [] else
                   (if $server.env.YNM_NAMESPACE? != $own or (($server.env.YNM_CONTEXT_NAMESPACES? // "") == "")
                    then ["ynm server"] else [] end) end) | unique),
+    # Flags and setting naming different lists: the start block loads the flags, a recall the setting.
+    differs: ((($server.env.YNM_CONTEXT_NAMESPACES? // "") | if . == "" then null else list end) as $env
+              | [ $all[] | select(.ns != []) | (.ns | unique) as $flags
+                  | (if .load != null and (.load | unique) != $flags then "hook line" else empty end),
+                    (if $env != null and ($env | unique) != $flags then "ynm server" else empty end) ] | unique),
     inherited: ([.env_passthrough[]? | select(. == "YNM_NAMESPACE" or . == "YNM_CONTEXT_NAMESPACES")]),
     nosize: ($base | any(.size == null)),
     badsize: ([$all[].size | select(. != null and (IN("small", "medium", "large") | not))] | unique) }

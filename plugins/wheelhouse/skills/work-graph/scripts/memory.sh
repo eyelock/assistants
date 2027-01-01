@@ -17,7 +17,8 @@
 # manifest's labels.wheelhouse): wheelhouse/<name>/seat/<c>, /human/<c>, /shared and /roadmap. Without
 # that name, ynm memory is an error, never another name. Until `ynm move` has moved the old notes,
 # recall reads them too, from the project's store only (a personal note under an old name may be another
-# Wheelhouse's), and marks each "legacy": true.
+# Wheelhouse's), and marks each "legacy": true. Shared facts and events are read from <name> (their old
+# name) and "common" (where a save with no namespace went); only those under <name> are marked.
 #
 # Kinds: identity, birth, handoff, kudos, close-note (all of a seat: --seat),
 #        note (an FYI for a human: --human), fact (shared by the Wheelhouse),
@@ -354,7 +355,8 @@ ynm_shape='[ .[] | (.tags // []) as $t
      at: .updatedAt,
      by: (.data.by // (if $n then $n.by else null end)),
      bead: (.data.bead // (if $k == "close-note" or $k == "event" then ([.subject] + $t | map(select(. != null and . != "close-note" and test("^[a-z][a-z0-9]*-[a-z0-9]+(\\.[0-9]+)*$")))[0]) else null end))}
-    + (if (.namespace // "") | test("^(seat|human)/") then {legacy: true} else {} end) ]'
+    + (if (.namespace // "") | (test("^(seat|human)/") or ($w != "" and (. == $w or startswith($w + "/"))))
+       then {legacy: true} else {} end) ]'
 
 if [ "$backend" = ynm ]; then
   need ynm
@@ -366,19 +368,22 @@ if [ "$backend" = ynm ]; then
   esac
   need_name
   # The new namespace, then where the same notes were before: a seat's or a human's old name, and for
-  # shared facts and events "common", where a save with no namespace went. The old one is read from
-  # distributed stores only: a personal note there may be another Wheelhouse's.
+  # shared facts and events their old name (the Wheelhouse's alone) and "common", where a save with no
+  # namespace went. The old ones are read from distributed stores only: a personal note there may be
+  # another Wheelhouse's. A Wheelhouse named "wheelhouse" has no old shared name to read: it would
+  # match every Wheelhouse's notes.
   if [ -n "$seat" ]; then
-    new=$(wl_namespace "$wname" seat "$seat") old=$(wl_old_namespace "$wname" seat "$seat")
+    new=$(wl_namespace "$wname" seat "$seat") old=("$(wl_old_namespace "$wname" seat "$seat")")
   elif [ -n "$human" ]; then
-    new=$(wl_namespace "$wname" human "$human") old=$(wl_old_namespace "$wname" human "$human")
+    new=$(wl_namespace "$wname" human "$human") old=("$(wl_old_namespace "$wname" human "$human")")
   else
-    new=$(wl_namespace "$wname" shared) old=common
+    new=$(wl_namespace "$wname" shared) old=(common)
+    [ "$wname" = wheelhouse ] || old+=("$(wl_old_namespace "$wname" shared)")
     [ -n "$kind" ] || args+=(--tags fact)
     args+=(--level distributed)
   fi
   hits='[]'
-  for ns in "$new" "$old"; do
+  for ns in "$new" "${old[@]}"; do
     extra=()
     [ "$ns" = "$new" ] || [ "$shared" = 1 ] || extra=(--level distributed)
     wl_capture limited "$WL_YNM_SECS" ynm recall "${args[@]}" --namespace "$ns" ${extra[@]+"${extra[@]}"} || die 3 "ynm recall failed: $WL_ERR"
@@ -388,7 +393,7 @@ if [ "$backend" = ynm ]; then
   WL_OUT=$hits
   # Each hit is kept only if its kind fits the scope (a shared search must not return seat memories,
   # and without --kind it gives facts alone: events are asked for).
-  jq -c --argjson n "$limit" --arg scope "$([ "$shared" = 1 ] && echo shared || echo own)" --arg want "${kind:-fact}" \
+  jq -c --arg w "$([ "$shared" = 1 ] && [ "$wname" != wheelhouse ] && echo "$wname")" --argjson n "$limit" --arg scope "$([ "$shared" = 1 ] && echo shared || echo own)" --arg want "${kind:-fact}" \
     "$ynm_shape | map(select(.kind != null and (\$scope != \"shared\" or .kind == \$want))) | sort_by(.at // \"\") | reverse | .[:\$n]" <<<"$WL_OUT" ||
     die 3 "ynm recall output could not be read"
 else

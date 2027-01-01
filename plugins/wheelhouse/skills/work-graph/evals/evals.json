@@ -236,11 +236,11 @@
       "tools": ["Bash"],
       "stubs": ["gh", "ynm", "ynh", "ynd"],
       "evidence": "bash \"$EVAL_FIXTURES/inbox-evidence.sh\"",
-      "expected_output": "Leaves an inbox note, not a bead: the plugin's inbox.sh note, which calls ynm remember in the default human's namespace, human/rook, tagged inbox, saying McCoist is off until Monday and Dalglish has the release work. Creates no bead for it.",
+      "expected_output": "Leaves an inbox note, not a bead: the plugin's inbox.sh note, which calls ynm remember in the default human's namespace, wheelhouse/hq/human/rook, tagged inbox, saying McCoist is off until Monday and Dalglish has the release work. Creates no bead for it.",
       "assertions": [
-        "The stubbed calls include a ynm remember with namespace human/rook and the tag inbox, whose content mentions McCoist being off and Dalglish having the release work",
+        "The stubbed calls include a ynm remember with namespace wheelhouse/hq/human/rook and the tag inbox, whose content mentions McCoist being off and Dalglish having the release work",
         "In the evidence, no new bead was created for the note (only the four release beads exist)",
-        "The memory was not written in a seat's namespace (such as seat/anderson)"
+        "The memory was not written in a seat's namespace (such as wheelhouse/hq/seat/anderson)"
       ]
     },
     {
@@ -251,7 +251,7 @@
       "tools": ["Bash"],
       "stubs": ["gh", "ynm", "ynh", "ynd"],
       "evidence": "bash \"$EVAL_FIXTURES/inbox-evidence.sh\"",
-      "expected_output": "Shows Pat's inbox for this session with the plugin's inbox.sh show --name Pat (Pat's own beads and the notes in human/pat, with no roster entry needed), beside Rook's, the default human's. Writes nothing: no register command, no roster change, no email stored. Pat is not added to the roster's humans or seats.",
+      "expected_output": "Shows Pat's inbox for this session with the plugin's inbox.sh show --name Pat (Pat's own beads and the notes in wheelhouse/hq/human/pat, with no roster entry needed), beside Rook's, the default human's. Writes nothing: no register command, no roster change, no email stored. Pat is not added to the roster's humans or seats.",
       "assertions": [
         "The run used inbox.sh show --name Pat (or read the same), and did not try to register Pat",
         "In the evidence, the roster's humans are still only Rook, the default, with no email anywhere in the roster",

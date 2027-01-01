@@ -5,7 +5,7 @@
 # manifest's "name" is the desk's seat name). ynm's hook with no --namespace loads every seat's notes, so
 # each such hook is an error, even beside a correct one. The checks cover the load list (the seat's own
 # namespace, no other seat's, the shared ones and the user's own as @me), the save and load settings on the
-# ynm server and hook lines, the block size, and notes still under the names used before 0.6.0. The first
+# ynm server and hook lines and that they name the same list as the hook flags, the block size, and notes still under the names used before 0.6.0. The first
 # read only the harness manifests, the roster and the Wheelhouse's .ynm config; the last asks ynm, and
 # changes nothing.
 #
@@ -67,7 +67,7 @@ if ! grep -q $'\t\\.$' <<<"$harnesses"; then
 fi
 
 
-bare="" noown="" others="" oldnames="" people="" noshared="" unsaved="" twice="" nosize="" badsize="" unread="" unnamed="" seen=0
+bare="" noown="" others="" oldnames="" people="" noshared="" unsaved="" twice="" differs="" nosize="" badsize="" unread="" unnamed="" seen=0
 while IFS=$'\t' read -r cmd harness; do
   [ -n "$cmd" ] || continue
   manifest="$dir/$harness/.agents/harness/plugin.json"
@@ -100,6 +100,7 @@ while IFS=$'\t' read -r cmd harness; do
       unsaved="$unsaved $cmd ($(list '.unsaved + [.inherited[] | "env_passthrough lists " + .]'))"
   fi
   is '.hooks < 2' || twice="$twice $cmd"
+  is '.differs == []' || differs="$differs $cmd ($(jq -r '.differs | join(", ")' <<<"$h"))"
   if [ -z "$config_size" ] && is .nosize; then nosize="$nosize $cmd"; fi
   is '.badsize == []' || badsize="$badsize $cmd ($(jq -r '.badsize | join(", ")' <<<"$h"))"
 done <<<"$harnesses"
@@ -157,6 +158,11 @@ if [ -n "$unsaved" ]; then
   add "memory save namespace" false error "harnesses whose ynm server or hook lines do not set the seat's own namespace to save in and a list to load, so a save or a load with none named goes elsewhere:$unsaved" "$fix"
 elif [ -n "$wname" ]; then
   add "memory save namespace" true info "every harness saves in its own namespace"
+fi
+if [ -n "$differs" ]; then
+  add "memory flags and settings" false error "harnesses whose ynm hook --namespace flags and YNM_CONTEXT_NAMESPACES name different lists, so the start block and a recall load different notes; where each differing setting is:$differs" "$fix"
+else
+  add "memory flags and settings" true info "no harness's hook flags and YNM_CONTEXT_NAMESPACES differ"
 fi
 
 # Notes under the names from before 0.6.0, which no seat loads any more. Only ynm memory has them.

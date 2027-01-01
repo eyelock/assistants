@@ -81,7 +81,8 @@
 # neither and reports both as skipped.
 #
 # Output: JSON on stdout by default, {seat, group, backend, firstWake, identity, mandate,
-# handoff, handoffId, facts (the Wheelhouse's shared facts, at most 10), kudos, closeNotes [{bead, note}], record, inProgress, assigned,
+# handoff, handoffId, facts (the Wheelhouse's shared facts, at most 10), legacyShared (the old shared name when any of those facts is still under it),
+# kudos, closeNotes [{bead, note}], record, inProgress, assigned,
 # retro (the seat's own beads labelled retro, in progress and ready, kept apart from the two before it),
 # unassignedReady (titles, most urgent first, retro beads skipped), workRead (false when bd was too slow to read), memoryRead (false when the seat's own memory could not be read; firstWake is then false too), sync {memory, work: synced|skipped|failed}, session {state: held|forced|unknown|unchecked, bead, ...; see session.sh}, inbox (the desk's
 # only: inbox.sh show's JSON, with errors when bd or ynm failed, or {error};
@@ -292,7 +293,13 @@ kudos=$(of kudos | jq -c '.[:5] | [.[] | .text]')
 # Close notes are about a bead, not the seat: the latest three, newest first.
 closenotes=$(of close-note | jq -c '.[:3] | map({bead: .bead, note: .text})')
 # What the whole Wheelhouse knows (shared facts), capped.
-facts=$(recall --shared --limit 10 | jq -c '[.[] | .text]')
+# sharedlegacy is the old shared name when any of them is still under it, else empty.
+shared=$(recall --shared --limit 10)
+facts=$(jq -c '[.[] | .text]' <<<"$shared")
+sharedlegacy=""
+if [ "$backend" = ynm ] && jq -e 'any(.[]; .legacy == true)' >/dev/null 2>&1 <<<"$shared"; then
+  sharedlegacy=$(wl_old_namespace "$(wl_wheelhouse . 2>/dev/null)" shared)
+fi
 
 # Its record and its work, from the graph.
 # fetch <var> <bd args>: reads into <var>, bounded. The first read that fails or gives up sets
@@ -433,9 +440,9 @@ json=$(jq -n --arg seat "$seat" --arg group "$group" --arg mandate "$mandate" \
   --argjson identity "$identity" --argjson handoff "$handoff" --argjson handoffid "$handoffid" --argjson kudos "$kudos" --argjson closenotes "$closenotes" --argjson facts "$facts" --arg backend "$backend" \
   --argjson record "$record" --argjson inprogress "$inprogress" --argjson assigned "$assigned" --argjson retro "$retro" \
   --argjson unassigned "$unassigned" --arg memsync "$memsync" --arg worksync "$worksync" --arg syncwhy "$syncwhy" --argjson workread "$workread" --argjson memoryread "$memoryread" \
-  --arg namespace "$namespace" --arg nameerror "$nameerror" --argjson legacy "$legacy" \
+  --arg namespace "$namespace" --arg nameerror "$nameerror" --argjson legacy "$legacy" --arg sharedlegacy "$sharedlegacy" \
   --argjson inbox "$inbox" --argjson session "$sessionjson" --argjson asks "$asks" --argjson wakefirst "$wakefirst" --argjson recordsensors "$recordsensors" '{
-    namespace: $namespace, nameError: $nameerror, legacyNotes: $legacy,
+    namespace: $namespace, nameError: $nameerror, legacyNotes: $legacy, legacyShared: $sharedlegacy,
     seat: $seat, group: $group, backend: $backend, firstWake: ($memoryread and $identity == null), memoryRead: $memoryread, identity: $identity,
     mandate: $mandate, handoff: $handoff, handoffId: $handoffid, facts: $facts, kudos: $kudos, closeNotes: $closenotes, record: $record,
     inProgress: $inprogress, assigned: $assigned, retro: $retro, unassignedReady: $unassigned, workRead: $workread,

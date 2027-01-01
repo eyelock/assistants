@@ -276,3 +276,20 @@ test("notes still under a seat's old name are an error, with the move that mends
   assert.doesNotMatch(c.detail, /stranger/);
   assert.match(c.fix, /ynm move seat\/wick wheelhouse\/house\/seat\/wick --merge --yes/);
 });
+
+test("hook flags and YNM_CONTEXT_NAMESPACES naming different lists are an error", () => {
+  const edited = [...loadList("wick"), "team"];
+  const inHook = check({
+    commands: { wick: [`${settings("wick")} ynm hook session-start ${flags(edited)}`] },
+  }).by("memory flags and settings");
+  assert.equal(inHook.level, "error");
+  assert.match(inHook.detail, /: wick \(hook line, ynm server\)$/);
+  assert.match(inHook.fix, /ynm-setup\.sh/);
+
+  const env = { YNM_NAMESPACE: own("wick"), YNM_CONTEXT_NAMESPACES: edited.join(",") };
+  const inServer = check({ manifests: { wick: { mcp_servers: { ynm: { env } } } } }).by(
+    "memory flags and settings",
+  );
+  assert.equal(inServer.ok, false);
+  assert.match(inServer.detail, /: wick \(ynm server\)$/);
+});
