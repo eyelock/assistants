@@ -242,16 +242,34 @@ else
         "append to the pre-push hook in $(git -C "$dir" rev-parse --path-format=absolute --git-path hooks 2>/dev/null), after any END BEADS INTEGRATION line: [ -n \"\$YNM_SYNC_IN_PROGRESS\" ] || { command -v ynm >/dev/null 2>&1 && ynm sync --quiet || true; }"
     fi
 
+    # ynm's own registration writes a hook that loads every seat's notes, so the fix is the plugin's script.
+    ynm_script="bash \"$(cd "$here/../../add-seat/scripts" 2>/dev/null && pwd || echo '<add-seat skill>/scripts')/ynm-setup.sh\""
+    # One command for the desk and every seat, so that it pastes and runs as printed.
+    if compgen -G "$dir/harnesses/*/" >/dev/null; then
+      ynm_setup="for h in \"$dir\" \"$dir\"/harnesses/*/; do $ynm_script --harness \"\$h\"; done"
+    else
+      ynm_setup="$ynm_script --harness \"$dir\""
+    fi
     ynh=$(jq -c '[.checks[] | select(.name == "client ynh")][0] // empty' <<<"$report")
     if [ -z "$ynh" ]; then
       add "ynm registered with ynh" false error "ynm doctor does not report a ynh client; is ynh installed?" \
-        "brew install eyelock/tap/ynh, then ynm client install ynh"
+        "brew install eyelock/tap/ynh, then $ynm_setup"
     elif jq -e '.detail | test("not registered")' >/dev/null <<<"$ynh"; then
       add "ynm registered with ynh" false error \
-        "ynm is not registered with ynh, so seat harnesses don't get ynm's tools or hooks" "ynm client install ynh"
+        "ynm is not registered with ynh, so seat harnesses don't get ynm's tools or hooks" "$ynm_setup"
     else
-      add "ynm registered with ynh" true info "$(jq -r .detail <<<"$ynh")"
+      # Never ynm's own text: it can advise registering again, which loads every seat's notes.
+      add "ynm registered with ynh" true info "ynm is registered with ynh; what each seat loads is checked below"
     fi
+  fi
+fi
+
+# What each harness loads from ynm at session start, in every wake mode.
+if [ "$backend" = ynm ]; then
+  if hookchecks=$(bash "$here/ynm-hook-checks.sh" --dir "$dir") && [ -n "$hookchecks" ]; then
+    checks=$(jq -c --argjson m "$hookchecks" '. + $m' <<<"$checks")
+  else
+    add "memory hooks checked" false error "ynm-hook-checks.sh did not run, so what the seats load is unchecked" "run $here/ynm-hook-checks.sh --dir $dir and read its error"
   fi
 fi
 

@@ -77,6 +77,9 @@
   elif .firstWake
     then "This is your first session as \(.seat): your birth. Before anything else, use the birth skill: read your charter, meet the team, and write who you are, in your own words, pinned in your own namespace, seat/\(.seat).\n"
     else "\(.identity)\n" end),
+  (if .backend == "ynm"
+    then "## Saving memory\n", "When you are told to remember something, save it to your own memory: pass the namespace `seat/\(.seat)` to memory_remember (or `ynm remember --namespace seat/\(.seat)`). A save with no namespace goes where your next session does not look. Sharing it with others is a separate, explicit act: when what you were told sounds meant for everyone, add one line offering to share it.\n"
+    else empty end),
   "## Your purpose\n", "\(.mandate) (\(.group))\n",
   "## Where you left off\n",
   (if .handoff

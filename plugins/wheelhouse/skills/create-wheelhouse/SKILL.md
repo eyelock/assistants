@@ -86,7 +86,8 @@ Ask questions 10 and 11 one at a time like the rest. Both go into `wheelhouse.js
 Wheelhouse needs no ynm). If any is missing, say which and ask before installing:
 `brew install eyelock/tap/ynh eyelock/tap/ynm beads jq` (leave out `eyelock/tap/ynm` for Beads
 memory). Seats' launch focus and workspace folders need ynh 0.15.0 or later, and ynm's own sync
-needs ynm 0.5.0 or later (an older ynm refuses the config that turns it on): if `ynh version` or
+needs ynm 0.5.0 or later (an older ynm refuses the config that turns it on), and each seat's memory
+set-up 0.6.7 or later: if `ynh version` or
 `ynm --version` reports an older one, say so and offer `brew upgrade ynh ynm`.
 
 ## 3. Lay it out
@@ -219,9 +220,10 @@ the files it finds, and would commit the human's.
    - **Design out drudgery.** Watching and polling belong to standing roles and schedules, not
      to seats waiting on them.
    - **Bounded workdays.** Hand off while still sharp; nobody is stopped without being asked.
-   - **A home of its own, shared with the team.** With ynm memory: each seat's memory is its own to
-     write, in its namespace `seat/<name>`, and every note is shared with the team (the seats write
-     at ynm's distributed level, so every clone and every seat can read it). With Beads memory,
+   - **A home of its own.** With ynm memory: each seat's memory is its own to write, in its
+     namespace `seat/<name>`. Its identity, handoff notes, Kudos and close notes are shared with the
+     team (written at ynm's distributed level, so every clone and every seat can read them); what a
+     seat is told to remember is personal unless it is shared on purpose. With Beads memory,
      write: "**A home of its own.** Each seat's memory is its own to write, under its keys
      `seat/<name>/`; everyone who syncs the work graph can read it."
    - **Seen work.** Kudos reach the seat that earned them, with nothing asked in return.
@@ -338,18 +340,21 @@ the files it finds, and would commit the human's.
 ## 4. Work and memory
 
 Memory follows the choice in question 11. With Beads memory, do steps 1 and 4 only: memory is in the
-same database as the work graph, so there is no `ynm init`, no `ynm client install ynh`, no ynm
+same database as the work graph, so there is no `ynm init`, no `ynm-setup.sh`, no ynm
 config and no ynm push sync.
 
 1. **Beads:** `bd init --skip-agents --non-interactive --role maintainer --prefix <name>`. Always
    non-interactive: in a terminal `bd init` asks questions. Always `--skip-agents`: without it, Beads
    writes its own skill, hooks and AGENTS.md block telling agents to keep memory in Beads. It
    commits what it creates.
-2. **ynm** (ynm memory only)**:** `ynm init` here (the distributed mount the seats share), then `ynm client install ynh`
-   at the root (ynm's server, hooks and memory skill for the desk). Add
+2. **ynm** (ynm memory only)**:** `ynm init` here (the distributed mount the seats share), then
+   `bash <skills>/add-seat/scripts/ynm-setup.sh` at the root (ynm's server, hooks and memory skill for the desk,
+   its session-start hook loading only its own notes, `common` and the user's, and the block size; ynm 0.6.7 or
+   later). Never run `ynm client install ynh` in a harness: it writes a hook that loads every seat's notes. Add
    `"sync": { "auto": true, "intervalMinutes": 5 }` to `.ynm/config.json` (ynm 0.5.0 or later), so
    memory syncs itself after a turn, as the work graph does after a write. Commit
-   `.ynm/config.json` and the desk's manifest.
+   the desk's manifest and `.ynm/config.json`, the latter with `git add -f .ynm/config.json`: `ynm init`
+   excludes `.ynm/` from git, and an uncommitted config reaches no worktree or clone.
 3. **Push sync** (ynm memory only)**:** Beads points the git hooks at `.beads/hooks`, so `ynm init` can't add its
    pre-push sync. Ask the human to append, after the Beads block in `.beads/hooks/pre-push`:
 
@@ -428,7 +433,7 @@ workspace folders), how to join from another machine,
 and, when the human said yes to telemetry, what they still have to do for it: run `telemetry.sh start` in the terminal, tmux or launchd that should keep the relay up, and either export `YNH_TELEMETRY_RELAY_ENDPOINT` for the shell that starts the seats or run `telemetry.sh configure-ynh` (the key is never shown; say where its file is); with no ynr, say in one line that telemetry was skipped for that reason and that it can be added later,
 and the doctor's verdict, saying whether any fix was needed to reach it (none, when the layout passed as written). To join from another machine: `git clone` the repository, then
 `bd bootstrap` (the work graph, and its remote, which carries Beads memory too), `git config
-core.hooksPath .beads/hooks` (the push hooks), and, with ynm memory, `ynm sync` (the memory) and
-`ynm client install ynh` if this machine hasn't yet, and
+core.hooksPath .beads/hooks` (the push hooks), and, with ynm memory, `ynm sync` (the memory; each
+harness's ynm set-up is committed with it, so there is nothing to register), and
 `ynh install ./harnesses/<command>` for each seat run there. End by offering the first role of the starter
 team, one seat at a time, with the `add-seat` skill.

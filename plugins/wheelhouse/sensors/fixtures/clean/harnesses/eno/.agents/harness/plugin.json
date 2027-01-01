@@ -9,6 +9,11 @@
     }
   ],
   "hooks": {
-    "on_session_start": [{ "command": "bash scripts/wake.sh --seat eno --format text || true" }]
+    "on_session_start": [
+      { "command": "bash scripts/wake.sh --seat eno --format text || true" },
+      {
+        "command": "ynm hook session-start --namespace seat/eno --namespace common=15% --namespace user=10%"
+      }
+    ]
   }
 }
