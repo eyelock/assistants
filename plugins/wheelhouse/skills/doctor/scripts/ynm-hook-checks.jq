@@ -3,8 +3,9 @@
 # split at ; & | so that a chained invocation does not borrow another's flags. The invocation ends at
 # anything that is not part of the word, so one wrapped in $( ), ( ), quotes or backticks, or followed by a
 # redirect, is found. $own, $shared and $roadmap are the namespaces wheelhouse-lib.sh's wl_namespace gives,
-# $old the seat's name from before 0.6.0, and $w the Wheelhouse's name (empty when it has none).
+# $humans the prefix of the humans' ones, and $w the Wheelhouse's name (empty when it has none).
 # Run as: jq -c --arg cmd <command> --arg w <name> --arg own <ns> --arg shared <ns> --arg roadmap <ns>
+#   --arg humans <ns prefix>
 #   -f ynm-hook-checks.jq <harness manifest>
 def unquoted: gsub("^[\"\u0027]|[\"\u0027]$"; "");
 def noshare: sub("=[0-9]+%$"; "");
@@ -19,7 +20,7 @@ def calls: [.[]?.command // empty | splits("[;&|\n]+") | select(test("ynm\\s+hoo
 # A namespace only this seat, or everybody in this Wheelhouse, may load. ynm matches by prefix, so a
 # shorter name above any of these (seat, wheelhouse, wheelhouse/<w>) loads other seats' notes.
 def allowed: . == $own or startswith($own + "/") or . == $shared or . == $roadmap
-  or startswith("wheelhouse/" + $w + "/human/");
+  or startswith($humans);
 def old: "seat/" + $cmd;
 def another: (. == "seat" or startswith("seat/") or . == "wheelhouse" or startswith("wheelhouse/"))
   and (allowed or . == old | not);

@@ -75,6 +75,7 @@ while IFS=$'\t' read -r cmd harness; do
   [ -f "$manifest" ] || continue
   if ! h=$(jq -c --arg cmd "$cmd" --arg w "$wname" --arg own "$(wl_namespace "$wname" seat "$cmd")" \
     --arg shared "$(wl_namespace "$wname" shared)" --arg roadmap "$(wl_namespace "$wname" roadmap)" \
+    --arg humans "$(wl_namespace "$wname" human "")" \
     -f "$here/ynm-hook-checks.jq" "$manifest" 2>/dev/null) || [ -z "$h" ]; then
     unread="$unread $cmd"
     continue
@@ -117,9 +118,10 @@ else
   add "wheelhouse name" true info "$wname"
 fi
 
-ns="wheelhouse/${wname:-<name>}"
-line="ynm hook session-start --namespace $ns/seat/<command> --namespace common=15% --namespace $ns/shared=10% --namespace @me=10%"
-fix="in each such harness's .agents/harness/plugin.json leave one on_session_start ynm hook, in the profiles none: $line; set YNM_NAMESPACE=$ns/seat/<command> and YNM_CONTEXT_NAMESPACES on that line and in mcp_servers.ynm.env; then ynh update"
+own=$(wl_namespace "${wname:-<name>}" seat '<command>')
+shared=$(wl_namespace "${wname:-<name>}" shared)
+line="ynm hook session-start --namespace $own --namespace common=15% --namespace $shared=10% --namespace @me=10%"
+fix="in each such harness's .agents/harness/plugin.json leave one on_session_start ynm hook, in the profiles none: $line; set YNM_NAMESPACE=$own and YNM_CONTEXT_NAMESPACES on that line and in mcp_servers.ynm.env; then ynh update"
 sizefix="set \"context\": {\"size\": \"medium\"} in $dir/.ynm/config.json and commit it with git add -f .ynm/config.json (ynm excludes .ynm/ from git)"
 # The add-seat skill's setup script, where this plugin has it, does both.
 if [ -f "$here/../../add-seat/scripts/ynm-setup.sh" ]; then
@@ -138,13 +140,13 @@ fi
 if [ -n "$noown$others$oldnames$bare" ]; then
   detail=""
   [ -z "$bare" ] || detail="harnesses that load every seat's notes, through a hook with no namespace:$bare"
-  [ -z "$noown" ] || detail="${detail:+$detail; }harnesses whose session start does not load the seat's own namespace, $ns/seat/<command>:$noown"
+  [ -z "$noown" ] || detail="${detail:+$detail; }harnesses whose session start does not load the seat's own namespace, $own:$noown"
   [ -z "$others" ] || detail="${detail:+$detail; }harnesses that load or save another seat's notes:$others"
   [ -z "$oldnames" ] || detail="${detail:+$detail; }harnesses still naming a namespace from before 0.6.0:$oldnames"
   add "memory load list" false error "$detail" "$fix"
 elif [ -n "$noshared$people$twice" ]; then
   detail=""
-  [ -z "$noshared" ] || detail="harnesses that do not load common, $ns/shared and the user's own notes (@me):$noshared"
+  [ -z "$noshared" ] || detail="harnesses that do not load common, $shared and the user's own notes (@me):$noshared"
   [ -z "$people" ] || detail="${detail:+$detail; }harnesses that name user namespaces rather than @me, which can load another person's notes:$people"
   [ -z "$twice" ] || detail="${detail:+$detail; }harnesses with more than one ynm session-start hook, which loads a block for each:$twice"
   add "memory load list" false warn "$detail" "$fix"

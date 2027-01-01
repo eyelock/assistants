@@ -219,7 +219,7 @@ if [ "$cmd" = unmoved ]; then
   found='[]'
   for old in seat human roadmap "$wname"; do
     case "$old" in
-      seat | human) new="wheelhouse/$wname/$old" ;;
+      seat | human) new=$(wl_namespace "$wname" "$old" x) new=${new%/x} ;;
       roadmap) new=$(wl_namespace "$wname" roadmap) ;;
       *) new=$(wl_namespace "$wname" shared) ;;
     esac

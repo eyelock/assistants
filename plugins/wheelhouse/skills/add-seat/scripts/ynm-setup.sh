@@ -93,13 +93,13 @@ own=$(wl_namespace "$wname" seat "$seat")
 shared=$(wl_namespace "$wname" shared)
 # Shared namespaces already on the line are kept, under their new names: not a seat's, a user's or
 # common, and nothing of wheelhouse/ but this one's roadmap and humans.
-extras=$(jq -r --arg plain "$plain" --arg w "$wname" --arg shared "$shared" --arg roadmap "$(wl_namespace "$wname" roadmap)" "$hooks"'
+extras=$(jq -r --arg plain "$plain" --arg w "$wname" --arg shared "$shared" --arg roadmap "$(wl_namespace "$wname" roadmap)" --arg humans "$(wl_namespace "$wname" human "")" "$hooks"'
   | map(select(test($plain))
       | scan("--namespace[ =]+(\"[^\"]*\"|\u0027[^\u0027]*\u0027|[^ ]+)") | .[0] | gsub("^[\"\u0027]|[\"\u0027]$"; ""))
   | map(select(test("^[A-Za-z0-9._/@-]+(=[0-9]+%)?$")) | split("=") as $p
       | (if $p[0] == $w then $shared elif $p[0] == "roadmap" then $roadmap else $p[0] end) as $n
       | select(($n | test("^(seat|user)(/|$)|^@|^common$") | not) and $n != $shared
-          and (($n | test("^wheelhouse(/|$)") | not) or $n == $roadmap or ($n | startswith("wheelhouse/" + $w + "/human/"))))
+          and (($n | test("^wheelhouse(/|$)") | not) or $n == $roadmap or ($n | startswith($humans))))
       | [$n] + $p[1:] | join("="))
   | reduce .[] as $n ([]; if any(.[]; split("=")[0] == ($n | split("=")[0])) then . else . + [$n] end)
   | .[]' "$manifest") || die 2 "$manifest: hooks could not be read"
