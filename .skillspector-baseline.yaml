@@ -160,6 +160,16 @@ rules:
     reason: "Scripts query MusicBrainz and AccurateRip with curl, run through the declared Bash tool. The skill spec has no network permission field, and granting WebFetch would widen access the skill does not use."
 
   - id: "LP1"
+    path: "plugins/wheelhouse/skills/work-graph/scripts/merge-advisory.sh"
+    message: "*'network' detected*"
+    reason: "A person runs it at a terminal to merge a private advisory fix: it reads and changes GitHub through gh, which is its whole job. It refuses without a terminal and in a delegated run. The skill spec has no network permission field."
+
+  - id: "AE1"
+    path: "plugins/wheelhouse/skills/work-graph/SKILL.md"
+    message: "*scripts/merge-advisory.sh*"
+    reason: "static_parse_limit on the skill's own shell script, which a person runs: it uses gh to read an advisory's private fork and the branch rulesets, changes only their bypass actors and restores them, marks the fork's pull requests ready and closes them, each behind a typed confirmation. It sends nothing elsewhere."
+
+  - id: "LP1"
     path: "plugins/wheelhouse/skills/patrol/scripts/patrol.sh"
     reason: "The patrol reads pull requests, issues and CI with gh, read-only, through the declared Bash tool; reading GitHub is its whole job. The skill spec has no network permission field."
 

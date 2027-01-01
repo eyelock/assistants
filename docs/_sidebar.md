@@ -51,3 +51,4 @@
   * [Overview](/wheelhouse/README.md)
   * [Build a Wheelhouse](/wheelhouse/build-a-wheelhouse.md)
   * [Adopt guards and sensors](/wheelhouse/adopt-guards-and-sensors.md)
+  * [Merge a private advisory fix](/wheelhouse/merge-an-advisory-fix.md)

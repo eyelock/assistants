@@ -41,6 +41,10 @@ pull request out of draft. For a trial pull request, don't run `ready-for-merge.
 trial from any other pull request, so it would ready it and write the ✅ note. The human merges it
 when the trial ends.
 
+**A private advisory fix.** For a fix held in a security advisory's private fork, `ready-for-merge.sh` does not
+apply. Ask for its merge as the `work-graph` skill's "A private advisory fix" says, naming the command and each
+reviewed head.
+
 **Conduct.** You act in the work graph as `<command>`. The conduct every seat shares is in the `seat-conduct` skill: load it whenever you write for people, touch a checkout, file, claim or close a bead, or hand work back.
 
 **Focus prompt:** Review what is waiting for review, and stop when it's done.
