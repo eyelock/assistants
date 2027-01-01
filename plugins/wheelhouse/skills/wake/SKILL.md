@@ -254,7 +254,7 @@ take the bd queue's lock), so it can be run while the seat is live. It takes no 
 |---|---|
 | `block` | the text the session-start hook prints, built by the same code, without the lines about the session hold (there is none to report) or a failed sync (none runs); `blockCut` is true when it passed 10,000 characters and was cut, so a section listed below it may not be in the text |
 | `memories` | each memory received, as `{id, source, reason, kind}`: `source` `wake` for those the block shows (with `text`, in full where the block cuts it), and `ynm` for those in ynm's own block (`reason` is ynm's: `pinned`, `brief`, `tag`, `newest` or `rank`, with `tag` for a tag; `kind` null) |
-| `ynm` | null when the seat's harness has no `ynm hook session-start`; otherwise `{namespaces, markdown, leftOut, truncated, tokens}` from `ynm context --memory <size>` with the hook's `--namespace` flags, which ynm says is the block its hook prints, recording nothing; `{namespaces, error}` when that read failed |
+| `ynm` | null when the seat's harness has no ynm session-start hook; otherwise `{namespaces, markdown, leftOut, truncated, tokens}` from `ynm context --memory <size>` with the hook's `--namespace` flags, which ynm says is the block its hook prints, recording nothing; `{namespaces, error}` when that read failed |
 | `work` | the work fields of the `--format json` output: beads, the desk's inbox and asks and the rest |
 
 The size changes only ynm's block: the wake's own sections have fixed limits. A reason of ynm's needs a ynm that

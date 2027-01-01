@@ -446,9 +446,16 @@ with; a standing role or a worker hands it back to the desk.
 ## 4. Connect it
 
 1. Give the seat ynm, when the Wheelhouse's memory is in ynm (`bash <skills>/work-graph/scripts/memory.sh backend`
-   prints `ynm`): run `ynm client install ynh` inside `harnesses/<command>/`. It adds ynm's
-   MCP server, hooks and memory skill to the seat's harness. With Beads memory there is nothing to
+   prints `ynm`): run `bash <skills>/add-seat/scripts/ynm-setup.sh --harness harnesses/<command>` (on a
+   trial, in your worktree). It adds ynm's MCP server, hooks and memory skill to the seat's harness, with
+   exactly one session-start hook that loads the seat's own notes (`seat/<command>`), `common` and the
+   user's, and no other seat's, and sets the block size to `medium` if the Wheelhouse's
+   `.ynm/config.json` has none (commit that file too if it changed, with `git add -f`, as `ynm init`
+   excludes `.ynm/`). Safe to run again. Needs ynm 0.6.7
+   or later. Never run `ynm client install ynh` in a harness yourself: it writes a hook that loads every
+   seat's notes, beside the good one. With Beads memory there is nothing to
    install: the seat reads and writes memory through `<skills>/work-graph/scripts/memory.sh`.
+   Two limits of the ynm set-up: until wheelhouse 0.6.0 puts the Wheelhouse's name in each namespace, don't use one seat name in two Wheelhouses on the same machine: their personal notes for that name (what a seat is told to remember) share one namespace. The user's notes load as `user`, every `user/` namespace, so in a memory store several people share a seat can load another person's `user/` notes, until 0.6.0 loads only your own.
    If the seat wakes with the prepared brief (`wheelhouse.json`'s `wake` or `seat_wake` says `brief`; the wake
    skill's "The prepared brief"), change its `on_session_start` ynm hook to
    `ynm hook session-start --namespace seat/<command> --namespace common=15%`, and check that `.ynm/config.json`

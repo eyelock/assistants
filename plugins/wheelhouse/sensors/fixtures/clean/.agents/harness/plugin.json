@@ -1,6 +1,13 @@
 {
   "name": "hq",
   "version": "0.1.0",
+  "hooks": {
+    "on_session_start": [
+      {
+        "command": "ynm hook session-start --namespace seat/hq --namespace common=15% --namespace user=10%"
+      }
+    ]
+  },
   "delegates_to": [{ "git": ".", "path": "harnesses/eno" }],
   "includes": [
     {

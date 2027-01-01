@@ -44,7 +44,9 @@ else console.log("[]");
 const ynmStub = `#!/bin/sh
 case "$1" in
   --version) echo "@ynm/cli/0.5.0 darwin-arm64" ;;
-  doctor) echo '{"checks":[{"name":"mount project (git-notes)","ok":true,"level":"info","detail":"here"},{"name":"pre-push hook","ok":true,"level":"info","detail":"syncs"},{"name":"client ynh","ok":true,"level":"info","detail":"registered"}]}' ;;
+  doctor)
+    client=\${STUB_CLIENT:-'{"name":"client ynh","ok":true,"level":"info","detail":"registered"}'}
+    printf '{"checks":[{"name":"mount project (git-notes)","ok":true,"level":"info","detail":"here"},{"name":"pre-push hook","ok":true,"level":"info","detail":"syncs"},%s]}\\n' "$client" ;;
   recall)
     ns=""; prev=""
     for a in "$@"; do [ "$prev" = --namespace ] && ns="$a"; prev="$a"; done
@@ -91,7 +93,14 @@ function wheelhouse({
     for (const n of names)
       copyFileSync(join(plugin, "skills", skill, "scripts", n), join(skills, skill, "scripts", n));
   };
-  install("doctor", "check.sh", "memory-checks.sh", "static-checks.sh");
+  install(
+    "doctor",
+    "check.sh",
+    "memory-checks.sh",
+    "static-checks.sh",
+    "ynm-hook-checks.sh",
+    "ynm-hook-checks.jq",
+  );
   install("refresh", "refresh.sh");
   install("wake", "wake.sh");
   install("work-graph", "wheelhouse-lib.sh", "inbox.sh", ...(memorySh ? ["memory.sh"] : []));
@@ -312,6 +321,9 @@ test("ynm memory, by key or by default, runs ynm's checks and not Beads' memory 
       assert.equal(r.by("beads memory readable"), undefined);
       assert.equal(r.by("beads memory shared"), undefined);
       assert.equal(r.by("seats born").ok, true);
+      // The doctor carries ynm-hook-checks.sh's entries; this fixture's desk has no ynm hook.
+      assert.equal(r.by("memory load list").level, "error");
+      assert.equal(r.by("memory hooks checked"), undefined);
       const unborn = w.check({ UNBORN: "wick" }).by("seats born");
       assert.equal(unborn.ok, false);
       assert.match(unborn.detail, /wick/);
@@ -445,6 +457,34 @@ test("the doctor fails a bd older than the minimum, passes the minimum and later
       .by("beads version");
     assert.equal(unreadable.ok, false);
     assert.equal(unreadable.level, "warn");
+  } finally {
+    w.done();
+  }
+});
+
+// ynm 0.6.7 and 0.7.0 tell a harness whose hook has namespaces to run `ynm client install ynh`,
+// which would write a hook that loads every seat's notes again.
+test("no check passes on ynm's advice to run 'ynm client install ynh'", () => {
+  const w = wheelhouse({ memory: "ynm", ynm: true });
+  const advice = "hooks missing; run `ynm client install ynh`";
+  try {
+    for (const [ok, level] of [
+      [false, "warn"],
+      [true, "info"],
+    ]) {
+      const client = JSON.stringify({ name: "client ynh", ok, level, detail: advice });
+      const r = w.check({ STUB_REMOTE: "1", STUB_CLIENT: client });
+      assert.deepEqual(
+        r.json.checks.filter((c) => /ynm client install ynh/.test(`${c.detail} ${c.fix}`)),
+        [],
+      );
+      const registered = r.by("ynm registered with ynh");
+      assert.equal(registered.ok, true);
+      assert.equal(
+        registered.detail,
+        "ynm is registered with ynh; what each seat loads is checked below",
+      );
+    }
   } finally {
     w.done();
   }

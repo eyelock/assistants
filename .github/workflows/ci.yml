@@ -4,7 +4,8 @@ on:
   push:
     branches: [main, develop]
   pull_request:
-    branches: [main, develop]
+    # hotfix/**: a patch release's pull requests target its hotfix branch and are checked too.
+    branches: [main, develop, "hotfix/**"]
 
 # Only a pull request's superseded runs are cancelled. A push run on develop or main is never
 # cancelled by the next merge, so a red result always surfaces, and it gets a group of its own per
@@ -51,6 +52,11 @@ jobs:
         run: |
           scripts/install-ynd.sh
           echo "$BIN_DIR" >> "$GITHUB_PATH"
+
+      - name: Install ynm
+        env:
+          BIN_DIR: ${{ github.workspace }}/.bin
+        run: scripts/install-ynm.sh
 
       - name: Manifest sync check
         run: pnpm sync-manifests:check
@@ -129,6 +135,11 @@ jobs:
           done
           shellcheck --version
           jq --version
+
+      - name: Install ynm
+        run: |
+          BIN_DIR="$RUNNER_TEMP/ynm-bin" scripts/install-ynm.sh
+          echo "$RUNNER_TEMP/ynm-bin" >> "$GITHUB_PATH"
 
       - name: shellcheck every plugin script
         run: find plugins/wheelhouse/skills -path '*/scripts/*.sh' -print0 | xargs -0 shellcheck -S warning

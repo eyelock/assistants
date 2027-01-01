@@ -36,6 +36,7 @@ const SENSORS = [
   "charter-dupes",
   "prose-budget",
   "guards-not-relaxed",
+  "memory-isolation",
 ];
 
 // guards-not-relaxed reports a guard left in log mode and does not block; prose-budget counts.
@@ -73,7 +74,8 @@ function run(sensor, cwd) {
   const r = spawnSync(join(rules, `${sensor}.sh`), [], {
     cwd,
     encoding: "utf8",
-    env: { PATH: bin, HOME: tmpdir() },
+    // memory-isolation runs the real ynm, so it needs the whole PATH; it makes its own scratch HOME.
+    env: { PATH: sensor === "memory-isolation" ? process.env.PATH : bin, HOME: tmpdir() },
   });
   return { code: r.status, out: r.stdout + r.stderr };
 }
@@ -474,7 +476,8 @@ test("the starter manifest, roster and wheelhouse.json from create-wheelhouse pa
   const conf = JSON.parse(starter[1]);
   assert.equal(conf.guards.mode, "log");
   assert.deepEqual(conf.protected_branches, ["main"]);
-  // Only what the skill writes: its desk manifest (step 4), roster (step 3) and wheelhouse.json (step 3.6).
+  // Only what the skill writes: its desk manifest (step 4), roster (step 3), wheelhouse.json (step 3.6) and the
+  // desk's ynm set-up (add-seat's ynm-setup.sh).
   const block = (heading) => {
     const fence = "`".repeat(3);
     const m = skill
@@ -496,6 +499,27 @@ test("the starter manifest, roster and wheelhouse.json from create-wheelhouse pa
     join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
     block(".agents/skills/roster/assets/roster.json`:"),
   );
+  mkdirSync(join(dir, ".ynm")); // `ynm init`
+  writeFileSync(join(dir, ".ynm", "config.json"), "{}");
+  const setup = join(plugin, "skills", "add-seat", "scripts", "ynm-setup.sh");
+  const s = spawnSync("bash", [setup, "--harness", "."], {
+    cwd: dir,
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      HOME: join(dir, "home"),
+      YNM_HOME: join(dir, "ynm-home"),
+      YNH_HOME: join(dir, "ynh-home"),
+    },
+  });
+  assert.equal(s.status, 0, s.stderr);
+  // ynm's own `client install` writes its include with no ref; pin it, as includes-pinned's fix line says.
+  const manifest = join(dir, ".agents", "harness", "plugin.json");
+  const desk = JSON.parse(readFileSync(manifest, "utf8"));
+  const ynm = desk.includes.filter((i) => i.git === "https://github.com/eyelock/ynm");
+  assert.equal(ynm.length, 1, "the set-up adds one ynm include");
+  ynm[0].ref = "0".repeat(40);
+  writeFileSync(manifest, JSON.stringify(desk));
   for (const name of SENSORS) {
     const r = run(name, dir);
     if (name === "guards-not-relaxed") assert.equal(r.code, 1, "reports the guards left in log");

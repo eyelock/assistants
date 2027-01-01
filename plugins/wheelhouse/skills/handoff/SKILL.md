@@ -48,8 +48,9 @@ skill's base directory (the wake skill says more). Run them from the Wheelhouse'
    ```
 
    Not a scratch note that dies with the session: handoff notes are for the next session. They
-   are kept in your own namespace in the Wheelhouse's memory, shared with the team: write nothing there
-   you would not want a teammate to read.
+   are kept in your own namespace in the Wheelhouse's memory. Handoff notes, like your identity, Kudos
+   and close notes, are shared with the team: write nothing in them you would not want a teammate to
+   read. With ynm memory, what you are told to remember is personal unless it is shared on purpose.
 
    Keep them to 1,900 characters. `memory.sh` refuses a longer handoff the first time, saying how many
    characters to cut. Cut and send it again: the next one is saved whatever its length, so you never end
