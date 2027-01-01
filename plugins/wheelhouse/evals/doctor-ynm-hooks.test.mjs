@@ -1,6 +1,6 @@
 // The doctor reports each fault in what a harness loads from ynm at session start (ynm-hook-checks.sh): a
-// hook with no namespace (even beside a correct one), a wrong load list, no block size and no Wheelhouse
-// name, in every wake mode. Each case plants one fault in a scratch Wheelhouse and runs the real script.
+// hook with no namespace (even beside a correct one), a wrong load list, no block size and a missing or
+// differing Wheelhouse name, in every wake mode. Each case plants one fault in a scratch Wheelhouse and runs the real script.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -34,7 +34,8 @@ function check({
   profiles = {},
   config = { context: { size: "medium" } },
   conf,
-  name = "hq",
+  desk = "hq",
+  labels = {},
 } = {}) {
   const wh = mkdtempSync(join(tmpdir(), "wheelhouse-ynm-hooks-"));
   const write = (rel, value) => {
@@ -46,8 +47,10 @@ function check({
   for (const seat of ["hq", "eno", "wick", "trial"]) {
     const base = seat === "hq" ? "" : `harnesses/${seat}/`;
     const manifest = { hooks: hooks(commands[seat] ?? [good(seat)]) };
+    const label = seat in labels ? labels[seat] : "house";
+    if (label) manifest.labels = { wheelhouse: label };
     if (seat === "hq") {
-      if (name) manifest.name = name;
+      manifest.name = desk;
     } else {
       manifest.name = seat;
       write(`${base}AGENTS.md`, "# seat\n");
@@ -148,10 +151,52 @@ test("no block size, or one ynm does not know, is an error; --memory on every ho
   );
 });
 
-test("a Wheelhouse with no name is an error, in every wake mode", () => {
+// Each form ends the invocation with something other than a space or the end of the command.
+const WRAPPED = [
+  "x=$(ynm hook session-start)",
+  "(ynm hook session-start)",
+  "bash -c 'ynm hook session-start'",
+  'sh -c "ynm hook session-start"',
+  "ynm hook session-start>&1",
+  "ynm hook session-start>/dev/null",
+  "x=`ynm hook session-start`",
+];
+
+test("a bare hook wrapped, quoted or redirected is found beside a good one", () => {
+  for (const command of WRAPPED) {
+    const r = check({ commands: { wick: [good("wick"), command] } });
+    assert.equal(r.by(HOOKS).ok, false, command);
+    assert.match(r.by(HOOKS).detail, /: wick$/, command);
+    assert.equal(r.by(LOAD).level, "error", command);
+    assert.match(r.by(LOAD).detail, /every seat's notes.*: wick$/, command);
+  }
+});
+
+test("a wrapped hook that names its namespace passes", () => {
+  const own = "ynm hook session-start --namespace common --namespace user --namespace seat/wick";
+  for (const command of [`x=$(${own})`, `(${own})`, `bash -c '${own}'`, `${own}>&1`]) {
+    assert.deepEqual(check({ commands: { wick: [command] } }).bad, [], command);
+  }
+});
+
+test("the Wheelhouse's name is the desk's label, not the desk manifest's name", () => {
+  const seats = { commands: { gaffer: [good("gaffer")] }, desk: "gaffer" };
+  const r = check(seats);
+  assert.equal(r.by(NAME).ok, true);
+  assert.equal(r.by(NAME).detail, "house");
+});
+
+test("a desk with no label, or a harness with a missing or different one, is an error", () => {
   for (const conf of MODES) {
-    const c = check({ name: null, conf }).by(NAME);
-    assert.equal(c.ok, false);
-    assert.equal(c.level, "error");
+    const cases = [
+      [{ hq: null }, /no labels\.wheelhouse/],
+      [{ wick: null }, /: wick \(no label\)$/],
+      [{ trial: "other" }, /: trial \(other\)$/],
+    ];
+    for (const [labels, want] of cases) {
+      const c = check({ labels, conf }).by(NAME);
+      assert.equal(c.level, "error", JSON.stringify(labels));
+      assert.match(c.detail, want);
+    }
   }
 });

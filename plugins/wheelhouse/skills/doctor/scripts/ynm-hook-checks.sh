@@ -2,7 +2,8 @@
 # The doctor's checks of what each harness loads from ynm at session start: the desk's, every seat's in the
 # roster and every trial seat's. ynm's hook with no --namespace loads every seat's notes, so each such hook is
 # an error, even beside a correct one. The checks also cover the load list (the seat's own namespace and no
-# other seat's), the block size, and that the Wheelhouse has a name. They read only the harness manifests,
+# other seat's), the block size, and that the Wheelhouse has a name: the desk's labels.wheelhouse, which every
+# harness must carry too (the desk manifest's "name" is the desk's seat name). They read only the harness manifests,
 # the roster and the Wheelhouse's .ynm config, and do not depend on the wake mode. The namespace a seat saves
 # in is not checked: ynm has no setting for it before 0.8.0.
 #
@@ -35,13 +36,9 @@ add() {
 }
 
 desk_manifest="$dir/.agents/harness/plugin.json"
-wname=$(jq -r '.name // empty' "$desk_manifest" 2>/dev/null)
-if [ -n "$wname" ]; then
-  add "wheelhouse name" true info "$wname"
-else
-  add "wheelhouse name" false error "the Wheelhouse has no name: its desk's manifest, $desk_manifest, is missing, unreadable or has no \"name\"" \
-    "set \"name\" in $desk_manifest to the Wheelhouse's name"
-fi
+desk=$(jq -r '.name // empty' "$desk_manifest" 2>/dev/null)
+label() { jq -r '(.labels.wheelhouse)? // empty | strings' "$1" 2>/dev/null; }
+wname=$(label "$desk_manifest")
 
 # The Wheelhouse's own block size. A size in the user's ~/.ynm does not count: it stays on that machine.
 # ynm replaces a top-level key whole, so config.local.json's "context" wins over config.json's.
@@ -62,17 +59,18 @@ harnesses=$({
     printf '%s\t%s\n' "$cmd" "harnesses/$cmd"
   done
 } | awk -F'\t' '!seen[$1]++')
-if [ -n "$wname" ] && ! grep -q $'\t\\.$' <<<"$harnesses"; then
-  harnesses="$wname"$'\t.'"${harnesses:+$'\n'$harnesses}"
+if ! grep -q $'\t\\.$' <<<"$harnesses"; then
+  harnesses="${desk:-desk}"$'\t.'"${harnesses:+$'\n'$harnesses}"
 fi
 
 # One object for a harness: its ynm session-start invocations (profiles' too), each with the namespaces it
-# names (their shares cut off) and its --memory size. A command is split at ; & | so that a wrapped or
-# chained invocation is found and does not borrow another's flags.
+# names (their shares cut off) and its --memory size. A command is split at ; & | so that a chained
+# invocation does not borrow another's flags. The invocation ends at anything that is not part of the word,
+# so one wrapped in $( ), ( ), quotes or backticks, or followed by a redirect, is found.
 # shellcheck disable=SC2016  # jq source, not shell
 parse='
-def calls: [.[]?.command // empty | splits("[;&|\n]+") | select(test("ynm\\s+hook\\s+session-start(\\s|$)"))
-  | { ns: [scan("--namespace(?:\\s+|=)(\"[^\"]*\"|\u0027[^\u0027]*\u0027|[^\\s]+)") | .[0]
+def calls: [.[]?.command // empty | splits("[;&|\n]+") | select(test("ynm\\s+hook\\s+session-start(?![A-Za-z0-9_-])"))
+  | { ns: [scan("--namespace(?:\\s+|=)(\"[^\"]*\"|\u0027[^\u0027]*\u0027|[^\\s\"\u0027`()<>]+)") | .[0]
              | gsub("^[\"\u0027]|[\"\u0027]$"; "") | sub("=[0-9]+%$"; "")],
       size: ([scan("--memory(?:\\s+|=)[\"\u0027]?([A-Za-z0-9_-]+)") | .[0]] | last) }];
 (.hooks.on_session_start | calls) as $base
@@ -88,7 +86,7 @@ def calls: [.[]?.command // empty | splits("[;&|\n]+") | select(test("ynm\\s+hoo
     nosize: ($base | any(.size == null)),
     badsize: ([$all[].size | select(. != null and (IN("small", "medium", "large") | not))] | unique) }'
 
-bare="" noown="" others="" noshared="" twice="" nosize="" badsize="" unread="" seen=0
+bare="" noown="" others="" noshared="" twice="" nosize="" badsize="" unread="" unnamed="" seen=0
 while IFS=$'\t' read -r cmd harness; do
   [ -n "$cmd" ] || continue
   manifest="$dir/$harness/.agents/harness/plugin.json"
@@ -99,6 +97,10 @@ while IFS=$'\t' read -r cmd harness; do
     continue
   fi
   seen=$((seen + 1))
+  if [ -n "$wname" ]; then
+    l=$(label "$manifest")
+    [ "$l" = "$wname" ] || unnamed="$unnamed $cmd (${l:-no label})"
+  fi
   is() { jq -e "$1" >/dev/null <<<"$h"; }
   is .bare && bare="$bare $cmd"
   # A hook with no namespace loads the seat's own notes too, so only the error above applies to it.
@@ -113,6 +115,16 @@ case "$config_size" in
   "" | small | medium | large) ;;
   *) badsize="$badsize .ynm config's context.size ($config_size)" ;;
 esac
+
+if [ -z "$wname" ]; then
+  add "wheelhouse name" false error "the Wheelhouse has no name: its desk's manifest, $desk_manifest, is missing, unreadable or has no labels.wheelhouse" \
+    "add \"labels\": {\"wheelhouse\": \"<name>\"} to the desk's and every seat's .agents/harness/plugin.json, then ynh update"
+elif [ -n "$unnamed" ]; then
+  add "wheelhouse name" false error "harnesses whose labels.wheelhouse is not the desk's, $wname:$unnamed" \
+    "set \"labels\": {\"wheelhouse\": \"$wname\"} in each one's .agents/harness/plugin.json, then ynh update"
+else
+  add "wheelhouse name" true info "$wname"
+fi
 
 line="ynm hook session-start --namespace seat/<command> --namespace common=15% --namespace user=10%"
 fix="in each such harness's .agents/harness/plugin.json leave one on_session_start ynm hook, in the profiles none: $line; then ynh update"
@@ -131,9 +143,10 @@ if [ -n "$bare" ]; then
 else
   add "memory hook namespace" true info "every ynm session-start hook in $seen harness(es) names a namespace"
 fi
-if [ -n "$noown$others" ]; then
+if [ -n "$noown$others$bare" ]; then
   detail=""
-  [ -z "$noown" ] || detail="harnesses whose session start does not load the seat's own namespace, seat/<command>:$noown"
+  [ -z "$bare" ] || detail="harnesses that load every seat's notes, through a hook with no namespace:$bare"
+  [ -z "$noown" ] || detail="${detail:+$detail; }harnesses whose session start does not load the seat's own namespace, seat/<command>:$noown"
   [ -z "$others" ] || detail="${detail:+$detail; }harnesses that load another seat's notes:$others"
   add "memory load list" false error "$detail" "$fix"
 elif [ -n "$noshared$twice" ]; then
