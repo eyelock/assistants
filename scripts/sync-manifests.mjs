@@ -21,7 +21,7 @@ const ROOT = process.env.SYNC_MANIFESTS_ROOT
 const SCOPE = "@eyelock-assistants";
 
 // Workspace roots — every direct subdirectory is a candidate package.
-const WORKSPACE_ROOTS = ["plugins", "skills", "ynh"];
+const WORKSPACE_ROOTS = ["plugins", "skills", "harnesses", "factories"];
 
 // Marketplace indexes whose plugin `version` fields mirror the source manifests.
 // `.github/plugin/marketplace.json` is the Copilot CLI-safe index: Copilot resolves it
@@ -41,14 +41,15 @@ const HARNESS_INDEX = ".agents/harness/marketplace.json";
 
 // Workspace directories deliberately left out of the vendor indexes in MARKETPLACES. Those
 // indexes list plugins and skills packages (`plugins/*`, `skills/*`), never ynh harnesses, so
-// `ynh/*` needs no entry here. Empty today: every plugin and skills package is listed. Add a
+// `harnesses/*` needs no entry here. Empty today: every plugin and skills package is listed. Add a
 // directory here, with the reason, rather than leave it unlisted, or `check` fails.
 const MARKETPLACES_EXCLUDED = [];
 
-// Workspace directories deliberately left out of the ynh marketplace index. Empty today:
-// every package is listed. Add a directory here, with the reason, rather than leave it
-// unlisted, or `check` fails.
-const HARNESS_INDEX_EXCLUDED = [];
+// Workspace directories deliberately left out of the ynh marketplace index. Add a directory
+// here, with the reason, rather than leave it unlisted, or `check` fails.
+const HARNESS_INDEX_EXCLUDED = [
+  "factories/termq-docs", // run by its factory's lane, not installed by a person
+];
 
 // The source manifest of a package directory, and what kind of package it is. A ynh
 // harness keeps its manifest only in .agents/harness/ (assistants #44); a plugin that

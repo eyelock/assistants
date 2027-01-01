@@ -8,7 +8,7 @@
 #     (a skills/ path may instead exist in the plugin's skills). Absolute paths, "../" paths (other
 #     checkouts), "~" paths, URLs and anything with a placeholder (<command>, *, $, {) are not checked.
 #   - a skill: "the <name> skill", "`<name>` skill" or "skills/<name>". It must be a skill of the Wheelhouse
-#     (skills/<name>/), of the plugin, of a harness (harnesses/*/skills/<name>/), or picked by a manifest.
+#     (.agents/skills/<name>/), of the plugin, of a harness (harnesses/*/skills/<name>/), or picked by a manifest.
 #   - a seat: `seat/<command>`, `--actor <command>` and `--seat <command>` must name a command in the roster
 #     (a seat, or a human); a `harnesses/<command>` path is a path, above.
 # Lines inside a fenced code block are not read.
@@ -31,7 +31,7 @@ lib="$plugin_skills/work-graph/scripts/wheelhouse-lib.sh"
 commands=""
 [ -f "$WL_ROSTER_REL" ] && commands=$(jq -r '([.seats[]?.command] + [.humans[]?.command])[]' "$WL_ROSTER_REL" 2>/dev/null)
 skills=$({
-  for d in skills/*/ harnesses/*/skills/*/ "$plugin_skills"/*/; do [ -d "$d" ] && basename "$d"; done
+  for d in .agents/skills/*/ harnesses/*/skills/*/ "$plugin_skills"/*/; do [ -d "$d" ] && basename "$d"; done
   for m in .agents/harness/plugin.json harnesses/*/.agents/harness/plugin.json; do
     [ -f "$m" ] && jq -r '(.includes // [])[] | (.pick // [])[] | split("/") | last' "$m" 2>/dev/null
   done

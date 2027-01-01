@@ -13,7 +13,7 @@ tools together in larger ways. This page maps it and says when you would reach f
   agentskills.io format, so they work in Claude Code, Cursor, Codex and Copilot CLI.
 - **Plugins** package skills with agents and hooks for a tool to install. `plugins/` holds the
   richer ones; `skills/` holds skill packages that are plugins too, with skills only.
-- **Harnesses** (`ynh/`) are what the `ynh` tool runs: a named bundle that picks skills from the
+- **Harnesses** (`harnesses/`) are what the `ynh` tool runs: a named bundle that picks skills from the
   rest, and sometimes adds an MCP server. A persona picks skills for a kind of work. A platform
   harness also reads one service.
 
@@ -42,9 +42,8 @@ either.
 
 ## The personas
 
-Six personas pick skills from the domains above: `david` (broad development), `planner`,
-`researcher`, `tester`, and two project personas, `termq-dev` and `ynh-dev`, which add Gitflow and
-a language. Reach for a persona when you want one ready-made working mode and not a list of
+Five personas pick skills from the domains above: `david` (broad development), `planner`,
+`researcher`, `tester`, and `assistants-dev`, which declares this repository's own checks. Reach for a persona when you want one ready-made working mode and not a list of
 skills. See [Run a persona](../personas/run-a-persona.md).
 
 ## The platform harnesses
@@ -53,6 +52,13 @@ Seven read-only harnesses answer the triage questions on one platform each. Reac
 want those answers from the terminal. They need credentials, covered in
 [Connect a platform](../triage/connect-a-platform.md). Why they cannot write is explained in
 [Safety](../harnesses/safety.md).
+
+## The factories
+
+`factories/` holds [ynf](https://github.com/eyelock/ynf) factories: rules for which tickets an
+agent takes on unattended, and what happens to its pull request. Each folder carries the harness
+its lanes run. There is one, `termq-docs`, and it is switched off. Unlike the rest of this
+repository a factory is not only an example: a lane that is switched on works on real tickets.
 
 ## The rest of the repository
 

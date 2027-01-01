@@ -52,6 +52,12 @@ skill's base directory (the wake skill says more). Run them from the Wheelhouse'
    and close notes, are shared with the team: write nothing in them you would not want a teammate to
    read. With ynm memory, what you are told to remember is personal unless it is shared on purpose.
 
+   Keep them to 1,900 characters. `memory.sh` refuses a longer handoff the first time, saying how many
+   characters to cut. Cut and send it again: the next one is saved whatever its length, so you never end
+   without notes. A long note may not be shown whole when you wake: the full wake shows its start, and with
+   `wake: brief` ynm's session-start block, not the wake, shows your notes and may shorten one or leave it
+   out. `memory.sh recall --seat <name> --kind handoff --limit 1` reads it in full.
+
    The notes are for you, tomorrow, and are short and concrete, and hold only what you can act on next:
 
    - **Done:** what is finished this session, with bead ids.
@@ -67,7 +73,7 @@ skill's base directory (the wake skill says more). Run them from the Wheelhouse'
    Closing step has you write that, two lines, when a bead closes or when you give one to another
    seat unfinished. If you closed a bead this session, make sure its close note is written too.
 
-5. **Your session hold goes with the session.** You hold your seat's session bead from your wake (the wake
+5. **Your session hold goes with the session.** You hold your seat's session hold (a local file) from your wake (the wake
    skill's "One live session per seat"), and the session-end hook releases it (`wake.sh --end`) once
    you stop, so the next session of you is not refused. If you handed off and no hook will run (a seat run by hand
    with no hook), release it yourself: `bash <skills>/wake/scripts/wake.sh --seat <command> --end`. A crash leaves it held,
@@ -76,6 +82,28 @@ skill's base directory (the wake skill says more). Run them from the Wheelhouse'
 6. **Ask to be restarted.** Say the notes are saved, and stop working. For example: "My handoff
    notes are saved in my memory. Restart me when you're ready and I'll pick up from
    them." Then do nothing more in this session.
+
+## ynh delegates outlive the session
+
+A seat woken with `delegate_to_<seat>` (a ynh `a2a` delegate) is a session of its own, not a subagent: it keeps
+running when the session that woke it hands off, exits or restarts. You may hand off while one runs. (A delegate
+declared `native` is a subagent, and so is a seat woken with the Agent tool: see the next section.)
+
+- **Record each one when you start it,** not at handoff, so a session that ends with no handoff leaves it too:
+  `bash <skills>/work-graph/scripts/memory.sh remember --actor <name> --seat <name> --kind delegation --text "<task id> <bead>"`.
+- **Retire the record once you have relayed the run's result,** with the `id` that the recall below gives:
+  `bash <skills>/work-graph/scripts/memory.sh forget --id <id> --reason relayed`.
+- **The next session must ask.** Nothing tells it. `delegate_list` returns every delegation ever started by this
+  seat from this folder, the relayed ones included, so relay only these:
+  - each one still recorded (`memory.sh recall --seat <name> --kind delegation --limit 200`): check it with
+    `delegate_status`, read a finished run with `delegate_result`, and leave the record of one still going;
+  - each one `delegate_list` shows as `input-required`, recorded or not: answer it with `delegate_reply`.
+  Any other finished delegation in the list is old news: don't relay it. ynh keys delegations by the parent
+  harness and its working folder, so only a session of the same seat started in the same folder finds them.
+- **`ynh ps` shows such a run as `orphaned`** once the session that woke it has ended, even while it works.
+  `ynh reap` stops every orphaned session, so don't run it while delegates you want are going, and say so to a
+  human who is about to.
+- **Not verified:** a parent session killed outright, and delegations started with the `a2a` CLI.
 
 ## When seats are running as subagents
 
@@ -88,8 +116,8 @@ off and nobody is left to restart it.
   or exit while a seat you woke as a subagent is still running. Wait for its report first, or ask
   the human to let it finish. If the human insists, say plainly which seats would be lost.
 - **A subagent seat:** you don't hand off and you don't ask to be restarted, because there is no
-  session of your own to restart. You end by running `bash <skills>/wake/scripts/wake.sh --seat <command> --end` (it releases the session hold you took at your
-  wake, and syncs), then returning your report to the seat that woke you (with a close note, if a bead closed). Anything the next run needs goes in the
+  session of your own to restart. You end by running `bash <skills>/wake/scripts/wake.sh --seat <command> --end` (for a native Agent-tool subagent it releases the session hold you took at your
+  wake and syncs; a ynh delegate run took no hold, so its `--end` reports `session: headless` and only syncs), then returning your report to the seat that woke you (with a close note, if a bead closed). Anything the next run needs goes in the
   report or on the bead.
 
 A seat in a session of its own (started by the human, with `ynh run`) hands off as above.
@@ -112,14 +140,16 @@ At the start of a seat's session, before anything else:
 1. Look for your notes:
    `bash <skills>/work-graph/scripts/memory.sh recall --seat <name> --kind handoff --limit 1`. It prints a JSON
    array; the newest note is first, with its text in `text` and its id in `id`.
-2. If there are none, start as usual (for example, with "what's next" from the work graph).
-3. If there are, read them, then check they still hold: `bd show <id> --json` for the bead in
+2. If there are none, do step 3, then start as usual (for example, with "what's next" from the work graph).
+3. If your harness has delegate tools, whether or not there are notes, relay the delegations still recorded
+   and answer those waiting on you ([above](#ynh-delegates-outlive-the-session) says which).
+4. If there are notes, read them, then check they still hold: `bd show <id> --json` for the bead in
    progress (still claimed by you, still open), and the repository state they describe. A bead the notes
    list as held is not re-read: it is blocked, and `bd ready` shows it again when what it waits on closes.
-4. Carry on from **the exact next step**. Don't redo what the notes say is done. When you report
+5. Carry on from **the exact next step**. Don't redo what the notes say is done. When you report
    back, open with the pick-up, in this shape: "Picking up from my notes: <what they say is done>.
    Next: <the step I took>." Then the rest.
-5. Once you have picked up, retire the notes so they aren't read twice:
+6. Once you have picked up, retire the notes so they aren't read twice:
    `bash <skills>/work-graph/scripts/memory.sh forget --id <id> --reason "picked up"`.
 
 If the notes and the world disagree, such as a bead now closed or claimed by someone else, trust

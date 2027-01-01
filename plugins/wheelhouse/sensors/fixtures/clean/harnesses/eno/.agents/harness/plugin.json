@@ -3,7 +3,7 @@
   "labels": { "wheelhouse": "hq" },
   "version": "0.1.0",
   "includes": [
-    { "git": "../..", "pick": ["skills/roster"] },
+    { "git": "../..", "path": ".agents", "pick": ["skills/roster", "skills/seat-conduct"] },
     {
       "git": "https://github.com/example/plugin",
       "ref": "0123456789abcdef0123456789abcdef01234567"
@@ -21,7 +21,7 @@
   },
   "hooks": {
     "on_session_start": [
-      { "command": "bash scripts/wake.sh --seat eno --format text || true" },
+      { "command": "bash .claude/skills/wake/scripts/wake.sh --seat eno --format text || true" },
       {
         "command": "YNM_NAMESPACE=wheelhouse/hq/seat/eno YNM_CONTEXT_NAMESPACES=wheelhouse/hq/seat/eno,common=15%,wheelhouse/hq/shared=10%,@me=10% ynm hook session-start --namespace wheelhouse/hq/seat/eno --namespace common=15% --namespace wheelhouse/hq/shared=10% --namespace @me=10%"
       }

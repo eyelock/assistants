@@ -21,9 +21,9 @@ const worker = {
 function wake(ynm, format, env = {}) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-wake-memory-broken-"));
   try {
-    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
+    mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
     writeFileSync(
-      join(dir, "skills", "roster", "assets", "roster.json"),
+      join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
       JSON.stringify({ seats: [worker], humans: [] }),
     );
     mkdirSync(join(dir, ".agents", "harness"), { recursive: true });
@@ -32,7 +32,7 @@ function wake(ynm, format, env = {}) {
       JSON.stringify({ name: "hq", labels: { wheelhouse: "hq" } }),
     );
     for (const [skill, files] of [
-      ["wake", ["wake.sh", "sync.sh", "render-wake.jq"]],
+      ["wake", ["wake.sh", "sync.sh", "render-wake.jq", "limit-wake.jq"]],
       ["work-graph", ["memory.sh", "wheelhouse-lib.sh"]],
     ]) {
       mkdirSync(join(dir, "plugin", "skills", skill, "scripts"), { recursive: true });
@@ -103,4 +103,41 @@ test("a store that answers with nothing is a real first wake", () => {
   const json = wake(empty, "json");
   assert.equal(json.memoryRead, true);
   assert.equal(json.firstWake, true);
+});
+
+// ynm returns at most 200 memories to a recall. Here the unfiltered list is all reports, as in a desk's
+// namespace, and the identity and handoff come back only to a recall that asks for their tag.
+const hit = (tag, content) =>
+  JSON.stringify({ memoryId: `M-${tag}`, content, tags: [tag], updatedAt: "2026-01-01T00:00:00Z" });
+const crowded = `#!/bin/sh
+[ "$1" = recall ] || { echo '[]'; exit 0; }
+case " $* " in
+  *" --tags identity "*) echo '[${hit("identity", "I am Hynde, a careful builder.")}]' ;;
+  *" --tags handoff "*) echo '[${hit("handoff", "Next: open the pull request.")}]' ;;
+  *" --tags "*) echo '[]' ;;
+  *) echo '[${hit("report", "a report")}]' ;;
+esac
+`;
+
+test("a stored identity crowded out of an unfiltered recall is still read, with no birth", () => {
+  const json = wake(crowded, "json");
+  assert.equal(json.firstWake, false);
+  assert.equal(json.identity, "I am Hynde, a careful builder.");
+  assert.equal(json.handoff, "Next: open the pull request.");
+  assert.doesNotMatch(wake(crowded, "text"), /This is your first session/);
+});
+
+// One recall of the four failing is enough: the others' answers must not pass for the whole memory.
+const oneFails = `#!/bin/sh
+case " $* " in
+  *" --tags handoff "*) exit 1 ;;
+  *" --tags identity "*) echo '[${hit("identity", "I am Hynde, a careful builder.")}]' ;;
+  *) echo '[]' ;;
+esac
+`;
+
+test("one failed recall of the four reads as memory not read", () => {
+  const json = wake(oneFails, "json");
+  assert.equal(json.memoryRead, false);
+  assert.equal(json.firstWake, false);
 });

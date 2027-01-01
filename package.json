@@ -20,10 +20,23 @@
     "evals": "node scripts/skill-evals.mjs",
     "check": "pnpm sync-manifests:check && pnpm lint && pnpm format:check && pnpm lint:spell && pnpm test"
   },
+  "//": [
+    "pnpm.overrides, all development-only (reached through @changesets/cli). Remove each when its parent requires the fixed version itself.",
+    "cross-spawn: GHSA-w3gc-668g-rf8f, GHSA-m6qr-m48x-3xhh, GHSA-ghv9-86vm-4v8m; spawndamnit@3.0.1 allows ^7.0.5.",
+    "js-yaml 3: GHSA-2883-xcg3-v3hh, GHSA-5p4m-2wfm-xmqj, GHSA-52cp-r559-cp3m, GHSA-h67p-54hq-rp68; read-yaml-file@1.1.0 allows ^3.6.1.",
+    "js-yaml 4: the same four ids; @changesets/parse@0.4.3 allows ^4.1.1."
+  ],
   "devDependencies": {
     "@biomejs/biome": "^2.4.11",
     "@changesets/changelog-github": "^0.6.0",
     "@changesets/cli": "^2.27.9",
     "cspell": "^8.16.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "cross-spawn@<7.1.1": "^7.1.1",
+      "js-yaml@<3.15.2": "^3.15.2",
+      "js-yaml@>=4.0.0 <4.3.2": "^4.3.2"
+    }
   }
 }

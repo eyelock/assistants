@@ -68,7 +68,7 @@ function check({
     if (profiles[seat]) manifest.profiles = { retro: { hooks: hooks(profiles[seat]) } };
     write(`${base}.agents/harness/plugin.json`, { ...manifest, ...manifests[seat] });
   }
-  write("skills/roster/assets/roster.json", {
+  write(".agents/skills/roster/assets/roster.json", {
     seats: [
       { command: "hq", harness: "." },
       { command: "eno", harness: "harnesses/eno" },

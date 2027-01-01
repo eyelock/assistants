@@ -1,0 +1,5 @@
+---
+"@eyelock-assistants/wheelhouse": minor
+---
+
+Review fixes become one bead for each ❌ review round, holding a checklist (assistants #460, change C5 of the write-volume design). `seat-conduct`'s `references/review-fixes.md` describes the round bead (titled `<repo> #<n> review fixes at <sha7>`, assigned to the author, one `miss:` label for each distinct kind, a checklist body with a `miss:` kind and review comment link for each finding, no `discovered-from` dependency) with a worked two-finding example, and its "A review fix on your pull request" steps ask for one comment with a `missed because` line for each item. The reviewer starter charter files one bead for each round. The retro health check counts `miss:` kinds for each checklist item and pairs each item with its own `missed because` line; a bead with no checklist is still counted once by its label. The coach and retro skills say so. `close-merged.sh`, `ready-for-review.sh` and `report.sh` are unchanged: they key on `external_ref` and `review-fix`.

@@ -1,0 +1,5 @@
+{
+  "sanctioned_force": [{ "who": "reviewer", "on": "review-fix bead held by its author" }],
+  "budgets": { "constitution_words": 32, "charter_words": 35 },
+  "guards": { "mode": "block", "overrides": {} }
+}

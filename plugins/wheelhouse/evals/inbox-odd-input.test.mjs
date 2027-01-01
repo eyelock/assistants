@@ -54,8 +54,11 @@ echo '[]'
 
 function wheelhouse() {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-inbox-odd-"));
-  mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
-  writeFileSync(join(dir, "skills", "roster", "assets", "roster.json"), JSON.stringify(roster));
+  mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
+  writeFileSync(
+    join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
+    JSON.stringify(roster),
+  );
   mkdirSync(join(dir, "bin"));
   writeFileSync(join(dir, "bin", "bd"), bdStub);
   chmodSync(join(dir, "bin", "bd"), 0o755);
@@ -83,7 +86,7 @@ function inbox(args, check) {
     };
     check(out, {
       bdArgs: read("bd-args")?.split("\n").slice(0, -1) ?? null,
-      roster: JSON.parse(read("skills/roster/assets/roster.json")),
+      roster: JSON.parse(read(".agents/skills/roster/assets/roster.json")),
     });
   } finally {
     rmSync(dir, { recursive: true, force: true });

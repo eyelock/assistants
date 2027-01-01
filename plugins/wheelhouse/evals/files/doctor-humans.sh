@@ -10,7 +10,7 @@ set -euo pipefail
 specialist_wheelhouse Dalglish
 add_humans
 ynm_doctor ok registered ok
-r=skills/roster/assets/roster.json
+r=.agents/skills/roster/assets/roster.json
 case "${1:-}" in
   none) jq '.humans = []' "$r" > "$r.new" && mv "$r.new" "$r" ;;
   two) jq '.humans += [{"name": "Bishop", "command": "bishop", "pronouns": "they/them", "default": true}]' "$r" > "$r.new" && mv "$r.new" "$r" ;;

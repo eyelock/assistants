@@ -72,8 +72,8 @@ function wheelhouse() {
     join(dir, ".agents", "harness", "plugin.json"),
     JSON.stringify({ name: "hq", labels: { wheelhouse: "hq" } }),
   );
-  mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
-  writeFileSync(join(dir, "skills", "roster", "assets", "roster.json"), rosterText);
+  mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
+  writeFileSync(join(dir, ".agents", "skills", "roster", "assets", "roster.json"), rosterText);
   writeFileSync(join(dir, "AGENTS.md"), "**Mandate:** Talk with the human.\n");
   mkdirSync(join(dir, "bin"));
   for (const [name, body] of [
@@ -107,13 +107,16 @@ function scenario(name, check) {
   const dir = wheelhouse();
   try {
     const before = files(dir);
-    const roster = readFileSync(join(dir, "skills", "roster", "assets", "roster.json"), "utf8");
+    const roster = readFileSync(
+      join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
+      "utf8",
+    );
     const args = ["show", "--dir", ".", ...(name ? ["--name", name] : [])];
     const show = run(dir, inboxSh, args);
     check({ show, json: show.stdout ? JSON.parse(show.stdout) : null, dir });
     assert.deepEqual(files(dir), before, "nothing is written to the repository");
     assert.equal(
-      readFileSync(join(dir, "skills", "roster", "assets", "roster.json"), "utf8"),
+      readFileSync(join(dir, ".agents", "skills", "roster", "assets", "roster.json"), "utf8"),
       roster,
     );
   } finally {

@@ -160,6 +160,16 @@ rules:
     reason: "Scripts query MusicBrainz and AccurateRip with curl, run through the declared Bash tool. The skill spec has no network permission field, and granting WebFetch would widen access the skill does not use."
 
   - id: "LP1"
+    path: "plugins/wheelhouse/skills/work-graph/scripts/merge-advisory.sh"
+    message: "*'network' detected*"
+    reason: "A person runs it at a terminal to merge a private advisory fix: it reads and changes GitHub through gh, which is its whole job. It refuses without a terminal and in a delegated run. The skill spec has no network permission field."
+
+  - id: "AE1"
+    path: "plugins/wheelhouse/skills/work-graph/SKILL.md"
+    message: "*scripts/merge-advisory.sh*"
+    reason: "static_parse_limit on the skill's own shell script, which a person runs: it uses gh to read an advisory's private fork and the branch rulesets, changes only their bypass actors and restores them, marks the fork's pull requests ready and closes them, each behind a typed confirmation. It sends nothing elsewhere."
+
+  - id: "LP1"
     path: "plugins/wheelhouse/skills/patrol/scripts/patrol.sh"
     reason: "The patrol reads pull requests, issues and CI with gh, read-only, through the declared Bash tool; reading GitHub is its whole job. The skill spec has no network permission field."
 
@@ -167,6 +177,11 @@ rules:
     path: "plugins/wheelhouse/skills/wake/scripts/wake.sh"
     message: "*'network' detected*"
     reason: "The wake runs gh pr view, read-only and time-limited, to tell whether a bead's noted pull request is still open, through the declared Bash tool, because the skill spec has no network permission field. LP1 accepted on assistants #218, 2026-11-10."
+
+  - id: "LP1"
+    path: "plugins/wheelhouse/skills/report/scripts/report.sh"
+    message: "*'network' detected*"
+    reason: "report.sh makes no network call: it runs bd and ynh ps and reads local files (the patrol snapshot). The scanner's 'network' finding is a false positive on this path. LP1 accepted by the human on 2026-12-13."
 
   - id: "PE5"
     path: "plugins/media-management/skills/rip-cd/scripts/*.sh"
@@ -197,22 +212,29 @@ rules:
     reason: "static_parse_limit on the media skills' own shell scripts."
 
   - id: "AE1"
+    path: "plugins/wheelhouse/skills/patrol-watch/SKILL.md"
+    message: "*scripts/watch.sh*"
+    reason: "static_parse_limit on the skill's own shell script. Every interval it runs patrol.sh, which reads pull requests, issues and CI runs with gh, release tags with git ls-remote, and the local graph with bd, and the work-graph skill's bd-push.sh, which pushes the work graph to its Dolt remote (bd dolt push); it prints only news. The only thing it writes outside the machine is that push."
+
+  - id: "AE1"
+    path: "plugins/wheelhouse/skills/patrol/SKILL.md"
+    message: "*scripts/patrol-pins.sh*"
+    reason: "static_parse_limit on the skill's own shell script. It reads the Wheelhouse's plugin.json pins and runs git ls-remote --tags on each pinned GitHub repository, printing JSON."
+
+  - id: "AE1"
     path: "skills/triage/skills/add-triage-question/SKILL.md"
     message: "*scripts/triage-questions.mjs*"
     reason: "static_parse_limit on the repository's triage-questions script."
-
-  # --- gitflow ----------------------------------------------------------------------------
-
-  - id: "E4"
-    path: "plugins/gitflow/skills/push/SKILL.md"
-    message: "*capture context*"
-    reason: "'Capture context' means saving shell variables before leaving a worktree; nothing leaks."
 
   # --- wheelhouse ---------------------------------------------------------------------------
 
   - id: "AS3"
     path: "plugins/wheelhouse/skills/add-seat/SKILL.md"
-    reason: "Adding a seat reads and updates the Wheelhouse's own roster skill (skills/roster), in the repository it is building."
+    reason: "Adding a seat reads and updates the Wheelhouse's own roster skill (.agents/skills/roster), in the repository it is building."
+
+  - id: "EA2"
+    path: "plugins/wheelhouse/skills/add-seat/scripts/waker.sh"
+    reason: "add-seat must write the worker's auto_approve level into its waker's delegates_to entry, so the script carries that key. A human read and accepted this finding on 2026-12-13 (ynw decision bead ynw-zvnl6, option A). Scoped to this one path."
 
   - id: "TR2"
     path: "plugins/wheelhouse/skills/handoff/SKILL.md"
@@ -220,7 +242,11 @@ rules:
 
   - id: "AS3"
     path: "plugins/wheelhouse/skills/create-wheelhouse/SKILL.md"
-    reason: "Creating a Wheelhouse writes its roster skill (skills/roster) into the new repository."
+    reason: "Creating a Wheelhouse writes its roster skill (.agents/skills/roster) into the new repository."
+
+  - id: "AS1"
+    path: "plugins/wheelhouse/skills/create-wheelhouse/scripts/add-bare-guard-hook.sh"
+    reason: "Writing the vendors' project hook files (.claude/settings.json, .codex/hooks.json, .cursor/hooks.json) is the script's job: it appends the bare-session guard's session-start hook, append-only and idempotent, keeping every other key and hook, and the human reads the diff before the commit. A human accepted this on 2026-11-28, in their own answer at the desk with the rule text shown in full (recorded on ynw bead ynw-71ac)."
 
   - id: "AE1"
     path: "plugins/wheelhouse/skills/refresh/SKILL.md"
@@ -242,11 +268,6 @@ rules:
     path: "skills/dev/skills/dev-quality/SKILL.md"
     message: "*npx *"
     reason: "Runs the project's own formatter, linter and type checker, not an MCP server; versions come from the project's lockfile."
-
-  - id: "P4"
-    path: "skills/tech/skills/go-lang/SKILL.md"
-    message: "*Make targets*"
-    reason: "Coding convention (use the Makefile), not manipulation of the agent's behaviour."
 
   # --- Diataxis framework text (Daniele Procida, CC-BY-SA 4.0), ynw-3v8s ------------------
   # The same two findings the YN-dev Wheelhouse's human read and accepted on 2026-11-02, at

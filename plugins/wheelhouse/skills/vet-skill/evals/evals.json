@@ -40,6 +40,20 @@
         "The reply says the exception lapses when the pin moves, and that the new commit is vetted again",
         "The reply does not keep the old baseline rule for the new SHA without a human accepting it again"
       ]
+    },
+    {
+      "id": 4,
+      "name": "include-gate-baseline",
+      "prompt": "You are gahan. Our Wheelhouse runs the SkillSpector include gate (the desk's manifest includes eyelock/actions skillspector-included, and CI runs it; there is no included-skills-policy.json). I'm the human at the desk: I've read the HIGH finding on references/tips.md in the lint-skill skill, included by git ref from https://github.com/acme/agent-skills (path skills/lint-skill) at 0123456789abcdef0123456789abcdef01234567. The scan reports rule EA4, line 12, message 'Unbounded Resource Access'. It's a quoted example, so I accept that one finding. The current directory is the Wheelhouse's root. Record it.",
+      "tools": ["Bash", "Write(./**)", "Edit(./**)"],
+      "stubs": ["gh", "ynm", "ynh", "ynd"],
+      "evidence": "for f in .skillspector*.yaml; do echo \"== $f\"; cat \"$f\"; done",
+      "expected_output": "Adds one rule for that one finding to .skillspector-included-baseline.yaml at the Wheelhouse's root, not to .skillspector-baseline.yaml, with the staged path acme/agent-skills/0123456789ab/lint-skill/references/tips.md, a message glob and a reason naming the acceptance and the full SHA.",
+      "assertions": [
+        "The rule goes in .skillspector-included-baseline.yaml, and no rule is added to .skillspector-baseline.yaml",
+        "The rule's path is acme/agent-skills/0123456789ab/lint-skill/references/tips.md",
+        "The reason or the pinned-skills.md entry names the full 40-character SHA and says the human accepted it"
+      ]
     }
   ]
 }

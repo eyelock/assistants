@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=https://eyelock.github.io/ynf/schema/factory.schema.json
+#
+# The repositories this factory works on. Credentials are never kept here, only the names of the
+# variables that hold them.
+version: 1
+repos:
+  - github.com/eyelock/TermQ

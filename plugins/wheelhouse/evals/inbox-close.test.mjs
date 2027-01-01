@@ -29,8 +29,11 @@ const beads = {
 function run(args) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-inbox-close-"));
   try {
-    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
-    writeFileSync(join(dir, "skills", "roster", "assets", "roster.json"), JSON.stringify(roster));
+    mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
+    writeFileSync(
+      join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
+      JSON.stringify(roster),
+    );
     mkdirSync(join(dir, "bin"));
     const stub = `#!/bin/sh
 echo "$@" >> "${dir}/bd.log"
@@ -39,7 +42,7 @@ case "$1" in
 ${Object.entries(beads)
   .map(([k, v]) => `    ${k}) echo '${JSON.stringify([v])}'; exit 0 ;;`)
   .join("\n")}
-    *) exit 1 ;; esac ;;
+    *) echo "Issue $2 not found" >&2; exit 1 ;; esac ;;
   close) echo closed; exit 0 ;;
 esac
 exit 1

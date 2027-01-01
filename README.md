@@ -12,7 +12,7 @@ Nothing here is guaranteed to be complete, stable, or suitable for any particula
 - **Portable skills** — Skills follow the [agentskills.io specification](https://agentskills.io/specification), the open standard adopted by Claude Code, Cursor, Codex, GitHub Copilot, and others
 - **Multi-vendor marketplace** — The repo serves as a Claude Code, Cursor, YNH, and GitHub Copilot CLI marketplace from the same GitHub repository
 - **Vendor-neutral instructions** — `AGENTS.md` files provide project context for Codex and Cursor alongside `CLAUDE.md` for Claude Code
-- **Persona composition** — How ynh personas reference and compose skills from shared libraries (`ynh/`)
+- **Persona composition** — How ynh personas reference and compose skills from shared libraries (`harnesses/`)
 
 ## Repository Structure
 
@@ -64,9 +64,12 @@ assistants/
 │   ├── triage/                   # Generic triage questions (waiting-on-me, find, ...)
 │   ├── platforms/                # One skill per tool: GitHub, Slack, Gmail, Calendar, Drive, iMessage
 │   └── voice/                    # Writing-voice skills
-├── ynh/                          # ynh harnesses
-│   ├── david/ planner/ tester/ researcher/ ynh-dev/ termq-dev/   # Personas
-│   └── github/ gmail/ google-calendar/ google-drive/ imessage/ slack/ apple-calendar/   # Read-only platform harnesses
+├── harnesses/                    # ynh harnesses
+│   ├── david/ planner/ tester/ researcher/ assistants-dev/   # Personas
+│   ├── github/ gmail/ google-calendar/ google-drive/ imessage/ slack/ apple-calendar/   # Read-only platform harnesses
+│   └── sweep/ respond/                                           # Compose the platform harnesses by delegation
+├── factories/                    # ynf factories, each with the harness it runs
+│   └── termq-docs/               # Small fixes to TermQ's help pages (switched off)
 └── docs/                         # The docs, by area: library, personas, harnesses, testing, triage, wheelhouse
 ```
 
@@ -128,13 +131,36 @@ It exists because Copilot rejects the `git-subdir`, `npm`, `archive`, and `comma
 Claude allows — and rejects the *whole* index over one unsupported entry, not just that row.
 See `plugins/vendor-harness/skills/vendor-adapters/references/copilot.md`.
 
+## Moved plugins and harnesses
+
+The `ynh` plugin and the `ynh-dev` and `termq-dev` harnesses are no longer in this repository. An installed copy
+keeps working but is never updated again, and `ynh update` reports it as up to date. Replace it:
+
+```bash
+# the ynh plugin is now ynh-guide
+claude plugin uninstall ynh@eyelock-assistants
+claude plugin marketplace update eyelock-assistants
+claude plugin install ynh-guide@eyelock-assistants
+
+# the same, on Copilot CLI
+copilot plugin uninstall ynh@eyelock-assistants
+copilot plugin marketplace update eyelock-assistants
+copilot plugin install ynh-guide@eyelock-assistants
+
+# the two development harnesses now come from their own repositories
+ynh uninstall github.com/eyelock/assistants/ynh-dev
+ynh install github.com/eyelock/ynh
+ynh uninstall github.com/eyelock/assistants/termq-dev
+ynh install github.com/eyelock/TermQ
+```
+
 ## Marketplace Plugins
 
 | Plugin | Skills | Description |
 |--------|--------|-------------|
 | `gitflow` | 6 | Gitflow branching, conventional commits, quality gate, tag-driven release, push/PR workflow |
 | `media-management` | 11 | Process music purchases and audio CDs: extract or securely rip, tag, import to Apple Music, stage MP3 and WAV to NAS, and repair split or half-done imports |
-| `vendor-harness` | 12 | Lifecycle management for LLM vendor harness artifacts across Claude Code, Cursor, Codex, and GitHub Copilot CLI |
+| `vendor-harness` | 12 | Lifecycle management for LLM vendor harness artifacts across Claude Code, Codex and Copilot CLI, with OpenCode as a supported run target (Cursor deprecated) |
 | `dev-skills` | 10 | Project setup, code quality, review, docs sync, debugging, backend, UI, security, and skill authoring |
 | `tech-skills` | 4 | Go, Java, Swift, and SwiftUI development workflows |
 | `infra-skills` | 2 | GitHub repository setup, Terraform backend provisioning |

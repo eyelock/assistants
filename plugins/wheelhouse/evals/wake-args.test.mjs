@@ -28,7 +28,7 @@ const roster = {
   humans: [{ name: "Rook", command: "rook", pronouns: "they/them", default: true }],
 };
 
-// ynm: recall answers a seat's memories from its own namespace (wake.sh reads them in one recall); anything else is empty.
+// ynm: recall answers a seat's memories from its own namespace (wake.sh asks for each kind); anything else is empty.
 const ynmStub = `#!/bin/sh
 if [ "$1" = recall ]; then
   case " $* " in
@@ -45,8 +45,11 @@ function wheelhouse() {
     join(dir, ".agents", "harness", "plugin.json"),
     JSON.stringify({ name: "hq", labels: { wheelhouse: "hq" } }),
   );
-  mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
-  writeFileSync(join(dir, "skills", "roster", "assets", "roster.json"), JSON.stringify(roster));
+  mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
+  writeFileSync(
+    join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
+    JSON.stringify(roster),
+  );
   mkdirSync(join(dir, "harnesses", "hynde"), { recursive: true });
   writeFileSync(
     join(dir, "harnesses", "hynde", "AGENTS.md"),
@@ -54,7 +57,7 @@ function wheelhouse() {
   );
   mkdirSync(join(dir, "scripts"));
   writeFileSync(join(dir, "scripts", "wake.sh"), readFileSync(wakeSrc));
-  for (const f of ["sync.sh", "render-wake.jq"])
+  for (const f of ["sync.sh", "render-wake.jq", "limit-wake.jq"])
     writeFileSync(join(dir, "scripts", f), readFileSync(wakeSrc.replace(/wake\.sh$/, f)));
   writeFileSync(join(dir, "scripts", "memory.sh"), readFileSync(memorySrc));
   writeFileSync(

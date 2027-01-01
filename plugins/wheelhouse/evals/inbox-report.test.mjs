@@ -59,8 +59,11 @@ test("show lists reports after the rest, whatever their priority, and the wake u
     JSON.stringify({ name: "hq", labels: { wheelhouse: "hq" } }),
   );
   try {
-    mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
-    writeFileSync(join(dir, "skills", "roster", "assets", "roster.json"), JSON.stringify(roster));
+    mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
+    writeFileSync(
+      join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
+      JSON.stringify(roster),
+    );
     writeFileSync(join(dir, "AGENTS.md"), "**Mandate:** Talk with the human.\n");
     mkdirSync(join(dir, "bin"));
     for (const [name, body] of [

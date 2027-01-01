@@ -15,6 +15,6 @@ doctor="$here/../../skills/doctor/scripts/static-checks.sh"
 [ -f "$doctor" ] || { echo "the doctor skill's static-checks.sh is not at $doctor" >&2; exit 3; }
 
 report=$(bash "$doctor" --dir .) || exit 3
-violations=$(jq -r '.[] | select(.name == "plugin script copies" and .ok == false) | "\(.detail). Fix: \(.fix)"' <<<"$report")
+violations=$(jq -r '.[] | select((.name == "plugin script copies" or .name == "wake hooks take the session hold") and .ok == false) | "\(.detail). Fix: \(.fix)"' <<<"$report")
 [ -z "$violations" ] || printf '%s\n' "$violations"
 [ -z "$violations" ]
