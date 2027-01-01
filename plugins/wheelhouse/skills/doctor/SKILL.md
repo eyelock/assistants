@@ -12,7 +12,7 @@ repository (the one with the desk's `.agents/harness/` and `.beads/`). From the 
 bash path/to/doctor/scripts/check.sh --dir .
 ```
 
-`check.sh` calls `scripts/memory-checks.sh` for the checks that depend on the memory backend, and `scripts/static-checks.sh` for the five that read only the Wheelhouse's own files (no copy of a plugin script, every seat started by its own name, one default human, no Beads agent setup, each plugin included once per harness). The plugin's rule sensors run the other four too, so CI and the doctor never disagree on them; no rule sensor runs "plugin included once" yet, so only the doctor (and the refresh skill's doctor step) reports it.
+`check.sh` calls `scripts/memory-checks.sh` for the checks that depend on the memory backend, `scripts/ynm-hook-checks.sh` for what each harness loads from ynm, and `scripts/static-checks.sh` for the five that read only the Wheelhouse's own files (no copy of a plugin script, every seat started by its own name, one default human, no Beads agent setup, each plugin included once per harness). The plugin's rule sensors run the other four too, so CI and the doctor never disagree on them; no rule sensor runs "plugin included once" yet, so only the doctor (and the refresh skill's doctor step) reports it.
 
 It prints JSON: `ok`, and one entry per check with `name`, `ok`, `level`, `detail` and `fix`. It
 changes nothing. `ok` is false when any check has level `error`.
@@ -35,6 +35,7 @@ skill's base directory (the wake skill says more). Run them from the Wheelhouse'
 | beads memory shared (Beads memory) | memory shares through the work graph's Dolt remote; a warning without one, as memory then stays on this machine |
 | ynm installed (ynm memory) | seats keep their memory, handoff notes and Kudos in ynm |
 | errors ynm itself reports (`ynm doctor`) | a store ynm can't read loses or hides memories |
+| what each seat loads from ynm (`ynm-hook-checks.sh`: the desk, every seat and trial seat, in every wake mode) | an error for any ynm session-start hook with no `--namespace`, even beside a correct one (it loads every seat's notes), for a harness that does not load `seat/<command>` or loads another seat's, for no block size (`context.size` in the Wheelhouse's `.ynm/config.json`, or `--memory` on the hook) and for a Wheelhouse with no name (the desk's `labels.wheelhouse`) or a harness whose label is missing or differs from the desk's; a warning when `common` or the user's notes are not loaded, or a harness has two such hooks. The namespace a seat saves in is not checked: ynm has no setting for it before 0.8.0 |
 | ynm distributed mount | without `ynm init` here, seats can't share what they learn |
 | ynm syncs on push | Beads owns the git hooks, so `ynm init` can't add its pre-push sync; until it is appended, `git push` doesn't share memory |
 | ynm registered with ynh | seats are ynh harnesses; without it they get none of ynm's tools or hooks, on any vendor (fix: the add-seat skill's `ynm-setup.sh`, never `ynm client install ynh`, whose hook loads every seat's notes) |

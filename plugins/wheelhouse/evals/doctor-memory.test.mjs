@@ -89,7 +89,14 @@ function wheelhouse({
     for (const n of names)
       copyFileSync(join(plugin, "skills", skill, "scripts", n), join(skills, skill, "scripts", n));
   };
-  install("doctor", "check.sh", "memory-checks.sh", "static-checks.sh");
+  install(
+    "doctor",
+    "check.sh",
+    "memory-checks.sh",
+    "static-checks.sh",
+    "ynm-hook-checks.sh",
+    "ynm-hook-checks.jq",
+  );
   install("refresh", "refresh.sh");
   install("wake", "wake.sh");
   install("work-graph", "wheelhouse-lib.sh", "inbox.sh", ...(memorySh ? ["memory.sh"] : []));
@@ -296,6 +303,9 @@ test("ynm memory, by key or by default, runs ynm's checks and not Beads' memory 
       assert.equal(r.by("beads memory readable"), undefined);
       assert.equal(r.by("beads memory shared"), undefined);
       assert.equal(r.by("seats born").ok, true);
+      // The doctor carries ynm-hook-checks.sh's entries; this fixture's desk has no ynm hook.
+      assert.equal(r.by("memory load list").level, "error");
+      assert.equal(r.by("memory hooks checked"), undefined);
       const unborn = w.check({ UNBORN: "wick" }).by("seats born");
       assert.equal(unborn.ok, false);
       assert.match(unborn.detail, /wick/);
