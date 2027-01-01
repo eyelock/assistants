@@ -534,6 +534,39 @@ if [ -f worktrees.json ]; then
   [ -z "$sroot" ] || scratchhome="${sroot%/}/$seat"
 fi
 
+# The seat's ynm session-start hook, and the namespaces it loads: the one list both the brief block's hint
+# and --set use, so neither builds a name of its own.
+manifest="$(jq -r .harness <<<"$entry")/.agents/harness/plugin.json"
+hook=$(jq -r '[.hooks.on_session_start[]?.command | select(test("ynm hook session-start"))][0] // empty' "$manifest" 2>/dev/null)
+hook_namespaces() {
+  # The line's words, split as a shell would: quotes are read and $(id -un) becomes the login name.
+  # Nothing on the line is run. The namespaces are the ynm command's --namespace flags (up to the next
+  # shell operator), or with none, its YNM_CONTEXT_NAMESPACES setting.
+  jq -Rsr --arg me "$(id -un)" '
+    def unquoted: gsub("[\"\u0027]"; "");
+    [gsub("\\$\\(id -un\\)"; $me)
+      | scan("(?:\"[^\"]*\"|\u0027[^\u0027]*\u0027|[^\\s\"\u0027;&|<>]+)+|[;&|<>]+")] as $w
+    | ([range($w | length) | select(($w[.] | test("(^|/)ynm$")) and $w[. + 1] == "hook" and $w[. + 2] == "session-start")][0]) as $i
+    | if $i == null then empty else
+        $w[$i + 3:] as $rest
+        | $rest[:([range($rest | length) | select($rest[.] | test("^[;&|<>]"))][0] // ($rest | length))] as $a
+        | [range($a | length) as $j | $a[$j]
+            | if . == "--namespace" then $a[$j + 1] // empty
+              elif startswith("--namespace=") then ltrimstr("--namespace=") else empty end] as $flags
+        | (if $flags != [] then $flags
+           else [$w[:$i][] | select(startswith("YNM_CONTEXT_NAMESPACES="))] | last // ""
+             | ltrimstr("YNM_CONTEXT_NAMESPACES=") | unquoted | [splits("[, ]+")] end)
+        | .[] | unquoted
+      end' <<<"$hook"
+}
+namespaces=()
+if [ -n "$hook" ]; then
+  while IFS= read -r ns; do
+    [ -z "$ns" ] || namespaces+=("$ns")
+  done < <(hook_namespaces)
+fi
+nsjson=$(printf '%s\n' ${namespaces[@]+"${namespaces[@]}"} | jq -Rsc 'split("\n") | map(select(. != ""))')
+
 # Linux refuses one argument over 131072 bytes (assistants #544), and these grow with the Wheelhouse:
 # they reach jq as files read from pipes (printf is a builtin, so no limit; no temp file).
 json=$(jq -n \
@@ -552,7 +585,7 @@ json=$(jq -n \
   --arg seat "$seat" --arg scratchhome "$scratchhome" --arg group "$group" --arg mandate "$mandate" \
   --argjson handoffid "$handoffid" --argjson totals "$totals" --arg backend "$backend" \
   --arg namespace "$namespace" --arg nameerror "$nameerror" --argjson legacy "$legacy" --arg sharedlegacy "$sharedlegacy" \
-  --arg memsync "$memsync" --arg worksync "$worksync" --arg syncwhy "$syncwhy" --argjson workread "$workread" --argjson memoryread "$memoryread" --arg wakemode "$wakemode" --argjson born "$born" \
+  --arg memsync "$memsync" --arg worksync "$worksync" --arg syncwhy "$syncwhy" --argjson workread "$workread" --argjson memoryread "$memoryread" --arg wakemode "$wakemode" --argjson born "$born" --argjson hooknamespaces "$nsjson" \
   --arg today "${WAKE_TODAY:-$(date -u +%F)}" \
   --slurpfile _orders <(printf '%s' "$orders") \
   --argjson session "$sessionjson" --argjson wakefirst "$wakefirst" --argjson recordsensors "$recordsensors" '
@@ -570,7 +603,7 @@ json=$(jq -n \
        | {id, title, dueSince: ($due | strftime("%Y-%m-%d")), waitingDays: (($now - $c) / 86400 | floor)}];
   $_identity[0] as $identity | $_handoff[0] as $handoff | $_kudos[0] as $kudos | $_closenotes[0] as $closenotes | $_facts[0] as $facts | $_record[0] as $record | $_inprogress[0] as $inprogress | $_assigned[0] as $assigned | $_retro[0] as $retro | $_unassigned[0] as $unassigned | $_inbox[0] as $inbox | $_asks[0] as $asks |
   {
-    namespace: $namespace, nameError: $nameerror, legacyNotes: $legacy, legacyShared: $sharedlegacy,
+    namespace: $namespace, hookNamespaces: $hooknamespaces, nameError: $nameerror, legacyNotes: $legacy, legacyShared: $sharedlegacy,
     seat: $seat, group: $group, backend: $backend, wake: $wakemode, firstWake: ($memoryread and $identity == null and ($born | not)), memoryRead: $memoryread, identity: $identity,
     mandate: $mandate, handoff: $handoff, handoffId: $handoffid, facts: $facts, totals: $totals, kudos: $kudos, closeNotes: $closenotes, record: $record,
     inProgress: $inprogress, assigned: $assigned, retro: $retro, unassignedReady: $unassigned, workRead: $workread,
@@ -597,34 +630,9 @@ fi
 
 # --set: the ynm block the seat's own session-start hook would add, from the namespaces its harness names.
 ynmblock='null'
-manifest="$(jq -r .harness <<<"$entry")/.agents/harness/plugin.json"
-hook=$(jq -r '[.hooks.on_session_start[]?.command | select(test("ynm hook session-start"))][0] // empty' "$manifest" 2>/dev/null)
 if [ -n "$hook" ]; then
-  # The line's words, split as a shell would: quotes are read and $(id -un) becomes the login name.
-  # Nothing on the line is run. The namespaces are the ynm command's --namespace flags (up to the next
-  # shell operator), or with none, its YNM_CONTEXT_NAMESPACES setting.
-  namespaces=()
-  while IFS= read -r ns; do
-    [ -z "$ns" ] || namespaces+=("$ns")
-  done < <(jq -Rsr --arg me "$(id -un)" '
-    def unquoted: gsub("[\"\u0027]"; "");
-    [gsub("\\$\\(id -un\\)"; $me)
-      | scan("(?:\"[^\"]*\"|\u0027[^\u0027]*\u0027|[^\\s\"\u0027;&|<>]+)+|[;&|<>]+")] as $w
-    | ([range($w | length) | select(($w[.] | test("(^|/)ynm$")) and $w[. + 1] == "hook" and $w[. + 2] == "session-start")][0]) as $i
-    | if $i == null then empty else
-        $w[$i + 3:] as $rest
-        | $rest[:([range($rest | length) | select($rest[.] | test("^[;&|<>]"))][0] // ($rest | length))] as $a
-        | [range($a | length) as $j | $a[$j]
-            | if . == "--namespace" then $a[$j + 1] // empty
-              elif startswith("--namespace=") then ltrimstr("--namespace=") else empty end] as $flags
-        | (if $flags != [] then $flags
-           else [$w[:$i][] | select(startswith("YNM_CONTEXT_NAMESPACES="))] | last // ""
-             | ltrimstr("YNM_CONTEXT_NAMESPACES=") | unquoted | [splits("[, ]+")] end)
-        | .[] | unquoted
-      end' <<<"$hook")
   args=(context --json --memory "$setsize")
   for ns in ${namespaces[@]+"${namespaces[@]}"}; do args+=(--namespace "$ns"); done
-  nsjson=$(printf '%s\n' ${namespaces[@]+"${namespaces[@]}"} | jq -Rsc 'split("\n") | map(select(. != ""))')
   if command -v ynm >/dev/null 2>&1 && ctx=$(limited "$ynm_secs" ynm "${args[@]}" 2>/dev/null) && jq -e 'type == "object" and has("markdown")' >/dev/null 2>&1 <<<"$ctx"; then
     ynmblock=$(jq -c --argjson ns "$nsjson" '{namespaces: $ns} + .' <<<"$ctx")
   else

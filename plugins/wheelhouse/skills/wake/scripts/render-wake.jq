@@ -7,7 +7,11 @@
   (.leftOut // empty),
   (if .wake != "brief" then empty
    else "Your memory is not in this block: ynm's session-start hook prints it. "
-     + (if (.namespace // "") == "" then "" else "With no ynm block above or below (a subagent runs no hook), run `ynm context --namespace \(.namespace) --namespace common=15% --namespace \(.namespace | sub("/seat/[^/]+$"; "/shared"))=10% --namespace @me=10%`. " end)
+     + "With no ynm block above or below (a subagent runs no hook), "
+     + ((.hookNamespaces // []) as $ns
+        | if ($ns | length) > 0 and ($ns | all(test("^[A-Za-z0-9._/@=%-]+$")))
+          then "run `ynm context \($ns | map("--namespace " + .) | join(" "))`. "
+          else "run `ynm context` with the `--namespace` flags of your harness's `ynm hook session-start` line. " end)
      + "Once you have picked up from a handoff note, retire it: `bash \($memsh) recall --seat \(.seat) --kind handoff --limit 1` gives its id, and `\(retire("<id>"; "picked up"))` retires it.\n" end),
   ([if .sync.memory == "failed" then (if .backend == "beads" then "memory and the work graph (bd sync)" else "memory (ynm sync)" end) else empty end,
     if .sync.work == "failed" and .backend != "beads" then "the work graph (bd sync)" else empty end] as $failed
