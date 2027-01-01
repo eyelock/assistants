@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The doctor's checks of the prepared brief: for each seat that wakes with ynm's brief (wheelhouse.json's
-# "wake" or "seat_wake", with ynm memory), its session-start hook names its own namespace and the shared one,
-# and ynm's config shows the latest handoff and the Kudos since the last start and lets lessons and human
-# feedback make a rule alone. Reads only configuration files and `ynm --version`; nothing of ynm's internals.
+# "wake" or "seat_wake", with ynm memory), ynm's config shows the latest handoff and the Kudos since the last start and lets lessons and human
+# feedback make a rule alone. What each
+# seat's session-start hook loads is ynm-hook-checks.sh's, in every wake mode. Reads only configuration files and `ynm --version`; nothing of ynm's internals.
 #
 #   brief-checks.sh [--dir <wheelhouse repo>]
 #
@@ -24,10 +24,7 @@ done
 type wl_loaded >/dev/null 2>&1 || { echo "wheelhouse-lib.sh not found beside $0 or in the work-graph skill's scripts folder" >&2; exit 3; }
 need jq
 
-# The shared namespace: where ynm puts what is written without one, as memory.sh writes shared facts.
-shared=common
-share=15% # 1,500 of large's 10,000 characters (the default size); medium gives 900, small 450
-ynm_min=0.6.7
+ynm_min=0.8.0
 
 checks="[]"
 add() {
@@ -43,23 +40,6 @@ if [ -f "$roster" ]; then
   done < <(jq -r '.seats[] | [.command, .harness] | @tsv' "$roster" 2>/dev/null)
 fi
 if [ "${#brief[@]}" = 0 ]; then echo "$checks"; exit 0; fi
-
-nons="" noshared=""
-for entry in "${brief[@]}"; do
-  cmd="${entry%%$'\t'*}" manifest="$dir/${entry#*$'\t'}/.agents/harness/plugin.json"
-  hooks=$(jq -r '.hooks.on_session_start[]?.command | select(test("ynm hook session-start"))' "$manifest" 2>/dev/null)
-  grep -qE -- "--namespace[= ]seat/$cmd([ =;]|$)" <<<"$hooks" || { nons="$nons $cmd"; continue; }
-  grep -qE -- "--namespace[= ]$shared([ =;]|$)" <<<"$hooks" || noshared="$noshared $cmd"
-done
-fix="set each such harness's on_session_start ynm hook to: ynm hook session-start --namespace seat/<command> --namespace $shared=$share, then ynh update; or set the seat's seat_wake to \"full\" in $dir/wheelhouse.json"
-if [ -n "$nons" ]; then
-  add "brief namespace" false error "seats with the brief on whose session-start hook loads no namespace of their own (ynm hook session-start --namespace seat/<command>), so they wake without their memory:$nons" "$fix"
-else
-  add "brief namespace" true info "every seat with the brief on loads its own namespace"
-fi
-if [ -n "$noshared" ]; then
-  add "brief shared namespace" false warn "seats with the brief on that do not load the shared namespace $shared:$noshared" "$fix"
-fi
 
 # ynm layers its config files and replaces a top-level key whole; a committed dream block merges by key.
 layers=()

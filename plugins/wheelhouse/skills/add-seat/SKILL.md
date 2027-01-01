@@ -459,9 +459,9 @@ with; a standing role or a worker hands it back to the desk.
    seat's notes, beside the good one. With Beads memory there is nothing to
    install: the seat reads and writes memory through `<skills>/work-graph/scripts/memory.sh`.
    If the seat wakes with the prepared brief (`wheelhouse.json`'s `wake` or `seat_wake` says `brief`; the wake
-   skill's "The prepared brief"), change its `on_session_start` ynm hook to
-   `ynm hook session-start --namespace seat/<command> --namespace common=15%`, and check that `.ynm/config.json`
-   has the `context.tags` and `dream.brief.qualifyTags` that create-wheelhouse writes.
+   skill's "The prepared brief"), the hook the script wrote already loads what the brief needs: change nothing on
+   it, and check that `.ynm/config.json` has the `context.tags` and `dream.brief.qualifyTags` that
+   create-wheelhouse writes.
    If it lists notes under names from before wheelhouse 0.6.0 (`unmoved`), tell the human the `ynm move`
    commands it prints: no session start loads those notes until they are moved.
 2. Add the seat to its waker's `delegates_to`, in the waker's `.agents/harness/plugin.json`. The roster

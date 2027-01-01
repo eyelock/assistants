@@ -90,7 +90,7 @@
 # block is the text the session-start hook would print, built by the same code; memories from "wake" are
 # those the block shows (after limit-wake.jq), by section. ynm is null for a seat whose harness has no
 # `ynm hook session-start`; otherwise {namespaces, markdown, leftOut, truncated, tokens} (or {error}) from
-# `ynm context --memory <size>` with the hook's --namespace flags, which ynm says is the hook's block,
+# `ynm context --memory <size>` with the hook's --namespace flags (or its YNM_CONTEXT_NAMESPACES), which ynm says is the hook's block,
 # recording nothing. work is the work fields of the JSON below. Only ynm's block varies with the size.
 #
 # Output: JSON on stdout by default, {seat, group, backend, wake (full or brief; brief: identity, handoff, facts,
@@ -600,13 +600,28 @@ ynmblock='null'
 manifest="$(jq -r .harness <<<"$entry")/.agents/harness/plugin.json"
 hook=$(jq -r '[.hooks.on_session_start[]?.command | select(test("ynm hook session-start"))][0] // empty' "$manifest" 2>/dev/null)
 if [ -n "$hook" ]; then
-  # Only the ynm command's own words: up to the next shell operator.
-  hook=${hook#*ynm hook session-start}; hook=${hook%%[;&|<>]*}
+  # The line's words, split as a shell would: quotes are read and $(id -un) becomes the login name.
+  # Nothing on the line is run. The namespaces are the ynm command's --namespace flags (up to the next
+  # shell operator), or with none, its YNM_CONTEXT_NAMESPACES setting.
   namespaces=()
   while IFS= read -r ns; do
-    ns=${ns#--namespace}; ns=${ns#[= ]}; ns=${ns//[\"\']/}
     [ -z "$ns" ] || namespaces+=("$ns")
-  done < <(grep -oE -- '--namespace[= ]+[^ ]+' <<<"$hook" | sed -E 's/^--namespace[= ]+/--namespace=/')
+  done < <(jq -Rsr --arg me "$(id -un)" '
+    def unquoted: gsub("[\"\u0027]"; "");
+    [gsub("\\$\\(id -un\\)"; $me)
+      | scan("(?:\"[^\"]*\"|\u0027[^\u0027]*\u0027|[^\\s\"\u0027;&|<>]+)+|[;&|<>]+")] as $w
+    | ([range($w | length) | select(($w[.] | test("(^|/)ynm$")) and $w[. + 1] == "hook" and $w[. + 2] == "session-start")][0]) as $i
+    | if $i == null then empty else
+        $w[$i + 3:] as $rest
+        | $rest[:([range($rest | length) | select($rest[.] | test("^[;&|<>]"))][0] // ($rest | length))] as $a
+        | [range($a | length) as $j | $a[$j]
+            | if . == "--namespace" then $a[$j + 1] // empty
+              elif startswith("--namespace=") then ltrimstr("--namespace=") else empty end] as $flags
+        | (if $flags != [] then $flags
+           else [$w[:$i][] | select(startswith("YNM_CONTEXT_NAMESPACES="))] | last // ""
+             | ltrimstr("YNM_CONTEXT_NAMESPACES=") | unquoted | [splits("[, ]+")] end)
+        | .[] | unquoted
+      end' <<<"$hook")
   args=(context --json --memory "$setsize")
   for ns in ${namespaces[@]+"${namespaces[@]}"}; do args+=(--namespace "$ns"); done
   nsjson=$(printf '%s\n' ${namespaces[@]+"${namespaces[@]}"} | jq -Rsc 'split("\n") | map(select(. != ""))')

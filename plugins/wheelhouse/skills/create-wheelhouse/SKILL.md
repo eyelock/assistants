@@ -492,10 +492,10 @@ config and no ynm push sync.
    later). Never run `ynm client install ynh` in a harness: it writes a hook that loads every seat's notes. Add
    `"sync": { "auto": true, "intervalMinutes": 5 }` to `.ynm/config.json` (ynm 0.5.0 or later), so
    memory syncs itself after a turn, as the work graph does after a write. For the prepared brief (the wake
-   skill's "The prepared brief"; ynm 0.6.7 or later), also add
+   skill's "The prepared brief"), also add
    `"context": { "tags": [{ "tag": "handoff", "limit": 1 }, { "tag": "kudos", "limit": "since-start" }] }` and
-   `"dream": { "brief": { "qualifyTags": ["lesson", "feedback"] } }`, and make the desk's ynm hook
-   `ynm hook session-start --namespace seat/<desk> --namespace common=15%`. This changes nothing until
+   `"dream": { "brief": { "qualifyTags": ["lesson", "feedback"] } }`. The hook the script wrote needs no change.
+   This changes nothing until
    `wheelhouse.json` says `"wake": "brief"`, which stays unset here: the default is `full`. Commit
    the desk's manifest and `.ynm/config.json`, the latter with `git add -f .ynm/config.json`: `ynm init`
    excludes `.ynm/` from git, and an uncommitted config reaches no worktree or clone.
