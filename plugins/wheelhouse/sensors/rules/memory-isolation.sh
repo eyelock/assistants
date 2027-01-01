@@ -8,7 +8,7 @@
 # the ynm server's env. Names come from wheelhouse-lib.sh's wl_namespace and the desk's labels.wheelhouse.
 #
 # Run in the Wheelhouse repository's root (the tree under test, as `ynh check` does). Needs bash, jq, git and
-# ynm 0.8.0 or later: a missing ynm fails, it never skips. With Beads memory there is nothing to check. The
+# ynm 0.8.1 or later: a missing ynm fails, it never skips. With Beads memory there is nothing to check. The
 # scratch folder is the one thing written, in TMPDIR, and removed on exit: ynm needs a store on disk, and one
 # in the tree under test would change it. Nothing of the caller's ynm, agent or git settings reaches it.
 #
@@ -29,7 +29,7 @@ WL_PREFIX="memory-isolation.sh: "
 . "$here/../../skills/work-graph/scripts/wheelhouse-lib.sh" 2>/dev/null
 type wl_loaded >/dev/null 2>&1 || { echo "memory-isolation.sh: wheelhouse-lib.sh not found in the work-graph skill's scripts folder" >&2; exit 3; }
 
-YNM_MIN=0.8.0
+YNM_MIN=0.8.1
 
 need jq
 backend=$(wl_backend .) || die 3 'wheelhouse.json: memory must be "ynm" or "beads"'

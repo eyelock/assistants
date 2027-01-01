@@ -127,7 +127,7 @@ sizefix="set \"context\": {\"size\": \"medium\"} in $dir/.ynm/config.json and co
 # The add-seat skill's setup script, where this plugin has it, does both.
 if [ -f "$here/../../add-seat/scripts/ynm-setup.sh" ]; then
   setup="bash $(cd "$here/../../add-seat/scripts" && pwd)/ynm-setup.sh --harness <folder> --seat <command> --dir $dir, for each such harness"
-  fix="$setup; it leaves one hook ($line) and the save and load settings (ynm 0.8.0 or later); then ynh update"
+  fix="$setup; it leaves one hook ($line) and the save and load settings (ynm 0.8.1 or later); then ynh update"
   sizefix="$setup; or $sizefix"
 fi
 
@@ -170,7 +170,7 @@ memsh="$here/../../work-graph/scripts/memory.sh"
 if [ -n "$wname" ] && [ -f "$memsh" ] && [ "$(bash "$memsh" backend --dir "$dir" 2>/dev/null)" = ynm ]; then
   if ! unmoved=$(bash "$memsh" unmoved --dir "$dir" 2>&1); then
     add "memory old names" false warn "could not check for notes under the names used before 0.6.0: $(head -c 200 <<<"$unmoved")" \
-      "brew upgrade ynm (0.8.0 or later), then run the work-graph skill's memory.sh unmoved --dir $dir"
+      "brew upgrade ynm (0.8.1 or later), then run the work-graph skill's memory.sh unmoved --dir $dir"
   elif [ "$unmoved" = '[]' ]; then
     add "memory old names" true info "no notes are under the names used before 0.6.0"
   else

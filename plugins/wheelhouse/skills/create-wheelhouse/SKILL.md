@@ -91,7 +91,7 @@ Wheelhouse needs no ynm). If any is missing, say which and ask before installing
 `brew install eyelock/tap/ynh eyelock/tap/ynm beads jq` (leave out `eyelock/tap/ynm` for Beads
 memory). Seats' launch focus and workspace folders need ynh 0.15.0 or later, and ynm's own sync
 needs ynm 0.5.0 or later (an older ynm refuses the config that turns it on), and each seat's memory
-set-up 0.8.0 or later: if `ynh version` or
+set-up 0.8.1 or later: if `ynh version` or
 `ynm --version` reports an older one, say so and offer `brew upgrade ynh ynm`.
 
 ## 3. Lay it out
@@ -488,7 +488,7 @@ config and no ynm push sync.
    commits what it creates.
 2. **ynm** (ynm memory only)**:** `ynm init` here (the distributed mount the seats share), then
    `bash <skills>/add-seat/scripts/ynm-setup.sh` at the root (ynm's server, hooks and memory skill for the desk,
-   its session-start hook loading only its own notes, `common`, the Wheelhouse's shared ones and the user's own, where it saves, and the block size; ynm 0.8.0 or
+   its session-start hook loading only its own notes, `common`, the Wheelhouse's shared ones and the user's own, where it saves, and the block size; ynm 0.8.1 or
    later). Never run `ynm client install ynh` in a harness: it writes a hook that loads every seat's notes. Add
    `"sync": { "auto": true, "intervalMinutes": 5 }` to `.ynm/config.json` (ynm 0.5.0 or later), so
    memory syncs itself after a turn, as the work graph does after a write. For the prepared brief (the wake

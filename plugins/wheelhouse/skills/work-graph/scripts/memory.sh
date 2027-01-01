@@ -236,7 +236,7 @@ if [ "$cmd" = unmoved ]; then
     esac
     [ "$old" != wheelhouse ] || continue
     wl_capture limited "$WL_YNM_SECS" ynm move "$old" "$new" --merge --json ||
-      die 3 "ynm move (a dry run, ynm 0.8.0 or later) failed: $WL_ERR"
+      die 3 "ynm move (a dry run, ynm 0.8.1 or later) failed: $WL_ERR"
     part=$(jq -c --arg old "$old" --argjson seats "$seats" --argjson humans "${humans:-[]}" '
       [.mounts[] | .level as $level | .namespaces[] | . + {level: $level}
         | select($level != "personal" or ($old != "seat" and $old != "human")

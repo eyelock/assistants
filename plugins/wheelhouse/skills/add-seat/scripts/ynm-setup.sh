@@ -38,7 +38,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 . "$here/../../work-graph/scripts/wheelhouse-lib.sh" 2>/dev/null
 type wl_loaded >/dev/null 2>&1 || { echo "ynm-setup.sh: wheelhouse-lib.sh not found in the work-graph skill's scripts folder" >&2; exit 3; }
 
-YNM_MIN=0.8.0
+YNM_MIN=0.8.1
 
 usage() { sed -n '/^# Usage:/,/^# or failed\./p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 

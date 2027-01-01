@@ -297,14 +297,14 @@ test("the set-up refuses a wrapped ynm hook and an old ynm, changing nothing", (
 
   const bin = join(scratch, "old-bin");
   mkdirSync(bin);
-  writeFileSync(join(bin, "ynm"), "#!/bin/sh\necho '@ynm/cli/0.6.6 test'\n", { mode: 0o755 });
+  writeFileSync(join(bin, "ynm"), "#!/bin/sh\necho '@ynm/cli/0.8.0 test'\n", { mode: 0o755 });
   const old = spawnSync("bash", [setup], {
     cwd: wh.dir,
     env: { ...env, PATH: `${bin}:${env.PATH}` },
     encoding: "utf8",
   });
   assert.equal(old.status, 3, old.stderr);
-  assert.match(old.stderr, /older than 0\.8\.0/);
+  assert.match(old.stderr, /older than 0\.8\.1/);
   assert.equal(readFileSync(file, "utf8"), text);
 });
 

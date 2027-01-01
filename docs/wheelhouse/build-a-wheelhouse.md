@@ -41,7 +41,7 @@ the story without a model.
 
 ## Prerequisites
 
-- `ynh` and `ynd` 0.19.0 or later (the desk reads the Wheelhouse's `.agents/skills/`; an older `ynh` does not), `ynm` 0.8.0 or later (from 0.7.1 `ynm client install` leaves a changed hook alone), and Beads (`bd`) 1.3 or later, on your PATH
+- `ynh` and `ynd` 0.19.0 or later (the desk reads the Wheelhouse's `.agents/skills/`; an older `ynh` does not), `ynm` 0.8.1 or later (from 0.7.1 `ynm client install` leaves a changed hook alone), and Beads (`bd`) 1.3 or later, on your PATH
 - `git` and `jq`, and a network connection (the seats include skills from GitHub)
 - To talk to the agents: Claude Code (`claude`), signed in. About twenty Sonnet sessions in all,
   most of them short. Without it, follow the "what it did" path instead.
@@ -54,7 +54,7 @@ ynm --version
 bd --version
 ```
 
-Expected: a 0.13 version twice (such as `0.13.0`), then a line starting `@ynm/cli/` with a version of 0.8.0 or later, and a
+Expected: a 0.13 version twice (such as `0.13.0`), then a line starting `@ynm/cli/` with a version of 0.8.1 or later, and a
 line starting `bd version 1.3.`
 
 To install what's missing: `brew install eyelock/tap/ynh eyelock/tap/ynm beads jq`.

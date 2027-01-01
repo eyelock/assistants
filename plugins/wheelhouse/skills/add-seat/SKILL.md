@@ -454,7 +454,7 @@ with; a standing role or a worker hands it back to the desk.
    is refused: every memory name is built from it), and sets the block size to `medium` if the Wheelhouse's
    `.ynm/config.json` has none (commit that file too if it changed, with `git add -f`, as `ynm init`
    excludes `.ynm/`). A ynm include with no `ref` gets the commit of the installed ynm's release tag; if the tag
-   can't be read (offline, or a build that is no release), it says so and prints the line to add. Safe to run again. Needs ynm 0.8.0
+   can't be read (offline, or a build that is no release), it says so and prints the line to add. Safe to run again. Needs ynm 0.8.1
    or later. Never run `ynm client install ynh` in a harness yourself: it writes a hook that loads every
    seat's notes, beside the good one. With Beads memory there is nothing to
    install: the seat reads and writes memory through `<skills>/work-graph/scripts/memory.sh`.

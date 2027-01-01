@@ -5,12 +5,12 @@
 # Usage: BIN_DIR=<dir> scripts/install-ynm.sh
 set -euo pipefail
 
-VERSION=0.8.0
+VERSION=0.8.1
 case "$(uname -s)_$(uname -m)" in
-  Linux_x86_64) platform=linux_amd64 sum=52d4bbfabfb1172aafd75e6ac54e839e38e8a5c343f051bb5ab96f08fbaf397f ;;
-  Linux_aarch64) platform=linux_arm64 sum=e09534f40c0370f730e7eca93331dedc26ceb5dfe3b57eefb6c7dc28ed65cc78 ;;
-  Darwin_arm64) platform=darwin_arm64 sum=5d27fc332b026669a1295d13fe4590f8888a80b62a9a803166ab6e885424e8e8 ;;
-  Darwin_x86_64) platform=darwin_amd64 sum=2ec033afec3b51886860d6f105ee75dc2a7432adebd61e33ac5f910f7f746148 ;;
+  Linux_x86_64) platform=linux_amd64 sum=9ebbb578d5999c10120f5876a6b1cb96211f208e68f2ece71543919ff5a903dd ;;
+  Linux_aarch64) platform=linux_arm64 sum=0abdae05f036e13911d093ff2fed6f50109aafe445c7a2aa6e8d7a8f791c087b ;;
+  Darwin_arm64) platform=darwin_arm64 sum=33fc8c9eb2a4aee840672256acd70ee4ba5308e550f75456e4d945f6a1206884 ;;
+  Darwin_x86_64) platform=darwin_amd64 sum=4aaed4eb6f3b723ca4c5f7b2f3ecb8e2e5a421427e4c42ccbfc0fa723f267d4b ;;
   *) echo "install-ynm.sh: no pinned ynm for $(uname -s) $(uname -m)" >&2; exit 2 ;;
 esac
 bin="${BIN_DIR:?set BIN_DIR to the folder to install ynm in}"

@@ -242,7 +242,7 @@ A seat with no identity is still told of its birth. A subagent runs no session-s
 them, read from the seat's harness, or says to take them from the hook when they can't be read. To retire a handoff note you have picked
 up, `memory.sh recall --seat <command> --kind handoff --limit 1` gives its id, and
 `memory.sh forget --id <id> --reason "picked up"` retires it. With Beads as the memory the
-setting does nothing: the block prints memory as before. This needs ynm 0.8.0 or later.
+setting does nothing: the block prints memory as before. This needs ynm 0.8.1 or later.
 
 ## What a seat would receive
 

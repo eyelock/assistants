@@ -125,10 +125,10 @@ test("a missing or old ynm fails, and Beads memory has nothing to check", () => 
   assert.equal(missing.code, 3, missing.out + missing.err);
   assert.match(missing.err, /ynm/);
 
-  writeFileSync(join(bin, "ynm"), "#!/bin/sh\necho '@ynm/cli/0.6.6 test'\n", { mode: 0o755 });
+  writeFileSync(join(bin, "ynm"), "#!/bin/sh\necho '@ynm/cli/0.8.0 test'\n", { mode: 0o755 });
   const old = run(wheelhouse(), { PATH: `${bin}:${process.env.PATH}` });
   assert.equal(old.code, 3, old.err);
-  assert.match(old.err, /older than 0\.8\.0/);
+  assert.match(old.err, /older than 0\.8\.1/);
 
   const beads = wheelhouse({ eno: ["ynm hook session-start"] });
   writeFileSync(join(beads, "wheelhouse.json"), '{ "memory": "beads" }\n');

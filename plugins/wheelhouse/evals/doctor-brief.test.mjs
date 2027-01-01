@@ -21,7 +21,7 @@ const CONFIG = {
   dream: { brief: { qualifyTags: ["lesson", "feedback"] } },
 };
 
-function doctor({ conf = { wake: "brief" }, config = CONFIG, version = "0.8.0" } = {}) {
+function doctor({ conf = { wake: "brief" }, config = CONFIG, version = "0.8.1" } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-doctor-brief-"));
   try {
     mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
@@ -63,5 +63,5 @@ test("a seat set up as add-seat says passes", () => {
 
 test("a missing ynm config or an old ynm is reported", () => {
   assert.deepEqual(failed(doctor({ config: {} })), ["error:brief config"]);
-  assert.deepEqual(failed(doctor({ version: "0.7.1" })), ["error:brief ynm version"]);
+  assert.deepEqual(failed(doctor({ version: "0.8.0" })), ["error:brief ynm version"]);
 });

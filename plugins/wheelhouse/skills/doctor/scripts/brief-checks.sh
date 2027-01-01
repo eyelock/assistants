@@ -24,7 +24,7 @@ done
 type wl_loaded >/dev/null 2>&1 || { echo "wheelhouse-lib.sh not found beside $0 or in the work-graph skill's scripts folder" >&2; exit 3; }
 need jq
 
-ynm_min=0.8.0
+ynm_min=0.8.1
 
 checks="[]"
 add() {

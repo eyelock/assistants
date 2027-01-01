@@ -37,7 +37,7 @@ case "$1" in
     mkdir -p .ynm
     [ -f .ynm/config.json ] || printf '{\n  "anchor": "0000000"\n}\n' > .ynm/config.json
     echo "initialised project mount in $PWD" ;;
-  --version) echo "@ynm/cli/0.8.0 stub" ;;
+  --version) echo "@ynm/cli/0.8.1 stub" ;;
   move) echo '{"mounts":[]}' ;;
   forget | pin) echo '{"ok":true}' ;;
   recall | list)
