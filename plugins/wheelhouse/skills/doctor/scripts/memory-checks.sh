@@ -41,7 +41,7 @@ case "$cmd" in
     command -v bd >/dev/null 2>&1 && [ -d "$dir/.beads" ] || { echo "$out"; exit 0; }
     mem=$(cd "$dir" && limited "$WL_BD_SECS" bd --readonly memories --json 2>/dev/null)
     if jq -e 'type == "object"' >/dev/null 2>&1 <<<"$mem"; then
-      out=$(jq -nc --argjson m "$mem" '[{name: "beads memory readable", ok: true, level: "info", detail: "\([$m | keys[] | select(. != "schema_version")] | length) memories", fix: null}]')
+      out=$(jq -c '. as $m | [{name: "beads memory readable", ok: true, level: "info", detail: "\([$m | keys[] | select(. != "schema_version")] | length) memories", fix: null}]' <<<"$mem")
     else
       out=$(jq -nc --arg f "cd $dir && bd memories, and read the error" '[{name: "beads memory readable", ok: false, level: "error", detail: "bd --readonly memories --json gave no memory map", fix: $f}]')
     fi

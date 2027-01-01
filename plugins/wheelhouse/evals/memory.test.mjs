@@ -2,7 +2,7 @@
 // real script in a scratch Wheelhouse with ynm and bd stubbed by small stateful node programs, and
 // checks that both backends answer in the same JSON: [{id, kind, text, at, by, bead}], newest first.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   chmodSync,
   mkdirSync,
@@ -76,6 +76,18 @@ if (a[0] === "remember" || a[0] === "supersede") {
     (!level || m.level === level) &&
     (!tags || tags.split(",").every((t) => m.tags.includes(t)))).reverse().map(shown)));
 }
+`;
+
+// Linux refuses one argument over 131072 bytes (assistants #544). A jq wrapper on the path refuses one
+// too, so a case fails on macOS as well, which allows it.
+const LIMIT = 131072;
+const realJq = execFileSync("sh", ["-c", "command -v jq"], { encoding: "utf8" }).trim();
+const jqStub = `#!/bin/bash
+LC_ALL=C
+for a in "$@"; do
+  [ \${#a} -le ${LIMIT} ] || { echo "jq: Argument list too long" >&2; exit 126; }
+done
+exec "${realJq}" "$@"
 `;
 
 function wheelhouse(memory, { remote = false } = {}) {
@@ -717,6 +729,54 @@ test("ynm: shared facts under the Wheelhouse's old name are read, marked legacy,
       r.stdout,
       /legacy: still under the shared name from before wheelhouse 0\.6\.0, `hq`/,
     );
+  } finally {
+    w.done();
+  }
+});
+
+test("ynm: recall reads more than 128 KB of hits, across the new name and the old", () => {
+  const w = wheelhouse("ynm");
+  try {
+    writeFileSync(join(w.dir, "bin", "jq"), jqStub);
+    chmodSync(join(w.dir, "bin", "jq"), 0o755);
+    const text = "x".repeat(2000);
+    // 70 hits under each name, so each name's answer alone is over the limit.
+    const db = ["wheelhouse/hq/seat/gahan", "seat/gahan"].flatMap((namespace, n) =>
+      Array.from({ length: 70 }, (_, i) => ({
+        memoryId: `M${n}-${i}`,
+        namespace,
+        tags: ["handoff"],
+        content: text,
+        level: "distributed",
+        updatedAt: new Date(Date.UTC(2026, 10, 1, 0, n, i)).toISOString(),
+      })),
+    );
+    writeFileSync(join(w.dir, "stub", "ynm.json"), JSON.stringify(db));
+    const hits = w.json(["recall", "--seat", "gahan", "--limit", "200"]);
+    assert.equal(hits.length, db.length);
+  } finally {
+    w.done();
+  }
+});
+
+test("ynm: unmoved adds up a move report over 128 KB", () => {
+  const w = wheelhouse("ynm");
+  try {
+    writeFileSync(join(w.dir, "bin", "jq"), jqStub);
+    chmodSync(join(w.dir, "bin", "jq"), 0o755);
+    const namespaces = Array.from({ length: 2000 }, (_, i) => ({
+      from: `hq/topic-${i}`,
+      to: `wheelhouse/hq/shared/topic-${i}`,
+      memories: 1,
+    }));
+    const report = JSON.stringify({ mounts: [{ level: "distributed", namespaces }] });
+    writeFileSync(join(w.dir, "stub", "report.json"), report);
+    // The first old root has the big report, so it is what the later roots are added to.
+    writeFileSync(
+      join(w.dir, "bin", "ynm"),
+      `#!/bin/sh\ncase "$2" in seat) cat "$STUB_DIR/report.json" ;; *) echo '{"mounts":[]}' ;; esac\n`,
+    );
+    assert.equal(w.json(["unmoved"]).length, namespaces.length);
   } finally {
     w.done();
   }
