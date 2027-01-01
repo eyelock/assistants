@@ -11,5 +11,5 @@ bd create "Merge the ynh 0.13 changelog" --actor dalglish --assignee rook --labe
   --external-ref https://github.com/example/widget/pull/12 --deps "blocks:$changelog" --json >/dev/null
 bd create "Decide whether ynh 0.13 drops Go 1.24" --actor gahan --assignee pat --labels inbox,inbox:decision --json >/dev/null
 mkdir -p .eval
-jq -n '[{memoryId: "01JINBOXNOTE00000000000001", type: "episodic", namespace: "human/rook", subject: "human:rook", tags: ["inbox"], pinned: false,
+jq -n '[{memoryId: "01JINBOXNOTE00000000000001", type: "episodic", namespace: "wheelhouse/hq/human/rook", subject: "human:rook", tags: ["inbox"], pinned: false,
   content: "From anderson: McCoist is off the rota until Monday; Dalglish has the release work."}]' > .eval/ynm-recall.json

@@ -2,7 +2,7 @@
 // real script in a scratch Wheelhouse with ynm and bd stubbed by small stateful node programs, and
 // checks that both backends answer in the same JSON: [{id, kind, text, at, by, bead}], newest first.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   chmodSync,
   mkdirSync,
@@ -65,7 +65,7 @@ if (a[0] === "remember" || a[0] === "supersede") {
 } else if (a[0] === "pin") { db.find((m) => m.memoryId === a[1]).pinned = true; save();
 } else if (a[0] === "forget") { db.find((m) => m.memoryId === opt("memory-id")).tombstoned = true; save();
 } else if (a[0] === "recall") {
-  const ns = opt("namespace"), tags = opt("tags"), subj = opt("subject");
+  const ns = opt("namespace"), tags = opt("tags"), subj = opt("subject"), level = opt("level");
   // Like ynm's toIndexed: recall returns content with the memory's string data values (in key order,
   // joined by a space) appended after a newline, so memory.sh must strip that line.
   const shown = (m) => {
@@ -73,8 +73,21 @@ if (a[0] === "remember" || a[0] === "supersede") {
     return tail ? { ...m, content: m.content + "\\n" + tail } : m;
   };
   console.log(JSON.stringify(db.filter((m) => !m.tombstoned && (!ns || m.namespace === ns) && (!subj || m.subject === subj) &&
+    (!level || m.level === level) &&
     (!tags || tags.split(",").every((t) => m.tags.includes(t)))).reverse().map(shown)));
 }
+`;
+
+// Linux refuses one argument over 131072 bytes (assistants #544). A jq wrapper on the path refuses one
+// too, so a case fails on macOS as well, which allows it.
+const LIMIT = 131072;
+const realJq = execFileSync("sh", ["-c", "command -v jq"], { encoding: "utf8" }).trim();
+const jqStub = `#!/bin/bash
+LC_ALL=C
+for a in "$@"; do
+  [ \${#a} -le ${LIMIT} ] || { echo "jq: Argument list too long" >&2; exit 126; }
+done
+exec "${realJq}" "$@"
 `;
 
 function wheelhouse(memory, { remote = false } = {}) {
@@ -90,6 +103,11 @@ function wheelhouse(memory, { remote = false } = {}) {
   }
   writeFileSync(join(dir, "bin", "git"), `#!/bin/sh\n${remote ? "echo origin" : "true"}\n`);
   chmodSync(join(dir, "bin", "git"), 0o755);
+  mkdirSync(join(dir, ".agents", "harness"), { recursive: true });
+  writeFileSync(
+    join(dir, ".agents", "harness", "plugin.json"),
+    JSON.stringify({ name: "hq", labels: { wheelhouse: "hq" } }),
+  );
   if (memory)
     writeFileSync(
       join(dir, "wheelhouse.json"),
@@ -409,13 +427,13 @@ test("ynm: runs today's ynm commands (namespace, subject, tags, pin on identity)
     const c = w.calls();
     assert.match(
       c,
-      /ynm remember --type semantic --level distributed --subject seat:gahan --tags identity .*--namespace seat\/gahan --content I am Gahan\./,
+      /ynm remember --type semantic --level distributed --subject seat:gahan --tags identity .*--namespace wheelhouse\/hq\/seat\/gahan --content I am Gahan\./,
     );
     assert.match(c, /ynm pin M1/);
     assert.match(c, /--type episodic --level distributed --subject seat:gahan --tags handoff/);
     assert.match(
       c,
-      /--subject human:stakker --tags inbox .*--namespace human\/stakker --content From marr: hi/,
+      /--subject human:stakker --tags inbox .*--namespace wheelhouse\/hq\/human\/stakker --content From marr: hi/,
     );
     assert.doesNotMatch(c, /^bd /m);
   } finally {
@@ -428,7 +446,7 @@ test("ynm: a close note with subject seat:<c> never reports that subject as its 
   try {
     const note = (id, subject, tags, data = {}) => ({
       memoryId: id,
-      namespace: "seat/gahan",
+      namespace: "wheelhouse/hq/seat/gahan",
       tags,
       subject,
       content: `c ${id}`,
@@ -553,6 +571,11 @@ test("ynm (real): memories round-trip exactly and an inbox note parses", {
   const sh = (cmd, args) => spawnSync(cmd, args, { cwd: dir, env, encoding: "utf8" });
   try {
     mkdirSync(env.HOME);
+    mkdirSync(join(dir, ".agents", "harness"), { recursive: true });
+    writeFileSync(
+      join(dir, ".agents", "harness", "plugin.json"),
+      JSON.stringify({ name: "hq", labels: { wheelhouse: "hq" } }),
+    );
     assert.equal(sh("git", ["init", "-q", "."]).status, 0);
     assert.equal(
       sh("git", [
@@ -649,5 +672,112 @@ test("memory.sh makes no temp file: TMPDIR stays empty through remember, recall 
     } finally {
       w.done();
     }
+  }
+});
+
+test("ynm: shared facts under the Wheelhouse's old name are read, marked legacy, and the wake says so", () => {
+  const w = wheelhouse("ynm");
+  try {
+    const fact = (memoryId, namespace, content, level = "distributed") => ({
+      memoryId,
+      namespace,
+      content,
+      level,
+      tags: ["fact"],
+      data: {},
+      updatedAt: `2026-11-01T00:00:0${memoryId.slice(1)}.000Z`,
+    });
+    writeFileSync(
+      join(w.dir, "stub", "ynm.json"),
+      JSON.stringify([
+        fact("M1", "common", "saved with no namespace"),
+        fact("M2", "hq", "under the old shared name"),
+        fact("M3", "hq", "a personal note there", "personal"),
+        fact("M4", "wheelhouse/hq/shared", "under the new name"),
+      ]),
+    );
+    const facts = w.json(["recall", "--shared"]);
+    assert.deepEqual(
+      facts.map((f) => [f.text, f.legacy === true]),
+      [
+        ["under the new name", false],
+        ["under the old shared name", true],
+        ["saved with no namespace", false],
+      ],
+    );
+
+    const roster = join(w.dir, "skills", "roster", "assets");
+    mkdirSync(roster, { recursive: true });
+    writeFileSync(
+      join(roster, "roster.json"),
+      JSON.stringify({ seats: [{ command: "gahan", name: "Gahan", group: "workers" }] }),
+    );
+    const wake = join(plugin, "skills", "wake", "scripts", "wake.sh");
+    const r = spawnSync("bash", [wake, "--seat", "gahan", "--format", "text", "--no-sync"], {
+      cwd: w.dir,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        PATH: `${join(w.dir, "bin")}:${process.env.PATH}`,
+        STUB_DIR: join(w.dir, "stub"),
+        WAKE_HEADLESS: "1",
+      },
+    });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /under the old shared name/);
+    assert.match(
+      r.stdout,
+      /legacy: still under the shared name from before wheelhouse 0\.6\.0, `hq`/,
+    );
+  } finally {
+    w.done();
+  }
+});
+
+test("ynm: recall reads more than 128 KB of hits, across the new name and the old", () => {
+  const w = wheelhouse("ynm");
+  try {
+    writeFileSync(join(w.dir, "bin", "jq"), jqStub);
+    chmodSync(join(w.dir, "bin", "jq"), 0o755);
+    const text = "x".repeat(2000);
+    // 70 hits under each name, so each name's answer alone is over the limit.
+    const db = ["wheelhouse/hq/seat/gahan", "seat/gahan"].flatMap((namespace, n) =>
+      Array.from({ length: 70 }, (_, i) => ({
+        memoryId: `M${n}-${i}`,
+        namespace,
+        tags: ["handoff"],
+        content: text,
+        level: "distributed",
+        updatedAt: new Date(Date.UTC(2026, 10, 1, 0, n, i)).toISOString(),
+      })),
+    );
+    writeFileSync(join(w.dir, "stub", "ynm.json"), JSON.stringify(db));
+    const hits = w.json(["recall", "--seat", "gahan", "--limit", "200"]);
+    assert.equal(hits.length, db.length);
+  } finally {
+    w.done();
+  }
+});
+
+test("ynm: unmoved adds up a move report over 128 KB", () => {
+  const w = wheelhouse("ynm");
+  try {
+    writeFileSync(join(w.dir, "bin", "jq"), jqStub);
+    chmodSync(join(w.dir, "bin", "jq"), 0o755);
+    const namespaces = Array.from({ length: 2000 }, (_, i) => ({
+      from: `hq/topic-${i}`,
+      to: `wheelhouse/hq/shared/topic-${i}`,
+      memories: 1,
+    }));
+    const report = JSON.stringify({ mounts: [{ level: "distributed", namespaces }] });
+    writeFileSync(join(w.dir, "stub", "report.json"), report);
+    // The first old root has the big report, so it is what the later roots are added to.
+    writeFileSync(
+      join(w.dir, "bin", "ynm"),
+      `#!/bin/sh\ncase "$2" in seat) cat "$STUB_DIR/report.json" ;; *) echo '{"mounts":[]}' ;; esac\n`,
+    );
+    assert.equal(w.json(["unmoved"]).length, namespaces.length);
+  } finally {
+    w.done();
   }
 });

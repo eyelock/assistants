@@ -82,6 +82,11 @@ JSON
 
 const withWheelhouse = (fn, { gh = true } = {}) => {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-inbox-held-"));
+  mkdirSync(join(dir, ".agents", "harness"), { recursive: true });
+  writeFileSync(
+    join(dir, ".agents", "harness", "plugin.json"),
+    JSON.stringify({ name: "hq", labels: { wheelhouse: "hq" } }),
+  );
   try {
     mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
     writeFileSync(join(dir, "skills", "roster", "assets", "roster.json"), JSON.stringify(roster));

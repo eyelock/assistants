@@ -333,7 +333,7 @@ never do it yourself. Ask through the humans' inbox, with this skill's inbox scr
    `--priority <0-4>` sets any inbox bead's priority (0 highest); without it, a bead other than
    a report keeps bd's default, 2.
 4. **Tell them things** that need no action with a note instead of a bead: it waits in their
-   inbox, in the Wheelhouse's memory (through `memory.sh`: ynm namespace `human/<command>` tagged
+   inbox, in the Wheelhouse's memory (through `memory.sh`: ynm namespace `wheelhouse/<wheelhouse>/human/<command>` tagged
    `inbox`, or Beads keys `human/<command>/note/...`), until the desk relays it:
 
    ```bash
@@ -362,7 +362,7 @@ it. If bd or ynm fails, it exits 3 and names the failure in `errors`, still prin
 returned: a broken tool never reads as an empty inbox. A merge item whose pull request is not ready is not the human's to do: `show` leaves it out of `beads` and lists it apart, with why, and the desk acts on it: `held` (draft or conflicting) waits and returns by itself; `merged` is done, so the desk closes the item with `inbox.sh close`; `closed` (without merging) needs the desk to route it, because its work is stuck. All the pull requests are read in one bounded gh call (`WL_INBOX_GH_SECS`, default 10); if it fails or runs out, every item is kept. Who is at the desk is per session: with no name, the desk shows the default
 human's inbox; when someone names themselves ("it's me, <name>"), the desk runs
 `bash <skills>/work-graph/scripts/inbox.sh show --name <Name>` for the rest of the session, which adds their inbox
-(the beads assigned to their lowercase name, and the ynm notes in `human/<command>`). Nothing is
+(the beads assigned to their lowercase name, and the ynm notes in their human namespace). Nothing is
 registered or written to the repository: no roster entry, no email, no username.
 
 ## Asking another seat

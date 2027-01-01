@@ -1,5 +1,6 @@
 {
   "name": "eno",
+  "labels": { "wheelhouse": "hq" },
   "version": "0.1.0",
   "includes": [
     { "git": "../..", "pick": ["skills/roster"] },
@@ -8,11 +9,21 @@
       "ref": "0123456789abcdef0123456789abcdef01234567"
     }
   ],
+  "mcp_servers": {
+    "ynm": {
+      "command": "ynm",
+      "args": ["serve"],
+      "env": {
+        "YNM_NAMESPACE": "wheelhouse/hq/seat/eno",
+        "YNM_CONTEXT_NAMESPACES": "wheelhouse/hq/seat/eno,common=15%,wheelhouse/hq/shared=10%,@me=10%"
+      }
+    }
+  },
   "hooks": {
     "on_session_start": [
       { "command": "bash scripts/wake.sh --seat eno --format text || true" },
       {
-        "command": "ynm hook session-start --namespace seat/eno --namespace common=15% --namespace user=10%"
+        "command": "YNM_NAMESPACE=wheelhouse/hq/seat/eno YNM_CONTEXT_NAMESPACES=wheelhouse/hq/seat/eno,common=15%,wheelhouse/hq/shared=10%,@me=10% ynm hook session-start --namespace wheelhouse/hq/seat/eno --namespace common=15% --namespace wheelhouse/hq/shared=10% --namespace @me=10%"
       }
     ]
   }

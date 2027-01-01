@@ -354,9 +354,13 @@ if [ -f "$roster" ]; then
   fi
   # Every harness, the desk's too, carries wheelhouse:<this Wheelhouse's name> in its
   # labels, an object {"wheelhouse": "<name>"} (ynh 0.17.0 or later), so ynr query runs --label wheelhouse:<name> picks out this
-  # Wheelhouse's records when several share a spool. The name is the desk's.
-  wname=$(jq -r '.name // empty' "$dir/.agents/harness/plugin.json" 2>/dev/null)
-  if [ -n "$wname" ]; then
+  # Wheelhouse's records when several share a spool. The name is the desk's label, never its "name" (the
+  # desk's seat name). With ynm memory, ynm-hook-checks.sh's "wheelhouse name" covers this.
+  wname=$(jq -r '(.labels.wheelhouse)? // empty | strings' "$dir/.agents/harness/plugin.json" 2>/dev/null)
+  if [ "$backend" = beads ] && [ -z "$wname" ]; then
+    add "seats labelled" false warn "the desk's manifest has no labels.wheelhouse, so the Wheelhouse has no name" \
+      "add \"labels\": {\"wheelhouse\": \"<name>\"} to the desk's and every seat's .agents/harness/plugin.json, then ynh update"
+  elif [ "$backend" = beads ]; then
     nolabel=""
     wronglabel=""
     while IFS=$'\t' read -r cmd harness; do
@@ -477,7 +481,7 @@ fi
 # --- humans ------------------------------------------------------------------
 # The roster's humans, beside its seats (exactly one is the default human: static-checks.sh).
 # Every bead still open is assigned to a seat,
-# to the default human, or to a human command with a human/<command> namespace
+# to the default human, or to a human command with its own human namespace
 # in ynm (or an inbox bead, which inbox.sh labels), so none waits on someone
 # whose inbox nobody can show.
 if [ -f "$roster" ]; then
@@ -490,7 +494,7 @@ if [ -f "$roster" ]; then
       | map(select(.status != "closed" and (.assignee // "") != "" and ((.assignee) as $a | $known | index($a) | not)
           and ((.labels // []) | index("inbox") | not)))
       | .[] | "\(.id) \(.assignee)"' 2>/dev/null)
-    # Outside the roster, a human is one with human/<command> memory.
+    # Outside the roster, a human is one with memory in its human namespace.
     stray=""
     while read -r sid sassignee; do
       [ -n "$sid" ] || continue
@@ -500,7 +504,7 @@ if [ -f "$roster" ]; then
       stray="${stray:+$stray }$sid ($sassignee)"
     done <<<"$strays"
     if [ -n "$stray" ]; then
-      add "assignees known" false warn "open beads assigned to someone who is neither a seat, nor the default human, nor a human with a human/<command> namespace in ynm, so no seat takes them and no inbox shows them: $stray" \
+      add "assignees known" false warn "open beads assigned to someone who is neither a seat, nor the default human, nor a human with memory in a human namespace in ynm, so no seat takes them and no inbox shows them: $stray" \
         "reassign each to a seat, or to a human (the default human unless you know who); a person who should have them names themselves at the desk (\"it's me, <name>\"), which shows their inbox for that session"
     else
       add "assignees known" true info "every open bead is unassigned, or assigned to a seat, the default human, or a human with a ynm namespace"

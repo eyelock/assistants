@@ -192,9 +192,10 @@ the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and no
 | Wake first (the desk only) | the roster's seats with the role `ci-watcher` and `releaser`, right after the inbox: "Wake first: <CI watcher> (open PRs and CI), <releaser> (release in hand: next on the route)". Absent when the roster has neither role. In the JSON it is `wakeFirst` |
 | Record sensors (the desk only) | the patrol's last record-sensor counts, from `.wheelhouse/record-sensors.json`: one line per sensor above zero (with "rose from N" when it rose), one for a sensor that could not be counted, and a warning when the counts are older than twice the patrol's interval. Absent when every count is zero and fresh, or when no patrol has run. In the JSON it is `recordSensors`. Relay it to the human at the desk |
 | Asks between seats (the desk only) | every open ask, from `<skills>/work-graph/scripts/ask.sh show --all`: kind, asker, answering seat, age and what it blocks, oldest first. Say so in your reply when they couldn't be read (never "no open asks"); route a return and chase an old one. Bounded by `WAKE_ASK_SECS` (90) |
-| What the Wheelhouse knows | the shared facts (`memory.sh recall --shared`), at most ten; shown when there are any |
-| Who you are | your identity, pinned in your namespace `seat/<command>`; or, when your memory couldn't be read, **Memory couldn't be read** in its place |
+| What the Wheelhouse knows | the shared facts (`memory.sh recall --shared`), at most ten; shown when there are any. Any still under the shared name from before 0.6.0 (`<wheelhouse>`) are read too, and the block says so |
+| Who you are | your identity, pinned in your namespace (`wheelhouse/<wheelhouse>/seat/<command>`); or, when your memory couldn't be read, **Memory couldn't be read** in its place |
 | Your purpose | the mandate in your charter |
+| Notes under old names | only when some of your memory is still under `seat/<command>`, its name from before 0.6.0: it is shown, but the session start does not load it until `ynm move` moves it |
 | Where you left off | your latest handoff notes; **Memory couldn't be read** when your memory couldn't be read |
 | What you have been thanked for | your Kudos |
 | Your record | the beads you closed most recently |
@@ -228,7 +229,7 @@ the claim, not bd's lease: nothing heartbeats it, no lease expires on it, and no
    hand. Relay both reports together with the inbox, and don't check GitHub yourself.
 1. **Memory couldn't be read?** If the block says **Memory couldn't be read** (the JSON has `memoryRead: false`), your identity, handoff notes and Kudos are missing, not empty: say so in your reply, don't use the `birth` skill, and run the recalls under "If there is no wake script" yourself before deciding you have no identity.
    **First session?** Otherwise, if the block says you have no identity yet, this is your birth: use the
-   `birth` skill before anything else. It ends with your identity written in `seat/<command>`
+   `birth` skill before anything else. It ends with your identity written in your namespace
    and kept in front of you (`memory.sh` pins it), so you see it every time you wake.
 2. **Who you are** is yours. If it no longer fits, change it (write it again with
    `bash <skills>/work-graph/scripts/memory.sh remember --actor <command> --seat <command> --kind identity --text "<who you are>"`,

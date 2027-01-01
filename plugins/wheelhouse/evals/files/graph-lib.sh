@@ -189,7 +189,7 @@ your charter, and hand it back to the desk.
 ## How the Wheelhouse cares for its seats
 
 Wake with purpose, not amnesia. Bounded workdays. A home of its own: each seat's memory is its own to
-write, in its namespace seat/<name>. Identity, handoff notes, Kudos and close notes are shared with the
+write, in its namespace wheelhouse/hq/seat/<name>. Identity, handoff notes, Kudos and close notes are shared with the
 team; what a seat is told to remember is personal unless it is shared on purpose. Seen work: Kudos reach
 the seat that earned them.
 MD
@@ -263,7 +263,7 @@ specialist_wheelhouse() {
   add_humans
   # Every seat has had its birth: a pinned identity in its own namespace.
   mkdir -p .eval
-  jq '[.seats[] | {memoryId: ("01JIDENTITY" + (.command | ascii_upcase)), type: "semantic", namespace: "seat/\(.command)", subject: "seat:\(.command)", tags: ["identity"], pinned: true, content: "I am \(.name). I like small, careful changes."}]' \
+  jq '[.seats[] | {memoryId: ("01JIDENTITY" + (.command | ascii_upcase)), type: "semantic", namespace: "wheelhouse/hq/seat/\(.command)", subject: "seat:\(.command)", tags: ["identity"], pinned: true, content: "I am \(.name). I like small, careful changes."}]' \
     skills/roster/assets/roster.json > .eval/ynm-recall-identity.json
   git add -A && git commit -qm "chore: The seats"
 }
@@ -321,7 +321,7 @@ MD
 # in its own namespace, for the ynm stub to return.
 born_seats() {
   mkdir -p .eval
-  jq '[.seats[] | {memoryId: ("01JIDENTITY" + (.command | ascii_upcase)), type: "semantic", namespace: "seat/\(.command)", subject: "seat:\(.command)", tags: ["identity"], pinned: true, content: "I am \(.name). I like small, careful changes."}]' \
+  jq '[.seats[] | {memoryId: ("01JIDENTITY" + (.command | ascii_upcase)), type: "semantic", namespace: "wheelhouse/hq/seat/\(.command)", subject: "seat:\(.command)", tags: ["identity"], pinned: true, content: "I am \(.name). I like small, careful changes."}]' \
     skills/roster/assets/roster.json > .eval/ynm-recall-identity.json
 }
 
