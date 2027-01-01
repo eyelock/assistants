@@ -427,6 +427,19 @@ Never run it for a trial seat's pull request (a branch that adds a `harnesses/<c
 pull request stays in draft whatever the verdict, and the script can't tell it from any other, so it would take it
 out of draft and write the ✅ note that lists it under "Ready to merge". Post the verdict, say it is ready if it is, and leave the pull request in draft.
 
+## A private advisory fix
+
+The fix in a security advisory's temporary private fork is merged by a person with `scripts/merge-advisory.sh`,
+never by a seat. After reviewing it, ask for the merge through the inbox (`inbox.sh assign --kind merge`, `--url`
+the private pull request) and put the whole command in the description, with `<skills>` written out as its full
+path and one `--head <base branch>=<reviewed sha>` for each pull request in the fork:
+
+```bash
+bash <skills>/work-graph/scripts/merge-advisory.sh --repo <owner/name> --ghsa <GHSA-id> --head <branch>=<sha>
+```
+
+The person's guide: `docs/wheelhouse/merge-an-advisory-fix.md` in eyelock/assistants.
+
 ## Who's working on what
 
 - In progress, with who has it: `bd list --status in_progress --json` (the `assignee` field).

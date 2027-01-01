@@ -86,5 +86,8 @@ programme managers and verifiers on `deep`; the `doctor` warns about a seat with
 
 ## How-to guides
 
+- [Merge a private advisory fix](merge-an-advisory-fix.md): take the fix in a security advisory's private fork to
+  merged, opening the ruleset bypass only while you click.
+
 - [Adopt guards and sensors](adopt-guards-and-sensors.md): pin the plugin, let its hooks run, fill
   `wheelhouse.json`, commit a baseline, and turn each guard from `log` to `block`.

@@ -215,3 +215,5 @@ defence
 lockdown
 typesafe
 dispatchable
+ghsa
+GHSA
