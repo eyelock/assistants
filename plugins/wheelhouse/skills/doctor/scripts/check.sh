@@ -255,6 +255,15 @@ else
   fi
 fi
 
+# What each harness loads from ynm at session start, in every wake mode.
+if [ "$backend" = ynm ]; then
+  if hookchecks=$(bash "$here/ynm-hook-checks.sh" --dir "$dir") && [ -n "$hookchecks" ]; then
+    checks=$(jq -c --argjson m "$hookchecks" '. + $m' <<<"$checks")
+  else
+    add "memory hooks checked" false error "ynm-hook-checks.sh did not run, so what the seats load is unchecked" "run $here/ynm-hook-checks.sh --dir $dir and read its error"
+  fi
+fi
+
 # --- Beads -------------------------------------------------------------------
 if ! command -v bd >/dev/null 2>&1; then
   add "beads installed" false error "bd is not on PATH" "brew install beads"
