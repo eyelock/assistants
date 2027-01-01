@@ -501,6 +501,26 @@ test("the starter manifest, roster and wheelhouse.json from create-wheelhouse pa
   );
   mkdirSync(join(dir, ".ynm")); // `ynm init`
   writeFileSync(join(dir, ".ynm", "config.json"), "{}");
+  // ynm's repository is stood in for by a local one tagged for the installed ynm, so the set-up can pin
+  // its include without the network.
+  const releases = join(dir, "ynm-releases");
+  const version = spawnSync("ynm", ["--version"], { encoding: "utf8" }).stdout.match(
+    /\/(\d+\.\d+\.\d+) /,
+  )[1];
+  const git = (...args) => {
+    const r = spawnSync(
+      "git",
+      ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...args],
+      {
+        encoding: "utf8",
+      },
+    );
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout.trim();
+  };
+  git("init", "-q", releases);
+  git("-C", releases, "commit", "-q", "--allow-empty", "-m", "release");
+  git("-C", releases, "tag", `v${version}`);
   const setup = join(plugin, "skills", "add-seat", "scripts", "ynm-setup.sh");
   const s = spawnSync("bash", [setup, "--harness", "."], {
     cwd: dir,
@@ -510,16 +530,12 @@ test("the starter manifest, roster and wheelhouse.json from create-wheelhouse pa
       HOME: join(dir, "home"),
       YNM_HOME: join(dir, "ynm-home"),
       YNH_HOME: join(dir, "ynh-home"),
+      GIT_CONFIG_COUNT: "1",
+      GIT_CONFIG_KEY_0: `url.${releases}.insteadOf`,
+      GIT_CONFIG_VALUE_0: "https://github.com/eyelock/ynm",
     },
   });
   assert.equal(s.status, 0, s.stderr);
-  // ynm's own `client install` writes its include with no ref; pin it, as includes-pinned's fix line says.
-  const manifest = join(dir, ".agents", "harness", "plugin.json");
-  const desk = JSON.parse(readFileSync(manifest, "utf8"));
-  const ynm = desk.includes.filter((i) => i.git === "https://github.com/eyelock/ynm");
-  assert.equal(ynm.length, 1, "the set-up adds one ynm include");
-  ynm[0].ref = "0".repeat(40);
-  writeFileSync(manifest, JSON.stringify(desk));
   for (const name of SENSORS) {
     const r = run(name, dir);
     if (name === "guards-not-relaxed") assert.equal(r.code, 1, "reports the guards left in log");
