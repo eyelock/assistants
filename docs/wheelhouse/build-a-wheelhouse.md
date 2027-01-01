@@ -41,7 +41,7 @@ the story without a model.
 
 ## Prerequisites
 
-- `ynh` and `ynd` 0.18.0 or later (the desk's `delegate_questions` needs it: an older `ynh` refuses the harness at install), `ynm` 0.5.0 or later, and Beads (`bd`) 1.3 or later, on your PATH
+- `ynh` and `ynd` 0.18.0 or later (the desk's `delegate_questions` needs it: an older `ynh` refuses the harness at install), `ynm` 0.6.7 or later (0.7.1 recommended: from that version `ynm client install` leaves a changed hook alone), and Beads (`bd`) 1.3 or later, on your PATH
 - `git` and `jq`, and a network connection (the seats include skills from GitHub)
 - To talk to the agents: Claude Code (`claude`), signed in. About twenty Sonnet sessions in all,
   most of them short. Without it, follow the "what it did" path instead.
@@ -54,7 +54,7 @@ ynm --version
 bd --version
 ```
 
-Expected: a 0.13 version twice (such as `0.13.0`), then a line starting `@ynm/cli/0.4.` and a
+Expected: a 0.13 version twice (such as `0.13.0`), then a line starting `@ynm/cli/` with a version of 0.6.7 or later, and a
 line starting `bd version 1.3.`
 
 To install what's missing: `brew install eyelock/tap/ynh eyelock/tap/ynm beads jq`.

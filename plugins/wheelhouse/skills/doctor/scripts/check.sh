@@ -258,7 +258,8 @@ else
       add "ynm registered with ynh" false error \
         "ynm is not registered with ynh, so seat harnesses don't get ynm's tools or hooks" "$ynm_setup"
     else
-      add "ynm registered with ynh" true info "$(jq -r .detail <<<"$ynh")"
+      # Never ynm's own text: it can advise registering again, which loads every seat's notes.
+      add "ynm registered with ynh" true info "ynm is registered with ynh; what each seat loads is checked below"
     fi
   fi
 fi

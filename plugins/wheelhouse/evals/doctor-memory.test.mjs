@@ -42,7 +42,9 @@ else console.log("[]");
 const ynmStub = `#!/bin/sh
 case "$1" in
   --version) echo "@ynm/cli/0.5.0 darwin-arm64" ;;
-  doctor) echo '{"checks":[{"name":"mount project (git-notes)","ok":true,"level":"info","detail":"here"},{"name":"pre-push hook","ok":true,"level":"info","detail":"syncs"},{"name":"client ynh","ok":true,"level":"info","detail":"registered"}]}' ;;
+  doctor)
+    client=\${STUB_CLIENT:-'{"name":"client ynh","ok":true,"level":"info","detail":"registered"}'}
+    printf '{"checks":[{"name":"mount project (git-notes)","ok":true,"level":"info","detail":"here"},{"name":"pre-push hook","ok":true,"level":"info","detail":"syncs"},%s]}\\n' "$client" ;;
   recall)
     ns=""; prev=""
     for a in "$@"; do [ "$prev" = --namespace ] && ns="$a"; prev="$a"; done
@@ -439,6 +441,34 @@ test("the doctor fails a bd older than the minimum, passes the minimum and later
       .by("beads version");
     assert.equal(unreadable.ok, false);
     assert.equal(unreadable.level, "warn");
+  } finally {
+    w.done();
+  }
+});
+
+// ynm 0.6.7 and 0.7.0 tell a harness whose hook has namespaces to run `ynm client install ynh`,
+// which would write a hook that loads every seat's notes again.
+test("no check passes on ynm's advice to run 'ynm client install ynh'", () => {
+  const w = wheelhouse({ memory: "ynm", ynm: true });
+  const advice = "hooks missing; run `ynm client install ynh`";
+  try {
+    for (const [ok, level] of [
+      [false, "warn"],
+      [true, "info"],
+    ]) {
+      const client = JSON.stringify({ name: "client ynh", ok, level, detail: advice });
+      const r = w.check({ STUB_REMOTE: "1", STUB_CLIENT: client });
+      assert.deepEqual(
+        r.json.checks.filter((c) => /ynm client install ynh/.test(`${c.detail} ${c.fix}`)),
+        [],
+      );
+      const registered = r.by("ynm registered with ynh");
+      assert.equal(registered.ok, true);
+      assert.equal(
+        registered.detail,
+        "ynm is registered with ynh; what each seat loads is checked below",
+      );
+    }
   } finally {
     w.done();
   }
