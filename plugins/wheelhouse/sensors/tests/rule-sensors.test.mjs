@@ -35,6 +35,7 @@ const SENSORS = [
   "facts-single-source",
   "prose-budget",
   "guards-not-relaxed",
+  "memory-isolation",
 ];
 
 // guards-not-relaxed reports a guard left in log mode and does not block; prose-budget counts.
@@ -70,7 +71,8 @@ function run(sensor, cwd) {
   const r = spawnSync(join(rules, `${sensor}.sh`), [], {
     cwd,
     encoding: "utf8",
-    env: { PATH: bin, HOME: tmpdir() },
+    // memory-isolation runs the real ynm, so it needs the whole PATH; it makes its own scratch HOME.
+    env: { PATH: sensor === "memory-isolation" ? process.env.PATH : bin, HOME: tmpdir() },
   });
   return { code: r.status, out: r.stdout + r.stderr };
 }

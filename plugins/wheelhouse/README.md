@@ -73,7 +73,7 @@ Run the `doctor` skill to check all of this.
 
 ## Rule sensors
 
-The plugin declares nine `command` sensors in `.agents/harness/plugin.json`, eight blocking and one advisory (`guards-not-relaxed`), one script each under `sensors/rules/`. They are plain bash and `jq`, run in the root of a Wheelhouse repository (the tree under test), read nothing from ynh and print one line per violation, exiting 1 if there is any. Each has a fixture built to trip it under `sensors/fixtures/<name>/`, and `sensors/fixtures/clean/` is a Wheelhouse that passes all nine.
+The plugin declares ten `command` sensors in `.agents/harness/plugin.json`, nine blocking and one advisory (`guards-not-relaxed`), one script each under `sensors/rules/`. They are plain bash and `jq` (`memory-isolation` also runs `git` and `ynm`), run in the root of a Wheelhouse repository (the tree under test), read nothing from ynh and print one line per violation, exiting 1 if there is any. Each has a fixture built to trip it under `sensors/fixtures/<name>/`, and `sensors/fixtures/clean/` is a Wheelhouse that passes all ten.
 
 | Sensor | Fails when |
 |---|---|
@@ -86,5 +86,8 @@ The plugin declares nine `command` sensors in `.agents/harness/plugin.json`, eig
 | `facts-single-source` | The constitution or a charter restates the sanctioned `--force` cases that `wheelhouse.json` holds in `sanctioned_force`: a count of them ("one of the two sanctioned uses") or the wording of a case (its `on` text). Nothing else in `wheelhouse.json` is read yet |
 | `prose-budget` | The constitution has more words than `budgets.constitution_words`, or a charter more than `budgets.charter_words`, in `wheelhouse.json`. A budget not set is not checked. Declared with `ratchet: count` |
 | `guards-not-relaxed` | `guards.mode` is `log`, or `guards.overrides` puts a guard in `log`. **Advisory**: it reports a guard left relaxed and does not block, as a Wheelhouse starts its guards in `log` |
+| `memory-isolation` | A session would load a note that is not its own, or would miss one that is. It plants one codeword for the desk, each seat and each shared namespace in a scratch store, then runs each harness's own ynm start commands, as its manifest holds them, at the three block sizes. A harness with no such command fails too. With Beads memory it checks nothing |
+
+`memory-isolation` needs `ynm` 0.6.7 or later on the `PATH`, in CI too: a missing `ynm` fails it, it never skips. It writes only a scratch folder in `TMPDIR`, which it removes, and never reads or writes your memory stores. It takes a few seconds for each harness. It covers the start hook only: ynm's own tools and commands, and where a session starts, are ynm's to test. Two Wheelhouses with a seat of one name, and two people's `user/` notes in one store, are not covered until wheelhouse 0.6.0 changes the names.
 
 `roster-consistent`, `no-forked-scripts` and `work-in-beads` wrap the doctor's checks (`skills/doctor/scripts/static-checks.sh`), which moved behind the sensors and were not rewritten. To adopt them, include the plugin in the Wheelhouse's desk and run `ynh check <desk> --calibrate`, then `ynh check <desk>` in CI. A `pick` include of the plugin still carries all its sensors and its hooks (it is the `pick` that narrows skills only), so an include that must not carry the sensors needs `"sensors": false`.
