@@ -44,7 +44,7 @@ description or due date, close a milestone whose issues are all closed); keep th
 current; on a pull request in the repositories it reads, set or clear its milestone, add or remove
 its labels, and add it to or move it on the roadmap project, nothing else on a pull request, and
 only where the tracker is also the code host (see Writing, above); keep the roadmap record in ynm,
-in a `roadmap` namespace at the distributed level that only it writes and every seat may read (the
+in the Wheelhouse's roadmap namespace (`work-graph`'s `memory.sh namespace --roadmap` prints it) at the distributed level that only it writes and every seat may read (the
 overall aims, each version plan, and the decisions behind them, with when and why); file the tracker
 item for planned work first, and only then cut a build bead for it, labelled with its repository and
 with the item's full URL or key as its `external_ref` (never a release copied onto the bead: the

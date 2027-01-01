@@ -88,7 +88,7 @@ dream"). Read it there in full (`bd comments <bead-id>`):
 > `dream.hostedJudgePersonal` is set.
 > **When:** when `ynm dream` is run, and, for namespaces the trigger lists, by itself after a number
 > of new memories or days (20 and 14 by default).
-> **Where the brief is kept, and who can read it:** your brief is one memory, `brief:seat/<you>`,
+> **Where the brief is kept, and who can read it:** your brief is one memory, `brief:wheelhouse/<wheelhouse>/seat/<you>`,
 > itself shared, in the store its sources are in (one for each such store). Whoever can read that
 > store, or the remote it syncs to, can read it. You list it with each item's sources, and remove or
 > rewrite any item.
@@ -175,35 +175,36 @@ session is opened for it). Claim it again
 2. **Write one reflection, straight away**, while the conversation is fresh: your own account of
    the cycle, under the same six headings, with no others. It may say more than the bead did: it
    is your memory. Write the text to a file, then record it. The cycle number `<N>` is in the
-   bead:
+   bead. In these commands `<wheelhouse>` is your Wheelhouse's name:
+   `bash <skills>/work-graph/scripts/memory.sh namespace --seat <you>` prints your namespace whole.
 
    ```bash
-   ynm remember --type reflective --namespace seat/<you> --subject seat:<you> \
+   ynm remember --type reflective --namespace wheelhouse/<wheelhouse>/seat/<you> --subject seat:<you> \
      --tags retro --tags cycle-<N> --data '{"cycle":<N>}' --content "$(cat <file>)"
    ```
 
    Note the printed memory id, and check it is not empty or null before the next steps (read ids
    from the text output, or check).
 
-3. **Dream, alone.** Tidy your own `seat/<you>` memory, and nobody else's.
+3. **Dream, alone.** Tidy your own `wheelhouse/<wheelhouse>/seat/<you>` memory, and nobody else's.
 
    **Check your brief first.** List it with each item's sources:
 
    ```bash
-   ynm brief list seat/<you> --json
+   ynm brief list wheelhouse/<wheelhouse>/seat/<you> --json
    ```
 
    Check every item against the sources printed with it, not against what you remember: does each
    claim, name and date stand in them, and is it still true? Correct what does not, with the reason:
 
    ```bash
-   ynm brief rewrite seat/<you> <item-id> --text "..." --reason "..."
-   ynm brief remove seat/<you> <item-id> --reason "..."
+   ynm brief rewrite wheelhouse/<wheelhouse>/seat/<you> <item-id> --text "..." --reason "..."
+   ynm brief remove wheelhouse/<wheelhouse>/seat/<you> <item-id> --reason "..."
    ```
 
    A correction is kept against the item's sources, so the next dream does not write the old words
    back. Where a source itself is wrong, supersede or forget the source too. No brief yet (`no brief
-   of seat/<you>`) means there is nothing to check.
+   of wheelhouse/<wheelhouse>/seat/<you>`) means there is nothing to check.
 
    **Then tidy the rest**, forgetting what no longer matters:
 
@@ -215,13 +216,13 @@ session is opened for it). Claim it again
    - never touch your pinned identity.
 
    You may write lessons for yourself: a procedural memory in your own namespace, tagged
-   `lesson` (`ynm remember --type procedural --namespace seat/<you> --tags lesson --content
+   `lesson` (`ynm remember --type procedural --namespace wheelhouse/<wheelhouse>/seat/<you> --tags lesson --content
    "..."`). A lesson is how you change yourself. A change to a charter, rule, skill or script is
    not a lesson: it is a suggestion under One change.
 
    For any `miss:` kind that appears twice or more in your Review fixes section for the window, write
-   one lesson (procedural, namespace `seat/<you>`, tags `lesson` and `miss:<kind>`), or supersede the
-   lesson you already have for that kind (`ynm recall --namespace seat/<you> --tags lesson --tags
+   one lesson (procedural, namespace `wheelhouse/<wheelhouse>/seat/<you>`, tags `lesson` and `miss:<kind>`), or supersede the
+   lesson you already have for that kind (`ynm recall --namespace wheelhouse/<wheelhouse>/seat/<you> --tags lesson --tags
    miss:<kind>`). These count in `lessons` like any other.
 
    Count as you go: how many you consolidated, superseded and forgot, and how many lessons you
@@ -231,15 +232,15 @@ session is opened for it). Claim it again
    is nothing to answer:
 
    ```bash
-   ynm consent list seat/<you>
+   ynm consent list wheelhouse/<wheelhouse>/seat/<you>
    ```
 
    It shows each proposed shared idea your memories led to, beside your own memories only. Answer
    each in your own session, from your memories and what you know:
 
    ```bash
-   ynm consent yes seat/<you> <candidate-id>
-   ynm consent no seat/<you> <candidate-id>
+   ynm consent yes wheelhouse/<wheelhouse>/seat/<you> <candidate-id>
+   ynm consent no wheelhouse/<wheelhouse>/seat/<you> <candidate-id>
    ```
 
    A no is final. `nothing to answer` and `no namespace is asked` need nothing from you. Never write
@@ -251,8 +252,8 @@ session is opened for it). Claim it again
    brief's counts come from the dream's own record, never from your tally: read them with
 
    ```bash
-   ynm list --namespace seat/<you> --type reflective --json \
-     | jq '.[] | select(.current.subject == "brief:seat/<you>") | .current.data.counts'
+   ynm list --namespace wheelhouse/<wheelhouse>/seat/<you> --type reflective --json \
+     | jq '.[] | select(.current.subject == "brief:wheelhouse/<wheelhouse>/seat/<you>") | .current.data.counts'
    ```
 
    and copy them as `"brief"` (`added`, `dropped`, `corrected`: what the last dream that wrote the

@@ -40,7 +40,7 @@
 # and each seat held, with why. It never runs `ynh trust accept`.
 #
 # Every run also checks that each roster seat is installed (ynh ls) and born (a
-# pinned identity in seat/<command>, in ynm or Beads by wheelhouse.json's memory key), and reports any that is not with the
+# pinned identity in the seat's own namespace, in ynm or Beads by wheelhouse.json's memory key), and reports any that is not with the
 # exact install command. It runs the safe steps, then the doctor, then prints
 # the seats to restart. --dry-run only prints. It prints one JSON object.
 #

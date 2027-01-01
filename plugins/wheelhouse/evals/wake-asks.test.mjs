@@ -53,6 +53,11 @@ function run(
   } = {},
 ) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-wake-asks-"));
+  mkdirSync(join(dir, ".agents", "harness"), { recursive: true });
+  writeFileSync(
+    join(dir, ".agents", "harness", "plugin.json"),
+    JSON.stringify({ name: "hq", labels: { wheelhouse: "hq" } }),
+  );
   try {
     const wakeDir = beside ? join(dir, "scripts") : join(dir, "skills", "wake", "scripts");
     const wgDir = beside ? join(dir, "scripts") : join(dir, "skills", "work-graph", "scripts");
@@ -87,7 +92,7 @@ case "$*" in
   *) echo '[]' ;;
 esac
 `,
-      ynm: `#!/bin/sh\ncase "$1" in recall) cat "${join(dir, "reports.json")}" ;; *) echo '[]' ;; esac\n`,
+      ynm: `#!/bin/sh\ncase "$1" in recall) case "$*" in *"--namespace wheelhouse/"*) cat "${join(dir, "reports.json")}" ;; *) echo '[]' ;; esac ;; *) echo '[]' ;; esac\n`,
       gh: "#!/bin/sh\nexit 1\n",
     };
     for (const [name, body] of Object.entries(stubs)) {

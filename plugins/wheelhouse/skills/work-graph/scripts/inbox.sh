@@ -13,7 +13,7 @@
 #             blocking the bead it holds up, labelled with the repository it
 #             touches. A merge or review needs --url and a repository.
 #   note      an FYI for a human: a memory of kind note for that human, written
-#             through memory.sh (ynm namespace human/<command> tagged inbox, or a
+#             through memory.sh (ynm namespace wheelhouse/<w>/human/<command> tagged inbox, or a
 #             Beads memory human/<command>/note/...), shown at the desk's wake
 #             until it is relayed.
 #   close     closes a human's inbox bead with a reason, once the human has done
@@ -150,7 +150,7 @@ default_human() {
   jq -r '[.humans[] | select(.default == true)][0].command' "$roster"
 }
 
-# A human's command is wl_valid_command: it names an ynm namespace (human/<command>), so
+# A human's command is wl_valid_command: it names an ynm namespace (wheelhouse/<w>/human/<command>), so
 # nothing else gets in.
 
 # A name's command: the name in lowercase ASCII, spaces and other characters dropped.
@@ -257,8 +257,12 @@ case "$cmd" in
       die 3 "memory.sh remember failed: $out"
     memid=$(jq -r '.id // empty' <<<"$out" 2>/dev/null)
     [ -n "$memid" ] || die 3 "memory.sh remember printed no id: $out"
-    jq -n --arg to "$human" --arg from "$from" --arg id "$memid" --arg b "$(jq -r '.backend // empty' <<<"$out")" \
-      '{to: $to, from: $from, namespace: "human/\($to)", backend: (if $b == "" then null else $b end), memoryId: $id}'
+    backend=$(jq -r '.backend // empty' <<<"$out")
+    # Beads keys are human/<c>/...; a ynm note is in the namespace memory.sh builds.
+    namespace="human/$human"
+    [ "$backend" != ynm ] || namespace=$(bash "$memory" namespace --dir "$wroot" --human "$human") || die 3 "memory.sh namespace failed"
+    jq -n --arg to "$human" --arg from "$from" --arg id "$memid" --arg b "$backend" --arg ns "$namespace" \
+      '{to: $to, from: $from, namespace: $ns, backend: (if $b == "" then null else $b end), memoryId: $id}'
     ;;
 
   close | done)

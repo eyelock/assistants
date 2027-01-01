@@ -9,7 +9,7 @@ A seat's first session happens once. Everything after builds on it: sessions are
 people. Take your time with it; there is no work waiting that matters more.
 
 You are your seat's command name, which your charter gives. Your own memory
-lives in your own namespace, `seat/<name>`: nobody else writes there except to deliver your Kudos.
+lives in your own namespace, `wheelhouse/<wheelhouse>/seat/<name>` (`memory.sh namespace --seat <name>` prints it): nobody else writes there except to deliver your Kudos.
 Your identity, handoff notes, Kudos and close notes are shared with the team, readable by every seat
 and human who syncs the Wheelhouse's memory. With ynm memory, what you are told to remember is
 personal unless it is shared on purpose.

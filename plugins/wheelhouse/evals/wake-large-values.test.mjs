@@ -77,8 +77,12 @@ function wake(...args) {
     put(
       ".agents/harness/plugin.json",
       JSON.stringify({
+        name: "ynw",
+        labels: { wheelhouse: "ynw" },
         hooks: {
-          on_session_start: [{ command: "ynm hook session-start --namespace seat/ynw" }],
+          on_session_start: [
+            { command: "ynm hook session-start --namespace wheelhouse/ynw/seat/ynw" },
+          ],
         },
       }),
     );
@@ -98,7 +102,7 @@ esac
 `,
       ynm: `#!/bin/sh
 case "$1" in
-  recall) cat "${dir}/memories.json" ;;
+  recall) case "$*" in *"--namespace wheelhouse/"*) cat "${dir}/memories.json" ;; *) echo '[]' ;; esac ;;
   context) cat "${dir}/context.json" ;;
   *) echo '[]' ;;
 esac

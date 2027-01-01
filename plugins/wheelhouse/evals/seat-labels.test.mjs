@@ -1,5 +1,5 @@
-// Every harness, the desk's too, carries wheelhouse:<name> (the Wheelhouse's own name, the
-// desk's) in its labels; the doctor warns about a harness without it or with another
+// Every harness, the desk's too, carries wheelhouse:<name> (the Wheelhouse's name, the desk's
+// label) in its labels; the doctor warns about a harness without it or with another
 // Wheelhouse's, and the skills that write harnesses say to write it. Each case runs the real
 // check on a small Wheelhouse.
 import assert from "node:assert/strict";
@@ -22,6 +22,8 @@ function withWheelhouse({ desk, seats }, fn) {
       mkdirSync(dirname(join(dir, path)), { recursive: true });
       writeFileSync(join(dir, path), JSON.stringify(json));
     };
+    // With ynm memory, ynm-hook-checks.sh's "wheelhouse name" covers this, so this check is Beads'.
+    write("wheelhouse.json", { memory: "beads" });
     write(".agents/harness/plugin.json", desk);
     write(".agents/skills/roster/assets/roster.json", {
       seats: Object.keys(seats).map((c) => ({
@@ -59,21 +61,32 @@ test("the doctor passes a desk and seats that all carry the Wheelhouse's label",
   );
 });
 
-test("the doctor warns about a harness without the label, the desk's included, and says how to fix it", () => {
+test("the doctor warns about a harness without the label, and says how to fix it", () => {
   withWheelhouse(
     {
-      desk: manifest("hq"),
+      desk: manifest("hq", { wheelhouse: "hq" }),
       seats: { okafor: manifest("okafor", { wheelhouse: "hq" }), gore: manifest("gore") },
     },
     (dir) => {
       const c = labelled(dir);
       assert.equal(c.ok, false);
       assert.equal(c.level, "warn");
-      assert.match(c.detail, /desk/);
       assert.match(c.detail, /gore/);
       assert.doesNotMatch(c.detail, /okafor/);
       assert.match(c.fix, /"labels": \{"wheelhouse": "hq"\}/);
       assert.match(c.fix, /ynr query runs --label wheelhouse:hq/);
+    },
+  );
+});
+
+test("a desk with no label leaves the Wheelhouse with no name, whatever its manifest is called", () => {
+  withWheelhouse(
+    { desk: manifest("gaffer"), seats: { okafor: manifest("okafor", { wheelhouse: "hq" }) } },
+    (dir) => {
+      const c = labelled(dir);
+      assert.equal(c.ok, false);
+      assert.match(c.detail, /desk's manifest has no labels\.wheelhouse/);
+      assert.doesNotMatch(c.fix, /gaffer/);
     },
   );
 });

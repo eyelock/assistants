@@ -23,7 +23,7 @@ const scripts = [
   ["wake", ["wake.sh", "sync.sh", "session.sh", "render-wake.jq", "limit-wake.jq"]],
   ["work-graph", ["memory.sh", "wheelhouse-lib.sh"]],
 ];
-const HOOK = "ynm hook session-start --namespace seat/hynde --namespace common=15%";
+const HOOK = "ynm hook session-start --namespace wheelhouse/hq/seat/hynde --namespace common=15%";
 
 // One memory per line of the block, more of some kinds than the block shows.
 const many = (kind, n) =>
@@ -65,6 +65,11 @@ const BEADS_MEMORIES = Object.fromEntries(
 
 function setup({ conf, hook = HOOK }) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-set-"));
+  mkdirSync(join(dir, ".agents", "harness"), { recursive: true });
+  writeFileSync(
+    join(dir, ".agents", "harness", "plugin.json"),
+    JSON.stringify({ name: "hq", labels: { wheelhouse: "hq" } }),
+  );
   mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
   writeFileSync(
     join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
@@ -102,6 +107,7 @@ echo "ynm $*" >>'${calls}'
 cmd="$1"
 case "$cmd" in
 recall)
+  case "$*" in *"--namespace wheelhouse/"*) ;; *) echo '[]'; exit 0 ;; esac
   tag=""; shared=false; prev=""
   for a in "$@"; do
     [ "$prev" = --tags ] && tag="$a"
@@ -203,9 +209,9 @@ for (const [backend, conf] of [
       // The ynm block: the hook's namespaces, at the size asked for.
       assert.match(
         setCalls,
-        /ynm context --json --memory small --namespace seat\/hynde --namespace common=15%/,
+        /ynm context --json --memory small --namespace wheelhouse\/hq\/seat\/hynde --namespace common=15%/,
       );
-      assert.deepEqual(set.ynm.namespaces, ["seat/hynde", "common=15%"]);
+      assert.deepEqual(set.ynm.namespaces, ["wheelhouse/hq/seat/hynde", "common=15%"]);
       assert.equal(set.ynm.leftOut, 2);
       assert.deepEqual(
         set.memories.filter((m) => m.source === "ynm"),
@@ -223,6 +229,27 @@ test("brief: the wake's block carries no memory, so every memory is ynm's", () =
     assert.equal(set.wake, "brief");
     assert.deepEqual([...new Set(set.memories.map((m) => m.source))], ["ynm"]);
   });
+});
+
+// The hook's words are read as a shell would split them, and nothing on the line is run.
+test("--set reads a hook line's quotes, its $(id -un) and, with no flags, its load setting", () => {
+  const me = execFileSync("id", ["-un"], { encoding: "utf8" }).trim();
+  const own = "wheelhouse/hq/seat/hynde";
+  for (const [hook, want] of [
+    [
+      `ynm hook session-start --namespace '${own}' --namespace="user/$(id -un)=10%"; echo done`,
+      [own, `user/${me}=10%`],
+    ],
+    [
+      `YNM_NAMESPACE=${own} YNM_CONTEXT_NAMESPACES="${own},@me=10%" ynm hook session-start`,
+      [own, "@me=10%"],
+    ],
+    [`ynm hook session-start --namespace ${own} && ynm hook stop --namespace other`, [own]],
+  ])
+    compare({ conf: { memory: "beads" }, hook }, ({ set }) => {
+      assert.deepEqual(set.ynm.namespaces, want, hook);
+      assert.equal(set.ynm.error, undefined, hook);
+    });
 });
 
 test("a seat whose harness has no ynm hook gets no ynm block", () => {

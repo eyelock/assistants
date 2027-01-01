@@ -90,12 +90,12 @@
 # block is the text the session-start hook would print, built by the same code; memories from "wake" are
 # those the block shows (after limit-wake.jq), by section. ynm is null for a seat whose harness has no
 # `ynm hook session-start`; otherwise {namespaces, markdown, leftOut, truncated, tokens} (or {error}) from
-# `ynm context --memory <size>` with the hook's --namespace flags, which ynm says is the hook's block,
+# `ynm context --memory <size>` with the hook's --namespace flags (or its YNM_CONTEXT_NAMESPACES), which ynm says is the hook's block,
 # recording nothing. work is the work fields of the JSON below. Only ynm's block varies with the size.
 #
 # Output: JSON on stdout by default, {seat, group, backend, wake (full or brief; brief: identity, handoff, facts,
 # kudos and closeNotes are empty), firstWake, identity, mandate,
-# handoff, handoffId, facts (the Wheelhouse's shared facts, at most 10), totals {facts, closeNotes, handoffs, kudos, closed, ownCapped} (how many there are of each), kudos, closeNotes [{bead, note}], record, inProgress, assigned,
+# handoff, handoffId, facts (the Wheelhouse's shared facts, at most 10), legacyShared (the old shared name when any of those facts is still under it), namespace, nameError, legacyNotes, totals {facts, closeNotes, handoffs, kudos, closed, ownCapped} (how many there are of each), kudos, closeNotes [{bead, note}], record, inProgress, assigned,
 # retro (the seat's own beads labelled retro, in progress and ready, kept apart from the two before it),
 # unassignedReady (titles, most urgent first, retro beads skipped), workRead (false when bd was too slow to read), memoryRead (false when the seat's own memory could not be read; firstWake is then false too), sync {memory, work: synced|skipped|failed}, session {state: held|forced|unknown|unchecked, hold, ...; held may carry resumed, recovered or tookEnded; see session.sh}, scratchHome (the seat's scratch folder, <worktrees.json scratch_root>/<seat>; null without a scratch_root), inbox (the desk's
 # only: inbox.sh show's JSON, with errors when bd or ynm failed, or {error};
@@ -299,7 +299,7 @@ if [ "$(jq -r .state <<<"$sessionjson")" = refused ]; then
 fi
 remote=$(jq -r .remote <<<"$syncjson")
 
-# The seat's own memory, read through memory.sh: ynm namespace seat/<name>, or Beads keys seat/<name>/....
+# The seat's own memory, read through memory.sh: ynm namespace wheelhouse/<w>/seat/<name>, or Beads keys seat/<name>/....
 memorysh=""
 for f in "$here/memory.sh" "$here/../../work-graph/scripts/memory.sh"; do
   [ -f "$f" ] && { memorysh="$f"; break; }
@@ -334,6 +334,16 @@ else
     <(seatkind identity 200) <(seatkind handoff 200) <(seatkind kudos 200) <(seatkind close-note 200) 2>/dev/null) ||
     { mine='[]' memoryread=false; }
 fi
+# The seat's namespace, and whether any of what was read is still under its name from before 0.6.0.
+# A Wheelhouse with no name has neither: the recall above failed, and the block says why.
+namespace="" nameerror="" legacy=false
+if [ "$backend" = ynm ]; then
+  if ! namespace=$(bash "$memorysh" namespace --dir . --seat "$seat" 2>/dev/null); then
+    nameerror=$(bash "$memorysh" namespace --dir . --seat "$seat" 2>&1 >/dev/null | head -1)
+    nameerror=${nameerror#memory.sh: }
+  fi
+  legacy=$(jq -c 'any(.[]; .legacy == true)' <<<"${who:-$mine}")
+fi
 of() { jq -c --arg k "$1" '[.[] | select(.kind == $k)]' <<<"$mine"; }
 identity=$(of identity | jq -c '[.[] | .text][0] // null')
 notes=$(of handoff | jq -c '.[:1]')
@@ -347,6 +357,11 @@ shared='[]'
 [ "$wakemode" = brief ] || shared=$(recall --shared --limit 200)
 allfacts=$(jq -c '[.[] | .text]' <<<"$shared")
 facts=$(jq -c '.[:10]' <<<"$allfacts")
+# sharedlegacy is the old shared name when any of them is still under it, else empty.
+sharedlegacy=""
+if [ "$backend" = ynm ] && jq -e 'any(.[]; .legacy == true)' >/dev/null 2>&1 <<<"$shared"; then
+  sharedlegacy=$(wl_old_namespace "$(wl_wheelhouse . 2>/dev/null)" shared)
+fi
 # How many there are of what the block only shows some of, for its "How much you are seeing".
 totals=$(jq -nc --argjson f "$(jq length <<<"$allfacts")" --argjson c "$(of close-note | jq length)" --argjson h "$(of handoff | jq length)" --argjson k "$(of kudos | jq length)" --argjson o "$(jq 'any(group_by(.kind)[]; length >= 200)' <<<"$mine")" '{facts: $f, closeNotes: $c, handoffs: $h, kudos: $k, ownCapped: $o}')
 
@@ -519,6 +534,39 @@ if [ -f worktrees.json ]; then
   [ -z "$sroot" ] || scratchhome="${sroot%/}/$seat"
 fi
 
+# The seat's ynm session-start hook, and the namespaces it loads: the one list both the brief block's hint
+# and --set use, so neither builds a name of its own.
+manifest="$(jq -r .harness <<<"$entry")/.agents/harness/plugin.json"
+hook=$(jq -r '[.hooks.on_session_start[]?.command | select(test("ynm hook session-start"))][0] // empty' "$manifest" 2>/dev/null)
+hook_namespaces() {
+  # The line's words, split as a shell would: quotes are read and $(id -un) becomes the login name.
+  # Nothing on the line is run. The namespaces are the ynm command's --namespace flags (up to the next
+  # shell operator), or with none, its YNM_CONTEXT_NAMESPACES setting.
+  jq -Rsr --arg me "$(id -un)" '
+    def unquoted: gsub("[\"\u0027]"; "");
+    [gsub("\\$\\(id -un\\)"; $me)
+      | scan("(?:\"[^\"]*\"|\u0027[^\u0027]*\u0027|[^\\s\"\u0027;&|<>]+)+|[;&|<>]+")] as $w
+    | ([range($w | length) | select(($w[.] | test("(^|/)ynm$")) and $w[. + 1] == "hook" and $w[. + 2] == "session-start")][0]) as $i
+    | if $i == null then empty else
+        $w[$i + 3:] as $rest
+        | $rest[:([range($rest | length) | select($rest[.] | test("^[;&|<>]"))][0] // ($rest | length))] as $a
+        | [range($a | length) as $j | $a[$j]
+            | if . == "--namespace" then $a[$j + 1] // empty
+              elif startswith("--namespace=") then ltrimstr("--namespace=") else empty end] as $flags
+        | (if $flags != [] then $flags
+           else [$w[:$i][] | select(startswith("YNM_CONTEXT_NAMESPACES="))] | last // ""
+             | ltrimstr("YNM_CONTEXT_NAMESPACES=") | unquoted | [splits("[, ]+")] end)
+        | .[] | unquoted
+      end' <<<"$hook"
+}
+namespaces=()
+if [ -n "$hook" ]; then
+  while IFS= read -r ns; do
+    [ -z "$ns" ] || namespaces+=("$ns")
+  done < <(hook_namespaces)
+fi
+nsjson=$(printf '%s\n' ${namespaces[@]+"${namespaces[@]}"} | jq -Rsc 'split("\n") | map(select(. != ""))')
+
 # Linux refuses one argument over 131072 bytes (assistants #544), and these grow with the Wheelhouse:
 # they reach jq as files read from pipes (printf is a builtin, so no limit; no temp file).
 json=$(jq -n \
@@ -536,8 +584,8 @@ json=$(jq -n \
   --slurpfile _asks <(printf '%s' "$asks") \
   --arg seat "$seat" --arg scratchhome "$scratchhome" --arg group "$group" --arg mandate "$mandate" \
   --argjson handoffid "$handoffid" --argjson totals "$totals" --arg backend "$backend" \
-  \
-  --arg memsync "$memsync" --arg worksync "$worksync" --arg syncwhy "$syncwhy" --argjson workread "$workread" --argjson memoryread "$memoryread" --arg wakemode "$wakemode" --argjson born "$born" \
+  --arg namespace "$namespace" --arg nameerror "$nameerror" --argjson legacy "$legacy" --arg sharedlegacy "$sharedlegacy" \
+  --arg memsync "$memsync" --arg worksync "$worksync" --arg syncwhy "$syncwhy" --argjson workread "$workread" --argjson memoryread "$memoryread" --arg wakemode "$wakemode" --argjson born "$born" --argjson hooknamespaces "$nsjson" \
   --arg today "${WAKE_TODAY:-$(date -u +%F)}" \
   --slurpfile _orders <(printf '%s' "$orders") \
   --argjson session "$sessionjson" --argjson wakefirst "$wakefirst" --argjson recordsensors "$recordsensors" '
@@ -555,6 +603,7 @@ json=$(jq -n \
        | {id, title, dueSince: ($due | strftime("%Y-%m-%d")), waitingDays: (($now - $c) / 86400 | floor)}];
   $_identity[0] as $identity | $_handoff[0] as $handoff | $_kudos[0] as $kudos | $_closenotes[0] as $closenotes | $_facts[0] as $facts | $_record[0] as $record | $_inprogress[0] as $inprogress | $_assigned[0] as $assigned | $_retro[0] as $retro | $_unassigned[0] as $unassigned | $_inbox[0] as $inbox | $_asks[0] as $asks |
   {
+    namespace: $namespace, hookNamespaces: $hooknamespaces, nameError: $nameerror, legacyNotes: $legacy, legacyShared: $sharedlegacy,
     seat: $seat, group: $group, backend: $backend, wake: $wakemode, firstWake: ($memoryread and $identity == null and ($born | not)), memoryRead: $memoryread, identity: $identity,
     mandate: $mandate, handoff: $handoff, handoffId: $handoffid, facts: $facts, totals: $totals, kudos: $kudos, closeNotes: $closenotes, record: $record,
     inProgress: $inprogress, assigned: $assigned, retro: $retro, unassignedReady: $unassigned, workRead: $workread,
@@ -581,19 +630,9 @@ fi
 
 # --set: the ynm block the seat's own session-start hook would add, from the namespaces its harness names.
 ynmblock='null'
-manifest="$(jq -r .harness <<<"$entry")/.agents/harness/plugin.json"
-hook=$(jq -r '[.hooks.on_session_start[]?.command | select(test("ynm hook session-start"))][0] // empty' "$manifest" 2>/dev/null)
 if [ -n "$hook" ]; then
-  # Only the ynm command's own words: up to the next shell operator.
-  hook=${hook#*ynm hook session-start}; hook=${hook%%[;&|<>]*}
-  namespaces=()
-  while IFS= read -r ns; do
-    ns=${ns#--namespace}; ns=${ns#[= ]}; ns=${ns//[\"\']/}
-    [ -z "$ns" ] || namespaces+=("$ns")
-  done < <(grep -oE -- '--namespace[= ]+[^ ]+' <<<"$hook" | sed -E 's/^--namespace[= ]+/--namespace=/')
   args=(context --json --memory "$setsize")
   for ns in ${namespaces[@]+"${namespaces[@]}"}; do args+=(--namespace "$ns"); done
-  nsjson=$(printf '%s\n' ${namespaces[@]+"${namespaces[@]}"} | jq -Rsc 'split("\n") | map(select(. != ""))')
   if command -v ynm >/dev/null 2>&1 && ctx=$(limited "$ynm_secs" ynm "${args[@]}" 2>/dev/null) && jq -e 'type == "object" and has("markdown")' >/dev/null 2>&1 <<<"$ctx"; then
     ynmblock=$(jq -c --argjson ns "$nsjson" '{namespaces: $ns} + .' <<<"$ctx")
   else

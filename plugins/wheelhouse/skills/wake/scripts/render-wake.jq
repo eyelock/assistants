@@ -6,7 +6,13 @@
   "# Waking: \(.seat)\n",
   (.leftOut // empty),
   (if .wake != "brief" then empty
-   else "Your memory is not in this block: ynm's session-start hook prints it. With no ynm block above or below (a subagent runs no hook), run `ynm context --namespace seat/\(.seat) --namespace common=15%`. Once you have picked up from a handoff note, retire it: `bash \($memsh) recall --seat \(.seat) --kind handoff --limit 1` gives its id, and `\(retire("<id>"; "picked up"))` retires it.\n" end),
+   else "Your memory is not in this block: ynm's session-start hook prints it. "
+     + "With no ynm block above or below (a subagent runs no hook), "
+     + ((.hookNamespaces // []) as $ns
+        | if ($ns | length) > 0 and ($ns | all(test("^[A-Za-z0-9._/@=%-]+$")))
+          then "run `ynm context \($ns | map("--namespace " + .) | join(" "))`. "
+          else "run `ynm context` with the `--namespace` flags of your harness's `ynm hook session-start` line. " end)
+     + "Once you have picked up from a handoff note, retire it: `bash \($memsh) recall --seat \(.seat) --kind handoff --limit 1` gives its id, and `\(retire("<id>"; "picked up"))` retires it.\n" end),
   ([if .sync.memory == "failed" then (if .backend == "beads" then "memory and the work graph (bd sync)" else "memory (ynm sync)" end) else empty end,
     if .sync.work == "failed" and .backend != "beads" then "the work graph (bd sync)" else empty end] as $failed
    | if ($failed | length) > 0
@@ -101,10 +107,14 @@
   elif .firstWake and .sync.memory == "failed"
     then "**Memory sync failed, showing local state:** nothing about you is in the local copy, which may only mean it has not synced yet. This may not be your first session: do not use the birth skill and do not write a new identity. Say so when you reply, and run `\($memsh) recall --seat \(.seat) --kind identity --limit 1` after a sync by hand, or ask the desk to check memory with the doctor skill, before relying on what follows.\n"
   elif .firstWake
-    then "This is your first session as \(.seat): your birth. Before anything else, use the birth skill: read your charter, meet the team, and write who you are, in your own words, pinned in your own namespace, seat/\(.seat).\n"
+    then "This is your first session as \(.seat): your birth. Before anything else, use the birth skill: read your charter, meet the team, and write who you are, in your own words, pinned in your own namespace, \(if (.namespace // "") != "" then .namespace else "seat/\(.seat)" end).\n"
     else "\(.identity)\n" end) end),
-  (if .backend == "ynm"
-    then "## Saving memory\n", "When you are told to remember something, save it to your own memory: pass the namespace `seat/\(.seat)` to memory_remember (or `ynm remember --namespace seat/\(.seat)`). A save with no namespace goes where your next session does not look. Sharing it with others is a separate, explicit act: when what you were told sounds meant for everyone, add one line offering to share it.\n"
+  (if .backend != "ynm" then empty
+   elif (.nameError // "") != "" then "## Memory has no name to save under\n", "\(.nameError). Tell the human: until then your memory can't be read or saved.\n"
+   else "## Saving memory\n", "When you are told to remember something, save it to your own memory: pass the namespace `\(.namespace)` to memory_remember (or `ynm remember --namespace \(.namespace)`). Sharing it with others is a separate, explicit act: when what you were told sounds meant for everyone, add one line offering to share it.\n"
+   end),
+  (if .legacyNotes == true
+    then "## Notes under old names\n", "Some of your memory is still under its name from before wheelhouse 0.6.0, `seat/\(.seat)`. \(if .wake == "brief" then "Your" else "It is shown here, but your" end) session start does not load it. Say so when you reply: the notes move with `ynm move` (the doctor skill prints the commands).\n"
     else empty end),
   "## Your purpose\n", "\(.mandate) (\(.group))\n",
   (if .scratchHome then "Your scratch home: `\(.scratchHome)` (outside every checkout: make your worktrees and scratch files here).\n" else empty end),
@@ -114,7 +124,10 @@
     elif .memoryRead == false then "Not read: memory couldn't be read (see Who you are), so there may be notes you can't see.\n"
     else "No handoff notes: start fresh.\n" end) end),
   (if (.facts | length) == 0 then empty
-    else "## What the Wheelhouse knows\n", (.facts | map("- " + (. | gsub("\n"; " / "))) | join("\n")) + "\n"
+    else "## What the Wheelhouse knows\n", (.facts | map("- " + (. | gsub("\n"; " / "))) | join("\n")) + "\n",
+      (if (.legacyShared // "") != ""
+        then "Some of these are legacy: still under the shared name from before wheelhouse 0.6.0, `\(.legacyShared)`. Say so when you reply: they move with `ynm move` (the doctor skill prints the commands).\n"
+        else empty end)
     end),
   (if .wake == "brief" then empty else "## What you have been thanked for\n",
   (if (.kudos | length) == 0 then "Nothing yet.\n"

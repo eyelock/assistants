@@ -212,7 +212,7 @@ other is refused, naming it. Nothing heartbeats the hold, no lease expires on it
   `session.sh release --stopped`): only a hold carrying the waker's own token, or one whose ynh session is gone.
 - **`wake.sh --force` takes the hold over**: it moves the old hold aside and writes its own. It appends one line to
   `.wheelhouse/sessions/forced.log` (when, the seat, who forced, whom it replaced) and, with ynm, writes a report note
-  to the desk (namespace `seat/<desk>`, tag `report`), so a takeover stays on the record; the block says **Forced start**. Only two parties may force: a human,
+  to the desk (namespace `wheelhouse/<wheelhouse>/seat/<desk>`, tag `report`), so a takeover stays on the record; the block says **Forced start**. Only two parties may force: a human,
   answering the refused seat's question (the refused seat asks through the question tool whether to take over, and
   on yes runs `wake.sh --force`); or the desk, after checking that the seat's named session
   (`<wheelhouse>-<command>`, add-seat's "Name the session") is absent from ListAgents, so is probably dead (Claude
@@ -232,17 +232,17 @@ the desk, the inbox and its reports): no **Who you are**, **Where you left off**
 Kudos or close notes, and one line that says where the memory is. ynm's `session-start` hook prints it, from
 the configuration add-seat and create-wheelhouse write and the doctor checks:
 
-- the seat's namespace and the shared one, `common`, on the hook:
-  `ynm hook session-start --namespace seat/<command> --namespace common=15%` (15% is 1,500 characters at
-  large, the default size; 900 at medium and 450 at small);
+- the seat's own namespace, `common`, the Wheelhouse's shared one and the user's own notes on the hook, as
+  `ynm-setup.sh` writes it for every seat, whatever its wake mode (the add-seat skill);
 - in `.ynm/config.json`, the latest handoff and the Kudos since the last start (`context.tags`), and lessons
   and human feedback qualifying alone (`dream.brief.qualifyTags`).
 
 A seat with no identity is still told of its birth. A subagent runs no session-start hook, so it runs
-`ynm context --namespace seat/<command> --namespace common=15%` itself. To retire a handoff note you have picked
+`ynm context` itself, with the hook's `--namespace` flags: the line in the block names
+them, read from the seat's harness, or says to take them from the hook when they can't be read. To retire a handoff note you have picked
 up, `memory.sh recall --seat <command> --kind handoff --limit 1` gives its id, and
 `memory.sh forget --id <id> --reason "picked up"` retires it. With Beads as the memory the
-setting does nothing: the block prints memory as before. This needs ynm 0.6.7 or later.
+setting does nothing: the block prints memory as before. This needs ynm 0.8.1 or later.
 
 ## What a seat would receive
 
@@ -270,10 +270,11 @@ reports `reasons` with `context --json`; an older one lists the ids in the block
 | Record sensors (the desk only) | the patrol's last record-sensor counts, from `.wheelhouse/record-sensors.json`: one line per sensor above zero (with "rose from N" when it rose), one for a sensor that could not be counted, and a warning when the counts are older than twice the patrol's interval. Absent when every count is zero and fresh, or when no patrol has run. In the JSON it is `recordSensors`. Relay it to the human at the desk |
 | Standing orders (the desk and the releaser) | the orders in force, from `<skills>/work-graph/scripts/orders.sh`, which reads `standing-orders.json` on `origin/main` after fetching it (not with `--no-sync` or `--set`): date, the person's words, actions, repositories, conditions and end time; then any order ignored, and why. When they couldn't be read the block says so, and that this gives no permission. Absent when there are none. In the JSON it is `standingOrders` (`null` for every other seat). Bounded by `WL_ORDERS_SECS` (10) plus 2 |
 | Asks between seats (the desk only) | every open ask, from `<skills>/work-graph/scripts/ask.sh show --all`: kind, asker, answering seat, age and what it blocks, oldest first. Say so in your reply when they couldn't be read (never "no open asks"); route a return and chase an old one. Beside them, **Reports to read**: the desk's unread `ask:report` notes (ynm memories, not beads), which the desk relays and then retires with `memory.sh forget`. Bounded by `WAKE_ASK_SECS` (90) |
-| What the Wheelhouse knows | the shared facts (`memory.sh recall --shared`): five at most; shown when there are any. Every section is kept short the same way: "How much you are seeing" gives `X of Y` for what was left out (`200+` where ynm's own limit of 200 was reached), and `wake.sh` cuts a block over 10,000 characters |
-| Who you are | your identity, pinned in your namespace `seat/<command>`; or, when your memory couldn't be read, **Memory couldn't be read** in its place; or, when the memory sync failed and the local copy holds no identity, **Memory sync failed, showing local state** in place of the birth line (the identity may exist on the remote) |
+| What the Wheelhouse knows | the shared facts (`memory.sh recall --shared`): five at most; shown when there are any. Every section is kept short the same way: "How much you are seeing" gives `X of Y` for what was left out (`200+` where ynm's own limit of 200 was reached), and `wake.sh` cuts a block over 10,000 characters. Any still under the shared name from before 0.6.0 (`<wheelhouse>`) are read too, and the block says so |
+| Who you are | your identity, pinned in your namespace `wheelhouse/<wheelhouse>/seat/<command>`; or, when your memory couldn't be read, **Memory couldn't be read** in its place; or, when the memory sync failed and the local copy holds no identity, **Memory sync failed, showing local state** in place of the birth line (the identity may exist on the remote) |
 | Your purpose | the mandate in your charter |
 | Your scratch home | `Your scratch home: <path>`, right after your purpose: `<scratch_root>/<command>`, where the Wheelhouse's `worktrees.json` names a `scratch_root` (`~` and `$HOME` expand), so a headless seat with no Claude scratchpad knows where to put its worktrees and scratch files. Absent when `worktrees.json` has no `scratch_root`; the folder is only named, never made. In the JSON it is `scratchHome` (null without one) |
+| Notes under old names | only when some of your memory is still under `seat/<command>`, its name from before 0.6.0: it is shown, but the session start does not load it until `ynm move` moves it |
 | Where you left off | your latest handoff notes; **Memory couldn't be read** when your memory couldn't be read |
 | What you have been thanked for | your Kudos |
 | Your record | the beads you closed most recently |
@@ -316,7 +317,7 @@ relayed. The `handoff` skill says more ("ynh delegates outlive the session").
 1. **Memory couldn't be read?** If the block says **Memory couldn't be read** (the JSON has `memoryRead: false`), your identity, handoff notes and Kudos are missing, not empty: say so in your reply, don't use the `birth` skill, and run the recalls under "If there is no wake script" yourself before deciding you have no identity.
    **Memory sync failed, showing local state?** If the block says so, nothing about you is in the local copy, which may only mean it has not synced: this may not be your first session, so don't use the `birth` skill and don't write a new identity. Run `ynm sync` by hand and recall your identity again, or ask the desk to check memory with the `doctor` skill. A `--format json` reader checks `sync.memory` first: `firstWake: true` with `sync.memory: "failed"` is this case, not a birth.
    **First session?** Otherwise, if the block says you have no identity yet, this is your birth: use the
-   `birth` skill before anything else. It ends with your identity written in `seat/<command>`
+   `birth` skill before anything else. It ends with your identity written in your namespace
    and kept in front of you (`memory.sh` pins it), so you see it every time you wake.
 2. **Who you are** is yours. If it no longer fits, change it (write it again with
    `bash <skills>/work-graph/scripts/memory.sh remember --actor <command> --seat <command> --kind identity --text "<who you are>"`,

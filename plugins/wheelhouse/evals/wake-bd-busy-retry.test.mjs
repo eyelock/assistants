@@ -18,6 +18,11 @@ const memorySrc = join(plugin, "skills", "work-graph", "scripts", "memory.sh");
 // fails: how many times each distinct bd call fails fast before it answers; syncFails: bd sync never answers.
 function run(args, { fails = 0, syncFails = false, ynmSyncFails = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-wake-retry-"));
+  mkdirSync(join(dir, ".agents", "harness"), { recursive: true });
+  writeFileSync(
+    join(dir, ".agents", "harness", "plugin.json"),
+    JSON.stringify({ name: "hq", labels: { wheelhouse: "hq" } }),
+  );
   try {
     mkdirSync(join(dir, "scripts"));
     for (const f of ["wake.sh", "sync.sh", "session.sh", "render-wake.jq", "limit-wake.jq"])

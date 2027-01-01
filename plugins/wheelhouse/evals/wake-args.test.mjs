@@ -32,7 +32,7 @@ const roster = {
 const ynmStub = `#!/bin/sh
 if [ "$1" = recall ]; then
   case " $* " in
-    *" seat/hynde "*) echo '[{"memoryId":"M1","content":"I am Hynde, a careful builder.","tags":["identity"]}]'; exit 0 ;;
+    *" wheelhouse/hq/seat/hynde "*) echo '[{"memoryId":"M1","content":"I am Hynde, a careful builder.","tags":["identity"]}]'; exit 0 ;;
   esac
 fi
 echo '[]'
@@ -40,6 +40,11 @@ echo '[]'
 
 function wheelhouse() {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-wake-args-"));
+  mkdirSync(join(dir, ".agents", "harness"), { recursive: true });
+  writeFileSync(
+    join(dir, ".agents", "harness", "plugin.json"),
+    JSON.stringify({ name: "hq", labels: { wheelhouse: "hq" } }),
+  );
   mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
   writeFileSync(
     join(dir, ".agents", "skills", "roster", "assets", "roster.json"),
@@ -99,8 +104,8 @@ test("--seat <command> from the Wheelhouse root gives the seat's identity block"
   assert.match(r.stdout, /# Waking: hynde/);
   assert.match(r.stdout, /I am Hynde, a careful builder\./);
   assert.match(r.stdout, /Build one bead at a time\./);
-  // Until ynm has a save setting (0.8.0), the wake says where "remember this" goes.
-  assert.match(r.stdout, /pass the namespace `seat\/hynde` to memory_remember/);
+  // The wake says where "remember this" goes.
+  assert.match(r.stdout, /pass the namespace `wheelhouse\/hq\/seat\/hynde` to memory_remember/);
   // No level named, so ynm's default (personal) applies: a plain "remember this" does not share.
   assert.doesNotMatch(r.stdout, /distributed level unless/);
 });

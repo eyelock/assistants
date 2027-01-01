@@ -28,6 +28,16 @@ const roster = {
   humans: [{ name: "Rook", command: "rook", pronouns: "they/them", default: true }],
 };
 
+// Not what anything would build from the seat's name: a roadmap namespace, and other shares.
+const NAMESPACES = [
+  "wheelhouse/hq/seat/hynde",
+  "common=5%",
+  "wheelhouse/hq/shared=20%",
+  "wheelhouse/hq/roadmap",
+  "@me=10%",
+];
+const HOOK = `ynm hook session-start ${NAMESPACES.map((n) => `--namespace ${n}`).join(" ")}`;
+
 const MEMORIES = [
   { memoryId: "M1", content: "I am Hynde.", tags: ["identity"] },
   { memoryId: "M2", content: "Next: finish b-1.", tags: ["handoff"] },
@@ -39,8 +49,13 @@ const BEADS_MEMORIES = {
   "seat/hynde/handoff": "Next: finish b-1.",
 };
 
-function wake({ conf, identity = true, format = "text" }) {
+function wake({ conf, identity = true, format = "text", hook = HOOK }) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-brief-"));
+  mkdirSync(join(dir, ".agents", "harness"), { recursive: true });
+  writeFileSync(
+    join(dir, ".agents", "harness", "plugin.json"),
+    JSON.stringify({ name: "hq", labels: { wheelhouse: "hq" } }),
+  );
   try {
     mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
     writeFileSync(
@@ -49,6 +64,13 @@ function wake({ conf, identity = true, format = "text" }) {
     );
     mkdirSync(join(dir, "harnesses", "hynde"), { recursive: true });
     writeFileSync(join(dir, "harnesses", "hynde", "AGENTS.md"), "**Mandate:** Build.\n");
+    if (hook) {
+      mkdirSync(join(dir, "harnesses", "hynde", ".agents", "harness"), { recursive: true });
+      writeFileSync(
+        join(dir, "harnesses", "hynde", ".agents", "harness", "plugin.json"),
+        JSON.stringify({ name: "hynde", hooks: { on_session_start: [{ command: hook }] } }),
+      );
+    }
     if (conf) writeFileSync(join(dir, "wheelhouse.json"), JSON.stringify(conf));
     mkdirSync(join(dir, "scripts"));
     for (const [skill, names] of scripts)
@@ -130,6 +152,10 @@ test("on: the wake prints work and no memory section", () => {
     assert.doesNotMatch(out, MEMORY_SECTIONS);
     assert.doesNotMatch(out, /I am Hynde|finish b-1|shared fact|Well done/);
     assert.match(out, /ynm's session-start hook prints it/);
+    assert.ok(
+      out.includes(`\`ynm context ${NAMESPACES.map((n) => `--namespace ${n}`).join(" ")}\``),
+      out,
+    );
     assert.match(out, /memory\.sh forget --id <id> --reason "picked up"` retires it/);
     assert.match(out, /## Waiting for you[\s\S]*A ready bead/);
     // Only whether there is an identity is read.
@@ -160,4 +186,16 @@ test("with Beads memory the setting changes nothing", () => {
   const { out } = wake({ conf: { memory: "beads", wake: "brief" } });
   assert.match(out, /## Who you are\n\nI am Hynde\./);
   assert.match(out, /Next: finish b-1\./);
+});
+
+test("on, with no readable or printable hook list: the hint sends the reader to the hook", () => {
+  for (const hook of [
+    null,
+    "ynm hook session-start",
+    'ynm hook session-start --namespace "x`id`"',
+  ]) {
+    const { out } = wake({ conf: { wake: "brief" }, hook });
+    assert.match(out, /run `ynm context` with the `--namespace` flags of your harness's/);
+    assert.doesNotMatch(out, /ynm context --namespace/);
+  }
 });

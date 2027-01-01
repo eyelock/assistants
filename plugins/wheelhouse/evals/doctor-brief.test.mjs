@@ -1,5 +1,5 @@
 // The doctor's checks of a seat that wakes with ynm's prepared brief (brief-checks.sh): its session-start
-// hook names its own and the shared namespace, ynm's config gives the brief, and ynm is new enough.
+// ynm's config gives the brief, and ynm is new enough. What its hook loads is ynm-hook-checks.sh's.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -20,14 +20,8 @@ const CONFIG = {
   },
   dream: { brief: { qualifyTags: ["lesson", "feedback"] } },
 };
-const HOOK = "ynm hook session-start --namespace seat/eno --namespace common=15%";
 
-function doctor({
-  conf = { wake: "brief" },
-  hook = HOOK,
-  config = CONFIG,
-  version = "0.6.7",
-} = {}) {
+function doctor({ conf = { wake: "brief" }, config = CONFIG, version = "0.8.1" } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-doctor-brief-"));
   try {
     mkdirSync(join(dir, ".agents", "skills", "roster", "assets"), { recursive: true });
@@ -36,11 +30,6 @@ function doctor({
       JSON.stringify({ seats: [{ command: "eno", group: "crew", harness: "harnesses/eno" }] }),
     );
     writeFileSync(join(dir, "wheelhouse.json"), JSON.stringify(conf));
-    mkdirSync(join(dir, "harnesses", "eno", ".agents", "harness"), { recursive: true });
-    writeFileSync(
-      join(dir, "harnesses", "eno", ".agents", "harness", "plugin.json"),
-      JSON.stringify({ hooks: { on_session_start: [{ command: hook }] } }),
-    );
     mkdirSync(join(dir, ".ynm"));
     writeFileSync(join(dir, ".ynm", "config.json"), JSON.stringify(config));
     mkdirSync(join(dir, "bin"));
@@ -72,22 +61,7 @@ test("a seat set up as add-seat says passes", () => {
   assert.deepEqual(failed(doctor()), []);
 });
 
-test("a seat with the brief on and no namespace is reported", () => {
-  for (const hook of [
-    "ynm hook session-start",
-    "ynm hook session-start --namespace common=15%",
-    "ynm hook session-start --namespace seat/enos",
-  ]) {
-    const checks = doctor({ hook });
-    assert.deepEqual(failed(checks), ["error:brief namespace"]);
-    assert.match(checks[0].detail, / eno$/);
-  }
-});
-
-test("a missing shared namespace, ynm config or version is reported", () => {
-  assert.deepEqual(failed(doctor({ hook: "ynm hook session-start --namespace seat/eno" })), [
-    "warn:brief shared namespace",
-  ]);
+test("a missing ynm config or an old ynm is reported", () => {
   assert.deepEqual(failed(doctor({ config: {} })), ["error:brief config"]);
-  assert.deepEqual(failed(doctor({ version: "0.6.6" })), ["error:brief ynm version"]);
+  assert.deepEqual(failed(doctor({ version: "0.8.0" })), ["error:brief ynm version"]);
 });

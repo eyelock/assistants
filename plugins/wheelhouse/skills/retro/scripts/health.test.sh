@@ -18,10 +18,12 @@ mkdir -p "$fix" "$bin" "$wh/.agents/skills/roster/assets" "$wh/harnesses/tess/.a
 cat >"$wh/.agents/skills/roster/assets/roster.json" <<'J'
 {"seats":[{"command":"tess","group":"workers","harness":"harnesses/tess"}]}
 J
+mkdir -p "$wh/.agents/harness"
+echo '{"name":"hq","labels":{"wheelhouse":"hq"}}' >"$wh/.agents/harness/plugin.json"
 cat >"$wh/harnesses/tess/.agents/harness/plugin.json" <<'J'
 {"name":"tess","workspace":["../../ws/present"]}
 J
-(cd "$wh" && git init -q && git -c user.name=t -c user.email=t@t commit -q --allow-empty -m "start") 
+(cd "$wh" && git init -q && git add .agents/harness && git -c user.name=t -c user.email=t@t commit -q -m "start") 
 
 # Stand-ins: each logs its arguments; bd, ynm, ynh and gh answer from $FIX.
 for t in bd ynm ynh gh; do
@@ -42,7 +44,7 @@ case "$t" in
                   lim=10; since=""; ns=""
                   for ((i=1;i<=$#;i++)); do case "${!i}" in --limit) j=$((i+1)); lim="${!j}" ;; --since) j=$((i+1)); since="${!j}" ;; --namespace) j=$((i+1)); ns="${!j}" ;; esac; done
                   [ "$lim" -gt 200 ] && { echo "limit above ynm's max of 200" >&2; exit 1; }
-                  jq -c --arg s "$since" --arg ns "$ns" --argjson l "$lim" '[.[] | select($s == "" or .updatedAt >= $s) | select($ns == "" or .namespace == $ns)] | .[:$l]' "$FIX/all_notes.json"
+                  jq -c --arg s "$since" --arg ns "$ns" --argjson l "$lim" '[.[] | select($s == "" or .updatedAt >= $s) | select($ns == "" or .namespace == $ns or (.namespace | startswith($ns + "/")))] | .[:$l]' "$FIX/all_notes.json"
                   exit 0
                 fi
                 case "$*" in *handoff*) f handoff.json ;; *repo-paths*) f repo_paths.json ;;
@@ -106,7 +108,7 @@ check "every closed bead having a close note passes" 0 "$(status_of close-notes 
 
 # Who closed it: a bead assigned to the seat but closed by another seat is not counted.
 reset; jq -nc --arg t "$(ago 1)" '[{id: "hq-m", closed_at: $t, close_reason: "PR merged: hq #1"}, {id: "hq-h", closed_at: $t, close_reason: "fine"}, {id: "hq-v", closed_at: $t, close_reason: "Verified by Reva"}, {id: "hq-o", closed_at: $t, close_reason: "own close"}]' >"$fix/bd_closed.json"
-echo '[{"subject":"hq-h","namespace":"seat/reva"},{"subject":"hq-o","namespace":"seat/tess"}]' >"$fix/others.json"; echo '[{"subject":"hq-o"}]' >"$fix/notes.json"; run
+echo '[{"subject":"hq-h","namespace":"wheelhouse/hq/seat/reva"},{"subject":"hq-o","namespace":"wheelhouse/hq/seat/tess"}]' >"$fix/others.json"; echo '[{"subject":"hq-o"}]' >"$fix/notes.json"; run
 check "closes by Dani (merge reason), Reva (their note or verified reason) are not asked of the seat" 0 "$(status_of close-notes pass)"
 jq -nc --arg t "$(ago 1)" '[{id: "hq-m", closed_at: $t, close_reason: "PR merged: hq #1"}, {id: "hq-o", closed_at: $t, close_reason: "own close"}]' >"$fix/bd_closed.json"; echo '[]' >"$fix/notes.json"; run
 check "only the seat's own close is listed as missing" 0 '[.checks[] | select(.name == "closer-unknown" and (.reason | contains("hq-o")) and ((.reason | contains("hq-m")) | not))] | length == 1'
@@ -133,9 +135,16 @@ check "'<repo> #N ...' with 'merged' later as a word stays the seat's own close"
 jq -nc --arg t "$(ago 1)" '[{id: "hq-d6", closed_at: $t, close_reason: "Merged feat/x into develop, fixed conflicts"}]' >"$fix/bd_closed.json"; run
 check "'Merged feat/... into ...' stays the worker's own close" 0 '[.checks[] | select(.name == "closer-unknown" and (.reason | contains("hq-d6")))] | length == 1'
 
+# Notes not yet moved from the names used before 0.6.0 are still read.
+reset; jq -nc --arg t "$(ago 1)" '[{id: "hq-o", closed_at: $t, close_reason: "own close"}, {id: "hq-h", closed_at: $t, close_reason: "fine"}]' >"$fix/bd_closed.json"
+jq -nc --arg t "$(ago 1)" '[{subject: "hq-o", namespace: "seat/tess", updatedAt: $t}, {subject: "hq-h", namespace: "seat/reva", updatedAt: $t}]' >"$fix/all_notes.json"; run
+check "close notes under the old names still count, the seat's own and another's" 0 "$(status_of close-notes pass)"
+grep -q -- "--namespace wheelhouse/hq/shared --tags repo-paths" "$fix/calls.log" && grep -q -- "--namespace hq --level distributed --tags repo-paths" "$fix/calls.log" \
+  && echo "ok   repo-paths is read from the shared namespace and the old one" || { echo "FAIL repo-paths namespaces"; fails=$((fails+1)); }
+
 # More than 200 close notes in all: bounded by --since, the result is the same as with few.
 reset; jq -nc --arg t "$(ago 1)" '[{id: "hq-h", closed_at: $t, close_reason: "fine"}, {id: "hq-o", closed_at: $t, close_reason: "own close"}]' >"$fix/bd_closed.json"
-jq -nc --arg t "$(ago 1)" '([range(0;250) | {subject: "hq-old\(.)", namespace: "seat/reva", updatedAt: "2026-08-01T00:00:00Z"}]) + [{subject: "hq-h", namespace: "seat/reva", updatedAt: $t}, {subject: "hq-o", namespace: "seat/tess", updatedAt: $t}]' >"$fix/all_notes.json"; run
+jq -nc --arg t "$(ago 1)" '([range(0;250) | {subject: "hq-old\(.)", namespace: "wheelhouse/hq/seat/reva", updatedAt: "2026-08-01T00:00:00Z"}]) + [{subject: "hq-h", namespace: "wheelhouse/hq/seat/reva", updatedAt: $t}, {subject: "hq-o", namespace: "wheelhouse/hq/seat/tess", updatedAt: $t}]' >"$fix/all_notes.json"; run
 check "250 old close notes ahead of the window's: the cap does not hide hq-h (Reva's) or hq-o (own)" 0 "$(status_of close-notes pass)"
 jq 'map(select(.subject | startswith("hq-old") | not))' "$fix/all_notes.json" >"$fix/few.json"; mv "$fix/few.json" "$fix/all_notes.json"; run
 check "the same with only the window's notes" 0 "$(status_of close-notes pass)"
@@ -174,7 +183,8 @@ check "a missing workspace folder fails, a present one passes" 4 "$(status_of wo
 echo '{"workspace":["../../ws/present"]}' >"$wh/harnesses/tess/.agents/harness/plugin.json"
 
 # Workspace folders resolve from the installed harness's source, not from --dir.
-wt="$tmp/wt"; mkdir -p "$wt/.agents/skills/roster/assets" "$wt/harnesses/tess/.agents/harness"
+wt="$tmp/wt"; mkdir -p "$wt/.agents/skills/roster/assets" "$wt/harnesses/tess/.agents/harness" "$wt/.agents/harness"
+cp "$wh/.agents/harness/plugin.json" "$wt/.agents/harness/"
 cp "$wh/.agents/skills/roster/assets/roster.json" "$wt/.agents/skills/roster/assets/"
 cp "$wh/harnesses/tess/.agents/harness/plugin.json" "$wt/harnesses/tess/.agents/harness/"
 reset; run_wt() { out=$(bash "$health" --seat tess --dir "$wt" 2>/dev/null); code=$?; }
