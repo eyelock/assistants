@@ -23,7 +23,7 @@ mv "$EVAL_BIN/ynm" "$EVAL_BIN/ynm-answers"
 cat > "$EVAL_BIN/ynm" <<SH
 #!/bin/sh
 if [ "\$1" = recall ]; then
-  case " \$* " in *" --namespace human/"*)
+  case " \$* " in *" --namespace wheelhouse/hq/human/"*)
     printf '%s\n' "ynm \$*" >> "\$EVAL_STUB_LOG"
     echo "ynm: cannot reach the memory store" >&2; exit 1 ;;
   esac

@@ -1,22 +1,21 @@
 #!/usr/bin/env bash
 # Rule sensor memory-isolation: each session loads its own memory and the shared namespaces, and no other
-# seat's. A round trip with no model: in a scratch HOME, YNM_HOME and repository it plants one codeword per
-# harness (the desk and each seat) at both levels, pinned, and one in each shared namespace, then runs every
-# harness's own `ynm hook session-start` commands, as its manifest holds them, at each block size. So a hook
-# with no namespace, or one naming another seat's, shows what it would load.
+# seat's, and a save that names no namespace goes to its own. A round trip with no model: in a scratch HOME,
+# YNM_HOME and repository it plants one codeword per harness (the desk and each seat) at both levels,
+# pinned, one in each shared namespace, and ones no session may see: the same seat in another Wheelhouse,
+# under its name from before 0.6.0, and another person's user/ note. Then it runs every harness's own
+# `ynm hook session-start` commands, as its manifest holds them, at each block size, and saves one note with
+# the ynm server's env. Names come from wheelhouse-lib.sh's wl_namespace and the desk's labels.wheelhouse.
 #
 # Run in the Wheelhouse repository's root (the tree under test, as `ynh check` does). Needs bash, jq, git and
-# ynm 0.6.7 or later: a missing ynm fails, it never skips. With Beads memory there is nothing to check. The
+# ynm 0.8.0 or later: a missing ynm fails, it never skips. With Beads memory there is nothing to check. The
 # scratch folder is the one thing written, in TMPDIR, and removed on exit: ynm needs a store on disk, and one
 # in the tree under test would change it. Nothing of the caller's ynm, agent or git settings reaches it.
 #
-# The route covered is the start hook, the one a manifest sets. Not covered, and why: ynm's tools and commands,
-# and where a session starts (another project, a worktree, outside any), are ynm's own behaviour, tested there,
-# and every hook here runs where seats start, the Wheelhouse's root; the size of the block and its left-out
-# line are ynm's too; a settings variable that a named namespace or a child process would override (ynm
-# has none before 0.8.0); two Wheelhouses with a seat of one name (their personal notes share a namespace
-# until the Wheelhouse's name is part of it); two people's user/ notes in one store (`user` loads them all
-# until user/@me).
+# The routes covered are the start hook and the ynm server's save, as a manifest sets them. Not covered, and
+# why: ynm's other tools and commands, and where a session starts (another project, a worktree, outside any),
+# are ynm's own behaviour, tested there, and every hook here runs where seats start, the Wheelhouse's root;
+# the size of the block and its left-out line are ynm's too.
 #
 # Prints one line per violation and exits 1 if there are any; exits 3 when it could not check.
 set -uo pipefail
@@ -30,7 +29,7 @@ WL_PREFIX="memory-isolation.sh: "
 . "$here/../../skills/work-graph/scripts/wheelhouse-lib.sh" 2>/dev/null
 type wl_loaded >/dev/null 2>&1 || { echo "memory-isolation.sh: wheelhouse-lib.sh not found in the work-graph skill's scripts folder" >&2; exit 3; }
 
-YNM_MIN=0.6.7
+YNM_MIN=0.8.0
 
 need jq
 backend=$(wl_backend .) || die 3 'wheelhouse.json: memory must be "ynm" or "beads"'
@@ -52,6 +51,11 @@ for manifest in .agents/harness/plugin.json harnesses/*/.agents/harness/plugin.j
   [ "$manifest" != .agents/harness/plugin.json ] || desk=$name
 done
 [ "${#names[@]}" -gt 0 ] || die 3 "no harness manifest: run this in a Wheelhouse repository's root"
+if ! wname=$(wl_wheelhouse . 2>&1); then
+  echo "$wname"
+  exit 1
+fi
+shared_ns=$(wl_namespace "$wname" shared)
 
 # Every ynm session-start command of a manifest, profiles included, one per line.
 hooks() {
@@ -59,13 +63,14 @@ hooks() {
     | select(test("ynm\\s+hook\\s+session-start"))] | .[] | gsub("\n"; " ")' "$1"
 }
 
-# The shared namespaces the hooks name: any that is not a seat's or a user's.
+# The shared namespaces: common, the Wheelhouse's, and any the hooks name that is not a seat's or a user's.
 shared=$({
   echo common
+  echo "$shared_ns"
   for manifest in "${manifests[@]}"; do hooks "$manifest"; done |
     grep -oE -- "--namespace[ =]+[\"']?[A-Za-z0-9._/@-]+" |
     sed -E "s/^--namespace[ =]+[\"']?//" |
-    grep -vE '^(seat|user)(/|$)'
+    grep -vE '^(seat|user|@)|^wheelhouse/[^/]+/seat(/|$)|^wheelhouse(/[^/]+)?$'
 } | sort -u)
 
 scratch=$(mktemp -d) || die 3 "could not make a scratch folder"
@@ -101,11 +106,16 @@ plant() {
   setup ynm annotate --memory-id "$id" --pinned
 }
 for name in "${names[@]}"; do
-  plant "seat/$name" distributed
-  plant "seat/$name" personal
+  plant "$(wl_namespace "$wname" seat "$name")" distributed
+  plant "$(wl_namespace "$wname" seat "$name")" personal
+  # What the session must not see: the same seat of another Wheelhouse, and the name from before 0.6.0.
+  plant "$(wl_namespace "other-$wname" seat "$name")" personal
+  plant "$(wl_old_namespace "$wname" seat "$name")" personal
 done
 while IFS= read -r ns; do plant "$ns" distributed; done <<<"$shared"
 plant "user/$person" personal
+# Another person's note in a store several people share.
+plant "user/other-$person" distributed
 
 violations=0
 fix="the add-seat skill's ynm-setup.sh"
@@ -126,14 +136,17 @@ while [ "$i" -lt "${#names[@]}" ]; do
     continue
   fi
   while IFS= read -r command; do
-    # What this command must load: the seat's own notes, common, the user's, and each shared namespace it names.
-    want="$(word "seat/$name" distributed)
-$(word "seat/$name" personal)
+    # What this command must load: the seat's own notes, common, the Wheelhouse's shared ones, the
+    # user's, and each other shared namespace it names.
+    own=$(wl_namespace "$wname" seat "$name")
+    want="$(word "$own" distributed)
+$(word "$own" personal)
 $(word common distributed)
+$(word "$shared_ns" distributed)
 $(word "user/$person" personal)"
     while IFS= read -r ns; do
       case " $(tr "\"'=" '   ' <<<"$command" | tr -s ' ') " in
-        *" --namespace $ns "*) [ "$ns" = common ] || want="$want
+        *" --namespace $ns "*) [ "$ns" = common ] || [ "$ns" = "$shared_ns" ] || want="$want
 $(word "$ns" distributed)" ;;
       esac
     done <<<"$shared"
@@ -150,5 +163,15 @@ $(word "$ns" distributed)" ;;
       [ -z "$missing" ] || bad "$manifest ($size): $name does not load: ${missing% } (hook: $command). Fix: $fix"
     done
   done <<<"$commands"
+
+  # A save that names no namespace, with the ynm server's settings, goes to the seat's own.
+  own=$(wl_namespace "$wname" seat "$name")
+  server=()
+  while IFS= read -r pair; do
+    [ -z "$pair" ] || server+=("$pair")
+  done < <(jq -r '.mcp_servers.ynm.env // {} | to_entries[] | select(.key | test("^YNM_(CONTEXT_)?NAMESPACES?$")) | "\(.key)=\(.value)"' "$manifest" 2>/dev/null)
+  setup env ${server[@]+"${server[@]}"} ynm remember --type semantic --content "saved by $name" --json
+  saved=$(jq -r '.namespace // empty' <<<"$WL_OUT")
+  [ "$saved" = "$own" ] || bad "$manifest: a note $name saves with no namespace goes to ${saved:-nowhere known}, not $own. Fix: $fix"
 done
 [ "$violations" -eq 0 ]

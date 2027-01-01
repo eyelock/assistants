@@ -82,6 +82,11 @@ if (a[0] === "remember" || a[0] === "supersede") {
 
 function wheelhouse(memory) {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-inbox-memory-"));
+  mkdirSync(join(dir, ".agents", "harness"), { recursive: true });
+  writeFileSync(
+    join(dir, ".agents", "harness", "plugin.json"),
+    JSON.stringify({ name: "hq", labels: { wheelhouse: "hq" } }),
+  );
   mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
   writeFileSync(join(dir, "skills", "roster", "assets", "roster.json"), JSON.stringify(roster));
   mkdirSync(join(dir, "bin"));
@@ -133,7 +138,10 @@ for (const [backend, memory] of [
       assert.equal(note.status, 0, note.stderr);
       const written = JSON.parse(note.stdout);
       assert.equal(written.to, "stakker");
-      assert.equal(written.namespace, "human/stakker");
+      assert.equal(
+        written.namespace,
+        written.backend === "beads" ? "human/stakker" : "wheelhouse/hq/human/stakker",
+      );
       assert.equal(written.backend, backend);
       assert.ok(written.memoryId);
       if (backend === "beads")

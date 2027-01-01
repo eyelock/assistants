@@ -10,6 +10,15 @@
 #   forget    retire a memory by the id recall gave
 #   sync      share memory (and, with Beads, the work graph, which is the same database)
 #   backend   print ynm or beads
+#   namespace print the ynm namespace of a seat, a human, the shared facts or the roadmap
+#   unmoved   list the notes still under the names used before wheelhouse 0.6.0, as JSON
+#
+# ynm namespaces are built by wheelhouse-lib.sh's wl_namespace from the Wheelhouse's name (the desk
+# manifest's labels.wheelhouse): wheelhouse/<name>/seat/<c>, /human/<c>, /shared and /roadmap. Without
+# that name, ynm memory is an error, never another name. Until `ynm move` has moved the old notes,
+# recall reads them too, from the project's store only (a personal note under an old name may be another
+# Wheelhouse's), and marks each "legacy": true. Shared facts and events are read from <name> (their old
+# name) and "common" (where a save with no namespace went); only those under <name> are marked.
 #
 # Kinds: identity, birth, handoff, kudos, close-note (all of a seat: --seat),
 #        note (an FYI for a human: --human), fact (shared by the Wheelhouse),
@@ -40,6 +49,8 @@ Usage: memory.sh remember --actor <seat> --kind <kind> (--seat <c> | --human <c>
        memory.sh forget   --id <id> --reason <why>
        memory.sh sync     [--end]
        memory.sh backend
+       memory.sh namespace (--seat <c> | --human <c> | --shared | --roadmap)
+       memory.sh unmoved
 Kinds: identity, birth, handoff, kudos, close-note, note, fact, event.
 Common: --dir <wheelhouse root>   (default: the current directory)
         --text - reads the text from stdin. close-note and event need --bead; fact and event take neither --seat nor --human.
@@ -57,12 +68,12 @@ type wl_loaded >/dev/null 2>&1 || { echo "wheelhouse-lib.sh not found beside $0 
 
 cmd="${1:-}"
 case "$cmd" in
-  remember | recall | forget | sync | backend) shift ;;
+  remember | recall | forget | sync | backend | namespace | unmoved) shift ;;
   -h | --help | "") usage; [ -n "$cmd" ] && exit 0; exit 1 ;;
   *) usage >&2; die 1 "unknown command: $cmd" ;;
 esac
 
-dir="" actor="" kind="" seat="" human="" shared=0 text="" id="" reason="" bead="" slug="" limit=20 end=0 havetext=0
+dir="" actor="" kind="" seat="" human="" shared=0 text="" id="" reason="" bead="" slug="" limit=20 end=0 havetext=0 roadmap=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --dir) dir="${2-}"; shift 2 || die 1 "--dir needs a value" ;;
@@ -71,6 +82,7 @@ while [ $# -gt 0 ]; do
     --seat) seat="${2-}"; shift 2 || die 1 "--seat needs a value" ;;
     --human) human="${2-}"; shift 2 || die 1 "--human needs a value" ;;
     --shared) shared=1; shift ;;
+    --roadmap) roadmap=1; shift ;;
     --text) [ $# -ge 2 ] || die 1 "--text needs a value"; text="$2"; havetext=1; shift 2 ;;
     --id) id="${2-}"; shift 2 || die 1 "--id needs a value" ;;
     --reason) reason="${2-}"; shift 2 || die 1 "--reason needs a value" ;;
@@ -95,6 +107,16 @@ if [ -f wheelhouse.json ]; then
 fi
 
 if [ "$cmd" = backend ]; then echo "$backend"; exit 0; fi
+
+# The Wheelhouse's name, read from the root: here, or the top of this git checkout.
+wname=""
+need_name() {
+  local root=. why
+  [ -f .agents/harness/plugin.json ] || root=$(git rev-parse --show-toplevel 2>/dev/null || echo .)
+  why=$(wl_wheelhouse "$root" 2>&1) || die 2 "$why"
+  wname=$why
+  wroot=$root
+}
 
 # A slug that goes into a key: lowercase letters, digits, dot, dash, underscore. (A seat, human
 # or actor is a command name: wl_valid_command.)
@@ -165,6 +187,59 @@ free_key() { # free_key <prefix> <suffix>
 }
 safe() { printf '%s' "$1" | tr -c 'A-Za-z0-9._-' '-'; }
 
+# ---------------------------------------------------------------- namespace
+if [ "$cmd" = namespace ]; then
+  need_name
+  [ -z "$seat" ] || wl_valid_command "$seat" || die 1 "--seat must be a command name (lowercase letters, digits, -)"
+  [ -z "$human" ] || wl_valid_command "$human" || die 1 "--human must be a command name (lowercase letters, digits, -)"
+  case "${seat:+s}${human:+h}$([ "$shared" = 0 ] || echo f)$([ "$roadmap" = 0 ] || echo r)" in
+    s) wl_namespace "$wname" seat "$seat" ;;
+    h) wl_namespace "$wname" human "$human" ;;
+    f) wl_namespace "$wname" shared ;;
+    r) wl_namespace "$wname" roadmap ;;
+    *) die 1 "namespace needs one of --seat, --human, --shared, --roadmap" ;;
+  esac
+  exit 0
+fi
+
+# ---------------------------------------------------------------- unmoved
+# ynm move without --yes only says what would move: one dry run for each old root. The project's store
+# is this Wheelhouse's, so every seat and human there counts, a dropped one too; the personal store holds
+# other Wheelhouses' as well, so only this one's seats and humans count there.
+if [ "$cmd" = unmoved ]; then
+  if [ "$backend" != ynm ]; then echo '[]'; exit 0; fi
+  need ynm
+  need_name
+  roster="$wroot/$WL_ROSTER_REL"
+  seats=$({
+    jq -r '.name // empty' "$wroot/.agents/harness/plugin.json" 2>/dev/null
+    [ ! -f "$roster" ] || jq -r '.seats[].command' "$roster" 2>/dev/null
+    for h in "$wroot"/harnesses/*/; do [ ! -d "$h" ] || basename "$h"; done
+  } | sort -u | jq -R . | jq -sc .)
+  humans=$([ ! -f "$roster" ] || jq -c '[(.humans // [])[].command]' "$roster" 2>/dev/null)
+  found='[]'
+  for old in seat human roadmap "$wname"; do
+    case "$old" in
+      seat | human) new=$(wl_namespace "$wname" "$old" x) new=${new%/x} ;;
+      roadmap) new=$(wl_namespace "$wname" roadmap) ;;
+      *) new=$(wl_namespace "$wname" shared) ;;
+    esac
+    [ "$old" != wheelhouse ] || continue
+    wl_capture limited "$WL_YNM_SECS" ynm move "$old" "$new" --merge --json ||
+      die 3 "ynm move (a dry run, ynm 0.8.0 or later) failed: $WL_ERR"
+    found=$(jq -c --arg old "$old" --argjson found "$found" --argjson seats "$seats" --argjson humans "${humans:-[]}" '
+      ($found + [.mounts[] | .level as $level | .namespaces[] | . + {level: $level}
+        | select($level != "personal" or ($old != "seat" and $old != "human")
+            or ((.from | split("/")[1]) as $n | (if $old == "seat" then $seats else $humans end) | index($n)))])' <<<"$WL_OUT") ||
+      die 3 "ynm move printed no readable report: $(head -c 300 <<<"$WL_OUT")"
+  done
+  jq -c 'group_by([.from, .to]) | map({from: .[0].from, to: .[0].to,
+    project: ([.[] | select(.level != "personal") | .memories] | add // 0),
+    personal: ([.[] | select(.level == "personal") | .memories] | add // 0)})' <<<"$found"
+  exit 0
+fi
+[ "$roadmap" = 0 ] || die 1 "--roadmap goes with namespace only"
+
 # ---------------------------------------------------------------- forget
 if [ "$cmd" = forget ]; then
   [ -n "$id" ] || die 1 "forget needs --id"
@@ -199,25 +274,31 @@ if [ "$cmd" = remember ]; then
 
   if [ "$backend" = ynm ]; then
     need ynm
+    need_name
     ns="" subj="" tag="$kind" type=episodic level=distributed
     case "$kind" in
-      identity) ns="seat/$seat" subj="seat:$seat" type=semantic ;;
-      birth | handoff | kudos) ns="seat/$seat" subj="seat:$seat" ;;
-      close-note) ns="seat/$seat" subj="$bead" type=reflective ;;
-      note) ns="human/$human" subj="human:$human" tag=inbox; text="From $actor: $text" ;;
-      fact) type=semantic; subj="${slug}" ;;
-      event) subj="$bead" ;;
+      identity) ns=$(wl_namespace "$wname" seat "$seat") subj="seat:$seat" type=semantic ;;
+      birth | handoff | kudos) ns=$(wl_namespace "$wname" seat "$seat") subj="seat:$seat" ;;
+      close-note) ns=$(wl_namespace "$wname" seat "$seat") subj="$bead" type=reflective ;;
+      note) ns=$(wl_namespace "$wname" human "$human") subj="human:$human" tag=inbox; text="From $actor: $text" ;;
+      fact) ns=$(wl_namespace "$wname" shared) type=semantic; subj="${slug}" ;;
+      event) ns=$(wl_namespace "$wname" shared) subj="$bead" ;;
     esac
     data=$(jq -nc --arg k "$kind" --arg by "$actor" --arg bead "$bead" '{kind: $k, by: $by} + (if $bead == "" then {} else {bead: $bead} end)')
     args=(--type "$type" --level "$level" --subject "$subj" --tags "$tag" --data "$data" --json)
-    [ -z "$ns" ] || args+=(--namespace "$ns")
+    args+=(--namespace "$ns")
     WL_OUT=""
+    legacy=""
     if [ "$kind" = identity ]; then
       # Rewritten by superseding the identity already there, then pinned so it is always in front of the seat.
       old=$(limited "$WL_YNM_SECS" ynm recall --namespace "$ns" --subject "$subj" --tags identity --limit 1 --json 2>/dev/null | jq -r '.[0].memoryId // empty' 2>/dev/null)
       if [ -n "$old" ]; then
         wl_capture limited "$WL_YNM_SECS" ynm supersede --memory-id "$old" --content "$text" --subject "$subj" --tags identity --data "$data" --json ||
           die 3 "ynm supersede failed: $WL_ERR"
+      else
+        # An identity still under the old name is replaced by one under the new: the session start
+        # loads only new names, and two pinned identities would meet when the old one moves.
+        legacy=$(limited "$WL_YNM_SECS" ynm recall --level distributed --namespace "$(wl_old_namespace "$wname" seat "$seat")" --subject "$subj" --tags identity --limit 1 --json 2>/dev/null | jq -r '.[0].memoryId // empty' 2>/dev/null)
       fi
     fi
     if [ -z "$WL_OUT" ]; then
@@ -228,6 +309,10 @@ if [ "$cmd" = remember ]; then
     [ -n "$memid" ] || die 3 "ynm remember printed no memory id: $(head -c 300 <<<"$WL_OUT")"
     if [ "$kind" = identity ]; then
       wl_capture limited "$WL_YNM_SECS" ynm pin "$memid" || die 3 "ynm pin failed: $WL_ERR"
+      if [ -n "$legacy" ]; then
+        wl_capture limited "$WL_YNM_SECS" ynm forget --memory-id "$legacy" --reason "replaced by $memid under $ns" ||
+          die 3 "ynm forget of the identity under the old name failed: $WL_ERR"
+      fi
     fi
   else
     need bd
@@ -269,7 +354,9 @@ ynm_shape='[ .[] | (.tags // []) as $t
      text: (if $n then $n.rest else $c end),
      at: .updatedAt,
      by: (.data.by // (if $n then $n.by else null end)),
-     bead: (.data.bead // (if $k == "close-note" or $k == "event" then ([.subject] + $t | map(select(. != null and . != "close-note" and test("^[a-z][a-z0-9]*-[a-z0-9]+(\\.[0-9]+)*$")))[0]) else null end))} ]'
+     bead: (.data.bead // (if $k == "close-note" or $k == "event" then ([.subject] + $t | map(select(. != null and . != "close-note" and test("^[a-z][a-z0-9]*-[a-z0-9]+(\\.[0-9]+)*$")))[0]) else null end))}
+    + (if (.namespace // "") | (test("^(seat|human)/") or ($w != "" and (. == $w or startswith($w + "/"))))
+       then {legacy: true} else {} end) ]'
 
 if [ "$backend" = ynm ]; then
   need ynm
@@ -279,14 +366,34 @@ if [ "$backend" = ynm ]; then
     note) args+=(--tags inbox) ;;
     *) args+=(--tags "$kind") ;;
   esac
-  if [ -n "$seat" ]; then args+=(--namespace "seat/$seat")
-  elif [ -n "$human" ]; then args+=(--namespace "human/$human")
-  else [ -n "$kind" ] || args+=(--tags fact); args+=(--level distributed); fi
-  wl_capture limited "$WL_YNM_SECS" ynm recall "${args[@]}" || die 3 "ynm recall failed: $WL_ERR"
-  jq -e 'type == "array"' <<<"$WL_OUT" >/dev/null 2>&1 || die 3 "ynm recall printed no readable list: $(head -c 300 <<<"$WL_OUT")"
+  need_name
+  # The new namespace, then where the same notes were before: a seat's or a human's old name, and for
+  # shared facts and events their old name (the Wheelhouse's alone) and "common", where a save with no
+  # namespace went. The old ones are read from distributed stores only: a personal note there may be
+  # another Wheelhouse's. A Wheelhouse named "wheelhouse" has no old shared name to read: it would
+  # match every Wheelhouse's notes.
+  if [ -n "$seat" ]; then
+    new=$(wl_namespace "$wname" seat "$seat") old=("$(wl_old_namespace "$wname" seat "$seat")")
+  elif [ -n "$human" ]; then
+    new=$(wl_namespace "$wname" human "$human") old=("$(wl_old_namespace "$wname" human "$human")")
+  else
+    new=$(wl_namespace "$wname" shared) old=(common)
+    [ "$wname" = wheelhouse ] || old+=("$(wl_old_namespace "$wname" shared)")
+    [ -n "$kind" ] || args+=(--tags fact)
+    args+=(--level distributed)
+  fi
+  hits='[]'
+  for ns in "$new" "${old[@]}"; do
+    extra=()
+    [ "$ns" = "$new" ] || [ "$shared" = 1 ] || extra=(--level distributed)
+    wl_capture limited "$WL_YNM_SECS" ynm recall "${args[@]}" --namespace "$ns" ${extra[@]+"${extra[@]}"} || die 3 "ynm recall failed: $WL_ERR"
+    jq -e 'type == "array"' <<<"$WL_OUT" >/dev/null 2>&1 || die 3 "ynm recall printed no readable list: $(head -c 300 <<<"$WL_OUT")"
+    hits=$(jq -c --argjson h "$hits" '$h + .' <<<"$WL_OUT") || die 3 "ynm recall output could not be read"
+  done
+  WL_OUT=$hits
   # Each hit is kept only if its kind fits the scope (a shared search must not return seat memories,
   # and without --kind it gives facts alone: events are asked for).
-  jq -c --argjson n "$limit" --arg scope "$([ "$shared" = 1 ] && echo shared || echo own)" --arg want "${kind:-fact}" \
+  jq -c --arg w "$([ "$shared" = 1 ] && [ "$wname" != wheelhouse ] && echo "$wname")" --argjson n "$limit" --arg scope "$([ "$shared" = 1 ] && echo shared || echo own)" --arg want "${kind:-fact}" \
     "$ynm_shape | map(select(.kind != null and (\$scope != \"shared\" or .kind == \$want))) | sort_by(.at // \"\") | reverse | .[:\$n]" <<<"$WL_OUT" ||
     die 3 "ynm recall output could not be read"
 else

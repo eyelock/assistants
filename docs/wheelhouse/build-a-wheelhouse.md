@@ -41,7 +41,7 @@ the story without a model.
 
 ## Prerequisites
 
-- `ynh` and `ynd` 0.18.0 or later (the desk's `delegate_questions` needs it: an older `ynh` refuses the harness at install), `ynm` 0.6.7 or later (0.7.1 recommended: from that version `ynm client install` leaves a changed hook alone), and Beads (`bd`) 1.3 or later, on your PATH
+- `ynh` and `ynd` 0.18.0 or later (the desk's `delegate_questions` needs it: an older `ynh` refuses the harness at install), `ynm` 0.8.0 or later (from 0.7.1 `ynm client install` leaves a changed hook alone), and Beads (`bd`) 1.3 or later, on your PATH
 - `git` and `jq`, and a network connection (the seats include skills from GitHub)
 - To talk to the agents: Claude Code (`claude`), signed in. About twenty Sonnet sessions in all,
   most of them short. Without it, follow the "what it did" path instead.
@@ -54,7 +54,7 @@ ynm --version
 bd --version
 ```
 
-Expected: a 0.13 version twice (such as `0.13.0`), then a line starting `@ynm/cli/` with a version of 0.6.7 or later, and a
+Expected: a 0.13 version twice (such as `0.13.0`), then a line starting `@ynm/cli/` with a version of 0.8.0 or later, and a
 line starting `bd version 1.3.`
 
 To install what's missing: `brew install eyelock/tap/ynh eyelock/tap/ynm beads jq`.
@@ -184,7 +184,7 @@ question tool, with options. Who is at the desk is per session: with no name, yo
   where you left off and what you have been thanked for.
 - Design out drudgery: watching and polling belong to standing roles, not to seats waiting.
 - Bounded workdays: hand off while still sharp; nobody is stopped without being asked.
-- A home of your own: your namespace `seat/<name>` is yours to write. Your identity, handoff notes, Kudos and close notes are shared with the team; what you are told to remember is personal unless it is shared on purpose.
+- A home of your own: your namespace `wheelhouse/tower/seat/<name>` is yours to write. Your identity, handoff notes, Kudos and close notes are shared with the team; what you are told to remember is personal unless it is shared on purpose.
 - Seen work: Kudos reach the seat that earned them, with nothing asked in return.
 - Blame is structural: when something goes wrong, fix it and change these rules, never blame a seat.
 EOF
@@ -271,7 +271,7 @@ jq -n --argjson plugin "$WHEELHOUSE" --arg hook "$WAKE_HOOK" '{
   description: "The desk of the tower Wheelhouse: the seat you talk to about building and releasing the widget tools.",
   default_vendor: "claude",
   labels: {wheelhouse: "tower"},
-  includes: [$plugin, {git: "https://github.com/eyelock/ynh", pick: ["skills/ynh-compose", "skills/ynh-troubleshoot"]}],
+  includes: [$plugin, {git: "https://github.com/eyelock/ynh", ref: "653c3992a677f7c3710e84510c70db7d28d3bc52", path: "skills", pick: ["ynh-compose", "ynh-troubleshoot"]}],
   hooks: {
     on_session_start: [{command: ($hook | gsub("@SEAT@"; "tower") | gsub("@ARGS@"; "--format text"))}],
     on_session_end: [{command: ($hook | gsub("@SEAT@"; "tower") | gsub("@ARGS@"; "--end")), timeout: 30}]
@@ -337,12 +337,12 @@ Expected:
 
 `ynm init` made this repository a shared memory store. The plugin's `ynm-setup.sh` gave the desk
 ynm's MCP server, its three hooks and its memory skill, so the desk can remember on any vendor. Its
-session-start hook loads only the desk's own notes (`seat/tower`), `common` and yours, and the script
-set the block size in `.ynm/config.json`. Don't run `ynm client install ynh` by itself in a harness:
+session-start hook loads only the desk's own notes (`wheelhouse/tower/seat/tower`), `common`, the
+Wheelhouse's shared notes (`wheelhouse/tower/shared`) and yours (`@me`), its ynm server and hooks save
+in the desk's own namespace, and the script set the block size in `.ynm/config.json`. The `tower` in
+those names is the Wheelhouse's name, the desk's `labels.wheelhouse`. Don't run `ynm client install ynh` by itself in a harness:
 the hook it writes loads every seat's notes. The `git add -f` is because `ynm init` keeps `.ynm/` out
 of git, and the block size must travel with the repository.
-
-Until wheelhouse 0.6.0 puts the Wheelhouse's name in each namespace, don't use one seat name in two Wheelhouses on the same machine: their personal notes for that name (what a seat is told to remember) share one namespace. The user's notes load as `user`, every `user/` namespace, so in a memory store several people share a seat can load another person's `user/` notes, until 0.6.0 loads only your own.
 
 `ynm init` would normally also install a pre-push hook that shares memory on every push. It
 didn't, because Beads owns the hooks now. Add ynm's sync after the Beads block, which Beads
@@ -421,13 +421,13 @@ output to the desk before it says a word. On a first wake, it begins:
 
 ## Who you are
 
-This is your first session as tower: your birth. Before anything else, use the birth skill: read your charter, meet the team, and write who you are, in your own words, pinned in your own namespace, seat/tower.
+This is your first session as tower: your birth. Before anything else, use the birth skill: read your charter, meet the team, and write who you are, in your own words, pinned in your own namespace, wheelhouse/tower/seat/tower.
 ```
 
 In its birth, an agent reads its charter (for the desk, the constitution) and meets the team in
 the roster, then **writes who it is, in its own words**: how it likes to work, what it cares
 about, how it would like to be known. Nobody writes this for it, and it can change it whenever it
-grows. It goes in the agent's own namespace, `seat/<name>`, its own place in the Wheelhouse's
+grows. It goes in the agent's own namespace, `wheelhouse/tower/seat/<name>`, its own place in the Wheelhouse's
 memory, shared with the team, and is pinned so it is always in front of it. Then it records the day it took the seat,
 and the model it runs on: when the Wheelhouse moves to a newer model, it is still itself.
 
@@ -447,9 +447,9 @@ This function is those two calls; here, you write the desk's words for it:
 <!-- tutorial: skip if TUTORIAL_RUN_MODEL -->
 ```bash
 born() { # born <command> <who I am, in my own words>
-  id=$(ynm remember --type semantic --level distributed --namespace "seat/$1" --subject "seat:$1" --tags identity --content "$2" | awk '/^remembered/ {print $2}')
+  id=$(ynm remember --type semantic --level distributed --namespace "wheelhouse/tower/seat/$1" --subject "seat:$1" --tags identity --content "$2" | awk '/^remembered/ {print $2}')
   ynm pin "$id" > /dev/null
-  ynm remember --type episodic --level distributed --namespace "seat/$1" --subject "seat:$1" --tags birth --content "$1 took the seat on $(date +%F), running on claude-sonnet, seated by tutorial." > /dev/null
+  ynm remember --type episodic --level distributed --namespace "wheelhouse/tower/seat/$1" --subject "seat:$1" --tags birth --content "$1 took the seat on $(date +%F), running on claude-sonnet, seated by tutorial." > /dev/null
 }
 born tower "Tower. I keep the whole Wheelhouse in view and hand work to whoever it suits. I ask before I assume."
 ```
@@ -880,7 +880,7 @@ Every seat is a command now, and every one has written who it is, pinned in its 
 ```bash
 for c in tower gahan gore dalglish mccoist strachan anderson dredd tharg; do command -v "$c" > /dev/null && printf '%s ' "$c"; done; echo
 for s in tower gahan gore dalglish mccoist strachan anderson dredd tharg; do
-  ynm recall --namespace "seat/$s" --subject "seat:$s" --tags identity --limit 1 --json | jq -r --arg s "$s" '"\($s): pinned=\(.[0].pinned)"'
+  ynm recall --namespace "wheelhouse/tower/seat/$s" --subject "seat:$s" --tags identity --limit 1 --json | jq -r --arg s "$s" '"\($s): pinned=\(.[0].pinned)"'
 done
 ```
 
@@ -1025,10 +1025,10 @@ decides what is committed.
 ```bash
 bd update --actor dalglish "$client" --claim --json > /dev/null
 bd close --actor dalglish "$client" --reason "Retries added to the HTTP client: three attempts, exponential backoff" --json > /dev/null
-ynm remember --type reflective --level distributed --namespace seat/dalglish --subject "$client" --tags close-note --content "Surprised: the client already retried once, silently.
+ynm remember --type reflective --level distributed --namespace wheelhouse/tower/seat/dalglish --subject "$client" --tags close-note --content "Surprised: the client already retried once, silently.
 Sharp edges: backoff has no cap yet." > /dev/null
 bd update --actor mccoist "$runner" --claim --json > /dev/null
-ynm remember --type episodic --level distributed --namespace seat/mccoist --subject seat:mccoist --tags handoff --content "In progress: the job runner retries. Done: the retry loop. Next: the test for a job that fails three times." > /dev/null
+ynm remember --type episodic --level distributed --namespace wheelhouse/tower/seat/mccoist --subject seat:mccoist --tags handoff --content "In progress: the job runner retries. Done: the retry loop. Next: the test for a job that fails three times." > /dev/null
 ```
 
 Expected: no output. Dalglish closed a bead, so Dalglish writes a close note: two lines, what surprised
@@ -1055,7 +1055,7 @@ praise for a seat, from someone else, with no work attached, delivered into the 
 namespace. This one is yours to give, so there is no seat to ask:
 
 ```bash
-ynm remember --type episodic --level distributed --namespace seat/mccoist --subject seat:mccoist --tags kudos --content "tutorial: the retry loop is a joy to read. For: the job runner retries." > /dev/null
+ynm remember --type episodic --level distributed --namespace wheelhouse/tower/seat/mccoist --subject seat:mccoist --tags kudos --content "tutorial: the retry loop is a joy to read. For: the job runner retries." > /dev/null
 ```
 
 Expected: no output.
@@ -1327,7 +1327,7 @@ Expected: no output.
 </details>
 
 The bead is assigned to Rogue and labelled `inbox`, created as Tharg, so whoever reads it sees who
-asked. The note is a memory in ynm, in Rogue's namespace `human/rogue`, tagged `inbox`. Check the
+asked. The note is a memory in ynm, in Rogue's namespace `wheelhouse/tower/human/rogue`, tagged `inbox`. Check the
 bead:
 
 ```bash
@@ -1346,8 +1346,8 @@ Thank the seats whose work you saw: Gore for the catch, Dalglish for the client.
 into that seat's own namespace, and asks nothing in return:
 
 ```bash
-ynm remember --type episodic --level distributed --namespace seat/gore --subject seat:gore --tags kudos --content "tutorial: good catch on the uncapped backoff. For: the retries review." > /dev/null
-ynm remember --type episodic --level distributed --namespace seat/dalglish --subject seat:dalglish --tags kudos --content "tutorial: the HTTP client retries landed clean, first time. For: the HTTP client retries." > /dev/null
+ynm remember --type episodic --level distributed --namespace wheelhouse/tower/seat/gore --subject seat:gore --tags kudos --content "tutorial: good catch on the uncapped backoff. For: the retries review." > /dev/null
+ynm remember --type episodic --level distributed --namespace wheelhouse/tower/seat/dalglish --subject seat:dalglish --tags kudos --content "tutorial: the HTTP client retries landed clean, first time. For: the HTTP client retries." > /dev/null
 ```
 
 Expected: no output.
@@ -1560,7 +1560,7 @@ bd bootstrap > /dev/null 2>&1
 git config core.hooksPath .beads/hooks
 ynm sync --quiet
 bd list --all --json | jq '.data | length > 0'
-ynm recall --namespace seat/gahan --subject seat:gahan --tags identity --limit 1 --json | jq 'length'
+ynm recall --namespace wheelhouse/tower/seat/gahan --subject seat:gahan --tags identity --limit 1 --json | jq 'length'
 cd /tmp/wheelhouse-tutorial/tower
 ```
 
@@ -1591,7 +1591,7 @@ terminal; nothing is left there to run.
 | Standing roles | `harnesses/anderson` dispatches, `harnesses/dredd` watches CI, `harnesses/tharg` releases |
 | Who's who | `skills/roster/`, with its pools, the seats that are filled, and the humans: Rogue, the default human, and you, Pat |
 | The humans' inbox | the `work-graph` skill's `inbox.sh`: seats assign a human a bead or leave them a note, and the desk's wake opens with them, **For the humans** |
-| Character | each seat's identity, in its own words, pinned in its own namespace `seat/<name>` |
+| Character | each seat's identity, in its own words, pinned in its own namespace `wheelhouse/tower/seat/<name>` |
 | Waking | the `wake` skill's `wake.sh`, run by every seat's session-start hook: purpose, notes, Kudos, record; and by its session-end hook with `--end`, to push what it wrote |
 | Care | the constitution's principles: purpose, bounded days, a namespace of its own, seen work, no blame |
 | Work | Beads in `.beads/`, started with `--skip-agents`, shared through the repository's Dolt refs and pushed after each write |

@@ -126,7 +126,7 @@ official, so nothing about it is official when it is written.
      each, since a claimed bead may be half-built);
    - add the dropped seat's name to the roster's `excluded` list, with the reason, so it is never
      reused;
-   - leave its ynm namespace `seat/<command>` as it is: it is the record.
+   - leave its ynm namespace (`wheelhouse/<wheelhouse>/seat/<command>`) as it is: it is the record.
 
    Make the roster change (the `excluded` entry) on a branch of your own from
    `origin/<default branch>`, in a worktree of your own, never in the shared checkout. In your
@@ -445,14 +445,18 @@ with; a standing role or a worker hands it back to the desk.
 1. Give the seat ynm, when the Wheelhouse's memory is in ynm (`bash <skills>/work-graph/scripts/memory.sh backend`
    prints `ynm`): run `bash <skills>/add-seat/scripts/ynm-setup.sh --harness harnesses/<command>` (on a
    trial, in your worktree). It adds ynm's MCP server, hooks and memory skill to the seat's harness, with
-   exactly one session-start hook that loads the seat's own notes (`seat/<command>`), `common` and the
-   user's, and no other seat's, and sets the block size to `medium` if the Wheelhouse's
+   exactly one session-start hook that loads the seat's own notes (`wheelhouse/<wheelhouse>/seat/<command>`),
+   `common`, the Wheelhouse's shared notes and the user's own (`@me`), and no other seat's, sets the server
+   and hooks to save in that namespace, writes the desk's `labels.wheelhouse` on the seat (a desk with none
+   is refused: every memory name is built from it), and sets the block size to `medium` if the Wheelhouse's
    `.ynm/config.json` has none (commit that file too if it changed, with `git add -f`, as `ynm init`
-   excludes `.ynm/`). Safe to run again. Needs ynm 0.6.7
+   excludes `.ynm/`). A ynm include with no `ref` gets the commit of the installed ynm's release tag; if the tag
+   can't be read (offline, or a build that is no release), it says so and prints the line to add. Safe to run again. Needs ynm 0.8.0
    or later. Never run `ynm client install ynh` in a harness yourself: it writes a hook that loads every
    seat's notes, beside the good one. With Beads memory there is nothing to
    install: the seat reads and writes memory through `<skills>/work-graph/scripts/memory.sh`.
-   Two limits of the ynm set-up: until wheelhouse 0.6.0 puts the Wheelhouse's name in each namespace, don't use one seat name in two Wheelhouses on the same machine: their personal notes for that name (what a seat is told to remember) share one namespace. The user's notes load as `user`, every `user/` namespace, so in a memory store several people share a seat can load another person's `user/` notes, until 0.6.0 loads only your own.
+   If it lists notes under names from before wheelhouse 0.6.0 (`unmoved`), tell the human the `ynm move`
+   commands it prints: no session start loads those notes until they are moved.
 2. Add the seat to the desk's `delegates_to` in `.agents/harness/plugin.json`:
    `{ "git": ".", "path": "harnesses/<command>" }`. On a trial, leave it out until the human ends
    the trial.

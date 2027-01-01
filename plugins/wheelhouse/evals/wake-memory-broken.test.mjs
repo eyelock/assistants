@@ -26,6 +26,11 @@ function wake(ynm, format, env = {}) {
       join(dir, "skills", "roster", "assets", "roster.json"),
       JSON.stringify({ seats: [worker], humans: [] }),
     );
+    mkdirSync(join(dir, ".agents", "harness"), { recursive: true });
+    writeFileSync(
+      join(dir, ".agents", "harness", "plugin.json"),
+      JSON.stringify({ name: "hq", labels: { wheelhouse: "hq" } }),
+    );
     for (const [skill, files] of [
       ["wake", ["wake.sh", "sync.sh", "render-wake.jq"]],
       ["work-graph", ["memory.sh", "wheelhouse-lib.sh"]],

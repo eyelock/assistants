@@ -59,14 +59,19 @@ echo '[]'
 `;
 const ynmStub = `#!/bin/sh
 case " $* " in
-  *" human/david "*) echo '[{"memoryId":"M-DAVID","namespace":"human/david","tags":["inbox"],"content":"From gahan: the cache note"}]'; exit 0 ;;
-  *" human/stakker "*) echo '[{"memoryId":"M-STAKKER","namespace":"human/stakker","tags":["inbox"],"content":"From gahan: the default note"}]'; exit 0 ;;
+  *" wheelhouse/hq/human/david "*) echo '[{"memoryId":"M-DAVID","namespace":"wheelhouse/hq/human/david","tags":["inbox"],"content":"From gahan: the cache note"}]'; exit 0 ;;
+  *" wheelhouse/hq/human/stakker "*) echo '[{"memoryId":"M-STAKKER","namespace":"wheelhouse/hq/human/stakker","tags":["inbox"],"content":"From gahan: the default note"}]'; exit 0 ;;
 esac
 echo '[]'
 `;
 
 function wheelhouse() {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-session-human-"));
+  mkdirSync(join(dir, ".agents", "harness"), { recursive: true });
+  writeFileSync(
+    join(dir, ".agents", "harness", "plugin.json"),
+    JSON.stringify({ name: "hq", labels: { wheelhouse: "hq" } }),
+  );
   mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
   writeFileSync(join(dir, "skills", "roster", "assets", "roster.json"), rosterText);
   writeFileSync(join(dir, "AGENTS.md"), "**Mandate:** Talk with the human.\n");

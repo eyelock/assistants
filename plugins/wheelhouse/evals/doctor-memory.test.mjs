@@ -48,7 +48,7 @@ case "$1" in
   recall)
     ns=""; prev=""
     for a in "$@"; do [ "$prev" = --namespace ] && ns="$a"; prev="$a"; done
-    seat=\${ns#seat/}
+    seat=\${ns##*/}
     case " $UNBORN " in *" $seat "*) echo '[]' ;; *) printf '[{"namespace":"%s","pinned":true}]\\n' "$ns" ;; esac ;;
 esac
 `;
@@ -105,7 +105,7 @@ function wheelhouse({
   mkdirSync(join(wh, ".agents/harness"), { recursive: true });
   writeFileSync(
     join(wh, ".agents/harness/plugin.json"),
-    JSON.stringify({ name: "hq", version: "0.1.0" }),
+    JSON.stringify({ name: "hq", version: "0.1.0", labels: { wheelhouse: "hq" } }),
   );
   mkdirSync(join(wh, "skills/roster/assets"), { recursive: true });
   writeFileSync(

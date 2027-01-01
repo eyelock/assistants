@@ -53,6 +53,11 @@ echo '[]'
 
 test("show lists reports after the rest, whatever their priority, and the wake under Reports:", () => {
   const dir = mkdtempSync(join(tmpdir(), "wheelhouse-inbox-report-"));
+  mkdirSync(join(dir, ".agents", "harness"), { recursive: true });
+  writeFileSync(
+    join(dir, ".agents", "harness", "plugin.json"),
+    JSON.stringify({ name: "hq", labels: { wheelhouse: "hq" } }),
+  );
   try {
     mkdirSync(join(dir, "skills", "roster", "assets"), { recursive: true });
     writeFileSync(join(dir, "skills", "roster", "assets", "roster.json"), JSON.stringify(roster));
