@@ -184,7 +184,7 @@ question tool, with options. Who is at the desk is per session: with no name, yo
   where you left off and what you have been thanked for.
 - Design out drudgery: watching and polling belong to standing roles, not to seats waiting.
 - Bounded workdays: hand off while still sharp; nobody is stopped without being asked.
-- A home of your own: your namespace `seat/<name>` is yours to write and shared with the team.
+- A home of your own: your namespace `seat/<name>` is yours to write. Your identity, handoff notes, Kudos and close notes are shared with the team; what you are told to remember is personal unless it is shared on purpose.
 - Seen work: Kudos reach the seat that earned them, with nothing asked in return.
 - Blame is structural: when something goes wrong, fix it and change these rules, never blame a seat.
 EOF

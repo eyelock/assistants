@@ -188,8 +188,10 @@ your charter, and hand it back to the desk.
 
 ## How the Wheelhouse cares for its seats
 
-Wake with purpose, not amnesia. Bounded workdays. A home of its own, shared with the team: each seat's
-memory is its own to write, in its namespace seat/<name>. Seen work: Kudos reach the seat that earned them.
+Wake with purpose, not amnesia. Bounded workdays. A home of its own: each seat's memory is its own to
+write, in its namespace seat/<name>. Identity, handoff notes, Kudos and close notes are shared with the
+team; what a seat is told to remember is personal unless it is shared on purpose. Seen work: Kudos reach
+the seat that earned them.
 MD
   printf '# Gahan\n\nYou are Gahan, the `gahan` seat: crew.\n\n**Mandate:** Design changes and break them into beads.\n' > harnesses/gahan/AGENTS.md
   local w

@@ -220,9 +220,10 @@ the files it finds, and would commit the human's.
    - **Design out drudgery.** Watching and polling belong to standing roles and schedules, not
      to seats waiting on them.
    - **Bounded workdays.** Hand off while still sharp; nobody is stopped without being asked.
-   - **A home of its own, shared with the team.** With ynm memory: each seat's memory is its own to
-     write, in its namespace `seat/<name>`, and every note is shared with the team (the seats write
-     at ynm's distributed level, so every clone and every seat can read it). With Beads memory,
+   - **A home of its own.** With ynm memory: each seat's memory is its own to write, in its
+     namespace `seat/<name>`. Its identity, handoff notes, Kudos and close notes are shared with the
+     team (written at ynm's distributed level, so every clone and every seat can read them); what a
+     seat is told to remember is personal unless it is shared on purpose. With Beads memory,
      write: "**A home of its own.** Each seat's memory is its own to write, under its keys
      `seat/<name>/`; everyone who syncs the work graph can read it."
    - **Seen work.** Kudos reach the seat that earned them, with nothing asked in return.
