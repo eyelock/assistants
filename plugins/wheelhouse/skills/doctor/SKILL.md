@@ -36,8 +36,9 @@ skill's base directory (the wake skill says more). Run them from the Wheelhouse'
 | ynm installed (ynm memory) | seats keep their memory, handoff notes and Kudos in ynm |
 | errors ynm itself reports (`ynm doctor`) | a store ynm can't read loses or hides memories |
 | what each seat loads from ynm and where it saves (`ynm-hook-checks.sh`: the desk, every seat and trial seat, in every wake mode) | an error for any ynm session-start hook with no `--namespace`, even beside a correct one (it loads every seat's notes), for a harness that does not load `wheelhouse/<wheelhouse>/seat/<command>`, loads another seat's notes or still names one from before 0.6.0, for one whose ynm server or hook lines do not set `YNM_NAMESPACE` to its own namespace with a `YNM_CONTEXT_NAMESPACES` list, for one whose hook `--namespace` flags and `YNM_CONTEXT_NAMESPACES` (hook line or server env) name different lists (fix: `ynm-setup.sh`), for notes still under the old names (with the `ynm move` commands; ynm 0.8.0 or later), for no block size (`context.size` in the Wheelhouse's `.ynm/config.json`, or `--memory` on the hook) and for a Wheelhouse with no name (the desk's `labels.wheelhouse`) or a harness whose label is missing or differs from the desk's; a warning when `common`, the shared namespace or `@me` is not loaded, a `user/` namespace is named, or a harness has two such hooks |
-| ynm distributed mount | without `ynm init` here, seats can't share what they learn |
-| ynm syncs on push | Beads owns the git hooks, so `ynm init` can't add its pre-push sync; until it is appended, `git push` doesn't share memory |
+| ynm vendor server, ynm vendor hooks (`ynm-client-checks.sh`) | nothing but the harnesses may set ynm up for the Wheelhouse's folder, as plain `ynm init` does. An error, with the removal command, for a ynm server Claude Code has for the folder (local scope in `~/.claude.json`, or `.mcp.json`), for one at user scope unless every harness sets `mcp_isolation`, for `mcp.ynm` in `opencode.json`, for Pi's `.pi/extensions/ynm.ts` and for any `ynm hook` in `.claude/settings*.json`. Claude Code runs a registered server in place of the seat's, so a save that names no namespace goes to `user/<id>`, which every seat loads |
+| ynm distributed mount | without `ynm init --no-clients` here, seats can't share what they learn |
+| ynm syncs on push | Beads owns the git hooks, so `ynm init --no-clients` can't add its pre-push sync; until it is appended, `git push` doesn't share memory |
 | ynm registered with ynh | seats are ynh harnesses; without it they get none of ynm's tools or hooks, on any vendor (fix: the add-seat skill's `ynm-setup.sh`, never `ynm client install ynh`, whose hook loads every seat's notes) |
 | Beads installed, work graph readable | all work lives in Beads |
 | Beads version | `bd` is at least 1.3.0 (`WL_BD_MIN` in `wheelhouse-lib.sh`), the release that added `bd update --if-assignee` and `--if-status` (a stale guard exits 13), which the claim and session-hold scripts rely on. An error below it; a warning when `bd version` prints no version to compare |
@@ -74,7 +75,7 @@ skill's base directory (the wake skill says more). Run them from the Wheelhouse'
 ## Fixing
 
 **Ask before running any fix.** Each one changes something outside this conversation:
-`ynm init` writes the repository's ynm config, `ynm-setup.sh` changes a harness's manifest,
+`ynm init --no-clients` writes the repository's ynm config, `ynm-setup.sh` changes a harness's manifest,
 `bd init` creates and commits files, `bd dolt push` publishes the work graph, and `brew install`
 installs software. When the human says
 yes, run the fixes one at a time, then run the check again and report what changed.

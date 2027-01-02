@@ -343,22 +343,24 @@ the files it finds, and would commit the human's.
 ## 4. Work and memory
 
 Memory follows the choice in question 11. With Beads memory, do steps 1 and 4 only: memory is in the
-same database as the work graph, so there is no `ynm init`, no `ynm-setup.sh`, no ynm
+same database as the work graph, so there is no `ynm init --no-clients`, no `ynm-setup.sh`, no ynm
 config and no ynm push sync.
 
 1. **Beads:** `bd init --skip-agents --non-interactive --role maintainer --prefix <name>`. Always
    non-interactive: in a terminal `bd init` asks questions. Always `--skip-agents`: without it, Beads
    writes its own skill, hooks and AGENTS.md block telling agents to keep memory in Beads. It
    commits what it creates.
-2. **ynm** (ynm memory only)**:** `ynm init` here (the distributed mount the seats share), then
+2. **ynm** (ynm memory only)**:** `ynm init --no-clients` here (the distributed mount the seats share). Never
+   leave the flag out: plain `ynm init` also registers a ynm server for this folder and writes ynm hooks, with
+   no seat's settings, and seats then save to the user's own notes. Then
    `bash <skills>/add-seat/scripts/ynm-setup.sh` at the root (ynm's server, hooks and memory skill for the desk,
    its session-start hook loading only its own notes, `common`, the Wheelhouse's shared ones and the user's own, where it saves, and the block size; ynm 0.8.0 or
    later). Never run `ynm client install ynh` in a harness: it writes a hook that loads every seat's notes. Add
    `"sync": { "auto": true, "intervalMinutes": 5 }` to `.ynm/config.json` (ynm 0.5.0 or later), so
    memory syncs itself after a turn, as the work graph does after a write. Commit
-   the desk's manifest and `.ynm/config.json`, the latter with `git add -f .ynm/config.json`: `ynm init`
+   the desk's manifest and `.ynm/config.json`, the latter with `git add -f .ynm/config.json`: `ynm init --no-clients`
    excludes `.ynm/` from git, and an uncommitted config reaches no worktree or clone.
-3. **Push sync** (ynm memory only)**:** Beads points the git hooks at `.beads/hooks`, so `ynm init` can't add its
+3. **Push sync** (ynm memory only)**:** Beads points the git hooks at `.beads/hooks`, so `ynm init --no-clients` can't add its
    pre-push sync. Ask the human to append, after the Beads block in `.beads/hooks/pre-push`:
 
    ```sh

@@ -75,7 +75,7 @@ if [ "$backend" = beads ]; then
 fi
 config="$root/.ynm/config.json"
 wname=$(wl_wheelhouse "$root" 2>&1) || die 2 "$wname"
-[ -f "$config" ] || die 2 "no .ynm/config.json at or above $harness: run ynm init in the Wheelhouse repository first (in a worktree, it is there only once committed, with git add -f .ynm/config.json)"
+[ -f "$config" ] || die 2 "no .ynm/config.json at or above $harness: run ynm init --no-clients in the Wheelhouse repository first (in a worktree, it is there only once committed, with git add -f .ynm/config.json)"
 jq -e . "$config" >/dev/null 2>&1 || die 2 "$config is not valid JSON"
 
 need ynm

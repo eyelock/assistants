@@ -223,6 +223,20 @@ rules:
     reason: "Creating a Wheelhouse writes its roster skill (skills/roster) into the new repository."
 
   - id: "AE1"
+    path: "plugins/wheelhouse/skills/doctor/SKILL.md"
+    message: "*scripts/ynm-client-checks.sh*"
+    reason: "static_parse_limit on the doctor's own shell script. It reads vendor config and prints each fix; it changes nothing."
+
+  - id: "AS1"
+    path: "plugins/wheelhouse/skills/doctor/SKILL.md"
+    message: "*ynm hook*.claude/*"
+    reason: "The checks table names the settings files the doctor reads for a stray ynm hook. The doctor changes nothing and asks before any fix."
+
+  - id: "AS1"
+    path: "plugins/wheelhouse/skills/doctor/scripts/ynm-client-checks.sh"
+    reason: "Reads .claude/settings*.json and the vendor's server registrations to report a ynm set up beside the harnesses (assistants #634). Read-only: it prints the removal command for a person and never runs it."
+
+  - id: "AE1"
     path: "plugins/wheelhouse/skills/refresh/SKILL.md"
     message: "*scripts/refresh.sh*"
     reason: "static_parse_limit on the skill's own shell script. It reads git diff and ynh's listing, runs ynh install for the seats the diff touches, prints ynh trust accept for the human and never runs it, and copies plugin scripts only with --update."

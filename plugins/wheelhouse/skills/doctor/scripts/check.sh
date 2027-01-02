@@ -226,7 +226,7 @@ else
       projectmount=1
     else
       add "ynm distributed mount" false error \
-        "the Wheelhouse repository has no distributed ynm mount, so seats cannot share memory" "ynm init"
+        "the Wheelhouse repository has no distributed ynm mount, so seats cannot share memory" "ynm init --no-clients"
     fi
 
     # bd init points core.hooksPath at .beads/hooks, so ynm init finds Beads'
@@ -270,6 +270,12 @@ if [ "$backend" = ynm ]; then
     checks=$(jq -c --argjson m "$hookchecks" '. + $m' <<<"$checks")
   else
     add "memory hooks checked" false error "ynm-hook-checks.sh did not run, so what the seats load is unchecked" "run $here/ynm-hook-checks.sh --dir $dir and read its error"
+  fi
+  # What the vendor itself runs in this folder beside the harnesses (ynm-client-checks.sh).
+  if clientchecks=$(bash "$here/ynm-client-checks.sh" --dir "$dir") && [ -n "$clientchecks" ]; then
+    checks=$(jq -c --argjson m "$clientchecks" '. + $m' <<<"$checks")
+  else
+    add "ynm vendor checked" false error "ynm-client-checks.sh did not run, so a second ynm server or hook is unchecked" "run $here/ynm-client-checks.sh --dir $dir and read its error"
   fi
 fi
 
