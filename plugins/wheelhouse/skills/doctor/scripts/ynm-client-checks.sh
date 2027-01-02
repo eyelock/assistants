@@ -114,7 +114,7 @@ else
   add "ynm vendor server" true info "no vendor has a ynm server of its own for this folder"
 fi
 if [ -n "$hooks" ]; then
-  add "ynm vendor hooks" false error "ynm hooks with no seat's settings run beside the harnesses', and a bare one loads every seat's notes: $hooks" "$hookfix (run it in your own terminal: Claude Code will not let a session change its settings)"
+  add "ynm vendor hooks" false error "ynm hooks with no seat's settings run beside the harnesses', and a bare one loads every seat's notes: $hooks. Run the fix in your own terminal: Claude Code will not let a session change its settings" "$hookfix"
 else
   add "ynm vendor hooks" true info "no ynm hook in .claude/settings*.json"
 fi

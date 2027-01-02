@@ -62,11 +62,10 @@ fs.writeFileSync(file, JSON.stringify(json));
     const checks = JSON.parse(out.stdout);
     return Object.fromEntries(checks.map((c) => [c.name, c]));
   };
-  // Run what the doctor prints, without the note on where to run it.
-  const mend = (c) => {
-    const fix = c.fix.replace(/ \(run it in your own terminal.*$/, "");
-    const out = spawnSync("bash", ["-ec", fix], { encoding: "utf8", env, cwd: root });
-    assert.equal(out.status, 0, `${fix}\n${out.stderr}`);
+  // Run what the doctor prints, exactly as it is.
+  const mend = (c, shell = "bash") => {
+    const out = spawnSync(shell, ["-ec", c.fix], { encoding: "utf8", env, cwd: root });
+    assert.equal(out.status, 0, `${shell}: ${c.fix}\n${out.stderr}`);
   };
   try {
     run({ root, home, wh, write, read, check, mend, env });
@@ -186,6 +185,23 @@ test("a ynm hook in either settings file is an error, and the fix removes only y
     });
     assert.equal(check()[HOOKS].ok, true);
   });
+});
+
+// A person pastes the fix into their own shell, zsh by default on macOS; not every machine has it.
+const shells = ["bash", "zsh"].filter((sh) => !spawnSync(sh, ["-c", ":"]).error);
+
+test("the hook fix is only the command and runs as printed; where to run it is in the detail", () => {
+  for (const shell of shells) {
+    world(({ wh, write, check, mend }) => {
+      write(join(wh, ".claude/settings.json"), { hooks: ynmHooks });
+      write(join(wh, ".claude/settings.local.json"), { hooks: ynmHooks });
+      const c = check()[HOOKS];
+      assert.match(c.detail, /in your own terminal/);
+      assert.doesNotMatch(c.fix, /own terminal/);
+      mend(c, shell);
+      assert.equal(check()[HOOKS].ok, true);
+    });
+  }
 });
 
 test("a settings file jq cannot read that runs a ynm hook is an error", () => {
