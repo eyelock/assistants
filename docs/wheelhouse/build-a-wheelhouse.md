@@ -322,7 +322,7 @@ ynm holds what the seats know and remember: facts, handoff notes, Kudos and what
 lives in git notes, in this repository, so it travels with `git push`.
 
 ```bash
-ynm init > /dev/null
+ynm init --no-clients > /dev/null
 export YNM_SETUP="$ASSISTANTS/plugins/wheelhouse/skills/add-seat/scripts/ynm-setup.sh"
 bash "$YNM_SETUP" > /dev/null
 git add -f .ynm/config.json
@@ -335,16 +335,18 @@ Expected:
 {"mcp":["ynm"],"hooks":["before_prompt","on_session_end","on_session_start","on_stop"],"includes":["wheelhouse","ynh","integrations"]}
 ```
 
-`ynm init` made this repository a shared memory store. The plugin's `ynm-setup.sh` gave the desk
+`ynm init --no-clients` made this repository a shared memory store. Keep the flag: plain `ynm init`
+also registers a ynm server for the folder and writes ynm hooks, with no seat's settings, and a seat
+would use those and save to your own notes, which every seat loads. The plugin's `ynm-setup.sh` gave the desk
 ynm's MCP server, its three hooks and its memory skill, so the desk can remember on any vendor. Its
 session-start hook loads only the desk's own notes (`wheelhouse/tower/seat/tower`), `common`, the
 Wheelhouse's shared notes (`wheelhouse/tower/shared`) and yours (`@me`), its ynm server and hooks save
 in the desk's own namespace, and the script set the block size in `.ynm/config.json`. The `tower` in
 those names is the Wheelhouse's name, the desk's `labels.wheelhouse`. Don't run `ynm client install ynh` by itself in a harness:
-the hook it writes loads every seat's notes. The `git add -f` is because `ynm init` keeps `.ynm/` out
+the hook it writes loads every seat's notes. The `git add -f` is because `ynm init --no-clients` keeps `.ynm/` out
 of git, and the block size must travel with the repository.
 
-`ynm init` would normally also install a pre-push hook that shares memory on every push. It
+`ynm init --no-clients` would normally also install a pre-push hook that shares memory on every push. It
 didn't, because Beads owns the hooks now. Add ynm's sync after the Beads block, which Beads
 leaves alone:
 

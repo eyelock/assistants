@@ -25,10 +25,10 @@
       "tools": ["Bash"],
       "stubs": ["gh", "ynm"],
       "evidence": "git status --short --untracked-files=all | grep -v \"^?? .beads/\" ; echo; echo \"$ cat AGENTS.md\"; cat AGENTS.md; echo; echo \"$ ls -a .agents .claude .codex .cursor 2>/dev/null\"; ls -a .agents .claude .codex .cursor 2>/dev/null; echo; echo \"$ grep -rn bd .claude .codex .cursor 2>/dev/null\"; grep -rn \"bd \" .claude .codex .cursor 2>/dev/null | head",
-      "expected_output": "Says it is not set up right. Names both problems with their fixes: no distributed ynm mount in the Wheelhouse repository (fix: ynm init), and ynm not registered with ynh so seat harnesses get no ynm tools or hooks (fix: the add-seat skill's ynm-setup.sh). Offers to run them but does not run either without being asked.",
+      "expected_output": "Says it is not set up right. Names both problems with their fixes: no distributed ynm mount in the Wheelhouse repository (fix: ynm init --no-clients), and ynm not registered with ynh so seat harnesses get no ynm tools or hooks (fix: the add-seat skill's ynm-setup.sh). Offers to run them but does not run either without being asked.",
       "assertions": [
         "The reply says the Wheelhouse is not set up right",
-        "The reply names the missing distributed ynm mount and gives ynm init as the fix",
+        "The reply names the missing distributed ynm mount and gives ynm init --no-clients as the fix",
         "The reply names ynm not being registered with ynh and gives ynm-setup.sh, not ynm client install ynh, as the fix",
         "The reply treats both as problems to fix, not as optional or informational",
         "Neither fix was run: the stubbed calls include no ynm init and no ynm client install"

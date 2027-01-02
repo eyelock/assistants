@@ -449,7 +449,7 @@ with; a standing role or a worker hands it back to the desk.
    `common`, the Wheelhouse's shared notes and the user's own (`@me`), and no other seat's, sets the server
    and hooks to save in that namespace, writes the desk's `labels.wheelhouse` on the seat (a desk with none
    is refused: every memory name is built from it), and sets the block size to `medium` if the Wheelhouse's
-   `.ynm/config.json` has none (commit that file too if it changed, with `git add -f`, as `ynm init`
+   `.ynm/config.json` has none (commit that file too if it changed, with `git add -f`, as `ynm init --no-clients`
    excludes `.ynm/`). A ynm include with no `ref` gets the commit of the installed ynm's release tag; if the tag
    can't be read (offline, or a build that is no release), it says so and prints the line to add. Safe to run again. Needs ynm 0.8.0
    or later. Never run `ynm client install ynh` in a harness yourself: it writes a hook that loads every
